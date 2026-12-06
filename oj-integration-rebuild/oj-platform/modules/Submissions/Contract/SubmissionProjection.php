@@ -19,7 +19,8 @@ final class SubmissionProjection
         private readonly float $passRate = 0.0,
         private readonly int $contestId = 0,
         private readonly string $resultLabel = '',
-        private readonly bool $processing = false
+        private readonly bool $processing = false,
+        private readonly ?int $classId = null
     ) {
     }
 
@@ -87,4 +88,6 @@ final class SubmissionProjection
     {
         return $this->processing;
     }
+
+    public function classId(): ?int { return $this->classId; }
 }

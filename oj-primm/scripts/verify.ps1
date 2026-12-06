@@ -27,17 +27,21 @@ foreach ($primmFile in Get-ChildItem -LiteralPath $primmRoot -Recurse -File) {
 foreach ($primmRequired in @('oj-primm.php', 'plugin-package.php', 'uninstall.php', 'README.md', 'LICENSE.txt', 'tests/backend.php')) {
     if (-not (Test-Path -LiteralPath (Join-Path $primmRoot $primmRequired) -PathType Leaf)) { throw "Missing PRIMM file: $primmRequired" }
 }
-$primmTests = @('tests/backend.php', 'tests/ui.php', 'tests/platform-integration.php', 'tests/learning-projection-fallback.php', 'tests/generation-contract.php', 'tests/lesson-verification.php', 'tests/execution-contract.php', 'tests/generation-service.php', 'tests/generation-storage.php', 'tests/actor-refresh.php', 'tests/curriculum.php', 'tests/management.php', 'tests/practice.php', 'tests/submission.php', 'tests/generation-management-integration.php', 'tests/installer.php')
-$primmHasSqlite = @(& $Php -m) -contains 'pdo_sqlite'
+$primmTests = @('tests/backend.php', 'tests/chat-context.php', 'tests/ui.php', 'tests/platform-integration.php', 'tests/learning-projection-fallback.php', 'tests/generation-contract.php', 'tests/lesson-verification.php', 'tests/execution-contract.php', 'tests/generation-service.php', 'tests/generation-storage.php', 'tests/actor-refresh.php', 'tests/curriculum.php', 'tests/management.php', 'tests/practice.php', 'tests/submission.php', 'tests/generation-management-integration.php', 'tests/installer.php')
+$primmTests += @('tests/observation-report.php','tests/report-bulk.php','tests/report-d017.php','tests/assessment-share.php')
+$primmModules = @(& $Php -m)
+$primmHasSqlite = $primmModules -contains 'pdo_sqlite'
+$primmHasZip = $primmModules -contains 'zip'
 if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect PHP extensions.' }
 foreach ($primmTest in $primmTests) {
     $primmTestPath = Join-Path $primmRoot $primmTest
     if (-not (Test-Path -LiteralPath $primmTestPath -PathType Leaf)) { throw "Missing PRIMM check: $primmTest" }
-    if ($primmTest -in @('tests/generation-storage.php', 'tests/management.php', 'tests/practice.php', 'tests/submission.php', 'tests/generation-management-integration.php') -and -not $primmHasSqlite) {
-        & $Php -d extension=pdo_sqlite $primmTestPath
-    } else {
-        & $Php $primmTestPath
+    $primmArgs = @()
+    if ($primmTest -in @('tests/generation-storage.php', 'tests/management.php', 'tests/practice.php', 'tests/submission.php', 'tests/generation-management-integration.php','tests/observation-report.php','tests/report-bulk.php','tests/report-d017.php','tests/assessment-share.php') -and -not $primmHasSqlite) {
+        $primmArgs += @('-d','extension=pdo_sqlite')
     }
+    if ($primmTest -eq 'tests/assessment-share.php' -and -not $primmHasZip) { $primmArgs += @('-d','extension=zip') }
+    & $Php @primmArgs $primmTestPath
     if ($LASTEXITCODE -ne 0) { throw "PRIMM check failed: $primmTest" }
 }
 Write-Output "PRIMM verification passed: $primmCount PHP files, UTF-8 and behavior checks."

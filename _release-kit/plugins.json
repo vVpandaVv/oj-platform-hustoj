@@ -31,6 +31,7 @@
       "source": "edu-games",
       "mainFile": "edu-games.php",
       "guide": "guides/edu-games.md",
+      "platformRequires": ">=2.18.0 <3.0.0",
       "builder": {
         "type": "powershell",
         "script": "scripts/build-release.ps1",
@@ -57,6 +58,8 @@
           "plugin-package.php",
           "uninstall.php",
           "README.md",
+          "CONCEPTS.md",
+          "CHANGELOG.md",
           "THIRD-PARTY-NOTICES.md",
           "src",
           "resources"
@@ -64,7 +67,8 @@
       },
       "uiLintExclude": [
         "resources/vendor/*"
-      ]
+      ],
+      "platformRequires": ">=2.18.0 <3.0.0"
     },
     {
       "id": "learning-materials",
@@ -78,11 +82,13 @@
           "learning-materials.php",
           "plugin-package.php",
           "uninstall.php",
+          "CHANGELOG.md",
           "src",
           "resources",
           "languages"
         ]
-      }
+      },
+      "platformRequires": ">=2.18.0 <3.0.0"
     },
     {
       "id": "oj-ai-dashboard",
@@ -90,7 +96,7 @@
       "source": "oj-ai-dashboard",
       "mainFile": "oj-ai-dashboard.php",
       "guide": "guides/oj-ai-dashboard.md",
-      "platformRequires": ">=2.0.0-dev.33 <3.0.0",
+      "platformRequires": ">=2.18.0 <3.0.0",
       "builder": {
         "type": "powershell",
         "script": "scripts/build-release.ps1",
@@ -118,7 +124,8 @@
           "--output-dir",
           "{out}"
         ]
-      }
+      },
+      "platformRequires": ">=2.18.0 <3.0.0"
     },
     {
       "id": "readcontents-library",
@@ -126,7 +133,7 @@
       "source": "readcontents-library",
       "mainFile": "contents-editor.php",
       "guide": "guides/readcontents-library.md",
-      "platformRequires": ">=2.0.0-dev.28 <3.0.0",
+      "platformRequires": ">=2.18.0 <3.0.0",
       "contentCatalog": "readcontents-content/catalog.json",
       "builder": {
         "type": "generic",
@@ -134,6 +141,7 @@
           "contents-editor.php",
           "uninstall.php",
           "README.md",
+          "CHANGELOG.md",
           "src",
           "assets",
           "resources"
@@ -155,11 +163,13 @@
       "guide": "guides/teaching-tools.md",
       "builder": {
         "type": "generic",
+        "preScript": "tests/verify-registration.ps1",
         "include": [
           "teaching-tools.php",
           "plugin-package.php",
           "uninstall.php",
           "README.md",
+          "CHANGELOG.md",
           "src",
           "resources",
           "languages",
@@ -172,7 +182,8 @@
             "target": "common-server"
           }
         ]
-      }
+      },
+      "platformRequires": ">=2.18.0 <3.0.0"
     },
     {
       "id": "focus-tracker",
@@ -180,7 +191,7 @@
       "source": "focus-tracker",
       "mainFile": "focus-tracker.php",
       "guide": "guides/focus-tracker.md",
-      "platformRequires": ">=2.3.22 <3.0.0",
+      "platformRequires": ">=2.18.0 <3.0.0",
       "builder": {
         "type": "generic",
         "include": [
@@ -188,6 +199,7 @@
           "plugin-package.php",
           "uninstall.php",
           "README.md",
+          "CHANGELOG.md",
           "docs",
           "src",
           "resources"
@@ -204,7 +216,7 @@
       "source": "oj-primm",
       "mainFile": "oj-primm.php",
       "guide": "guides/oj-primm.md",
-      "platformRequires": ">=2.4.3 <3.0.0",
+      "platformRequires": ">=2.18.0 <3.0.0",
       "builder": {
         "type": "generic",
         "preScript": "scripts/verify.ps1",
@@ -225,17 +237,17 @@
       }
     },
     {
-      "id": "oj-microbit",
+      "id": "oj-physical-computing",
       "order": 11,
-      "source": "oj-microbit",
-      "mainFile": "oj-microbit.php",
-      "guide": "guides/oj-microbit.md",
-      "platformRequires": ">=2.5.9 <3.0.0",
+      "source": "oj-physical-computing",
+      "mainFile": "oj-physical-computing.php",
+      "guide": "guides/oj-physical-computing.md",
+      "platformRequires": ">=2.18.0 <3.0.0",
       "builder": {
         "type": "generic",
         "preScript": "scripts/verify.ps1",
         "include": [
-          "oj-microbit.php",
+          "oj-physical-computing.php",
           "plugin-package.php",
           "uninstall.php",
           "README.md",
@@ -253,11 +265,17 @@
           "resources/tools/build-live.mjs",
           "resources/tools/live-worker-template.js",
           "resources/tools/live-host-template.js",
+          "resources/tools/build-avr.mjs",
+          "resources/tools/avr-worker.js",
+          "resources/tools/build-physical.mjs",
+          "resources/tools/build-curriculum.mjs",
+          "resources/curriculum",
           "resources/simulator",
           "runner/src",
           "runner/package.json",
           "runner/package-lock.json",
           "runner/Dockerfile",
+          "runner/arduino-cli.yaml",
           "runner/.dockerignore",
           "runner/README.md",
           "runner/install.sh",
@@ -273,7 +291,9 @@
       },
       "uiLintExclude": [
         "resources/vendor/*",
-        "resources/simulator/host.js"
+        "resources/simulator/host.js",
+        "resources/simulator/avr-host.js",
+        "resources/js/*.bundle.js"
       ]
     },
     {
@@ -282,7 +302,7 @@
       "source": "oj-integration-rebuild/oj-research",
       "mainFile": "oj-research.php",
       "guide": "guides/oj-research.md",
-      "platformRequires": ">=2.0.5 <3.0.0",
+      "platformRequires": ">=2.18.0 <3.0.0",
       "builder": {
         "type": "generic",
         "preScript": "tools/verify.ps1",
@@ -290,6 +310,7 @@
           "oj-research.php",
           "plugin-package.php",
           "README.md",
+          "CHANGELOG.md",
           "src",
           "config",
           "assets"
@@ -311,7 +332,7 @@
       "source": "oj-network-lab",
       "mainFile": "oj-network-lab.php",
       "guide": "guides/oj-network-lab.md",
-      "platformRequires": ">=2.5.9 <3.0.0",
+      "platformRequires": ">=2.18.0 <3.0.0",
       "builder": {
         "type": "generic",
         "preScript": "scripts/verify.ps1",
@@ -323,6 +344,12 @@
           "CLI-GUIDE.md",
           "TOOLS-GUIDE.md",
           "WINDOWS-GUIDE.md",
+          "TOPOLOGY-GUIDE.md",
+          "HARDWARE-GUIDE.md",
+          "CAPACITY-GUIDE.md",
+          "OPERATIONS-GUIDE.md",
+          "OPERATIONS-COURSE.md",
+          "DEVICE-OPTIONS-PROPOSAL.md",
           "CHANGELOG.md",
           "LICENSE.txt",
           "src",
@@ -340,7 +367,7 @@
       "source": "oj-logic-lab",
       "mainFile": "oj-logic-lab.php",
       "guide": "guides/oj-logic-lab.md",
-      "platformRequires": ">=2.5.9 <3.0.0",
+      "platformRequires": ">=2.18.0 <3.0.0",
       "builder": {
         "type": "generic",
         "preScript": "scripts/verify.ps1",
@@ -348,12 +375,67 @@
           "oj-logic-lab.php",
           "plugin-package.php",
           "README.md",
+          "CHANGELOG.md",
           "src",
           "resources"
         ],
         "forbid": [
           "tests/",
           "scripts/"
+        ]
+      }
+    },
+    {
+      "id": "oj-essay-interview",
+      "order": 16,
+      "source": "oj-essay-interview",
+      "mainFile": "oj-essay-interview.php",
+      "guide": "guides/oj-essay-interview.md",
+      "platformRequires": ">=2.18.0 <3.0.0",
+      "uiLintExclude": [
+        "assets/vendor/*"
+      ],
+      "builder": {
+        "type": "generic",
+        "include": [
+          "oj-essay-interview.php",
+          "plugin-package.php",
+          "README.md",
+          "CHANGELOG.md",
+          "src",
+          "assets"
+        ],
+        "forbid": [
+          "tests/"
+        ]
+      }
+    },
+    {
+      "id": "oj-os-lab",
+      "order": 15,
+      "source": "oj-os-lab",
+      "mainFile": "oj-os-lab.php",
+      "guide": "guides/oj-os-lab.md",
+      "platformRequires": ">=2.18.0 <3.0.0",
+      "builder": {
+        "type": "generic",
+        "preScript": "scripts/verify.ps1",
+        "include": [
+          "oj-os-lab.php",
+          "plugin-package.php",
+          "uninstall.php",
+          "README.md",
+          "CHANGELOG.md",
+          "LICENSE.txt",
+          "docs",
+          "src",
+          "resources"
+        ],
+        "forbid": [
+          "tests/",
+          "scripts/",
+          "package.json",
+          "index.html"
         ]
       }
     }

@@ -86,7 +86,7 @@ final class RegistrationPageHandler implements RouteHandler
             . ($agreements !== '' ? $agreements : '<p>게시된 동의 문서가 없습니다.</p>')
             . '</fieldset>'
             . '<button class="ojp-button ojp-button--primary" type="submit">가입 신청</button>'
-            . '</form><footer class="ojp-auth-links"><a href="/login">로그인으로 돌아가기</a></footer>'
+            . '</form><footer class="ojp-auth-links"><a class="ojp-action-link" href="/login">로그인으로 돌아가기</a></footer>'
             . '</section>';
 
         return $this->pages->guest('회원가입', $content, $request);

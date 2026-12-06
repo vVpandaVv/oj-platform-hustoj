@@ -47,7 +47,9 @@ final class DashboardPageLoader
         $approvalOnly = $canApprove && $management === [];
         $roleLabel = $this->permissions->can($userId, 'oj_manage_system')
             ? '플랫폼 관리자'
-            : ($approvalOnly ? '가입 승인 담당자' : '담당 운영자');
+            : ($approvalOnly ? '가입 승인 담당자' :
+                (array_intersect($management, ['oj_manage_classes', 'oj_manage_groups']) !== []
+                    && array_intersect($management, ['oj_manage_users', 'oj_manage_settings']) === [] ? '교사' : '담당 운영자'));
         $now = $this->clock->now();
 
         return new DashboardPageState(

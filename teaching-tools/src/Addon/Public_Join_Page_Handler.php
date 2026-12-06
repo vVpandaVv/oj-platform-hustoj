@@ -18,6 +18,11 @@ final class Public_Join_Page_Handler implements AddonPageHandlerV1 {
     public function handle(AddonPageRequestV1 $request): AddonPageResponseV1 {
         $query = $request->query();
         $raw_code = isset($query['code']) && is_string($query['code']) ? $query['code'] : '';
+        if (array_key_exists('workspace', $query)) {
+            $session = Workspace_Provider::destination($query['workspace'], false);
+            if (!$session) return Ui::page('수업 참여', '<p>참여할 수 없는 활동입니다.</p>');
+            $raw_code = $session['code'];
+        }
         $prefill_code = strtoupper(sanitize_text_field($raw_code));
 
         $config = array(
@@ -29,34 +34,29 @@ final class Public_Join_Page_Handler implements AddonPageHandlerV1 {
 
         ob_start();
         ?>
-        <div class="htt-join" data-htt-join data-config="<?php echo esc_attr((string) wp_json_encode($config)); ?>">
+        <div class="htt-join htt-workspace ojp-workspace ojp-workspace--lab" data-htt-join data-config="<?php echo esc_attr((string) wp_json_encode($config)); ?>">
             <div class="htt-join-form" data-field="form">
-                <header class="ojp-page-header htt-join-header">
-                    <div>
-                        <p class="ojp-eyebrow"><?php esc_html_e('수업', 'teaching-tools'); ?></p>
-                        <h1><?php esc_html_e('수업 참여하기', 'teaching-tools'); ?></h1>
-                        <p><?php esc_html_e('선생님이 알려준 참여 코드를 입력하세요.', 'teaching-tools'); ?></p>
-                    </div>
-                </header>
-                <p class="ojp-notice ojp-notice--info" data-field="participation-notice" role="status" hidden></p>
+                <header class="ojp-workspace__header htt-join-header" data-ojp-workbar><div class="ojp-workspace__identity">
+                        <h1><?php esc_html_e('수업 참여하기', 'teaching-tools'); ?></h1></div></header><div class="htt-join-entry ojp-workspace__body">
                 <label>
                     <?php esc_html_e('참여 코드', 'teaching-tools'); ?>
-                    <input type="text" maxlength="6" autocomplete="off" data-field="code" placeholder="ABCD12">
+                    <input class="ojp-input" type="text" maxlength="6" autocomplete="off" data-field="code" placeholder="ABCD12">
                 </label>
-                <button type="button" class="ojp-button ojp-button--primary ojp-button--large htt-primary-action" data-action="join"><?php esc_html_e('참여하기', 'teaching-tools'); ?></button>
+                <button type="button" class="ojp-button ojp-button--primary ojp-button--large htt-primary-action" data-action="join"><?php esc_html_e('활동 열기', 'teaching-tools'); ?></button></div>
+                <p class="ojp-notice ojp-notice--info" data-field="participation-notice" role="status" hidden></p>
                 <p data-field="error" class="ojp-notice ojp-notice--danger htt-join-error" role="alert" hidden></p>
             </div>
 
             <nav class="htt-assigned-list" data-field="assigned-sessions" aria-label="<?php echo esc_attr__('배정된 활동', 'teaching-tools'); ?>" hidden></nav>
 
             <div class="htt-join-view" data-field="view" hidden>
-                <div class="htt-participation-controls">
-                    <strong data-field="participation-title"></strong>
-                    <div class="htt-participation-actions">
+                <header class="ojp-workspace__header htt-participation-controls" data-ojp-workbar>
+                    <div class="ojp-workspace__identity"><h1 data-field="participation-title"></h1></div>
+                    <div class="htt-participation-actions ojp-workspace__actions">
                         <button type="button" class="ojp-button ojp-button--plain htt-icon-button" data-action="student-fullscreen" aria-label="<?php echo esc_attr__('전체화면', 'teaching-tools'); ?>" title="<?php echo esc_attr__('전체화면', 'teaching-tools'); ?>" aria-pressed="false"><?php echo Ui::icon('fullscreen'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
                         <button type="button" class="ojp-button ojp-button--plain" data-action="leave-session"><?php echo Ui::icon('close'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php esc_html_e('수업에서 나가기', 'teaching-tools'); ?></button>
                     </div>
-                </div>
+                </header>
                 <div data-field="timer-view" class="htt-join-timer" hidden>
                     <div class="htt-timer-clock" data-field="timer-clock">00:00</div>
                     <div class="htt-timer-ended" data-field="timer-ended" hidden><?php esc_html_e('시간이 종료되었습니다', 'teaching-tools'); ?></div>
@@ -81,7 +81,7 @@ final class Public_Join_Page_Handler implements AddonPageHandlerV1 {
                     <p class="htt-whiteboard-connection" data-field="whiteboard-connection" role="status"></p>
                     <div class="htt-whiteboard-material-error" data-field="whiteboard-material-error" role="status" hidden><span data-field="whiteboard-material-message"></span><button type="button" class="ojp-button ojp-button--plain htt-icon-button" data-action="retry-whiteboard-material" aria-label="<?php echo esc_attr__('PDF 배경 다시 불러오기', 'teaching-tools'); ?>" title="<?php echo esc_attr__('PDF 배경 다시 불러오기', 'teaching-tools'); ?>"><?php echo Ui::icon('reset'); ?></button></div>
                     <div class="htt-whiteboard-view-controls" role="toolbar" aria-label="<?php echo esc_attr__('판서 보기 설정', 'teaching-tools'); ?>">
-                        <select data-field="whiteboard-fit" aria-label="<?php echo esc_attr__('맞춤 방식', 'teaching-tools'); ?>">
+                        <select class="ojp-select" data-field="whiteboard-fit" aria-label="<?php echo esc_attr__('맞춤 방식', 'teaching-tools'); ?>">
                             <option value="page"><?php esc_html_e('화면 맞춤', 'teaching-tools'); ?></option>
                             <option value="width"><?php esc_html_e('너비 맞춤', 'teaching-tools'); ?></option>
                             <option value="board"><?php esc_html_e('칠판 전체', 'teaching-tools'); ?></option>
@@ -131,7 +131,7 @@ final class Public_Join_Page_Handler implements AddonPageHandlerV1 {
                         <div class="htt-join-quiz-scale-labels"><span data-field="quiz-scale-low"></span><span data-field="quiz-scale-high"></span></div>
                     </div>
                     <form data-field="quiz-response-form" class="htt-join-quiz-response-form" hidden>
-                        <input type="text" data-field="quiz-response-text" maxlength="200" autocomplete="off">
+                        <input class="ojp-input" type="text" data-field="quiz-response-text" maxlength="200" autocomplete="off">
                         <button type="submit" class="ojp-button ojp-button--primary" data-field="quiz-response-submit"><?php esc_html_e('보내기', 'teaching-tools'); ?></button>
                     </form>
                     <p data-field="quiz-voted" hidden></p>

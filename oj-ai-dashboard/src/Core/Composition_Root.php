@@ -142,6 +142,11 @@ use OJAI\Dashboard\Reporting\Report\Presentation\Student_Report_Detail_Rest_Modu
 use OJAI\Dashboard\Reporting\Report\Presentation\Student_Roster_Rest_Controller;
 use OJAI\Dashboard\Reporting\Report\Presentation\Student_Roster_Rest_Module;
 use OJAI\Dashboard\Reporting\Report\Presentation\Worksheet_Report_Detail_Rest_Controller;
+use OJAI\Dashboard\Reporting\Report\Presentation\Assignment_Report_Rest_Controller;
+use OJAI\Dashboard\Reporting\Report\Infrastructure\Assignment_Report_Repository;
+use OJAI\Dashboard\Reporting\Report\Infrastructure\Assignment_Draft_Candidates;
+use OJAI\Dashboard\Reporting\Report\Infrastructure\Assignment_Draft_Sweep;
+use OJAI\Dashboard\Submission\Assessment\Domain\Submission_External_Ai_Consent_Record;
 use OJAI\Dashboard\Reporting\Report\Presentation\Worksheet_Report_Detail_Rest_Module;
 use OJAI\Dashboard\Reporting\Report\Presentation\Worksheet_Report_Rest_Controller;
 use OJAI\Dashboard\Reporting\Report\Presentation\Worksheet_Report_Rest_Module;
@@ -515,34 +520,35 @@ final class Composition_Root {
 	 * Build the G1 Runtime graph.
 	 */
 	public function __construct() {
-		$runtime                         = new Addon_Runtime_Bridge();
-		$canonical                       = new Canonical_Json();
-		$ids                             = new Public_Id_Generator();
-		$project_profile                 = new \OJAI\Dashboard\Assessment\Project\Domain\Project_Configuration( $canonical, $ids );
-		$projects                        = new \OJAI\Dashboard\Assessment\Project\Infrastructure\WordPress_Project_Repository( $canonical, $ids, $project_profile );
-		$private_files                   = new Local_Private_File_Store();
-		$cursors                         = new Signed_Cursor_Codec( $canonical );
-		$worksheets                      = new WordPress_Worksheet_Repository(
+		$runtime                       = new Addon_Runtime_Bridge();
+		$canonical                     = new Canonical_Json();
+		$ids                           = new Public_Id_Generator();
+		$project_profile               = new \OJAI\Dashboard\Assessment\Project\Domain\Project_Configuration( $canonical, $ids );
+		$projects                      = new \OJAI\Dashboard\Assessment\Project\Infrastructure\WordPress_Project_Repository( $canonical, $ids, $project_profile );
+		$private_files                 = new Local_Private_File_Store();
+		$cursors                       = new Signed_Cursor_Codec( $canonical );
+		$worksheets                    = new WordPress_Worksheet_Repository(
 			null,
 			$canonical,
 			$cursors,
 			null,
 			$projects
 		);
-		$assignments                     = new WordPress_Assignment_Repository( null, $canonical, $cursors );
-		$assignment_lifecycle            = new WordPress_Assignment_Lifecycle_Repository( null, $canonical );
-		$student_assignments             = new WordPress_Student_Assignment_Repository( null, $canonical, $cursors );
-		$teacher_submissions             = new WordPress_Teacher_Submission_Query( null, $canonical, $cursors );
-		$learning_contexts               = new Platform_Learning_Context_Query( $runtime );
-		$evaluation_queries              = new WordPress_Worksheet_Evaluation_Query( $canonical, $cursors );
-		$submission_evaluation_queries   = new WordPress_Submission_Evaluation_Query( $canonical, $cursors );
-		$submission_result_queries       = new WordPress_Submission_Result_Query( $canonical );
-		$read_own_result                 = new Read_Own_Submission_Result( $submission_result_queries, $learning_contexts );
-		$student_note_outputs            = new Student_Note_Output_Normalizer( $canonical );
-		$student_note_queries            = new WordPress_Student_Note_Query( $canonical, $student_note_outputs, $cursors );
-		$worksheet_objects               = new Worksheet_Object_Authorization( $worksheets );
-		$report_snapshot_queries         = new WordPress_Report_Snapshot_Query( $canonical );
-		$objects                         = new Object_Authorization_Router(
+		$assignments                   = new WordPress_Assignment_Repository( null, $canonical, $cursors );
+		$assignment_lifecycle          = new WordPress_Assignment_Lifecycle_Repository( null, $canonical );
+		$student_assignments           = new WordPress_Student_Assignment_Repository( null, $canonical, $cursors );
+		$teacher_submissions           = new WordPress_Teacher_Submission_Query( null, $canonical, $cursors );
+		$learning_contexts             = new Platform_Learning_Context_Query( $runtime );
+		$evaluation_queries            = new WordPress_Worksheet_Evaluation_Query( $canonical, $cursors );
+		$submission_evaluation_queries = new WordPress_Submission_Evaluation_Query( $canonical, $cursors );
+		$workflow_publication          = new \OJAI\Dashboard\Platform\Assessment_Workflow_Publication( $runtime );
+		$submission_result_queries     = new WordPress_Submission_Result_Query( $canonical, null, $workflow_publication->legacy_allowed( ... ) );
+		$read_own_result               = new Read_Own_Submission_Result( $submission_result_queries, $learning_contexts );
+		$student_note_outputs          = new Student_Note_Output_Normalizer( $canonical );
+		$student_note_queries          = new WordPress_Student_Note_Query( $canonical, $student_note_outputs, $cursors );
+		$worksheet_objects             = new Worksheet_Object_Authorization( $worksheets );
+		$report_snapshot_queries       = new WordPress_Report_Snapshot_Query( $canonical );
+		$objects                       = new Object_Authorization_Router(
 			array(
 				Object_Scope::TYPE_WORKSHEET          => $worksheet_objects,
 				Object_Scope::TYPE_WORKSHEET_REVISION => $worksheet_objects,
@@ -558,15 +564,17 @@ final class Composition_Root {
 			),
 			new Unavailable_Object_Authorization()
 		);
-		$actors                          = new WordPress_Actor_Authorization();
-		$contexts                        = new Platform_Context_Authorization( $runtime );
-		$policy                          = new Access_Policy(
+		$actors                        = new WordPress_Actor_Authorization();
+		$contexts                      = new Platform_Context_Authorization( $runtime );
+		$policy                        = new Access_Policy(
 			$runtime,
 			$actors,
 			$contexts,
 			$objects
 		);
-		$recovery_runtime                = new Addon_Recovery_Runtime_Readiness();
+		$recovery_runtime              = new Addon_Recovery_Runtime_Readiness();
+		$participation                 = new \OJAI\Dashboard\Platform\Participation_Source( $runtime, $policy, new \OJAI\Dashboard\Submission\Student\Infrastructure\WordPress_Participation_Repository() );
+		$assignments->attach_participation( $participation );
 		$recovery_policy                 = new Schema_Recovery_Access_Policy(
 			$policy,
 			$recovery_runtime
@@ -579,15 +587,25 @@ final class Composition_Root {
 		$schema_repair_state             = new WordPress_Schema_Repair_State( $canonical );
 		$readiness                       = new Addon_Runtime_Readiness_Gate(
 			$runtime,
-			$schema_readiness
+			$schema_readiness,
+			$schema_readiness->registration_failure( ... )
 		);
-		$student_page_handler            = new Student_Assignment_Page_Handler( $policy, $student_assignments );
-		$student_result_page_handler     = new Student_Result_Page_Handler( $policy, $submission_result_queries );
+		$student_page_handler            = new Student_Assignment_Page_Handler( $policy, $student_assignments, $participation );
+		$student_result_page_handler     = new Student_Result_Page_Handler( $policy, $submission_result_queries, $workflow_publication );
+		$workflow_source                 = new \OJAI\Dashboard\Platform\Assessment_Workflow_Source(
+			$policy,
+			$runtime,
+			new \OJAI\Dashboard\Submission\Assessment\Infrastructure\WordPress_Assessment_Workflow_Source( $submission_evaluation_queries, $canonical ),
+			$canonical
+		);
 		$integration                     = new Addon_Integration(
 			$runtime,
 			$readiness,
 			$policy,
 			array(
+				'assessment_workflow_publication'      => $workflow_publication,
+				'assessment_workflow_source'           => $workflow_source,
+				'participation_source'                 => $participation,
 				Addon_Manifest::CONSOLE_PROJECTS       => new \OJAI\Dashboard\Platform\Assessment_Project_Page_Handler( $policy, $projects ),
 				Addon_Manifest::CONSOLE_SETTINGS       => new External_Ai_Consent_Settings_Page_Handler(
 					$policy,
@@ -607,7 +625,9 @@ final class Composition_Root {
 				),
 				Addon_Manifest::PUBLIC_WORKSHEETS      => $student_page_handler,
 				Addon_Manifest::PUBLIC_ASSIGNMENT      => $student_page_handler,
+				Addon_Manifest::PUBLIC_CLASS_PREVIEW   => new \OJAI\Dashboard\Platform\Class_Assignment_Preview_Page_Handler(),
 				Addon_Manifest::PUBLIC_RESULT          => $student_result_page_handler,
+				Addon_Manifest::PUBLIC_WORKFLOW_RESULT => new \OJAI\Dashboard\Platform\Student_Workflow_Result_Page_Handler( $workflow_publication ),
 			)
 		);
 		$correlations                    = new Correlation_Id_Factory();
@@ -618,7 +638,8 @@ final class Composition_Root {
 			new Rest_Request_Authorizer(
 				$policy,
 				new WordPress_Rest_Nonce_Verifier(),
-				$correlations
+				$correlations,
+				$runtime->ready_for_write( ... )
 			),
 			$envelopes,
 			$correlations
@@ -979,7 +1000,8 @@ final class Composition_Root {
 			$read_teacher_submissions,
 			new Control_Teacher_Submission(
 				new WordPress_Teacher_Submission_Control_Repository( null, $canonical ),
-				$ids
+				$ids,
+				participation: $participation
 			),
 			$canonical,
 			$envelopes,
@@ -1289,16 +1311,28 @@ final class Composition_Root {
 		$submission_feedback_repository               = new WordPress_Submission_Feedback_Repository( $canonical );
 		$submission_feedback_outputs                  = new Submission_Feedback_Output_Normalizer( $canonical );
 		$submission_feedback_revision_repository      = new WordPress_Submission_Feedback_Review_Repository( $canonical );
+		$draft_candidates                             = new Assignment_Draft_Candidates();
+		$consented_route                              = static function () use ( $submission_external_ai_consent_repository, $submission_evaluation_routing, $canonical ): bool {
+			try {
+				$consent = Submission_External_Ai_Consent_Record::from_array( $submission_external_ai_consent_repository->current_record(), $canonical );
+				return $consent->matches_routing( $submission_evaluation_routing->plan() );
+			} catch ( \Throwable ) {
+				return false;
+			}
+		};
+		$execution_consent                            = static fn ( $item ) => $draft_candidates->allows_run( $item->run_id(), gmdate( 'Y-m-d H:i:s' ) )
+			? $submission_external_ai_consent_repository->current_record() : null;
+		$generate_feedback                            = new Generate_Submission_Feedback(
+			$submission_feedback_repository,
+			$submission_evaluation_routing,
+			$submission_evaluation_queue,
+			$submission_feedback_inputs,
+			$ids,
+			$canonical
+		);
 		$submission_feedback_rest                     = new Submission_Feedback_Rest_Controller(
 			$permissions,
-			new Generate_Submission_Feedback(
-				$submission_feedback_repository,
-				$submission_evaluation_routing,
-				$submission_evaluation_queue,
-				$submission_feedback_inputs,
-				$ids,
-				$canonical
-			),
+			$generate_feedback,
 			$canonical,
 			$envelopes,
 			$correlations
@@ -1379,7 +1413,7 @@ final class Composition_Root {
 				new Platform_Submission_Feedback_Execution( $runtime ),
 				new WordPress_Submission_Feedback_Execution_Consent(
 					$canonical,
-					static fn () => $submission_external_ai_consent_repository->current_record()
+					$execution_consent
 				),
 				$policy,
 				$submission_feedback_inputs,
@@ -1391,16 +1425,17 @@ final class Composition_Root {
 		$student_note_inputs                          = new Student_Note_Input_Builder( $canonical );
 		$student_note_repository                      = new WordPress_Student_Note_Repository( $canonical );
 		$student_note_revision_repository             = new WordPress_Student_Note_Review_Repository( $canonical, $student_note_outputs );
+		$generate_note                                = new Generate_Student_Note_Draft(
+			$student_note_repository,
+			$submission_evaluation_routing,
+			$submission_evaluation_queue,
+			$student_note_inputs,
+			$ids,
+			$canonical
+		);
 		$student_note_rest                            = new Student_Note_Rest_Controller(
 			$permissions,
-			new Generate_Student_Note_Draft(
-				$student_note_repository,
-				$submission_evaluation_routing,
-				$submission_evaluation_queue,
-				$student_note_inputs,
-				$ids,
-				$canonical
-			),
+			$generate_note,
 			$canonical,
 			$envelopes,
 			$correlations
@@ -1470,7 +1505,7 @@ final class Composition_Root {
 				new Platform_Student_Note_Execution( $runtime ),
 				new WordPress_Student_Note_Execution_Consent(
 					$canonical,
-					static fn () => $submission_external_ai_consent_repository->current_record()
+					$execution_consent
 				),
 				$policy,
 				$student_note_inputs,
@@ -1536,15 +1571,16 @@ final class Composition_Root {
 			$permissions,
 			$current_actor,
 			$student_assignments,
-			new Read_Student_Assignments( $student_assignments, $learning_contexts ),
-			new Read_Own_Submission( $student_assignments, $learning_contexts, null, new Finalize_Expired_Own_Submission( $student_submission_commits, $ids ) ),
-			new Start_Own_Submission( $student_assignments, $learning_contexts, $ids ),
+			new Read_Student_Assignments( $student_assignments, $learning_contexts, null, $workflow_publication->results( ... ) ),
+			new Read_Own_Submission( $student_assignments, $learning_contexts, null, new Finalize_Expired_Own_Submission( $student_submission_commits, $ids ), $participation ),
+			new Start_Own_Submission( $student_assignments, $learning_contexts, $ids, participation: $participation ),
 			new Autosave_Own_Submission( $student_assignments, $learning_contexts, $ids ),
 			new Submit_Own_Submission(
 				$student_assignments,
 				$learning_contexts,
 				$student_submission_commits,
-				$ids
+				$ids,
+				participation: $participation
 			),
 			new Stage_Own_Attachment(
 				$student_assignments,
@@ -1568,12 +1604,13 @@ final class Composition_Root {
 			$envelopes,
 			$correlations,
 			new \OJAI\Dashboard\Submission\Student\Application\Read_Student_File_Content(
-				new Read_Student_Assignments( $student_assignments, $learning_contexts ),
-				new Read_Own_Submission( $student_assignments, $learning_contexts, null, new Finalize_Expired_Own_Submission( $student_submission_commits, $ids ) ),
+				new Read_Student_Assignments( $student_assignments, $learning_contexts, null, $workflow_publication->results( ... ) ),
+				new Read_Own_Submission( $student_assignments, $learning_contexts, null, new Finalize_Expired_Own_Submission( $student_submission_commits, $ids ), $participation ),
 				new \OJAI\Dashboard\Submission\Student\Infrastructure\WordPress_Student_File_Query(),
 				$private_files
 			),
-			new \OJAI\Dashboard\Rest\Infrastructure\WordPress_Rest_Nonce_Verifier()
+			new \OJAI\Dashboard\Rest\Infrastructure\WordPress_Rest_Nonce_Verifier(),
+			$participation
 		);
 		$pdf_rest                                     = new Worksheet_Pdf_Rest_Controller(
 			$permissions,
@@ -1699,7 +1736,7 @@ final class Composition_Root {
 		);
 		$worksheet_rest                               = new Worksheet_Rest_Controller(
 			$permissions,
-			new Create_Worksheet(
+			$share_create                             = new Create_Worksheet(
 				$worksheets,
 				$ids,
 				new Initial_Document_Factory( $ids, $canonical )
@@ -1708,7 +1745,7 @@ final class Composition_Root {
 			$canonical,
 			$envelopes,
 			$correlations,
-			new Save_Worksheet_Draft(
+			$share_save                               = new Save_Worksheet_Draft(
 				$worksheets,
 				new WordPress_Achievement_Standard_Snapshot_Reader(),
 				new Worksheet_Document_Canonicalizer( $canonical, $ids ),
@@ -1750,9 +1787,9 @@ final class Composition_Root {
 			$publish_worksheet_revision,
 			$change_worksheet_lifecycle
 		);
-		$asset_rest                     = new Worksheet_Asset_Rest_Controller(
+		$asset_rest      = new Worksheet_Asset_Rest_Controller(
 			$permissions,
-			new Stage_Worksheet_Asset(
+			$share_stage = new Stage_Worksheet_Asset(
 				$asset_targets,
 				$asset_repository,
 				$private_files,
@@ -1762,9 +1799,9 @@ final class Composition_Root {
 			$envelopes,
 			$correlations
 		);
-		$asset_access_rest              = new Worksheet_Asset_Access_Rest_Controller(
+		$asset_access_rest    = new Worksheet_Asset_Access_Rest_Controller(
 			$permissions,
-			new Read_Worksheet_Asset_Content(
+			$share_read_asset = new Read_Worksheet_Asset_Content(
 				$asset_repository,
 				new WordPress_Worksheet_Asset_Source_Reader( $worksheets ),
 				$asset_targets,
@@ -1774,6 +1811,19 @@ final class Composition_Root {
 			$envelopes,
 			$correlations
 		);
+		$assessment_share = new \OJAI\Dashboard\Assessment\Project\Application\Project_Share(
+			static fn( int $actor ): bool => $actor === get_current_user_id() && $runtime->ready_for_write()
+				&& current_user_can( \OJAI\Dashboard\Security\Addon_Capabilities::wordpress( \OJAI\Dashboard\Security\Addon_Capabilities::MANAGE_WORKSHEETS ) ),
+			$projects,
+			new Read_Worksheets( $worksheets ),
+			$share_create,
+			$share_save,
+			$share_read_asset,
+			$share_stage,
+			$ids,
+			$canonical
+		);
+		add_filter( 'oj_assessment_share_providers_v2', array( $assessment_share, 'register' ) );
 		$template_import_rest           = new Worksheet_Template_Import_Rest_Controller(
 			$permissions,
 			new Import_Worksheet_Template(
@@ -1915,7 +1965,22 @@ final class Composition_Root {
 		$this->modules->add( new Purge_Control_Rest_Module( $purge_control_rest ) );
 		$this->modules->add( new Schema_Repair_Rest_Module( $schema_repair_rest ) );
 		$this->modules->add( new Worksheet_Report_Rest_Module( $report_rest ) );
-		$this->modules->add( new Worksheet_Report_Detail_Rest_Module( $report_detail_rest ) );
+		$this->modules->add(
+			new Worksheet_Report_Detail_Rest_Module(
+				$report_detail_rest,
+				new Assignment_Report_Rest_Controller( $permissions, new Assignment_Report_Repository(), $envelopes, $correlations, $consented_route )
+			)
+		);
+		$this->modules->add(
+			new Assignment_Draft_Sweep(
+				$draft_candidates,
+				$policy,
+				$consented_route,
+				$generate_feedback->execute( ... ),
+				$generate_note->execute( ... ),
+				$canonical
+			)
+		);
 		$this->modules->add( new Student_Roster_Rest_Module( $student_roster_rest ) );
 		$this->modules->add( new Student_Report_Detail_Rest_Module( $student_report_detail_rest ) );
 		$this->modules->add( new Report_Snapshot_Rest_Module( $report_snapshot_rest ) );
@@ -1944,6 +2009,7 @@ final class Composition_Root {
 		$this->modules->add( new Export_Control_Rest_Module( $export_control_rest ) );
 		$this->modules->add( new Submission_Evaluation_Rest_Module( $submission_evaluation_rest ) );
 		$this->modules->add( new Result_Pdf_Rest_Module( $result_pdf_rest ) );
+		$this->modules->add( new \OJAI\Dashboard\Platform\Assessment_Workflow_Rest( $runtime, $permissions, $current_actor, $envelopes, $correlations, new Dompdf_Html_To_Pdf_Renderer(), $workflow_source ) );
 		$this->modules->add( new Submission_Evaluation_Control_Rest_Module( $submission_evaluation_control_rest ) );
 		$this->modules->add( new Submission_Evaluation_Review_Rest_Module( $submission_evaluation_review_rest ) );
 		$this->modules->add( new Submission_Evaluation_Query_Rest_Module( $submission_evaluation_query_rest ) );

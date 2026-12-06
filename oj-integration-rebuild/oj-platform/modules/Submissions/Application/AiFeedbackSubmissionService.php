@@ -62,7 +62,9 @@ final class AiFeedbackSubmissionService implements AiFeedbackSubmissionProvider
             $detail->compileError(),
             $detail->runtimeError(),
             $summary->isValid(),
-            $this->submissions->result($summary->resultCode())->isProcessing()
+            $this->submissions->result($summary->resultCode())->isProcessing(),
+            $summary->contestId(),
+            $summary->classId()
         );
     }
 }

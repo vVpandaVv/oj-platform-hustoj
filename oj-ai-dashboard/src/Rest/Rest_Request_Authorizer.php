@@ -51,11 +51,13 @@ final class Rest_Request_Authorizer {
 	 * @param Access_Policy_Port_Interface       $policy Policy.
 	 * @param Rest_Nonce_Verifier_Port_Interface $nonces Nonces.
 	 * @param Correlation_Id_Factory             $correlations Correlations.
+	 * @param \Closure|null                      $write_ready Optional readiness check for mutations.
 	 */
 	public function __construct(
 		Access_Policy_Port_Interface $policy,
 		Rest_Nonce_Verifier_Port_Interface $nonces,
-		Correlation_Id_Factory $correlations
+		Correlation_Id_Factory $correlations,
+		private ?\Closure $write_ready = null
 	) {
 		$this->policy       = $policy;
 		$this->nonces       = $nonces;
@@ -108,7 +110,9 @@ final class Rest_Request_Authorizer {
 		);
 
 		try {
-			$decision = $this->policy->authorize( $request );
+			$decision = $metadata->is_mutation() && $integrity && $this->write_ready && ! ( $this->write_ready )()
+				? Access_Policy_Decision::denied( 503, 'addon_runtime_not_ready', $correlation_id )
+				: $this->policy->authorize( $request );
 		} catch ( Throwable ) {
 			$decision = Access_Policy_Decision::denied( 503, 'access_policy_failed', $correlation_id );
 		}

@@ -36,6 +36,7 @@ requireMarkers('renderer', files.renderer, [
   "'플랫폼 상태 열기'",
   "'관리자 확인 필요'",
   "'다시 확인'",
+  'ojp-action-link',
 ]);
 requireMarkers('settings tabs', files.settings, [
   "['policy', 'rubric', 'review-rule'].includes(name)",
@@ -45,13 +46,12 @@ requireMarkers('settings tabs', files.settings, [
 ]);
 requireMarkers('responsive styles', files.styles, [
   '.oj-ai-diagnostics__row',
-  'grid-template-columns: 34px minmax(0, 1fr) minmax(150px, auto)',
-  '@media (max-width: 700px)',
-  '@media (max-width: 390px)',
+  'grid-template-columns: minmax(180px,1fr) minmax(0,2fr) auto',
+  '@media (max-width: 767px)',
   'overflow-wrap: anywhere',
   ".oj-ai-diagnostics__tasks",
-  "grid-template-columns: minmax(0, 1fr) auto",
-  'letter-spacing: 0',
+  'grid-template-columns: minmax(0,1fr)',
+  'padding-block: var(--ojp-space-4)',
 ]);
 requireMarkers('visual fixture', files.fixture, [
   'data-settings-tab="system"',

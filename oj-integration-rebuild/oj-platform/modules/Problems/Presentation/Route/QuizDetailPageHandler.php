@@ -56,19 +56,20 @@ final class QuizDetailPageHandler implements RouteHandler
         $definition = $revision->definition();
         $attempts = $context['attempts'];
         $active = $context['active'];
+        $participation=$this->quizzes->participationConfiguration($userId,$problemId,'student',$navigation->accessContext());
         $used = count(array_filter(
             $attempts,
             static fn (QuizAttempt $attempt): bool =>
                 in_array($attempt->status(), ['in_progress', 'graded'], true)
         ));
         $start = $active instanceof QuizAttempt
-            ? '<a class="ojp-button ojp-button--primary" href="'
+            ? (($participation['needsPrepare']??false)?$this->startForm($problemId,$navigation,$participation,true):'<a class="ojp-button ojp-button--primary" href="'
                 . $this->html->escape($navigation->quizUrl($problemId->value(), 'attempt'))
-                . '">응시 계속하기</a>'
+                . '">응시 계속하기</a>')
             : ($used >= $definition->attemptLimit()
                 ? '<span class="ojp-status-badge ojp-status-badge--neutral">'
                     . '응시 횟수 사용 완료</span>'
-                : $this->startForm($problemId, $navigation));
+                : $this->startForm($problemId, $navigation, $participation));
         $content = '<header class="ojp-page-header"><div><p class="ojp-eyebrow">'
             . '문제 ' . $problemId->value() . ' · 게시 버전 v'
             . $revision->revisionNumber() . '</p><h1>'
@@ -91,6 +92,7 @@ final class QuizDetailPageHandler implements RouteHandler
                 ? '<p class="ojp-muted">별도의 안내가 없습니다.</p>'
                 : $this->problemHtml->richText($definition->description()))
             . '</section>'
+            . ($participation===null?'':'<div class="ojp-notice ojp-notice--info">평가 참여 규칙 · 이탈 검사 '.($participation['policy']['monitoring']?'사용':'사용 안 함').' · '.($participation['policy']['access']==='unrestricted'?'플랫폼 접근 제한 없음':'허용한 화면만 접근').' · 전체화면 '.($participation['policy']['fullscreen']==='required'?'필수':'선택').'</div><script src="'.$this->html->escape($participation['quizScript']).'" defer></script>')
             . $this->attemptHistory($problemId, $attempts, $navigation)
             . ($definition->publicStatistics()
                 ? '<div class="ojp-command-bar"><a class="ojp-button" href="'
@@ -107,9 +109,11 @@ final class QuizDetailPageHandler implements RouteHandler
 
     private function startForm(
         ProblemId $problemId,
-        ProblemNavigationContext $navigation
+        ProblemNavigationContext $navigation,
+        ?array $participation = null,
+        bool $continuing = false
     ): string {
-        return '<form method="post" action="'
+        return '<form method="post"'.($participation===null?'':' data-ojp-quiz-participation="'.$this->html->escape(json_encode($participation['scope'],JSON_THROW_ON_ERROR)).'"').' action="'
             . $this->html->escape($this->actionUrls->actionUrl()) . '">'
             . $this->security->hiddenFields('oj_quiz_start_attempt')
             . $this->html->navigationFields($navigation)
@@ -118,7 +122,7 @@ final class QuizDetailPageHandler implements RouteHandler
             . '<input type="hidden" name="attempt_key" value="'
             . $this->keys->attemptKey() . '">'
             . '<button class="ojp-button ojp-button--primary" type="submit">'
-            . '응시 시작</button></form>';
+            . ($continuing?'응시 계속하기':'응시 시작').'</button></form>';
     }
 
     /**

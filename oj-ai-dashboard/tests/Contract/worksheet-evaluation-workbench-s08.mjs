@@ -128,13 +128,13 @@ for (const marker of [
   '.oj-ai-evaluation',
   '.oj-ai-evaluation__layout',
   '.oj-ai-evaluation__finding-review',
-  'container: oj-ai-evaluation / inline-size',
-  'container: oj-ai-evaluation-detail / inline-size',
-  '@container oj-ai-evaluation (max-width: 860px)',
-  '@container oj-ai-evaluation-detail (max-width: 600px)',
-  'grid-template-columns: minmax(220px, 260px) minmax(0, 1fr)',
+  'container: worksheet-quality / inline-size',
+  '.oj-ai-quality-workspace',
+  '@container worksheet-quality (max-width: 1099px)',
+  '@container worksheet-quality (max-width: 767px)',
+  'grid-template-columns: 240px minmax(0,1fr)',
   'overflow-wrap: anywhere',
-  '.oj-ai-evaluation__dialog-status[data-tone="error"]',
+  '.oj-ai-evaluation__notice[data-tone="error"]',
 ]) {
   assert.ok(styles.includes(marker), `The evaluation stylesheet is missing ${marker}.`);
 }

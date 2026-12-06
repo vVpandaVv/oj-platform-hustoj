@@ -200,7 +200,7 @@ final class UserProfilePageHandler implements RouteHandler
                 . '<div>' . $highlights . '</div></div>';
         }
         foreach ($section->activities() as $activity) {
-            $activities .= '<tr><td><a href="' . $this->escape($activity->url())
+            $activities .= '<tr><td><a class="ojp-table-title" href="' . $this->escape($activity->url())
                 . '"><strong>' . $this->escape($activity->title()) . '</strong></a>'
                 . ($activity->description() === '' ? '' : '<span class="ojp-table-note">'
                     . $this->escape($activity->description()) . '</span>')

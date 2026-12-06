@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 namespace CodingPanda\OjPlatform\Modules\Classes\Application;
 
+use CodingPanda\OjPlatform\Modules\Auth\Contract\SchoolScope;
 use CodingPanda\OjPlatform\Modules\Auth\Contract\UserIdentity;
 use CodingPanda\OjPlatform\Modules\Auth\Contract\WordPressUserGateway;
 use CodingPanda\OjPlatform\Modules\Classes\Contract\ClassContextAccess;
+use CodingPanda\OjPlatform\Modules\Classes\Contract\ClassHomeRepository;
+use CodingPanda\OjPlatform\Modules\Classes\Contract\ClassSchoolScopedRepository;
 use CodingPanda\OjPlatform\Modules\Classes\Contract\ClassSubmissionAccess;
 use CodingPanda\OjPlatform\Modules\Classes\Domain\ClassProblem;
 use CodingPanda\OjPlatform\Modules\Classes\Domain\ClassReport;
 use CodingPanda\OjPlatform\Modules\Classes\Domain\LearningClass;
+use CodingPanda\OjPlatform\Modules\Groups\Contract\GroupSchoolLookup;
+use CodingPanda\OjPlatform\Modules\Problems\Contract\ContextProblemLinking;
 use CodingPanda\OjPlatform\Modules\Problems\Contract\ProblemAccessContext;
 use CodingPanda\OjPlatform\Modules\Problems\Contract\SubmissionProblem;
 use CodingPanda\OjPlatform\Modules\Problems\Contract\SubmissionProblemProvider;
@@ -26,6 +31,9 @@ use DomainException;
 
 final class ClassService implements ClassSubmissionAccess, ClassContextAccess
 {
+    private ?\Closure $assessmentParticipationGuard=null;
+    public function attachAssessmentParticipationGuard(callable $guard):void
+    {if($this->assessmentParticipationGuard!==null){throw new \LogicException('참여 제출 검사 중복 연결');}$this->assessmentParticipationGuard=\Closure::fromCallable($guard);}
     private const VISIBILITIES = ['public', 'password', 'private', 'group_only'];
     private const PROGRESS_VISIBILITIES = ['private', 'participants_live'];
     private const BLOCKLY_PROFILES = ['intro', 'standard', 'extended'];
@@ -38,7 +46,9 @@ final class ClassService implements ClassSubmissionAccess, ClassContextAccess
         private readonly SubmissionProjectionProvider $submissions,
         private readonly ChoiceProvider $groupChoices,
         private readonly Clock $clock,
-        private readonly ?\CodingPanda\OjPlatform\Modules\Classes\Contract\ClassProblemChangePublisher $problemChanges = null
+        private readonly ?\CodingPanda\OjPlatform\Modules\Classes\Contract\ClassProblemChangePublisher $problemChanges = null,
+        /** @var (\Closure(): array<int, string>)|null school key => name */
+        private readonly ?\Closure $schoolNames = null
     ) {
     }
 
@@ -90,7 +100,7 @@ final class ClassService implements ClassSubmissionAccess, ClassContextAccess
     /** @return list<LearningClass> */
     public function visibleFor(int $userId): array
     {
-        $visible = $this->classes->visibleFor($userId);
+        $visible = $this->directlyVisibleFor($userId);
         if ($this->groupChoices instanceof GroupMembershipProvider) {
             $visible = array_merge(
                 $visible,
@@ -109,9 +119,23 @@ final class ClassService implements ClassSubmissionAccess, ClassContextAccess
 
     public function homeFor(int $userId, string $now, int $limit, bool $managed): array
     {
-        if ($this->classes instanceof \CodingPanda\OjPlatform\Modules\Classes\Contract\ClassHomeRepository) {
-            $groups = $this->groupChoices instanceof GroupMembershipProvider ? $this->groupChoices->activeGroupIdsForUser($userId) : [];
-            return $this->classes->homeFor($userId, $groups, $managed, $this->staff->isGlobalManager($userId), $now, $limit);
+        $schools = $this->staff->schoolScope();
+        $managerKeys = $managed ? $this->staff->managerSchoolKeys($userId) : [];
+        $groups = $this->groupChoices instanceof GroupMembershipProvider ? $this->groupChoices->activeGroupIdsForUser($userId) : [];
+        if ($schools === null || ($managed && ($managerKeys === null || $managerKeys === []))) {
+            if ($this->classes instanceof ClassHomeRepository) {
+                return $this->classes->homeFor($userId, $groups, $managed, $managed && $managerKeys === null, $now, $limit);
+            }
+        } elseif ($this->classes instanceof ClassSchoolScopedRepository) {
+            // D-013: public and password classes, and school-wide management, stay inside schools.
+            return $this->classes->homeInSchools(
+                $userId,
+                $groups,
+                $managed,
+                $managed ? $managerKeys : $schools->schoolKeysOf($userId),
+                $now,
+                $limit
+            );
         }
         return array_slice(array_values(array_filter($managed ? $this->managedBy($userId) : $this->visibleFor($userId),
             static fn (LearningClass $class): bool => !$class->isDeleted() && $class->isEnabled() && $class->isOpenAt($now))), 0, $limit);
@@ -169,10 +193,56 @@ final class ClassService implements ClassSubmissionAccess, ClassContextAccess
     /** @return list<LearningClass> */
     public function managedBy(int $userId): array
     {
-        return $this->classes->managedBy(
-            $userId,
-            $this->staff->isGlobalManager($userId)
-        );
+        $keys = $this->staff->managerSchoolKeys($userId);
+        if ($keys === null || $keys === []) {
+            return $this->classes->managedBy($userId, $keys === null);
+        }
+        // D-013: school-wide managers see every class of their schools plus their own classes elsewhere.
+        if ($this->classes instanceof ClassSchoolScopedRepository) {
+            return $this->classes->managedInSchools($userId, $keys);
+        }
+
+        return array_values(array_filter(
+            $this->classes->managedBy($userId, true),
+            fn (LearningClass $class): bool => in_array($this->staff->schoolKeyOf($class), $keys, true)
+                || $class->ownerUserId() === $userId
+                || $this->classes->isActiveInstructor($class->id(), $userId)
+        ));
+    }
+
+    /** D-013: may the person manage every class of at least one school (or of the whole site)? */
+    public function managesWholeSchool(int $userId): bool
+    {
+        return $this->staff->managerSchoolKeys($userId) !== [];
+    }
+
+    /**
+     * D-013: schools a new class may be placed in, shown only when there is a choice.
+     *
+     * @return array<int, string> school key => name; empty when the person has one school
+     */
+    public function schoolChoicesFor(int $userId): array
+    {
+        $schools = $this->staff->schoolScope();
+        if ($schools === null) {
+            return [];
+        }
+        $keys = $schools->schoolKeysOf($userId);
+        if (count($keys) < 2) {
+            return [];
+        }
+        $names = $this->schoolNames === null ? [] : ($this->schoolNames)();
+        $choices = [];
+        foreach ($keys as $key) {
+            $choices[$key] = (string) ($names[$key] ?? ($key === SchoolScope::DEFAULT_SCHOOL ? '기본 학교' : '학교 #' . $key));
+        }
+
+        return $choices;
+    }
+
+    public function homeSchoolKey(int $userId): int
+    {
+        return $this->staff->schoolScope()?->homeSchoolKey($userId) ?? SchoolScope::DEFAULT_SCHOOL;
     }
 
     /** @return list<string> */
@@ -202,7 +272,10 @@ final class ClassService implements ClassSubmissionAccess, ClassContextAccess
             $class->isDeleted()
             || ! $class->isEnabled()
             || (
-                ! in_array($class->visibility(), ['public', 'password'], true)
+                (
+                    ! in_array($class->visibility(), ['public', 'password'], true)
+                    || ! $this->inViewerSchools($userId, $class)
+                )
                 && ! $this->isParticipantOrStaff($class, $userId)
             )
         ) {
@@ -220,6 +293,12 @@ final class ClassService implements ClassSubmissionAccess, ClassContextAccess
         }
 
         return $class;
+    }
+
+    public function hasPublicProblem(LearningClass $class, int $actor): bool
+    {
+        return $class->isEnabled() && !$class->isDeleted() && $this->isParticipantOrStaff($class, $actor)
+            && $this->classes->hasVisibleProblem($class->id());
     }
 
     /** @return list<ClassProblem> */
@@ -246,6 +325,23 @@ final class ClassService implements ClassSubmissionAccess, ClassContextAccess
         ));
     }
 
+    public function workspaceProblemTitles(int $classId, int $actorId, array $visibleProblemIds): array
+    {
+        $titles = [];
+        foreach (array_chunk($visibleProblemIds, 100) as $batch) {
+            try {
+                $visible = $this->problems->findVisibleMany($actorId, $batch, ProblemAccessContext::class($classId));
+            } catch (\RuntimeException) {
+                // Titles are optional; keep the class's own problem IDs and publication windows.
+                break;
+            }
+            foreach ($visible as $problem) {
+                $titles[$problem->problemId()] = $problem->title();
+            }
+        }
+        return $titles;
+    }
+
     public function problemAvailability(ClassProblem $problem): string
     {
         return $problem->availabilityAt($this->now());
@@ -268,6 +364,18 @@ final class ClassService implements ClassSubmissionAccess, ClassContextAccess
     }
 
     /** @return list<int> */
+    public function learnerApprovalDates(int $classId): array
+    {
+        $dates = $this->classes->participantApprovedAtMap($classId);
+        if ($this->classes->find($classId)?->visibility() === 'group_only' && method_exists($this->classes,'groupLinkDates')
+            && method_exists($this->groupChoices,'learnerDatesThroughGroupLinks')) {
+            foreach ($this->groupChoices->learnerDatesThroughGroupLinks($this->classes->groupLinkDates($classId)) as $student=>$date) {
+                $dates[$student] = isset($dates[$student]) ? min($dates[$student],$date) : $date;
+            }
+        }
+        return $dates;
+    }
+
     public function activeLearnerUserIds(int $classId): array
     {
         $ids = array_values(array_unique(array_filter(
@@ -309,6 +417,24 @@ final class ClassService implements ClassSubmissionAccess, ClassContextAccess
     {
         return $this->classes->groupIds($classId);
     }
+
+    /** Group targeting is independent of class enrollment and of the group picker in the settings form. */
+    public function workspaceGroupIds(LearningClass $class, int $userId, bool $teacher): array
+    {
+        if (! $this->groupChoices->isAvailable()) {
+            return [];
+        }
+        $ids = $this->classes->groupIds($class->id());
+        if (! $teacher) {
+            $ids = $this->groupChoices instanceof GroupMembershipProvider
+                ? array_intersect($ids, $this->groupChoices->activeGroupIdsForUser($userId)) : [];
+        }
+        if ($this->groupChoices instanceof GroupSchoolLookup) {
+            $school = $this->staff->schoolKeyOf($class);
+            $ids = array_filter($ids, fn (int $id): bool => $this->groupChoices->schoolKeyOfGroup($id) === $school);
+        }
+        return array_values(array_unique($ids));
+    }
     public function participationStatus(int $classId, int $userId): ?string
     {
         $status = $this->classes->enrollmentStatus($classId, $userId);
@@ -331,18 +457,34 @@ final class ClassService implements ClassSubmissionAccess, ClassContextAccess
             $class = $this->findManaged($command->classId(), $actorUserId);
             $this->assertSaveAllowed($actorUserId, $class, $command);
             $currentGroupIds = $this->classes->groupIds($class->id());
+            $currentInstructorIds = $this->classes->instructorUserIds($class->id());
+            $currentProblemIds = array_map(
+                static fn (ClassProblem $problem): int => $problem->problemId(),
+                $this->classes->problems($class->id())
+            );
+            $schoolKey = $this->staff->schoolKeyOf($class);
         } elseif (! $this->staff->canCreate($actorUserId)) {
             throw new DomainException('수업을 만들 권한이 없습니다.');
         } else {
             $currentGroupIds = [];
+            $currentInstructorIds = [];
+            $currentProblemIds = [];
+            // D-013: a new class belongs to one of the creator's schools; editing never moves it.
+            $schoolKey = $this->newClassSchool($actorUserId, $command->schoolKey());
+            $command = $command->withStoredSchoolId(
+                $this->staff->schoolScope()?->storedIdOf($schoolKey)
+            );
         }
-        $this->validateGroupSelection($actorUserId, $command, $currentGroupIds);
+        $command = $this->validateGroupSelection($actorUserId, $command, $currentGroupIds);
+        $this->assertSameSchool($command, $schoolKey, $currentGroupIds, $currentInstructorIds);
         $passwordHash = $command->password() === null
             ? null
             : password_hash($command->password(), PASSWORD_DEFAULT);
         $this->validateProblemSelection(
             $actorUserId,
-            $command->problemIds()
+            $command->problemIds(),
+            $currentProblemIds,
+            $schoolKey
         );
 
         $savedId = $this->classes->saveAggregate(
@@ -383,6 +525,9 @@ final class ClassService implements ClassSubmissionAccess, ClassContextAccess
                 if ($currentStatus === 'active') { return; }
                 if (in_array($currentStatus, ['removed', 'rejected'], true)) {
                     throw new DomainException('참여가 제한된 수업입니다. 수업 담당자에게 문의해 주세요.');
+                }
+                if (! $this->inViewerSchools($actorUserId, $class)) {
+                    throw new DomainException('다른 학교의 수업에는 참여할 수 없습니다.');
                 }
                 if (
                     ! in_array($class->visibility(), ['public', 'password'], true)
@@ -493,11 +638,12 @@ final class ClassService implements ClassSubmissionAccess, ClassContextAccess
         int $actorUserId,
         string $actorLogin,
         int $classId,
-        bool $ownOnly = false
+        bool $ownOnly = false,
+        bool $learnerView = false
     ): ClassReport {
         $class = $this->requireClass($classId);
-        $canManage = $this->canManage($actorUserId, $class);
-        $participant = $this->isParticipantOrStaff($class, $actorUserId);
+        $canManage = !$learnerView && $this->canManage($actorUserId, $class);
+        $participant = $learnerView ? $this->isActiveLearner($classId, $actorUserId) : $this->isParticipantOrStaff($class, $actorUserId);
         if (
             ! $canManage
             && (
@@ -652,6 +798,7 @@ final class ClassService implements ClassSubmissionAccess, ClassContextAccess
                 $problem->problemId() === $problemId
                 && $problem->isAvailableAt($now)
             ) {
+                if($this->assessmentParticipationGuard!==null){($this->assessmentParticipationGuard)($userId,$classId,$problemId);}
                 return;
             }
         }
@@ -705,7 +852,7 @@ final class ClassService implements ClassSubmissionAccess, ClassContextAccess
     /** @return 'global_manager'|'owner'|'instructor'|'none' */
     public function relationOf(int $userId, LearningClass $class): string
     {
-        if ($this->staff->isGlobalManager($userId)) {
+        if ($this->staff->managesSchoolOf($userId, $class)) {
             return 'global_manager';
         }
         if ($class->ownerUserId() === $userId) {
@@ -726,6 +873,83 @@ final class ClassService implements ClassSubmissionAccess, ClassContextAccess
     public function canArchive(int $userId, LearningClass $class): bool
     {
         return $this->staff->canArchive($userId, $class);
+    }
+
+    /** @return list<LearningClass> */
+    private function directlyVisibleFor(int $userId): array
+    {
+        $schools = $this->staff->schoolScope();
+        if ($schools === null) {
+            return $this->classes->visibleFor($userId);
+        }
+        // D-013: public and password classes are open only to people of the same school.
+        if ($this->classes instanceof ClassSchoolScopedRepository) {
+            return $this->classes->visibleInSchools($userId, $schools->schoolKeysOf($userId));
+        }
+
+        return array_values(array_filter(
+            $this->classes->visibleFor($userId),
+            fn (LearningClass $class): bool => ! in_array($class->visibility(), ['public', 'password'], true)
+                || $this->inViewerSchools($userId, $class)
+                || $class->ownerUserId() === $userId
+                || $this->classes->isActiveInstructor($class->id(), $userId)
+                || $this->classes->isActiveParticipant($class->id(), $userId)
+        ));
+    }
+
+    private function inViewerSchools(int $userId, LearningClass $class): bool
+    {
+        $schools = $this->staff->schoolScope();
+
+        return $schools === null
+            || $schools->belongsTo($userId, $this->staff->schoolKeyOf($class));
+    }
+
+    private function newClassSchool(int $actorUserId, ?int $requestedKey): int
+    {
+        $schools = $this->staff->schoolScope();
+        if ($schools === null) {
+            return SchoolScope::DEFAULT_SCHOOL;
+        }
+        $key = $requestedKey ?? $schools->homeSchoolKey($actorUserId);
+        if (! in_array($key, $schools->schoolKeysOf($actorUserId), true)) {
+            throw new DomainException('소속 학교에만 수업을 만들 수 있습니다.');
+        }
+
+        return $key;
+    }
+
+    /**
+     * D-013: co-instructors and linked groups must come from the class's
+     * school. Links and instructors saved before schools existed are kept.
+     *
+     * @param list<int> $currentGroupIds
+     * @param list<int> $currentInstructorIds
+     */
+    private function assertSameSchool(
+        ClassSaveCommand $command,
+        int $schoolKey,
+        array $currentGroupIds,
+        array $currentInstructorIds
+    ): void {
+        $schools = $this->staff->schoolScope();
+        if ($schools === null) {
+            return;
+        }
+        foreach (array_diff($command->instructorUserIds(), $currentInstructorIds) as $userId) {
+            if (! $schools->belongsTo($userId, $schoolKey)) {
+                throw new DomainException('다른 학교 사용자는 공동 강사로 지정할 수 없습니다.');
+            }
+        }
+        if (! $this->groupChoices instanceof GroupSchoolLookup) {
+            return;
+        }
+        foreach (array_diff($command->groupIds(), $currentGroupIds) as $groupId) {
+            $groupSchool = $this->groupChoices->schoolKeyOfGroup($groupId);
+            if ($groupSchool !== null && $groupSchool !== $schoolKey) {
+                throw new DomainException('다른 학교의 그룹은 이 수업에 연결할 수 없습니다.');
+            }
+        }
     }
 
     private function isParticipantOrStaff(
@@ -898,7 +1122,7 @@ final class ClassService implements ClassSubmissionAccess, ClassContextAccess
         int $actorUserId,
         ClassSaveCommand $command,
         array $currentGroupIds
-    ): void {
+    ): ClassSaveCommand {
         $requested = $command->groupIds();
         sort($requested, SORT_NUMERIC);
         sort($currentGroupIds, SORT_NUMERIC);
@@ -919,33 +1143,61 @@ final class ClassService implements ClassSubmissionAccess, ClassContextAccess
                     throw new DomainException('연결할 수 없는 그룹입니다.');
                 }
             }
+            // A block edit must not detach historical group links absent from this actor's selector.
+            if ($command->blocks() !== null) {
+                $command = $command->withRetainedGroups(array_diff($currentGroupIds,array_keys($allowed)));
+            }
         }
 
-        if ($command->visibility() === 'group_only' && $requested === []) {
+        if ($command->visibility() === 'group_only' && $command->groupIds() === []) {
             throw new DomainException('연결 그룹 공개에는 그룹을 지정해야 합니다.');
         }
+        return $command;
     }
 
-    /** @param list<int> $problemIds */
+    /**
+     * D-013 follow-up: only newly added problems are checked. The teacher must
+     * be able to view them, and a problem that is not site-public must belong
+     * to the class's school. Problems already linked stay linked.
+     *
+     * @param list<int> $problemIds
+     * @param list<int> $currentProblemIds
+     */
     private function validateProblemSelection(
         int $actorUserId,
-        array $problemIds
+        array $problemIds,
+        array $currentProblemIds,
+        int $schoolKey
     ): void {
-        if ($problemIds === []) {
+        $added = array_values(array_diff($problemIds, $currentProblemIds));
+        if ($added === []) {
             return;
         }
         $visible = $this->problems->findVisibleMany(
             $actorUserId,
-            $problemIds
+            $added
         );
         $missing = array_values(array_diff(
-            $problemIds,
+            $added,
             array_map('intval', array_keys($visible))
         ));
         if ($missing !== []) {
             throw new DomainException(sprintf(
                 '존재하지 않거나 연결할 권한이 없는 문제 번호: %s',
                 implode(', ', $missing)
+            ));
+        }
+        if (! $this->problems instanceof ContextProblemLinking) {
+            return;
+        }
+        $otherSchool = array_values(array_diff(
+            $added,
+            $this->problems->linkableProblemIds($actorUserId, $added, $schoolKey)
+        ));
+        if ($otherSchool !== []) {
+            throw new DomainException(sprintf(
+                '다른 학교의 학교 내부·나만 문제는 이 수업에 추가할 수 없습니다: %s',
+                implode(', ', $otherSchool)
             ));
         }
     }

@@ -56,7 +56,7 @@ final class LessonShortcode
                 return $this->notice(__('레슨을 찾을 수 없습니다.', 'contents-editor'));
             }
 
-            if (ContentStatus::PUBLISHED !== $lesson->status && ! current_user_can(CONTENTS_EDITOR_CAPABILITY)) {
+            if (ContentStatus::PUBLISHED !== $lesson->status && ! (class_exists(\CodingPanda\OjPlatform\AddonApi\V1\AddonCapabilityKeyV1::class) && current_user_can(\CodingPanda\OjPlatform\AddonApi\V1\AddonCapabilityKeyV1::wordpress(\ReadContents\Library\Addon\AddonRoutes::CAPABILITY_EDIT)))) {
                 return $this->notice(__('아직 공개되지 않은 레슨입니다.', 'contents-editor'));
             }
 

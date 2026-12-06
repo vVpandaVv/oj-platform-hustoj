@@ -15,6 +15,11 @@ use DomainException;
 
 final class ActionGuard implements ActionAccessGuard
 {
+    private ?\Closure $participationGuard=null;
+    public function attachParticipationGuard(callable $guard):void
+    {if($this->participationGuard!==null){throw new \LogicException('Participation guard already attached.');}$this->participationGuard=\Closure::fromCallable($guard);}
+    private function participation(string $key,HttpRequest $request):void
+    {if($this->participationGuard!==null){$response=($this->participationGuard)(['kind'=>'action','key'=>$key,'path'=>$request->path(),'method'=>$request->method(),'parameters'=>[],'query'=>$request->query(),'body'=>$request->body()]);if($response!==null){throw new DomainException('평가 참여 중에는 이 작업을 수행할 수 없습니다.',423);}}}
     public function __construct(
         private readonly ActionSecurity $security,
         private readonly CurrentAccountProvider $accounts,
@@ -46,7 +51,7 @@ final class ActionGuard implements ActionAccessGuard
             throw new DomainException('이 작업을 수행할 권한이 없습니다.');
         }
 
-        return $identity;
+        $this->participation($actionKey,$request);return $identity;
     }
 
     public function authenticatedActor(
@@ -60,7 +65,7 @@ final class ActionGuard implements ActionAccessGuard
             throw new DomainException('이용 가능한 로그인 계정만 이 작업을 수행할 수 있습니다.');
         }
 
-        return $identity;
+        $this->participation($actionKey,$request);return $identity;
     }
 
     public function throttle(

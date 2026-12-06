@@ -1,7 +1,7 @@
-import {cidr, ipString, contains, integer} from './model.js?ver=1.4.0-rc.4';
-import {winAlias, winAdapter} from './windows-config.js?ver=1.4.0-rc.4';
-import {winNeed, wildcard} from './windows-parser.js?ver=1.4.0-rc.4';
-import {budget} from './text-pattern.js?ver=1.4.0-rc.4';
+import {cidr, ipString, contains, integer} from './model.js?ver=2.0.0-rc.5';
+import {winAlias, winAdapter} from './windows-config.js?ver=2.0.0-rc.5';
+import {winNeed, wildcard} from './windows-parser.js?ver=2.0.0-rc.5';
+import {budget} from './text-pattern.js?ver=2.0.0-rc.5';
 export function selectWindowsAdapters(n, a, required = false) {
     winNeed(!(a.interfacealias !== undefined && a.interfaceindex !== undefined), 'InterfaceAlias와 InterfaceIndex 중 하나만 지정하세요.');
     if (required) winNeed(a.interfacealias !== undefined || a.interfaceindex !== undefined, '대상 InterfaceAlias 또는 InterfaceIndex가 필요합니다.');

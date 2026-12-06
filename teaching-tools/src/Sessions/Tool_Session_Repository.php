@@ -33,7 +33,8 @@ final class Tool_Session_Repository {
         array $state,
         ?string $context_type = null,
         ?string $context_id = null,
-        array $participants = array()
+        array $participants = array(),
+        string $design_ref = ''
     ): ?array {
         global $wpdb;
 
@@ -45,6 +46,11 @@ final class Tool_Session_Repository {
             return null;
         }
         $encoded_state = wp_json_encode($state);
+        $settings = Assessment_Designs::sessionDefinition($tool_type, $mode, $state);
+        $original = $settings !== null && $design_ref !== '' ? Assessment_Designs::matchingDesign($owner_user_id, $tool_type, $design_ref, $settings) : null;
+        if ($original !== null) {
+            $settings['title'] = $original['title'];
+        }
 
         $now = current_time('mysql', true);
         $configured_ttl = (int) get_option('teaching_tools_active_session_hours', 12) * HOUR_IN_SECONDS;
@@ -64,12 +70,14 @@ final class Tool_Session_Repository {
                     'context_type' => $context_type,
                     'context_id' => $context_id,
                     'state' => $encoded_state,
+                    'share_design_ref' => $original !== null ? $design_ref : null,
+                    'share_definition' => $settings === null ? null : wp_json_encode($settings),
                     'status' => 'active',
                     'created_at' => $now,
                     'updated_at' => $now,
                     'expires_at' => $expires_at,
                 ),
-                array('%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s')
+                array('%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s')
             );
 
             if (false !== $inserted) {
@@ -191,7 +199,7 @@ final class Tool_Session_Repository {
             $wpdb->prepare(
                 "SELECT sessions.* FROM {$sessions} sessions"
                     . " INNER JOIN {$participants} participants ON participants.session_id = sessions.id"
-                    . " WHERE participants.user_id = %d AND sessions.tool_type = 'classroom'"
+                    . " WHERE participants.user_id = %d AND participants.accepted_at IS NOT NULL AND sessions.tool_type = 'classroom'"
                     . " AND sessions.status = 'active' AND sessions.expires_at > %s"
                     . ' ORDER BY sessions.updated_at DESC, sessions.id DESC LIMIT 20',
                 $user_id,
@@ -281,54 +289,35 @@ final class Tool_Session_Repository {
     }
 
     /** @param array<string, mixed> $data */
-    public static function add_participant(int $session_id, int $user_id, array $data = array()): bool {
+    public static function accept_invitation(int $session_id, int $user_id, array $data, bool $targeted, ?string $reservation_id = null): bool {
         global $wpdb;
-
-        $existing = self::participant_row($session_id, $user_id);
         unset(self::$participant_reads[$session_id . ':' . $user_id]);
-
-        if (is_array($existing)) {
-            if (empty($data)) {
-                return true;
-            }
-
-            $current = json_decode((string) ($existing['data'] ?? '{}'), true);
-            $current = is_array($current) ? $current : array();
-            $encoded = wp_json_encode(array_merge($current, $data));
-            if (false === $encoded || strlen($encoded) > self::MAX_PARTICIPANT_DATA_BYTES) {
-                return false;
-            }
-
-            $updated = $wpdb->update(
-                Installer::participants_table(),
-                array('data' => $encoded),
-                array('id' => (int) $existing['id']),
-                array('%s'),
-                array('%d')
-            );
-            if (false !== $updated) {
-                $existing['data'] = $encoded;
-                self::$participant_reads[$session_id . ':' . $user_id] = $existing;
-            }
-
-            return false !== $updated;
+        $table = Installer::participants_table();
+        $now = current_time('mysql', true);
+        if ($targeted) {
+            // Never insert a removed group member. A repeat click does not change the first acceptance.
+            $proof = $reservation_id === null ? '' : $wpdb->prepare(', participation_reservation=%s', $reservation_id);
+            $changed = $wpdb->query($wpdb->prepare("UPDATE $table SET accepted_at=%s" . $proof . " WHERE session_id=%d AND user_id=%d AND accepted_at IS NULL", $now, $session_id, $user_id));
+            return $changed !== false && ($changed === 1 || self::is_participant($session_id, $user_id));
         }
+        $encoded = wp_json_encode($data);
+        if ($encoded === false || strlen($encoded) > self::MAX_PARTICIPANT_DATA_BYTES) { return false; }
+        return false !== $wpdb->query($wpdb->prepare("INSERT INTO $table (session_id,user_id,joined_at,accepted_at,data) VALUES (%d,%d,%s,%s,%s)
+            ON DUPLICATE KEY UPDATE accepted_at=COALESCE(accepted_at,VALUES(accepted_at))", $session_id, $user_id, $now, $now, $encoded));
+    }
 
-        $encoded = empty($data) ? null : wp_json_encode($data);
-        if (false === $encoded || (is_string($encoded) && strlen($encoded) > self::MAX_PARTICIPANT_DATA_BYTES)) {
+    public static function invite_participant(int $session_id, int $user_id, array $data): bool {
+        global $wpdb;
+        $encoded = wp_json_encode($data);
+        if ($session_id < 1 || $user_id < 1 || $encoded === false || strlen($encoded) > self::MAX_PARTICIPANT_DATA_BYTES) {
             return false;
         }
-
-        return false !== $wpdb->insert(
-            Installer::participants_table(),
-            array(
-                'session_id' => $session_id,
-                'user_id' => $user_id,
-                'joined_at' => current_time('mysql', true),
-                'data' => $encoded,
-            ),
-            array('%d', '%d', '%s', '%s')
-        );
+        unset(self::$participant_reads[$session_id . ':' . $user_id]);
+        // Concurrent roster refreshes must not reset an acceptance or replace submitted work.
+        return false !== $wpdb->query($wpdb->prepare(
+            'INSERT INTO ' . Installer::participants_table() . ' (session_id,user_id,joined_at,data) VALUES (%d,%d,%s,%s) ON DUPLICATE KEY UPDATE id=id',
+            $session_id, $user_id, current_time('mysql', true), $encoded
+        ));
     }
 
     /** @param array<string, mixed> $patch */
@@ -386,12 +375,13 @@ final class Tool_Session_Repository {
     }
 
     /** @return list<array<string, mixed>> */
-    public static function participants(int $session_id): array {
+    public static function participants(int $session_id, bool $include_invited = false): array {
         global $wpdb;
 
         $rows = $wpdb->get_results(
             $wpdb->prepare(
-                'SELECT user_id, joined_at, data FROM ' . Installer::participants_table() . ' WHERE session_id = %d ORDER BY joined_at ASC, id ASC',
+                'SELECT user_id, accepted_at AS joined_at, data FROM ' . Installer::participants_table() . ' WHERE session_id = %d'
+                    . ($include_invited ? '' : ' AND accepted_at IS NOT NULL') . ' ORDER BY joined_at ASC, id ASC',
                 $session_id
             ),
             ARRAY_A
@@ -407,6 +397,11 @@ final class Tool_Session_Repository {
         $data = json_decode(is_string($encoded) ? $encoded : '{}', true);
 
         return is_array($data) ? $data : array();
+    }
+
+    public static function participant_reservation(int $session_id, int $user_id): ?string {
+        $row = self::participant_row($session_id, $user_id);
+        return is_string($row['participation_reservation'] ?? null) ? $row['participation_reservation'] : null;
     }
 
     /**
@@ -479,7 +474,19 @@ final class Tool_Session_Repository {
         return array('ok' => true, 'session' => $row, 'error' => '');
     }
 
+    public static function can_read_chat_board(int $session_id, int $user_id): bool {
+        global $wpdb;
+        $sql = 'SELECT 1 FROM ' . Installer::sessions_table() . ' s WHERE s.id=%d AND s.tool_type=%s AND s.status=%s AND s.expires_at>%s'
+            . ' AND (s.owner_user_id=%d OR EXISTS (SELECT 1 FROM ' . Installer::participants_table() . ' p WHERE p.session_id=s.id AND p.user_id=%d AND p.accepted_at IS NOT NULL)'
+            . ' OR EXISTS (SELECT 1 FROM ' . Installer::session_hosts_table() . " h WHERE h.session_id=s.id AND h.user_id=%d AND h.role IN ('owner','cohost','observer')))";
+        return $user_id > 0 && (int) $wpdb->get_var($wpdb->prepare($sql, $session_id, 'whiteboard', 'active', current_time('mysql', true), $user_id, $user_id, $user_id)) === 1;
+    }
+
     public static function is_participant(int $session_id, int $user_id): bool {
+        return isset(self::participant_row($session_id, $user_id)['accepted_at']);
+    }
+
+    public static function on_roster(int $session_id, int $user_id): bool {
         return null !== self::participant_row($session_id, $user_id);
     }
 
@@ -500,7 +507,7 @@ final class Tool_Session_Repository {
 
         return (int) $wpdb->get_var(
             $wpdb->prepare(
-                'SELECT COUNT(*) FROM ' . Installer::participants_table() . ' WHERE session_id = %d',
+                'SELECT COUNT(*) FROM ' . Installer::participants_table() . ' WHERE session_id = %d AND accepted_at IS NOT NULL',
                 $session_id
             )
         );
@@ -689,7 +696,7 @@ final class Tool_Session_Repository {
         $key = $session_id . ':' . $user_id;
         if (! array_key_exists($key, self::$participant_reads)) {
             $row = $wpdb->get_row($wpdb->prepare(
-                'SELECT id, data FROM ' . Installer::participants_table() . ' WHERE session_id = %d AND user_id = %d',
+                'SELECT id, accepted_at, data, participation_reservation FROM ' . Installer::participants_table() . ' WHERE session_id = %d AND user_id = %d',
                 $session_id,
                 $user_id
             ), ARRAY_A);

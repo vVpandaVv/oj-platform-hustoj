@@ -24,7 +24,9 @@ final class AddonLifecycleManager implements AddonLifecycle
         private readonly AddonCorrelationIdFactory $correlations,
         private readonly ErrorReporter $errors,
         private readonly AddonContributionComposer $composer,
-        private readonly AddonRuntimeReadiness $readiness
+        private readonly AddonRuntimeReadiness $readiness,
+        private readonly ?AddonPermissionBaseline $permissionBaseline = null,
+        private readonly ?AddonCapabilityLifecycle $capabilityLifecycle = null
     ) {
     }
 
@@ -45,6 +47,17 @@ final class AddonLifecycleManager implements AddonLifecycle
             $this->readiness->register($entry->addonId(), $entry->onReadyCallback() !== null);
         }
         $this->composer->compose($this->catalog);
+        try {
+            $this->permissionBaseline?->apply();
+        } catch (Throwable $error) {
+            $this->errors->report($error);
+        }
+        try {
+            // D-014: remember which plugin file declares which capabilities.
+            $this->capabilityLifecycle?->remember();
+        } catch (Throwable $error) {
+            $this->errors->report($error);
+        }
     }
 
     /**
@@ -103,6 +116,15 @@ final class AddonLifecycleManager implements AddonLifecycle
                         : null,
                     $this->services instanceof AddonSubmissionDraftRuntimeServiceFactory
                         ? $this->services->submissionDrafts($entry->addonId(), $entry)
+                        : null,
+                    $this->services instanceof AddonSchoolRuntimeServiceFactory
+                        ? $this->services->schools($entry->addonId(), $entry)
+                        : null,
+                    $this->services instanceof AddonAssessmentWorkflowRuntimeServiceFactory
+                        ? $this->services->assessmentWorkflow($entry->addonId(), $entry)
+                        : null,
+                    $this->services instanceof AddonParticipationRuntimeServiceFactory
+                        ? $this->services->participation($entry->addonId(), $entry)
                         : null
                 );
                 $onReady($context);

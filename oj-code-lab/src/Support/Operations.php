@@ -18,7 +18,7 @@ final class Operations {
         return $tests;
     }
     public static function health(): array {
-        $ready = Installer::tables_exist() && get_option('oj_code_lab_db_version') === Installer::SCHEMA_VERSION && ! get_option('oj_code_lab_install_error');
+        $ready = Installer::storage_ready();
         $crypto = function_exists('openssl_encrypt') && in_array('aes-256-gcm', openssl_get_cipher_methods(), true);
         $cron = wp_next_scheduled('oj_code_lab_cache_cleanup');
         $packet_limit = Database_Packet::payload_limit(PHP_INT_MAX);

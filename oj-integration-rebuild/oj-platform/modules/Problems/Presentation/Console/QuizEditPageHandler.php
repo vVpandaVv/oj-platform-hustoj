@@ -55,7 +55,8 @@ final class QuizEditPageHandler implements RouteHandler
                     . '현재 게시 v' . $published->revisionNumber() . '</span>'
                     . '<a class="ojp-button" href="/oj-console/quizzes/'
                     . $problemId->value() . '/statistics">통계</a>')
-            . '</div></header>'
+            . \CodingPanda\OjPlatform\Ui\View\AssessmentShell::button($userId).'</div></header>'
+            . QuizAssessmentReceipts::phases($problemId->value(),(bool)$published,'활동 설계')
             . ($published === null
                 ? ''
                 : '<div class="ojp-notice ojp-notice--info"><strong>'
@@ -70,6 +71,8 @@ final class QuizEditPageHandler implements RouteHandler
                 'oj_quiz_save',
                 $this->bank->list($userId, '')
             );
+        $participation=$this->quizzes->participationConfiguration($userId,$problemId,'settings');
+        if($participation!==null){$content.='<section class="ojp-content-section"><h2>평가 참여 설정</h2><p class="ojp-muted">새로 게시하는 퀴즈에 적용합니다. 퀴즈에는 자체 응시 마감이 없으므로 제한을 사용하려면 참여 규칙 적용 기한을 정하세요. 기존 응시와 점수는 유지합니다.</p><div data-ojp-participation-settings="'.$this->html->escape(json_encode($participation,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)).'"></div></section>';}
 
         return $this->pages->respond(
             '퀴즈 편집',

@@ -1,5 +1,9 @@
 <?php
 declare(strict_types=1);
+namespace CodingPanda\OjPlatform\AddonApi\V1 {
+    final class AddonCapabilityKeyV1 {public static function wordpress(string $key): string {return 'oj_addon_'.$key;}}
+}
+namespace {
 define('EDU_GAMES_FILE',dirname(__DIR__).'/edu-games.php');
 define('EDU_GAMES_PATH',dirname(__DIR__).'/');
 require dirname(__DIR__).'/src/Core/Autoloader.php';
@@ -46,6 +50,10 @@ $response['body']['app']='oj-code-arena';rejected(fn()=>Settings::status(),503);
 foreach(array('settings','status') as $action){
     $permission=$routes['/binary-team/realtime/'.$action]['permission_callback'];
     $caps=array('edu_games_play','edu_games_manage');check(!$permission(),'students and regular teachers cannot access secrets');
-    $caps=array('manage_options');check($permission(),'site admin can manage realtime');
+    $caps=array('oj_addon_edu_games_play','oj_addon_edu_games_manage');check(!$permission(),'students and regular teachers cannot access secrets');
+    $caps=array('manage_options');check(!$permission(),'WordPress administrator capability alone is not an addon permission (D-012)');
+    $caps=array('edu_games_admin');check(!$permission(),'unmapped addon key is not granted');
+    $caps=array('oj_addon_edu_games_admin');check($permission(),'addon operator can manage realtime');
 }
 echo "PASS: {$checks} realtime settings, installation code, status authentication and permission checks.\n";
+}

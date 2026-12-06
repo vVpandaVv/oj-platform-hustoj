@@ -785,7 +785,7 @@ $request                     = new G5_Imp08_S03_Request( $body, $headers );
 g5_imp08_s03_same( true, $controller->permissions_approve( $request ), 'C72 permission handoff failed.' );
 g5_imp08_s03_same( Purge_Approval_Rest_Controller::ACTION_APPROVE, $policy->request?->action_key(), 'C72 common policy action drifted.' );
 g5_imp08_s03_same( array( Addon_Capabilities::MANAGE_MIGRATIONS ), $policy->request?->required_capabilities(), 'C72 manage_migrations gate drifted.' );
-g5_imp08_s03_same( array( Access_Policy_Request::CORE_DELETE_PLUGINS ), $policy->request?->required_core_capabilities(), 'C72 delete_plugins AND gate drifted.' );
+g5_imp08_s03_same( array(), $policy->request?->required_core_capabilities(), 'C72 must not require a WordPress core capability (D-012).' );
 $response = $controller->approve( $request );
 g5_imp08_s03_assert( $response instanceof WP_REST_Response, 'C72 did not return the common REST envelope.' );
 g5_imp08_s03_same( 201, $response->get_status(), 'First C72 REST response must be 201.' );

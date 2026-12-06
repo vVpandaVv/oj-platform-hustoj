@@ -1,7 +1,542 @@
 # Changelog
 
+## 2.18.0 — 2026-12-05 (2.17.7 → 2.18.0)
+
+- 평가 참여 중 이탈 관찰과 플랫폼 접근 범위를 독립적으로 설정하는 공통 참여 모듈을 추가했습니다. 원본 권한과 고정한 평가·배포·학생·응시 회차를 함께 검사하며 기존 배포와 진행 중인 응시는 자동 전환하지 않습니다.
+- 실제 학생 시작과 최종 종료를 연결하고, 허용 자료·도구의 원래 권한·판·작업 범위를 확인합니다. 고정 적용 기한 만료나 교사 통제 해제는 답안·원래 응시 시간·점수·승인·공개를 바꾸지 않습니다.
+- 일반문제 퀴즈는 기존 응시 원장을 재사용하고 수업 문제 평가와 명시적으로 규칙을 적용한 대회는 학생의 평가 시작·마치기를 제공합니다. 자유 문제·게임·관찰·읽기 활동 전체를 일괄 통제하지 않습니다.
+- 교사 현황에서 연속 이탈 신호를 한 관측으로 묶고 복귀·허용 자료 이용·도구 포커스 확인 필요·연결 지연을 구분합니다. 관측만으로 감점·시험 종료·부정행위를 확정하지 않습니다.
+- Addon API 1.17.0에 선택적 참여 인터페이스 3개를 추가했습니다. 기존 공개 120개 파일과 필수 런타임 계약은 유지하며, ResearchHost의 원래 생성자 인자 뒤에 선택적 연결만 추가했습니다. 전용 테이블은 기존 설치 재개 절차에서 추가합니다.
+- 참여 모듈의 소유 테이블 11개와 설치 wave 12를 기반 계약에 등록했습니다. 기존 설치에는 원래 설치 재개 절차를 사용하며 부팅만으로 테이블을 쓰지 않습니다.
+- 퀴즈 관리의 파일 가져오기·내보내기를 한곳에 모으고 퀴즈마다 다운로드 한 진입에서 초안·게시 판을 선택합니다. OJ 평가파일은 실제 문항·선택지·정답·배점·해설과 기반 문제 정보를 보존하며 학생 응시 기록을 포함하지 않습니다. 기존 XML 호환 도구는 같은 파일 메뉴에서 열고, 게시·삭제 확인과 불변 게시 판·학생 응시를 유지합니다.
+
+## 2.17.7 — 2026-12-05 (2.17.6 → 2.17.7)
+
+- 공통 작업 헤더에서 애드온의 명시적인 보조 도구 슬롯을 사용합니다. 도구 슬롯이 없는 기존 헤더도 유지하며, 중첩 헤더의 바깥 여백과 모바일의 불필요한 도구 행을 정리합니다.
+- 애드온이 공통 복귀 링크를 이미 제공하면 콘솔 복귀 화살표를 중복 추가하지 않습니다. 복귀 링크·주 작업·보조 도구와 단계 메뉴의 접근성·키보드 동작을 유지합니다.
+- 논술 2.14.2는 이 작업줄 연결을 사용합니다. 공개 PHP·애드온 API와 저장 구조·권한·평가·학생 기록은 바꾸지 않습니다.
+
+## 2.17.6 — 2026-12-05 (2.17.5 → 2.17.6)
+
+- 공통 평가 문서 클라이언트에 선택적인 `contextForStudent(student, baseContext)` 연결을 추가했습니다. 한 평가에서 여러 배포의 학생을 보여 줄 때 문서 링크·학생 읽기·일괄 준비가 학생의 실제 배포 컨텍스트를 사용합니다.
+- 옵션을 제공하지 않은 기존 화면은 원래 동작을 유지합니다. source·assignment와 선택 학생을 엄격하게 확인하고 evaluation만 반영합니다. 이미 준비한 쓰기·AI 동의·PDF·재시도 명령은 바꾸지 않습니다.
+- 기존 기본 흐름 43조건과 선택 옵션·조회 경합 36조건을 격리된 실제 클라이언트·서버 fixture로 검증했습니다. 공개 PHP API 120개·Addon API 1.16·저장 구조·채점 권한은 유지합니다. 외부 AI·운영 학교 서버의 인수 검증을 뜻하지 않습니다.
+- 학생을 빠르게 바꿀 때 이전의 늦은 조회가 마지막 선택을 덮어쓰던 경쟁 상태를 수정했습니다. 최신 선택의 성공만 학생 상태·초안 키·콜백에 반영하고, 오래된 성공·오류와 화면 종료 후 응답은 반영하지 않습니다. 겹친 조회가 정리될 때까지 조작 잠금을 유지합니다.
+- 논술 2.13.2와 함께 사용할 때는 현재 사용하는 일반 또는 Judge0 코어를 먼저 업데이트합니다.
+
+## 2.17.5 — 2026-12-05 (2.17.4 → 2.17.5)
+
+- 문제·제출 목록 안의 링크에 행 전체용 스타일이 중복 적용되어 생기던 선과 과한 안쪽 여백을 정리합니다. 링크·키보드 포커스와 행 경계는 유지합니다.
+- 문제 목록의 주제 열 폭을 제한하고 모바일에서는 핵심 열을 우선 표시해 제목에 충분한 공간을 제공합니다. 제출 목록도 문제와 채점 결과를 중심으로 읽을 수 있게 배치합니다. 조회·정렬·접근 권한·채점·API·DB는 유지합니다.
+
+## 2.17.4 — 2026-12-05 (2.17.3 → 2.17.4)
+
+- 학생 평가 목록의 할 일·제출함·결과·전체에서 공통 필터 컴포넌트의 버튼·선택 상태 스타일 누락을 수정합니다. 기존 필터·건수·접근 권한을 유지하며 연결된 애드온에도 같은 공통 스타일을 적용합니다.
+- 게시판의 공지·글쓰기·검색·필터·문제 번호를 실제 용도에 맞는 너비와 행동 묶음으로 배치했습니다. 챗봇은 질문과 AI 답변을 구분한 메시지와 입력줄로 표시하며 원래 대화·전송·권한 동작을 유지합니다.
+- 챗봇에서 새 질문 전송 실패 뒤 상태 조회가 이전 완료 질문으로 재시도 대상을 덮어쓰던 오류를 수정합니다. 실패한 현재 질문과 이전 대화를 보존하고 실제 재전송 내용을 회귀 검사합니다.
+- 읽기 전용 코드 블록의 본문이 테두리에 붙지 않도록 공통 안쪽 여백을 적용하고 Blockly의 확대·축소 그림과 소리를 정확한 정식 버전의 로컬 자산으로 제공합니다.
+- 수업 채점 카드의 제출 근거·직접 채점·최근 확정·승인·문서 작업 사이에 일정한 간격을 확보했습니다. 점수·초안·확정·공개 동작은 유지합니다.
+- 블록 편집은 블록 작업 공간을 우선 사용하고 생성 코드를 접고 펼치는 보조 영역으로 정리했습니다. 코드 영역의 경계와 안쪽 여백, 프로필·불러오기·내보내기 조작부의 정렬을 맞춥니다. 블록 상태와 가져오기·내보내기·코드 전환은 보존합니다.
+- 문제의 관리 조작부·입출력 예시·복사 버튼을 정렬하고, 출처와 질문 영역을 구분합니다. 질문 제목·행동·목록을 가까이 배치하며 원래 링크와 조회·작성 권한은 유지합니다.
+- 공통 AI 라우터 등록 계층이 실제 공급자의 전송 대상 조회·동의 검증 기능을 전달하지 않아 평가 피드백·특기사항·보고서 생성이 막히던 연결 누락을 수정했습니다.
+- 실제 등록 계층을 경유해 주·대체 공급자를 확인하며 전송 직전·직후 동의, 학생 범위·원본 권한과 초안 보존을 유지합니다. 확인 기능이 없는 라우터를 일반 실행으로 우회하지 않습니다.
+- 실제 Stored 라우터와 등록 계층으로 동의 없는 생성·미승인 대체 전송·처리 중 동의 철회·개인정보 제외·정상 생성을 회귀 검사합니다. 외부 AI 서버 호출 대신 격리된 전송 대역을 사용합니다.
+
+## 2.17.3 — 2026-12-04 (2.17.2 → 2.17.3)
+
+- AI 연결 프로필의 입력 양식에 잘못 사용된 240px 탐색 열을 제거했습니다. 입력 양식은 본문 전체 너비로 표시하고 Provider 예시는 아래에 배치합니다. 예시의 두 코드 영역은 같은 너비를 사용하며 좁은 화면에서는 세로로 표시합니다.
+- Provider 변경에 따른 주소·인증·모델·예시 연동은 전용 양식 레이아웃 안에서 유지합니다. 연결 검사·저장·비밀값 처리와 다른 화면의 탐색 열은 변경하지 않습니다.
+- 같은 탐색 열을 잘못 사용하던 메일 발송·운영 설정·저지 데이터베이스 설정도 입력 양식 전체 너비를 사용합니다. 원래 검사·적용·권한 흐름은 보존합니다.
+
+## 2.17.2 — 2026-12-04 (2.17.1 → 2.17.2)
+
+- 그룹 순위처럼 이름만 필요한 화면을 위해 `oj_platform_visible_group_labels` 읽기 필터를 추가했습니다. 현재 활성 사용자에게 그룹 목록에서 보이는 이름만 후보 200개 이내로 제공하며, 학습·참여·관리 권한과 원장·집계는 변경하지 않습니다.
+- 사용자 상단 하위 메뉴의 공통 팝오버 클래스 누락을 복구했습니다. 메뉴를 열어도 헤더 높이가 늘어나지 않으며 화면 오른쪽 경계에서 위치를 보정합니다.
+- 모바일 하위 메뉴와 더보기를 하단 탐색 위의 고정 패널로 배치하고 긴 목록의 내부 스크롤과 반응형 전환 시 닫기를 연결했습니다. 계정 메뉴의 터치 항목도 44px 이상을 보장합니다.
+- 실제 PublicShell·메뉴 해석기·동적 애드온 메뉴로 교사/학생, 다섯 화면폭·양 테마, 키보드·포커스·창 크기 변경과 링크·권한 보존을 검사합니다. Addon API 1.16과 채점·제출 계약은 유지합니다.
+
+## 2.17.1 — 2026-12-04 (2.17.0 → 2.17.1)
+
+- 번들 Pretendard를 공통 글꼴 토큰에 연결하고 메뉴·탭·보조 이동·목록 제목의 명시적인 구성요소 역할을 보완했습니다. 코드·문서·게임의 고유 서체와 표현은 유지합니다.
+- 공통 기본 규칙의 특이성을 낮추고, 편집기 밖으로 번지는 reset과 제품별 중복 스타일을 정리했습니다. 선택·키보드 포커스·터치 영역은 공통 원본에서 관리합니다.
+- 지원하는 WordPress 블록·쇼트코드의 공통 자산 등록 경로를 추가했습니다. native 문서가 제공한 코어 자산은 다시 출력하지 않고 의존성과 실행 순서를 유지합니다.
+- WordPress 일반 본문에서도 확인창·알림·인쇄가 로컬 UI 범위를 유지합니다. 실제 사용 글리프, 메뉴 표현, 좁은 화면, 중복 자산과 인쇄 격리를 검증했습니다.
+
+## 2.17.0 — 2026-12-04 (2.16.3 → 2.17.0)
+
+- 클린 워크스페이스 기준으로 실제 공통 셸·탐색·조작부와 홈·문제·제작·평가 작업면을 새로 구성했습니다. 이전 UI 원본을 덧붙여 가리는 방식 대신 공통 토큰·구성요소·화면 원본을 새 빌드에 연결합니다.
+- 240/72px 탐색과 모바일 메뉴, 역할별 홈의 할 일·진행 작업·알림, 문제 읽기/코드 작성, 문제·퀴즈 제작 구역을 분리합니다. 평가 명단·제출·루브릭, 문서별 개별·일괄 생성/승인과 공개/PDF 흐름을 유지합니다.
+- 한 토큰 원본에서 PHP·브라우저·CSS의 테마를 생성합니다. 기본 보라색과 라이트·다크를 적용하고 저장한 테마는 보존합니다. 애드온 iframe은 공식 `OJP.uiAssets`와 `OJP.theme`로 공통 자산을 사용합니다.
+- native POST 폼의 실제 변경 비교, 전송 후 입력 잠금, 이동 취소·뒤로가기 복원을 연결합니다. 학생 초안·권한·원점수·게임/채점 엔진의 소유 경계는 유지합니다.
+- 도구가 제공한 수행 지표를 교사 근거와 허용된 본인 화면에 표시하며 0과 미측정을 구분합니다. 코드타이핑의 타수·정확도는 원래 기록값으로 표시합니다.
+- 학생별 A4 보고서는 제출 원문의 줄바꿈을 유지하고 학생별 페이지를 구분합니다. 편집기 안 확인창의 실제 클릭·Escape·포커스 복귀와 긴 문서 출력도 검증했습니다.
+
+## 2.16.3 — 2026-12-04
+
+- 평가의 피드백·특기사항·보고서 일괄 생성과 승인을 명단 선택 전에도 상단에서 확인할 수 있도록 복원했습니다. 선택한 학생과 현재 문서 종류를 표시하고 대상 확인 후 실행합니다.
+- 개별 생성 버튼에 문서 종류를 표시하고, 문서 탭과 일괄 종류를 동기화합니다. 좁은 화면에서 명단으로 바로 시작할 수 있으며 학생·문서 화면 전환 상태를 표시합니다.
+- 기존 학생별 초안, AI 전송 동의, 버전 충돌, 실패 항목 재시도, 승인·공개 분리와 PDF를 유지합니다. 게임·학습·채점 엔진은 변경하지 않습니다.
+
+## 2.16.2 — 2026-12-04
+
+- 선택한 강조색을 유지하면서 밝은·어두운 카드 표면에서 4.5:1 이상 대비를 갖는 공통 링크 텍스트 토큰을 추가했습니다. 기존 버튼·상태·차트·게임 색과 게임 진행은 유지합니다.
+- PHP와 브라우저의 테마 결과, 사용자 지정 색상, 다섯 표면의 링크 대비를 회귀 검사하고 정식 전체 검사에 테마 검사를 포함했습니다.
+
+## 2.16.1 — 2026-12-03
+
+- 요청 중 필드를 잠그고 원래 상태를 복원합니다. 일괄 미리보기 실패 시 실행 계획을 취소하고 학생별 초안을 보존합니다.
+
+- 이전 배포: 2.15.1.
+- 고유 화면·도구·게임 진행을 보존하며 학생별 초안, 루브릭 채점, 독립 문서 생성·승인, 선택 공개와 학생별 보고서 PDF를 공통 평가 흐름에 연결했습니다.
+- 원본 범위·세부 권한·제출판·AI 전송 동의 및 공개 회수 검사를 보강했습니다.
+- 설치·검증 범위는 중앙 설치 안내서와 `_notes/verification/assessment-native-rollout-20261203/` 기록을 따릅니다.
+
 All notable changes to the OJ Platform WordPress plugin are recorded here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
+
+## [2.15.1] - 2026-12-02
+
+- 보고서 출력에 기본 해제된 학생 작성 내용 포함 옵션을 추가했습니다. 해당 학생·배포판·제출본을 확인한 원문만 학생별 평가 요약 뒤의 부록으로 인쇄하며, 긴 답안은 자르지 않고 다음 쪽으로 이어집니다.
+- 수업 문제 풀이 평가와 퀴즈의 원문은 선택했을 때만 기존 열람 권한으로 조회합니다. 오래된 점수만 남아 원문 대응을 검증할 수 없는 기록은 요약만 출력할 수 있습니다.
+- 수업 평가의 점수·피드백·특기사항 승인과 결과 공개를 분리하고 명시적으로 선택한 승인 특기사항만 학생 공개본에 포함합니다. 기존 공개본은 다시 공개하기 전까지 유지합니다.
+- 학생별 보고서 선택·편집과 배포판별 목록을 정리하고, 원문 출력 옵션 때문에 학생 화면·채점·성적 공개 상태가 바뀌지 않도록 회귀 검사를 추가했습니다. 이번 버전의 원문 출력 옵션 자체는 DB 구조를 변경하지 않습니다.
+
+## [2.15.0] - 2026-12-01
+
+- D-016 학생별 보고서 출력: 공통 보고서 한 장(`article.ojp-report-sheet`: 점수·기준표·피드백·잘한 점·다음에 해볼 것·종합 의견·상태)과 `OJP.printReports`를 추가했습니다. 인쇄하면 A4 한 장에 학생 한 명씩 나옵니다. 애드온도 같은 부품을 씁니다.
+- 일괄 처리 막대(`ojp-bulk-approve`): 점수 일괄 승인, 피드백 일괄 승인, 결과 일괄 공개를 따로 실행합니다. 피드백 승인과 공개는 점수가 승인된 학생만 되고, 피드백을 고치면 승인이 풀립니다.
+- 수업 문제 풀이 평가: 학생별 피드백 네 칸과 피드백 승인, 일괄 처리 세 가지, 보고서 단계(결과 일괄 공개·학생별 보고서 출력)를 추가했습니다. 업데이트 후 설치 화면의 "설치 재개"로 저장 형식(`class_assessment_results.feedback`)을 맞춰야 합니다. 기존 확정·공개 기록은 그대로 읽힙니다.
+- 퀴즈 보고서(결과 통계)에서 학생별 보고서를 출력할 수 있습니다(자동 채점이라 승인 단계는 없음).
+
+## [2.14.0] - 2026-11-30
+
+- D-015 화면 통일 1단계(플랫폼 공통 부품). 수업·퀴즈 평가 단계 줄을 애드온과 같은 번호 단계 모양으로 바꾸고 표준 이름(개요, 평가 기준·배포, 활동 설계, 제출 현황, 평가, 보고서)을 씁니다. 평가 화면 위쪽 경로 표시는 "← 목록" 돌아가기 링크 하나로 바꿨습니다.
+- 학생 내 학습의 오늘 할 일과 내 평가 활동을 공통 할 일 카드로 표시하고, 내 평가 활동에 할 일·제출함·결과·전체 구분을 추가했습니다. 스크립트가 없으면 전체 목록이 그대로 보입니다.
+- 애드온이 함께 쓸 배포 시트(`dialog.ojp-side-sheet`)를 추가했습니다. 넓은 화면은 오른쪽, 휴대폰은 아래에서 열립니다.
+- 권한, 조회 범위, 점수 공개 기준, 저장 데이터는 바뀌지 않습니다.
+
+## [2.13.4] - 2026-11-29
+
+- 그룹 성적표에서 모든 평가 열을 한 표에 표시하고 좁은 화면에서는 학생 열을 고정한 채 표만 가로 스크롤합니다.
+
+## [2.13.3] - 2026-11-29
+
+- 수업에 자료를 새로 연결할 때 저장 직전에 선택 가능 여부를 다시 확인합니다. 보관된 AI 활동지는 새로 추가할 수 없으며 기존 연결과 학생 기록은 유지합니다.
+
+## [2.13.2] - 2026-11-29
+
+- 사용자 메뉴의 수업은 교사가 구성한 차시와 활동 순서를 보여 줍니다. 학생의 활동 링크와 교사용 관리 링크를 구분하며, 순서에 넣지 않은 문제는 활동 단계로 표시하지 않습니다. 기존 수업에 저장된 문제, 공개 시간 및 제출 기록은 그대로 둡니다.
+- 수업 활동 선택기에서 종류 목록으로 돌아갈 수 있습니다. 계층형 탐색을 제공하는 읽기자료 버전과 함께 사용하면 주제부터 필요한 자료를 찾아 연결할 수 있습니다.
+
+## [2.13.1] - 2026-11-28
+
+- 로그인하기 전 보던 성적표·레슨·실습의 허용된 조회 조건을 복원하고, 하위 경로 설치에서도 복귀 주소가 두 번 변환되지 않도록 했습니다. 접근 권한은 도착 화면에서 다시 검사합니다.
+- 커뮤니티 메뉴는 쪽지 전담 역할을 포함해 실제로 허용된 화면으로 연결합니다. 채점 DB가 설정되지 않으면 내 학습과 문제 목록에 안내를 표시하며, 제출 결과만 볼 수 있는 역할에는 판정만 표시합니다.
+
+## [2.13.0] - 2026-11-28
+
+- 2.12.2 대비: 시스템 콘솔에서 플러그인 데이터를 선택해 암호화 파일로 내려받고, 같은 사이트에서 미리보기와 확인을 거쳐 복구할 수 있습니다. 서버용 전체 백업·복구 절차는 별도입니다.
+- 수업 자료 선택기에서 접근 가능한 뒤쪽 후보를 계속 찾을 수 있고, 자료 없음·선택 권한 없음·조회 실패를 구분합니다. 기존 자료 참조와 정렬 순서는 유지합니다.
+- Judge DB 미설정 시 공통 메뉴를 표시하다 그룹 성적표 전체가 중단되던 오류를 수정했습니다. 그룹별 권한과 성적 공개 기준은 바뀌지 않습니다.
+- 홈·수업·그룹 요청에서도 미리 만들던 문제 화면 및 명령 처리기를 실제 해당 경로를 실행할 때 생성합니다. 다른 사용자의 화면이나 성적을 공유 캐시에 저장하지 않습니다.
+- 자료 종류·페이지를 바꿀 때 키보드 초점을 유지하고 동명 자료와 권한 안내를 구분합니다. 모바일 제출 현황에서 날짜 필터 때문에 문서 전체가 가로로 넘치던 문제를 수정했습니다.
+
+## [2.11.2] - 2026-11-28
+
+- 그룹 성적표에서 페이지당 학생 수를 10·20·30·40·50·100명 중 선택할 수 있습니다. 기본값은 20명이며, CSV 범위와 성적 공개 기준은 유지합니다.
+
+## [2.11.1] - 2026-11-27
+
+- 그룹 성적표에서 배포별로 학생 결과를 모아 뒤쪽 평가가 누락되지 않게 하고, 교사에게 저장·확정 점수를 표시합니다. 학생 점수 공개 기준과 제출 현황의 점수 비공개 정책은 유지합니다.
+
+## [2.11.0] - 2026-11-27
+
+- 수업 수정 화면에서 차시 구분·문제 묶음·활동·결과 확인을 배열해 한 번에 저장합니다. 기존 문제 공개 기간, 제출 이력, 비활성 애드온의 연결 순서는 유지합니다.
+- 그룹 제출 현황은 성적을 제외한 응답만 사용합니다. 교사용 성적표와 Excel 내려받기는 담당 그룹의 별도 탭에서 엽니다.
+- 학생 홈에 본인의 평가·제출 일정을 표시하고, 교사 홈에서는 같은 그룹·배포의 학생별 할 일을 마감별로 묶습니다.
+
+## [2.10.1] - 2026-11-27
+
+- 설치 검사에서 이전 테이블 후보의 키·소유 표식을 일괄 조회한다. 미완료 상태는 정상으로 캐시하지 않으며, WordPress 사이트 건강 정보에서 설치 모드를 실시간 확인할 수 있다.
+- 학생 홈은 선택형 `view=today`로 상태와 마감만 요청한다. 기존 제공자, 과제 표본, 성적표, 공개·권한 정책은 그대로이며 DB 스키마와 Addon API 버전은 바뀌지 않는다.
+
+## [2.10.0] - 2026-11-27
+
+- 기존 수업 문제와 일정에 선택형 자료 구성을 추가합니다. 수업에는 원본 참조와 순서만 저장합니다.
+- 그룹별 평가와 마감을 학생과 담당 교사의 화면에서 확인할 수 있습니다. 학생 점수 공개는 평가 원본의 정책을 따릅니다.
+- 애드온 API 1.15에 선택형 수업 활동·평가 조회 인터페이스를 추가했습니다. 다른 애드온 설치를 요구하지 않습니다.
+
+## [2.9.2] - 2026-11-26
+
+- 교사용 평가 목록, 단계 메뉴와 배포 확인 창에 공통 스타일을 추가했다. 배포 권한과 학생 결과 공개 정책은 그대로 유지한다.
+
+## [2.9.1] - 2026-11-26
+
+Assignments target groups. Addon API version unchanged.
+
+- `RealAddonContextGateway::listTeachingContexts()` and `listLearningContexts()` now return groups (student cohorts, `group`) first, then classes (`class`), each by ascending ID. Cursors are still looked up by context ID, so paging stays consistent in the new order.
+- `class` stays accepted everywhere in the API only so assignments, evaluations and activities created earlier keep working; new ones should target `group`. A 수업 is a lesson problem bundle, not a cohort.
+- Docs: `docs/addon-api-1.4.md` and `docs/addon-api-1.6.md` examples use `group` / `group:12`; `docs/addon-api-1.14.md` adds the "배정 대상은 그룹" note.
+- Tests: groups-first order and paging in `tests/Contract/addon-i05-runtime.php`; learning-context paging expectations updated in `tests/Contract/addon-i06-context.php`.
+
+## [2.9.0] - 2026-11-26
+
+D-014 phase 3 (`docs/d-014-roles.html` screen 4, "한 번에 정리해 옮기기"). Addon API version unchanged.
+
+- New site-operator-only wizard 사용자 › 역할과 권한 › 한 번에 정리해 옮기기 (`/oj-console/roles/migrate`, route `console.roles.migrate`, `oj_manage_schools`), opened from the 운영 역할 tab and from the built-in role leftover notice. Upgrades change nothing; the operator starts it, and nothing changes until the final 적용.
+- Step 1 추천 역할 확인: shows whether a role made from the 교사 / 학교 운영 담당 template exists (template origin; the most recently updated one when several). 견본으로 만들기 creates it with the template's name and capabilities through `CustomRoleService` (change-logged); the editor opens in a new tab for adjustments. Proceeding needs both roles or an explicit skip.
+- Step 2 사람별 미리보기 (50 per page): everyone holding a built-in job role, an operator role or a school teacher/admin membership; plain learners are not listed and administrators/site operators are shown apart as 그대로 유지. Recommendation: 학교 운영 담당 for school admins, else 교사 for school teachers or holders of the class/group/contest/problem/test-data job roles, else 변경 없음 (a skipped template is never recommended). Per person: 추천대로 / another operator role / 변경 없음, with the capability diff of the plan — lost in red, gained in green — computed from roles, the school admin appointment and single-user grants after the built-in role addon cleanup, so it matches the real effective result.
+- Plan per person: add the chosen role, remove the built-in job roles whose defined capabilities it fully covers, keep the others. Step 3 확인 필요 lists the uncovered built-in roles (남기기 or 빼기) and every lost capability; addon levels held only through built-in roles can be kept only by adding them to the target operator role (editor link) or accepted as lost, with a required confirmation. No transition roles are created.
+- Step 4 적용: counts of people changed, roles added/removed, capabilities lost/gained and built-in roles to clean. Applying recomputes everything; when any person's plan differs from what was confirmed (roles, memberships, role capabilities, new or removed people) nothing is applied and the page lists who changed and asks for 다시 확인. Otherwise roles are updated through `UserRoleService::assign` (same assignment policy; refused people are reported), then `BuiltInRoleAddonCleanup::strip` runs for all built-in roles. One change-log row per changed person (before/after roles, lost and gained capabilities, no individual notices; new `ChangeLogService::recordSiteQuietly()`) plus one summary row that notifies the other site operators. A result page shows the counts with links back; running the wizard again shows nothing pending for people already moved.
+- Plan state lives server-side in an owner-bound encrypted form draft (`FormDraftStore`, 6 hours, a new reference per saved step, the old one discarded). Posted data are only choices; capability lists are never read from the request. Actions `oj_role_migration_template`, `oj_role_migration_save`, `oj_role_migration_apply` check the nonce and `oj_manage_schools`.
+- Narrow screens stack the preview table rows (`.ojp-role-addon-table`); step indicator, diff colours and decision cards use the console tokens in light and dark mode.
+- Tests: `tests/Unit/d014-role-migration.php`; route count 178, action count 165.
+- WordPress capabilities the platform never checks (`read`, `upload_files`, carried by some built-in job roles) do not keep a built-in role from being covered and are not listed as lost.
+
+## [2.8.0] - 2026-11-26
+
+D-014 phase 2 (`docs/d-014-roles.html` screen 3 and decision 2). Addon API version unchanged.
+
+- 학교 운영 담당 template now includes school-scoped submission management, detail/code viewing and rejudge (not delete), matching the design. Roles already created from it in 2.7.0 are not changed automatically.
+
+- 사용자 › 권한 (`/oj-console/users/{user_id}/permissions`, new route `console.users.permissions`; a 권한 button on the user detail page and 실제 권한 보기 on the role page): every OJ capability and addon level the person actually has, grouped like the role editor. Each row lists where it comes from — every role that grants it (custom roles, built-in job roles, 관리자/학습자), "학교 관리자 지정 (학교명)" for what `SchoolAdminCapabilities` implies, "개별 지정" for single-user grants — and where it applies: the person's school names for school-scoped capabilities (모든 학교 for site operators), 사이트 전체 for site-wide ones. The person's roles and school memberships (학교명 + 관리자/교사/학생) are shown at the top; turned-off features and addons are marked 꺼짐. Read-only, open to `oj_manage_users`, `oj_manage_roles` and `oj_manage_schools` holders for people within their reach (same rule as the user detail page). Rows stack on narrow screens.
+- School page: when assigning members as 교사 or 학교 관리자, "역할도 함께 부여" (checked by default) adds an operator-made role in the same step — by default the role made from the 교사 / 학교 운영 담당 template (template origin; the most recently updated one when several). Without such a role the checkbox is disabled with a 견본으로 역할 만들기 link. The role is added next to the person's other roles (`UserRoleService::addRole`, same school-scoped assignment policy); site operators may grant with any assignment, others only for teachers with `oj_manage_roles`. The request is refused before anyone is assigned when the role or the actor is not allowed. Grants are written to the school's change log (`school-role:<role>`). Students get no role; removing someone from a school keeps their roles (the page and message say so).
+- Decision 2 — submissions are school-scoped: 제출 관리 (list and view), 재채점, 삭제 and the global path of 제출 상세·코드 보기 apply only to submissions of the actor's schools; site operators (`oj_manage_schools`) keep every submission. A submission's school is its contest's (contest_settings), else its class's when made in a class (submission_contexts → classes), else its problem's (problem_ownerships; no row = default school). Class/contest staff access and own submissions are unchanged. The global list filters in the judge query itself (`SubmissionSearch::schools()` → `SubmissionSchoolFilter::sqlCondition()`: contest ids, problem ids and class-context submission ids resolved from the platform DB in one query each and written into the SQL as integers), so counts and pages stay exact; single view, rejudge and delete (including selected-many rejudge on class/contest pages) check each submission's school in one batched lookup per kind. Someone who belongs to every school in use — every user of a site with only the default school — is not limited, so such sites behave as before. The 제출 관리 page says when the list is limited.
+- Role editor: the 제출 group's scope is now 학교 (제출 설정 관리 stays 사이트 전체).
+- Tests: `tests/Unit/d014-user-permissions.php`, `tests/Unit/d014-submission-school-scope.php`; route count 177.
+
+## [2.7.0] - 2026-11-25
+
+D-014 phase 1 — "역할은 직무, 권한은 기능" (`docs/d-014-roles.html`). Addon API version unchanged.
+
+- Operator-made roles: site operators (`oj_manage_schools`) create, edit and delete roles at 사용자 › 역할과 권한 (`/oj-console/roles`, editor `/oj-console/roles/edit?role=<key>` or `?template=<key>`). A role has a name, a short description, chosen OJ capabilities and, per addon, 참여 plus a teacher level (없음/운영/관리). Each is a real WordPress role `ojr_<slug>`; description, template origin and created/updated by and at are kept in the option `oj_platform_custom_roles`. The role's capabilities are `read` + the chosen OJ capabilities + the addon capabilities of the chosen levels, and `oj_access_console` is added automatically when the role has any OJ capability or any 운영/관리 level. `oj_manage_schools` cannot be put in a role (site operators stay administrators). A role that people still hold cannot be deleted; the message gives the count.
+- Templates (config `config/role-templates.php`, reused by later phases): 교사 (console, classes, own groups, contests, problem authoring with test data, problem books and quizzes, hidden problems; 운영 for every addon with a teacher level) and 학교 운영 담당 (교사 + school-scoped user management and registration approval). A template only pre-fills the editor; nothing is created until the operator saves. 학생 (subscriber) and 사이트 운영자 (administrator) are shown as fixed entries.
+- Scope labels: every OJ capability group and addon level shows 학교 or 사이트 전체 (submissions stay 사이트 전체 in this phase; addon 참여/운영 = 학교, 관리 = 사이트 전체). Sensitive and irreversible capabilities are marked. Capability groups whose platform feature is turned off and addons that are turned off are shown greyed as 꺼짐.
+- Built-in job roles are locked to their meaning: the addon permission table offers only administrator, subscriber and custom roles, and the custom role save refuses the 17 built-in roles. Addon capabilities left on built-in roles are removed: on the first boot of 2.7.0 from every built-in role nobody holds (one change-log row each, recorded as 플랫폼 (자동)); built-in roles that people still hold are listed in a notice on the roles page (addon levels, holders with login and school) with an operator-only 정리 button (`oj_cleanup_builtin_role_addons`) after those people get a proper role. 역할 동기화 applies the same rule and never touches custom roles, administrator or subscriber. No transition roles are created.
+- Decision 3: defining roles and saving addon levels (`oj_save_custom_role`, `oj_delete_custom_role`, `oj_save_addon_capability_assignments`, `oj_cleanup_addon_capability_grants`) now require `oj_manage_schools`. `oj_manage_roles` holders keep assigning roles — now including custom roles — to users of their own schools.
+- Addon lifecycle: when an addon plugin is deleted (WordPress `deleted_plugin`, successful deletions only), the platform removes that addon's capabilities from every role and single user once and records it; a reinstall starts with no grants. The plugin file → addon → capability mapping is remembered while the addon is registered (option `oj_platform_addon_capability_ledger`). A deactivated addon keeps its grants (turning it on restores them); saving a role keeps them, and the "화면 밖 애드온 권한" cleanup no longer counts them.
+- Role create/edit/delete, addon level saves and built-in role cleanups are written to the change log with before/after capability lists and notify the other site operators. `ChangeLogService::recordSiteBySystem()` records platform-made changes.
+- The 교사 template does not include submission detail/code viewing: a teacher sees the submissions of the classes and contests they staff through that assignment, and those two capabilities only add access together with site-wide 제출 관리.
+- On narrow screens the addon level tables stack each addon's 학생 기능 and 교사 기능 vertically instead of scrolling sideways.
+- The user role page and user detail list custom roles. The school page no longer says school admins manage classes, groups and contests by designation alone.
+
+## [2.6.0] - 2026-11-24
+
+D-013 phase 1 — several schools on one site (`docs/d-013-multi-school.html`).
+
+- New tables `schools` and `school_members` (auth module). A user without a school row belongs to the default school, so existing sites need no backfill; the default school appears as "기본 학교" until a site operator saves its name.
+- New capability `oj_manage_schools` (site operator) and console pages 사용자 › 학교 (`/oj-console/schools`, `/oj-console/schools/{school_id}`) to add, rename and close schools and assign school admins, teachers and students by login.
+- Rules: a student belongs to one school (assigning moves them); teachers and school admins may belong to several schools with a role per school; the default school cannot be closed; closed schools take no new members.
+
+D-013 phase 2 — school-scoped permissions.
+
+- `SchoolScope` (auth contract, `AccountShellBundle::schoolScope()`): school keys per user (0 = default school, stored as NULL), school admins, site operators, shared schools, home school, and placement of newly created accounts.
+- `school_id` (NULL = default school) on `learning_groups`, `classes` and `contest_settings`; set on create from the creator's school (a "학교" select appears when the creator belongs to several schools) and never changed by edits.
+- Global manage capabilities (`oj_manage_groups`, `oj_manage_classes`, `oj_manage_contests`) now cover only the holder's schools; site operators cover all schools; a school admin manages everything in their school without the WordPress capability.
+- Cross-school leaks closed: public/code groups, public/password classes and public contests are visible and joinable only within their school; group managers, class co-instructors, contest staff, class↔group and contest↔group links must be in the same school; school-wide group managers see submissions only from their schools.
+- User management (list, search, detail, edit, roles, password reset, approval, activation) is limited to users who share a school with the actor; accounts created by non-operators (single, CSV import, group bulk import) are placed in that school.
+- School admins manage the users of their own school (list, add, CSV import, edit, deactivate, password reset, approval) without a WordPress role: `SchoolAdminCapabilities` implies those core capabilities through the new `CapabilityImplication` hook in `PermissionService` (never addon capabilities), and `SchoolScope::userManagementSchoolKeysOf` limits them to their admin schools. Role, school and deleted-user management stay with site roles. Accounts a school admin creates go to the school they administer.
+- Slugs stay globally unique for now (dbDelta cannot drop the old unique index; per-school slugs need a migration step).
+- Problems, sharing scopes and addon settings are not school-scoped yet (phases 4–6).
+
+D-013 phase 3 — change log and admin notices.
+
+- New tables `change_log` (scope site/school, source, item, before/after JSON, actor, reverted change) and `admin_notifications` (recipient, change, read time).
+- `SettingsService::addObserver()`: every save of an admin-facing platform setting (site, menus, home, judge DB, SMTP, AI, registration, login security, submissions, blockly, AI feedback, board, messaging, system, feature flags) is recorded by `PlatformSettingsChangeRecorder`; internal state, unchanged values and non-user saves are not. Secret settings record only that they changed.
+- Admins do not block each other: other site admins (`oj_manage_schools` or `oj_manage_settings`) get a notice for site changes; `ChangeLogService::recordSchool()` notifies the school's other admins (and extra recipients such as forking teachers, phase 4).
+- 운영 › 변경 기록 (`/oj-console/changes`): my notices (mark all read) and the log with a short before → after diff; site admins can revert a non-secret platform setting to its previous value, and the revert is recorded. The console header shows "변경 알림 N" when there are unread notices.
+- Addon settings join the log through the addon API in phase 6.
+
+D-013 phase 4 — school-common defaults with teacher forks.
+
+- New tables `school_defaults` (owner, item, school, revision, value) and `teacher_variants` (owner, item, school, teacher, base revision, value, active).
+- `SchoolDefaultsService` (`AccountShellBundle::schoolDefaults()`): school admins save the school default (new revision, recorded in the change log, notices to the school's other admins and every teacher using their own version); a teacher's save creates their own version forked from the current school revision and leaves the school default alone; "학교 기본값으로 돌아가기" follows the school again while keeping the teacher's version, which "이전 내 버전 다시 쓰기" restores; nothing is overwritten automatically; school admins see who forked and which keys differ.
+- School admins can open 운영 › 변경 기록 for their school's changes and their notices.
+- `.ojp-fork-banner` and `docs/addon-ui-kit.md` section 8 describe the status line; addons get the API in phase 6 (Addon API 1.14).
+
+D-013 phase 5 — sharing scope, co-editors and ownership.
+
+- New tables `content_shares` (owner, item type/id, school, creator, scope) and `content_editors`. `ContentSharingService` (`AccountShellBundle::contentSharing()`): scopes 나만 / 학교 내부 / 사이트 공개 (new items: 학교 내부); only the creator and co-editors they name (same school) edit; site-shared items can be opened and copied by every school; school admins transfer ownership (one item or all of a leaving teacher's items), recorded in the change log with notices to both teachers. `ContentSharingPanel` renders the "공개 범위 · 편집 권한" section and posts to `oj_content_sharing_save`.
+- Problems: `problem_ownerships` gains `school_id`, `share_scope`, `is_published` (NULL scope = legacy: published → 사이트 공개, hidden → 나만; no backfill). `ProblemAccessPolicy` applies scope for viewing and limits global problem capabilities to the holder's schools; collaborators and new owners must be in the problem's school; school admins may transfer ownership. `ScopedProblemGateway` is the one writer of the judge `defunct` flag: N only for published, site-shared problems, so school-internal and private problems are judged but hidden from legacy HUSTOJ pages and the site ranking. Lists filter in SQL. The edit form has a 공개 범위 select.
+- Problem books and quiz bank questions: edit/delete by creator and co-editors only, visibility by scope (legacy books: members → 사이트 공개, private → 나만; legacy questions → 사이트 공개); the sharing panel appears on their edit screens. The book's members/private setting is now "문제집 페이지 게시".
+- Not yet: per-school ranking.
+
+D-013 follow-up — problems in classes and contests, copying shared materials.
+
+- Adding a problem to a class or contest now follows the sharing scope: the teacher must be able to view it, and a problem that is not 사이트 공개 must belong to the class's or contest's school (new optional port `ContextProblemLinking`, implemented by `ProblemSubmissionProvider`; `ProblemAccessPolicy::canLinkInSchool()`). Only newly added problems are checked, so problems already linked stay linked and learners still reach them through the class or contest. A default-school-only site behaves as before.
+- Class and contest editors take problem numbers (there is no picker list), so the save check above is the gate; the problem book picker already lists only problems the teacher may view.
+- "복제해서 내 문제집으로" / "복제해서 내 문항으로" on the read-only problem book and quiz bank screens (actions `oj_problem_book_copy`, `oj_quiz_bank_copy`): the copy belongs to the actor, is registered 학교 내부 in their home school and opens for editing with a success notice. A book copy keeps the problem list (problems the actor cannot open are left out) and starts unpublished; a question copy duplicates the question and its choices with new keys.
+
+D-013 phase 6a — Addon API 1.14 (`docs/addon-api-1.14.md`): school features for addons.
+
+- `OJ_PLATFORM_ADDON_API_VERSION` is 1.14.0 (platform stays 2.6.0). New optional extension `AddonSchoolRuntimeContextV1::schools(): AddonSchoolGatewayV1`; addons check `instanceof`, older addons are unaffected.
+- The gateway is bound to the calling addon: the platform sets owner `addon:<namespace>` from the accepted manifest, so an addon reads and writes only its own school defaults, change records and shared items. Rejected or unknown addons get a fallback (default school, built-in values, `null` for shared items, writes refused).
+- School facts (schools of a user, home school, school admin, site operator, school name, membership); `recordSiteChange()` for addon site-policy settings (notices to site admins, sensitive values kept out) and `recordSchoolChange()`.
+- School defaults with teacher forks (`schoolDefault`, `teacherDefault`, save, return, restore, fork status) and `teacherDefaultBannerHtml()` rendering the `.ojp-fork-banner` with a 차이 보기 list. Its buttons post to the new action `oj_school_default_switch`, which checks the nonce, the signed-in account and school membership, toggles only the actor's own version and returns to a same-site path.
+- Shared materials (`registerShared`, `sharedItem`, `canViewShared`/`canEditShared` with `null` = unregistered → the addon keeps its legacy rule, `visibleSharedIds`, `sharingPanelHtml`, `forgetShared`, `transferShared`). Signed-out visitors see only site-shared items.
+- DTOs `AddonSchoolDefaultV1`, `AddonTeacherDefaultV1`, `AddonSharedItemV1`; malformed arguments throw `InvalidArgumentException`, platform refusals and failures throw `AddonSchoolExceptionV1` (`addon_access_denied` / `addon_runtime_unavailable`).
+- `AddonLearnerTeachersV1::learnerTeacherIds()` (optional, implemented by the school gateway): teachers of a learner's active groups and of the classes they are enrolled in or linked to, so a teacher's own version of a school default can reach that teacher's students.
+
+D-011 menu and navigation unification (Addon API 1.13.0, `docs/addon-api-1.13.md`).
+
+- Remove the hidden namespace table that moved addon menus between sidebar groups. Console and public menus now appear exactly under the group the addon declares. Saved public-menu settings that still hold an addon under 에듀플레이 move to the declared group once (activity menu version 2), keeping visibility, audience, order and labels.
+- Addons that require Addon API 1.13 may register only one console menu; more is rejected as `addon_console_menu_count`. Addons that accept 1.12 or older keep loading.
+- Addon local navigation now goes right under the first `ojp-page-header`, the same place and markup (`ojp-local-nav-bar`) as platform pages; the current segment uses `aria-current="page"` on both.
+- Pages inside one item mark their tabs or steps with `data-ojp-item-nav`; the shell then omits the list segments, so a page never stacks two navigation rows. Class, group, contest and test-data tabs use it.
+- Platform task buttons (추가, 글쓰기) join the page header's action area instead of the segment row.
+- The narrow-screen admin drawer opens from the left. Immersive pages fold the sidebar into a 60px icon rail instead of hiding it; it can be expanded for that page only. `wide` pages now really widen the console.
+- An addon with one console menu keeps it highlighted on every console page, including item pages that are not local-nav segments (edit, new).
+- Add `.ojp-back-link` for the link back to a list above an item's title.
+- `docs/addon-ui-kit.md` section 3 states the sidebar groups, local navigation, item navigation and side panel rules.
+
+D-012 addon permissions: granted only on the addon permission screen.
+
+- Super admins no longer bypass addon capabilities (`oj_addon_*`); core capabilities are unchanged. Platform pages and an addon's own checks now agree for administrators.
+- The addon permission screen works per role: for each addon choose 참여 (learner capabilities) and a teacher level, 운영 (educator capabilities) or 관리 (operator capabilities, includes 운영). Every declared capability belongs to exactly one level by its audience, so every addon capability can be granted there. The learner role (subscriber) can only get 참여. A role holding a set that matches no level is marked 일부만 부여됨; saving normalises it.
+- Addon capabilities held outside the screen (unlisted roles, single users, addons no longer accepted) are listed with a 모두 회수 action (`oj_cleanup_addon_capability_grants`).
+- One-time conversion on the first boot after upgrading: the administrator role gets every capability of the addons that were already installed, replacing the old bypass with a visible grant. Fresh installs and addons installed later get nothing; a boot without addons writes nothing.
+
+## [2.5.31] - 2026-11-24
+
+- Addon API 1.12.0: `AddonAiTaskRequestV1` accepts optional images (`mime`, base64 `data`; at most 4, 6 MB each, 12 MB total, validated without regex on large payloads). Existing callers and 1.11 addons are unchanged.
+- `AiTaskRequest` carries the images and the runtime gateway includes their hash in the request fingerprint. The prompt factory attaches them to the last user message.
+- Provider clients send images as Ollama `images`, OpenAI-compatible `image_url` content parts and Gemini `inline_data`.
+- Contract tests cover the new parameter, limits and invalid data.
+
+## [2.5.30] - 2026-11-23
+
+- Typeset LaTeX in completed learning chat answers with the bundled MathJax and its existing safe configuration (`$...$`, `$$...$$`, `\(...\)`, `\[...\]`). Math is kept out of Markdown parsing; code, streamed partial text and learner messages are not typeset.
+- The MathJax loader exposes `ojpTypesetLatex` and `ojpClearLatex` for content added after page load.
+- Learning chat instructions ask for LaTeX math in the same notation as problem statements.
+
+## [2.5.29] - 2026-11-23
+
+- Render learning chat answers as Markdown: headings, emphasis, inline and fenced code, nested lists, quotes, rules, tables and http(s) links. Rendering builds DOM nodes only, so raw HTML and non-http links stay literal text; learner messages stay plain text.
+- Add browser regression checks for the rendered elements, unsafe links and layout in light, dark and mobile views.
+
+## [2.5.28] - 2026-11-22
+
+- Normalize learner display labels to the Addon API's length and single-line limits so a long or decorated name cannot block the entire assignment roster.
+- Preserve original user names, group membership and permission checks; add regression coverage for long Unicode labels and roster pagination.
+
+## [2.5.27] - 2026-11-22
+
+- Keep screen-connection diagnostics and the student preview shortcut out of the floating chat. The authorized preview remains in AI feedback settings.
+- Streamline the message composer and completed replies without changing screen access rules or consent for sending drafts.
+
+## [2.5.26] - 2026-11-22
+
+- Resolve add-on learning chat context with the requesting student's identity and restore the original user after lookup.
+- Apply the administrator's list-field exclusions to add-on catalog context.
+
+## [2.5.25] - 2026-11-22
+
+- Connect authenticated learning chat to site navigation, public home notices and visible problem lists.
+- Resolve public class problems against class admission and assessment rules, including public I/O examples.
+- Add administrator page exclusions, field exclusions and a student-perspective screen preview.
+
+## [2.5.24] - 2026-11-21
+
+- Add optional Addon API 1.11 workspace snapshots without changing existing V1 signatures.
+  Read only declared fields after explicit learner selection; recheck access and evidence
+  hashes for queued work. Keep image data, secrets and hidden assessment material excluded.
+- Connect learning addon documents and selected workspaces through the public API;
+  preserve stage visibility, actor ownership and unavailable-screen notices.
+- Cancel a delayed workspace capture if consent changes, the selected provider changes,
+  the chat closes or the request has already been superseded.
+- Bind addon screen evidence to its URL and keep old page conversations out of new
+  model requests on unsupported screens, without deleting the learner's transcript.
+
+## [2.5.23] - 2026-11-21
+
+- Add optional Addon API 1.10 current-page chat providers without changing any
+  1.9 interface signatures. Validate accepted addon/page ownership, page capability,
+  resource and actor ownership before bounded text/code evidence is used; bind
+  queued requests to evidence hashes and recheck access at execution.
+- Add a declarative browser context marker and debounced context-change event.
+  Send identifiers only through the existing authenticated chat action; never
+  scrape whole DOMs or infer addon resource IDs as native judge problem IDs.
+- State explicitly when current-page evidence is not connected. Keep that notice
+  visible independently of old request status, ignore problem/submission query IDs
+  on unconnected addon screens, and never substitute another problem's history for
+  current evidence. Return a local notice for common missing-screen questions;
+  preserve general syntax help, pasted code and explicitly requested past dialogue.
+  Keep visible conversation history and existing public Addon API signatures unchanged.
+- Bound learning-chat prompts before inference, reserving the full configured
+  response allowance and 512 sizing units in Ollama's context window. Keep only
+  whole recent turns that fit, up to six turns and an 8,192-unit input estimate;
+  preserve current questions, authorized evidence and visible/archived history.
+  Reject oversized mandatory input safely without inference or summarization
+  calls. The local sizing heuristic is not a tokenizer or billable usage count.
+  Do not automatically increase provider context allocation or alter addon APIs.
+- Classify Ollama context-overflow errors consistently in streaming and ordinary
+  chat requests, including nested errors. Keep raw provider bodies private and
+  include HTTP 400 in otherwise unclassified bad-request guidance.
+- If Ollama reports a length stop below the configured output allowance, direct
+  operators to the combined input/history/output context window rather than
+  incorrectly claiming that the output allowance alone was exhausted.
+- Retry a confirmed context overflow once before any text arrives, omitting
+  all previous turns after the proactive selection. Preserve the
+  current question, authorized evidence, policy and visible conversation history;
+  show a notice when older model context was omitted. Never retry unrelated
+  rejections or a request that already produced a text fragment.
+
+## [2.5.22] - 2026-11-21
+
+- Deliver generated chat content to the browser over authenticated, nonce-protected
+  NDJSON streams instead of relying on half-second AJAX polling. Bound each connection
+  to fifteen seconds and one current request/session; preserve jobs across disconnects
+  and fall back to status polling without resending the AI question.
+- Add distinct bot and display-name initial profiles, sender labels, chat bubbles and
+  an immediate outgoing message with a typing indicator. Keep existing message rows
+  stable during generation and retain navigation, archives and keyboard behavior.
+- Avoid unchanged private-state file rewrites and repeated job queries for progress
+  frames. Keep the public Addon API, model assignments and source approval unchanged.
+
+## [2.5.21] - 2026-11-21
+
+- Continue one private per-user learning-chat conversation across site pages,
+  including in-progress replies, instead of replacing problem-scoped history.
+- Keep current authorized page evidence separate from historical question labels;
+  preserve original queued-job context and avoid retrying on an unrelated problem.
+  Keep automatic repeated-error feedback history within its own problem/class.
+- Restore open state, unsent question and scroll in tab-local, account-scoped state.
+  Do not store responses or page/source evidence there or carry code-inclusion consent.
+- Migrate remaining old history, retain up to sixty visible turns within the private
+  byte limit, and send only six recent turns to the model. Preserve account isolation
+  and document additive internal metadata without changing Addon API 1.9.
+- Use an uninterrupted bubble conversation without per-message problem headings.
+  Archive on logout, a new authentication session or inactivity; never replay archives
+  as model context. Preserve a session on renewal of the same authentication cookie.
+- Add read-only history and a new-chat command. Bound archives to ten sessions,
+  thirty days and 2MB per user, and erase them with the account. Passive polling does
+  not extend inactivity; browser drafts restore only after server session validation.
+
+## [2.5.20] - 2026-11-21
+
+- Send learning-chat questions with Enter and insert a newline with Shift+Enter.
+  Keep IME composition, held keys, empty input and pending requests from sending.
+- Suppress known inline thought tags and internal system-review tails before live
+  chat state or conversation history is exposed. Preserve fenced code examples,
+  sanitize older assistant messages on read and report review-only responses.
+- Reinforce final-answer-only chat guidance without applying feedback JSON rules.
+  Preserve Addon API 1.9, source authorization and existing task assignments.
+
+## [2.5.19] - 2026-11-21
+
+- Add opt-in learning chat and configurable repeated-incorrect-attempt assistance.
+  Use an independently candidate-tested `learning_chat` AI profile assignment.
+- Keep authorized problem/own-source context separate from private tests and other
+  students. Bound recent code samples and reuse saved learner-level snapshots.
+- Dispatch a FIFO interactive job lane immediately with cron recovery; deduplicate
+  per-user questions, support cancellation/retry and expire private conversation data.
+- Separate free-text chat from structured feedback validation. Stream native Ollama,
+  OpenAI-compatible and Gemini text to private live state during transfer, and show
+  actual in-progress content in the browser without waiting for answer completion.
+- Add an administrator-controlled current-problem solution policy (default on).
+  Apply it as a trusted system instruction; allow ordinary syntax/code examples.
+  The policy is not a guarantee that a model will never disclose a solution.
+- Keep automatic repeated-error feedback on the existing submission-feedback model
+  assignment and structured validation. Do not switch providers after text is visible.
+- Ground chat diagnostics in authorized problem/source/error evidence. Teach syntax,
+  functions and algorithms with relevant standalone examples and explained behavior;
+  request missing evidence instead of inventing precision or formatting requirements.
+- Adapt explanation depth only to classified/reliable learner levels. Keep ordinary
+  concept teaching available with the solution restriction on; separate clean learning
+  examples from adversarial browser fixtures and test prompt instructions explicitly.
+- Expose a persistent circular chat launcher across authenticated public and console
+  shells independently of repeated-error notices. Fall back to labeled general chat
+  when page evidence is unavailable; never import contest or administrative sources.
+  Wait for context resolution before enabling send and retain server authorization.
+- Preserve Addon API 1.9 and existing task assignments, output contracts and defaults.
+
+## [2.5.18] - 2026-11-20
+
+- Split activity navigation into Eduplay (games and concept experiences) and
+  Practice (coding, ML, PRIMM, network, logic and OS labs) in public and console
+  menus. Put reading materials under Classes and retain Physical Computing.
+- Adapt known legacy addon menu declarations without requiring addon updates.
+  Preserve visibility, permissions and customized item settings; retain manual
+  placement after the new menu settings are saved. Group mobile More entries.
+- Close mobile console navigation with Escape and restore focus to its opener.
+- Add the optional `practice` menu anchor without changing Addon API 1.9
+  signatures, routes or database schema.
+
+## [2.5.17] - 2026-11-20
+
+- Mark only the most specific matching child as the current public menu item.
+  Keep nested problem/detail routes associated with the closest matching menu,
+  including mobile navigation, without marking its base sibling as current too.
+- Preserve external-link handling, segment boundaries, query normalization,
+  public Addon API 1.9 and the database schema.
+
+## [2.5.16] - 2026-11-20
+
+- Add a dedicated Physical Computing primary category in public and console
+  navigation. Hide the category when no accessible addon child exists.
+- Move only the physical computing addon's legacy problem/class entries into
+  that category, preserving configured visibility, order and custom labels.
+  Correct its legacy assessment landing route to the objective problem list.
+- Preserve the existing custom primary entry allowance. Public Addon API 1.9
+  and database schema are unchanged.
+
+## [2.5.15] - 2026-11-19
+
+- Review and publish all manageable quiz drafts across list pages with one
+  confirmation, an owner-bound snapshot, queued per-item progress and stale-state
+  checks. Preserve existing revisions, attempts and problem data.
+- Keep the public Addon API and database schema unchanged.
+- Support dollar-delimited inline LaTeX alongside existing delimiters, preserve
+  escaped dollars and code examples, and contain long formulas on small screens.
+
+## [2.5.14] - 2026-11-19
+
+- Render rich-text choices with the common sanitized content renderer in quiz
+  attempts and single-choice results, instead of displaying HTML tags literally.
+- Preserve plain-text choices, escaped code examples, result visibility policies,
+  published question content and existing learner attempts.
+
+## [2.5.13] - 2026-11-19
+
+- Add selected draft publication with per-item review, explicit confirmation,
+  distinct nonce checks, item-specific outcomes and publication audit events.
+- Publish stored drafts atomically under revision and problem-number locks;
+  reject stale selections and skip content already published, including checks
+  for short-answer changes not represented by legacy content hashes.
+- Preserve previous revisions, learner attempts, programming problems, samples
+  and judge data. Keep the public Addon API and database schema unchanged.
+
+## [2.5.12] - 2026-11-19
+
+- Add selected quiz deletion with a separate review/confirmation step, safe
+  draft-only default, per-problem authorization and concurrent-edit protection.
+- Allow whole-quiz removal only without any attempts; retain programming
+  problems, samples, judge data, question banks and protected attempt history.
+- Record deletion audit events and show item-specific outcomes. Preserve the
+  public Addon API and database schema.
+
+## [2.5.11] - 2026-11-19
+
+- Add quiz XML upload, owner-bound preview, item selection, draft-only import,
+  sample download and manager-only export for all three existing question types.
+- Validate permissions, answer schemas, UTF-8 and resource limits; reject DTDs,
+  stale previews and concurrent edits with an atomic repository state check.
+- Preserve published revisions, learner attempts, existing problem XML and the
+  public Addon API. Document the versioned OJquizzes XML format.
+
+## [2.5.10] - 2026-11-19
+
+- Add a two-level problem category console with start-derived number ranges,
+  revision-checked editing, range validation and number-based classification.
+- Support multiple start-derived ranges in one category. Merge adjacent ranges,
+  preserve gaps, and share their exact union across allocation, filters and XML.
+  Preserve single-range storage and XML compatibility.
+- Allocate new problems after the last number in the selected category under
+  the existing creation locks. Reserve child ranges and reject exhausted ranges.
+- Add public/console category filters and retain their scope for bulk metadata
+  generation. Keep existing problem numbers and judge references unchanged.
+- Round-trip optional category paths in XML metadata; preserve imports without
+  categories and the existing public Addon API and judge schema.
 
 ## [2.5.9] - 2026-11-03
 

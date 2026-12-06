@@ -5,7 +5,6 @@ namespace EduGames\Rest\Controllers;
 
 use EduGames\Games\Game_Visibility;
 use EduGames\Groups\Group_Ranking_Service;
-use EduGames\Groups\Team_Repository;
 use EduGames\Rankings\Leaderboard_Service;
 use EduGames\Support\Capabilities;
 
@@ -33,10 +32,10 @@ final class Leaderboard_Controller {
 
         register_rest_route(
             'edu-games/v1',
-            '/leaderboards/teams',
+            '/leaderboards/groups',
             array(
                 'methods' => \WP_REST_Server::READABLE,
-                'callback' => array(__CLASS__, 'get_team_standings'),
+                'callback' => array(__CLASS__, 'get_group_standings'),
                 'permission_callback' => array(__CLASS__, 'can_read_leaderboard'),
                 'args' => array(
                     'game' => array(
@@ -51,66 +50,13 @@ final class Leaderboard_Controller {
             )
         );
 
-        register_rest_route(
-            'edu-games/v1',
-            '/leaderboards/team/(?P<team_id>\d+)',
-            array(
-                'methods' => \WP_REST_Server::READABLE,
-                'callback' => array(__CLASS__, 'get_team_leaderboard'),
-                'permission_callback' => array(__CLASS__, 'can_read_team_leaderboard'),
-                'args' => array(
-                    'team_id' => array(
-                        'required' => true,
-                        'sanitize_callback' => 'absint',
-                    ),
-                    'game' => array(
-                        'required' => true,
-                        'sanitize_callback' => 'sanitize_key',
-                    ),
-                ),
-            )
-        );
-    }
+        register_rest_route('edu-games/v1','/leaderboards/group-members',array(
+            'methods'=>\WP_REST_Server::READABLE,
+            'callback'=>array(__CLASS__,'get_group_members'),
+            'permission_callback'=>array(__CLASS__,'can_read_leaderboard'),
+            'args'=>array('game'=>array('required'=>true,'sanitize_callback'=>'sanitize_key')),
+        ));
 
-    public static function can_read_team_leaderboard(\WP_REST_Request $request): bool {
-        if (Capabilities::can_manage()) {
-            return true;
-        }
-
-        if (! Capabilities::can_play()) {
-            return false;
-        }
-
-        return Team_Repository::is_member(absint($request['team_id']), get_current_user_id());
-    }
-
-    public static function get_team_leaderboard(\WP_REST_Request $request) {
-        $team_id = absint($request['team_id']);
-        $game = sanitize_key((string) $request->get_param('game'));
-
-        if (! Capabilities::can_preview_closed() && ! Game_Visibility::can_read_records($game)) {
-            return new \WP_Error(
-                'edu_games_closed',
-                __('이 게임은 현재 공개되지 않았습니다.', 'edu-games'),
-                array('status' => 404)
-            );
-        }
-
-        if ($request->get_param('page') !== null) {
-            $result = Leaderboard_Service::page($game,$request->get_param('page'),$request->get_param('perPage'),Team_Repository::member_user_ids($team_id));
-            if(!is_wp_error($result)&&$request->get_param('overview')){
-                $overview=Leaderboard_Service::overview($game,Team_Repository::member_user_ids($team_id));
-                if(is_wp_error($overview))return $overview;$result['overview']=$overview;
-            }
-            return is_wp_error($result) ? $result : rest_ensure_response($result + array('game'=>$game,'teamId'=>$team_id));
-        }
-        return rest_ensure_response(
-            array(
-                'teamId' => $team_id,
-                'game' => $game,
-                'leaderboard' => Group_Ranking_Service::leaderboard($team_id, $game),
-            )
-        );
     }
 
     // Viewing rankings is a legitimate oversight need for teachers/managers
@@ -121,10 +67,10 @@ final class Leaderboard_Controller {
         return Capabilities::can_play() || Capabilities::can_manage();
     }
 
-    public static function get_team_standings(\WP_REST_Request $request) {
+    public static function get_group_standings(\WP_REST_Request $request) {
         $game = sanitize_key((string) $request->get_param('game'));
 
-        if (! Capabilities::can_preview_closed() && ! Game_Visibility::can_read_records($game)) {
+        if (!isset(\edu_games_registry()->catalog(false)[$game]) || (!Capabilities::can_preview_closed() && !Game_Visibility::can_read_records($game))) {
             return new \WP_Error(
                 'edu_games_closed',
                 __('이 게임은 현재 공개되지 않았습니다.', 'edu-games'),
@@ -132,25 +78,14 @@ final class Leaderboard_Controller {
             );
         }
 
-        $limit = absint($request->get_param('limit') ?? 0);
-
-        if ($request->get_param('page') !== null) {
-            $result = Group_Ranking_Service::page($game,$request->get_param('page'),$request->get_param('perPage'));
-            return is_wp_error($result) ? $result : rest_ensure_response($result + array('game'=>$game));
-        }
-
-        return rest_ensure_response(
-            array(
-                'game' => $game,
-                'standings' => Group_Ranking_Service::standings($game, $limit),
-            )
-        );
+        $result=Group_Ranking_Service::page($game,(string)($request->get_param('variant')??'arcade'),(string)$request->get_param('level'),$request->get_param('page'),$request->get_param('perPage'));
+        return is_wp_error($result)?$result:rest_ensure_response($result);
     }
 
     public static function get_game_leaderboard(\WP_REST_Request $request) {
         $game = sanitize_key((string) $request['game']);
 
-        if (! Capabilities::can_preview_closed() && ! Game_Visibility::can_read_records($game)) {
+        if (!isset(\edu_games_registry()->catalog(false)[$game]) || (!Capabilities::can_preview_closed() && !Game_Visibility::can_read_records($game))) {
             return new \WP_Error(
                 'edu_games_closed',
                 __('이 게임은 현재 공개되지 않았습니다.', 'edu-games'),
@@ -175,5 +110,14 @@ final class Leaderboard_Controller {
                 'myRank' => Leaderboard_Service::rank_for_user($game, get_current_user_id()),
             )
         );
+    }
+
+    public static function get_group_members(\WP_REST_Request $request) {
+        $game=sanitize_key((string)$request->get_param('game'));
+        if(!isset(\edu_games_registry()->catalog(false)[$game])||(!Capabilities::can_preview_closed()&&!Game_Visibility::can_read_records($game)))
+            return new \WP_Error('edu_games_closed',__('이 게임은 현재 공개되지 않았습니다.','edu-games'),array('status'=>404));
+        $result=Group_Ranking_Service::members($game,(string)($request->get_param('variant')??'arcade'),(string)$request->get_param('level'),
+            $request->get_param('group_id')??'',$request->get_param('page'),$request->get_param('perPage'));
+        return is_wp_error($result)?$result:rest_ensure_response($result);
     }
 }

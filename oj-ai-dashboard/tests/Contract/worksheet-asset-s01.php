@@ -36,6 +36,20 @@ use OJAI\Dashboard\Worksheet\Authoring\Domain\Public_Id_Generator;
 $addon_root = dirname( __DIR__, 2 );
 defined( 'ABSPATH' ) || define( 'ABSPATH', $addon_root . DIRECTORY_SEPARATOR );
 defined( 'ARRAY_A' ) || define( 'ARRAY_A', 'ARRAY_A' );
+if ( ! function_exists( 'do_action' ) ) {
+	/**
+	 * Dispatch the sharing hooks used by the asset fixture.
+	 *
+	 * @param string $hook    Hook name.
+	 * @param mixed  ...$args Hook arguments.
+	 */
+	function do_action( string $hook, mixed ...$args ): void {
+		if ( 'oj_assessment_share_plan_file' === $hook ) {
+			s13_same( true, is_dir( dirname( $args[0] ) ) && ! file_exists( $args[0] ) && ! is_link( $args[0] ), 'Plan a new private worksheet file before allocation.' );
+			$GLOBALS['worksheetPlannedFiles'][] = $args;
+		}
+	}
+}
 
 if ( ! class_exists( 'WP_REST_Response' ) ) {
 	/**
@@ -608,6 +622,9 @@ $local_key                = 'worksheet-assets/aa/' . str_repeat( 'a', 64 ) . '.t
 $sha256                   = (string) hash_file( 'sha256', $text_path );
 s13_same( true, $local_store->put_quarantined( $text_path, $local_key, $sha256 ), 'The first local put must create the file.' );
 s13_same( false, $local_store->put_quarantined( $text_path, $local_key, $sha256 ), 'An exact local retry must not replace the file.' );
+s13_same( 2, count( $GLOBALS['worksheetPlannedFiles'] ), 'An exact replay must keep existing files out of the journal.' );
+[ $staging, $complete ] = $GLOBALS['worksheetPlannedFiles'];
+s13_same( true, $staging[2] && ! file_exists( $staging[0] ) && hash_file( 'sha256', $complete[0] ) === $sha256, 'Staging and completed paths must be independently recoverable.' );
 $stored_path = $private_root . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $local_key );
 s13_assert( is_file( $stored_path ), 'The private file must exist under the configured root.' );
 s13_assert( ! str_starts_with( strtolower( (string) realpath( $stored_path ) ), strtolower( (string) realpath( ABSPATH ) ) ), 'The private file must remain outside ABSPATH.' );

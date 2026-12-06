@@ -56,6 +56,10 @@ final class WordPressBlocklyAssets implements BlocklyAssets
                     $this->environment->pluginFile()
                 )
                 : '/' . ltrim($relativePath, '/');
+            if ($key === 'editor') {
+                $urls[$key] .= (str_contains($urls[$key], '?') ? '&' : '?')
+                    . 'ver=' . rawurlencode($this->environment->version());
+            }
         }
 
         return $urls;

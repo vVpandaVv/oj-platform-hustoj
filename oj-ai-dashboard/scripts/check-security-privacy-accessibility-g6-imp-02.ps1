@@ -113,8 +113,10 @@ Assert-Markers 'resources\js\assessment-configuration-settings.js' @(
 Assert-Markers 'resources\js\external-ai-consent-settings.js' @(
     "selectScope('worksheet')", 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'tabIndex', '.focus()'
 ) 'consent keyboard'
-Assert-Markers 'resources\css\assessment-configuration-settings.css' @(':focus-visible', 'outline: 3px solid var(--ojp-color-focus, #f59e0b)') 'settings focus'
-Assert-Markers 'resources\css\external-ai-consent-settings.css' @(':focus-visible', 'outline: 3px solid var(--ojp-color-focus, #f59e0b)') 'consent focus'
+# Both settings render explicit shared controls. Their visible keyboard ring is
+# owned by the actual public platform stylesheet, not duplicate addon overrides.
+Assert-Markers 'src\Platform\External_Ai_Consent_Settings_Page_Handler.php' @('ojp-tabs', 'ojp-button', 'ojp-input') 'shared settings control binding'
+Assert-Markers '..\oj-integration-rebuild\oj-platform\resources\ui\css\oj-ui-system.css' @(':focus-visible', 'var(--ojp-color-focus)', 'outline-offset:2px') 'shared settings and consent focus'
 Assert-Markers 'docs\ai-assessment\g6-imp-02-security-privacy-accessibility.html' @(
     '<title>G6-IMP-02', 'G6-IMP-02-S01', 'G6-IMP-02-S05', ([regex]::Unescape('\uAE30\uC874 \uAD00\uBB38 33\uAC1C')), ([regex]::Unescape('\uBE0C\uB77C\uC6B0\uC800 12\uC885')),
     ([regex]::Unescape('\uC911\uB300 \uBBF8\uD574\uACB0 \uACB0\uD568 0\uAC74')), 'check:security-privacy-accessibility-g6', 'G6 2/5', 'Platform API change: 0', 'G6-IMP-03'

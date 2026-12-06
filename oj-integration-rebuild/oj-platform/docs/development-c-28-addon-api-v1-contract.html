@@ -383,7 +383,8 @@ interface AddonAiTaskGatewayV1
             <tr><td><code>AddonPageRequestV1</code></td><td><code>routeKey(), actorUserId(), parameters(), query(), locale(), correlationId()</code></td><td>플랫폼이 생성. cookie·raw superglobal·Container를 포함하지 않음</td></tr>
             <tr><td><code>AddonPageResponseV1::html()</code></td><td><code>html(string $title, string $body, int $status = 200): self</code></td><td>상태 200·403·404·409·422·503만 허용, body 최대 2MiB</td></tr>
             <tr><td><code>AddonPageResponseV1::redirect()</code></td><td><code>redirect(string $route, array $parameters = []): self</code></td><td>승인된 core·자기 addon Route만 허용, 외부 URL 금지</td></tr>
-            <tr><td><code>AddonPageResponseV1::unavailable()</code></td><td><code>unavailable(string $message, string $code): self</code></td><td>안전한 사용자 메시지와 공개 오류 코드만 전달</td></tr>
+            <tr><td><code>AddonPageResponseV1::unavailable()</code></td><td><code>unavailable(string $message, string $code): self</code></td><td>항상 503. 공개·콘솔 화면에 지정한 사용자 안내를 일반 텍스트로 표시한다. 오류 코드나 메시지 문구로 HTTP 상태를 추측하지 않는다.</td></tr>
+            <tr><td>페이지 거부·대상 없음·일시 장애</td><td><code>html($title, $body, 403)</code> 또는 <code>page($title, $body, status: 404)</code></td><td>핸들러는 권한 거부에 403, 대상이 없거나 그 존재를 공개할 수 없으면 404를 명시한다. 일시 장애는 503을 사용한다. 공개 메시지에 내부 예외나 비공개 대상 정보를 넣지 않는다. 기존 <code>unavailable($message, 'addon_access_denied')</code> 호출도 호환을 위해 503이며, 실제 403이 필요하면 상태를 명시한다.</td></tr>
           </tbody>
         </table></div>
         <div class="callout"><strong>보안:</strong> Page Handler는 애드온 내부 서비스를 생성자 주입으로 받는다. 출력 escaping·nonce·자체 REST permission은 애드온 책임이며 플랫폼 shell 접근과 선언 capability는 플랫폼이 Handler 호출 전에 검사한다.</div>
@@ -750,7 +751,15 @@ if ($runtime instanceof AddonEditorRuntimeContextV1) {
         <p>검증: <code>tests/Contract/addon-editor-runtime.php</code>의 계정 전환·비로그인·개인 정보 비노출·조회 오류·자산 대체·구버전 생성자 호환 22개 검사와 기존 공개 계약·런타임 전달·조립·부팅 검사를 실행한다. 기존 DB 스키마·설정 저장 형식·제출 화면에는 변경이 없다.</p>
       </section>
       <footer><a href="index.html">OJ Platform 문서 허브</a> · <a href="development-c-28-addon-extension-api.html">C-28 변경 설계</a> · <a href="development-c-28-addon-api-v1-release-evidence.html">API 1.1 릴리스 증거</a> · <a href="development-c-28-addon-onready-migration.html">onReady 전환 안내서(AM-01)</a> · <a href="../../../oj-ai-dashboard/docs/ai-assessment/a-ds-02-addon-api-profile.html">AI 평가 소비자 프로필</a> · <a href="../../../oj-ai-dashboard/docs/ai-assessment/a-ds-03-access-policy.html">AI 평가 권한 정책 동결</a> · <a href="../../../oj-ai-dashboard/docs/ai-assessment/a-ds-04-settings-ai-connection.html">AI 평가 설정·연결 정책 동결</a> · <a href="../../../oj-ai-dashboard/docs/ai-assessment/a-ds-05-addon-database.html">AI 평가 데이터베이스 동결</a> · <a href="../../../oj-ai-dashboard/docs/ai-assessment/a-ds-06-platform-ledger-connector.html">AI 평가 플랫폼 원장 Connector 동결</a> · <a href="../../../oj-ai-dashboard/docs/ai-assessment/a-ds-07-ai-job-execution.html">AI 평가 실행·큐 동결</a> · C28-API-V1-LOCK-01 · UTF-8 HTML</footer>
+      <section id="activity-menu-anchor-extension">
+        <h2>활동 메뉴 anchor 추가 · 2026-11-20 · OJ Platform 2.5.18</h2>
+        <p><code>practice</code>(실습)를 공개·Console core anchor 목록에 추가한다. <code>learning_support</code>는 에듀플레이 표시 이름으로 유지한다. API 1.9 생성자·메서드·Route·권한 계약은 변경하지 않는다. 직접 <code>practice</code>에 등록하는 소비자는 지원 플랫폼 버전을 요구하거나 core snapshot에서 anchor 지원을 확인한다.</p>
+        <p>플랫폼 호환 어댑터가 기존 <code>learning_support</code> 선언 중 코드·ML·PRIMM·네트워크·논리회로·운영체제 실습 애드온을 <code>practice</code>로, 읽기자료를 <code>classes</code>로 분류한다. 다른 명시적 부모 선언과 알 수 없는 애드온은 유지한다. 저장된 공개 메뉴는 표시 제한을 완화하지 않고 이전하며 새 구성을 저장한 뒤 수동 배치를 존중한다. 상세 namespace 목록과 이관 규칙은 <a href="development-c-28-addon-extension-api.html#activity-menu-groups">활동 메뉴 분류 확장</a>을 따른다. 이 확장은 OJ Platform 2.5.18부터 지원한다.</p>
+      </section>
     </main>
   </div>
+<section id="learning-chat-additive-contract"><h2>2026-11-20 코어 학습 챗봇 추가 (2.5.19)</h2>
+<p>Addon API 1.9 자체는 변경하지 않는다. 코어 작업 learning_chat 및 내부 설정 learning_assistance를 추가하며, 기존 애드온 작업의 입력·출력·실행 순서·권한은 유지한다. 학습 챗봇은 별도 후보 검사와 코드 처리 승인 프로필을 배정해야 한다. 내부 learning-chat-v2는 일반 텍스트 채팅이며 피드백 전용 JSON·코드 금지 검증을 적용하지 않는다. 자동 반복 오답 도움은 기존 submission_feedback 검증을 유지한다.</p>
+<p>stream=true이면 Ollama·OpenAI 호환·Gemini의 실제 수신 텍스트를 비공개 진행 상태에 저장하고 열린 브라우저에서 짧은 주기로 조회한다. 공개 애드온 SSE API가 아니며, 일부 텍스트가 전달된 후 provider를 자동 대체하지 않는다. 관리자 설정 restrict_problem_solutions는 기본 true이며 현재 문제 정답 제공 제한을 신뢰된 시스템 지침으로 전달한다. 일반 코드 예제는 허용하고 모델의 완전한 준수를 보장하지 않는다. 권한·출력 크기·안전한 텍스트 표시·요청 한도는 유지한다. 상세 내용은 확장 API 설계의 learning-chat-20261120 절을 따른다.</p></section>
 </body>
 </html>

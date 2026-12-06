@@ -1157,7 +1157,13 @@
     var storageKey = 'oj_blockly_draft_' + problemId;
     var activeProfile = profileSelect.value || contract.default_profile || 'standard';
     var saveTimer = null;
+    var localAssets = JSON.parse(root.getAttribute('data-assets') || '{}');
+    var coreAsset = new URL(localAssets.core, window.location.href);
+    if (coreAsset.origin !== window.location.origin) {
+      throw new Error('Blockly 로컬 자산 주소를 확인해 주세요.');
+    }
     var workspace = Blockly.inject(workspaceElement, {
+      media: new URL('media/', coreAsset).href,
       toolbox: toolbox(activeProfile),
       theme: buildTheme(),
       renderer: rendererName,
@@ -1371,9 +1377,55 @@
         source.dispatchEvent(new Event('oj-source-focus'));
       }
     });
-    window.addEventListener('resize', function () {
-      Blockly.svgResize(workspace);
+    var preview = root.querySelector('[data-oj-blockly-code-panel]');
+    var previewToggle = root.querySelector('[data-oj-blockly-preview-toggle]');
+    var layout = root.querySelector('.ojp-blockly-layout');
+    var resizeFrame = 0;
+    var resizeObserver = null;
+    function resizeWorkspace() {
+      if (resizeFrame) window.cancelAnimationFrame(resizeFrame);
+      resizeFrame = window.requestAnimationFrame(function () {
+        resizeFrame = 0;
+        if (!root.isConnected) {
+          if (resizeObserver) resizeObserver.disconnect();
+          return;
+        }
+        if (workspaceElement.clientWidth && workspaceElement.clientHeight) {
+          Blockly.svgResize(workspace);
+        }
+      });
+    }
+    function setPreview(open) {
+      var returnFocus = !open && preview.contains(root.ownerDocument.activeElement);
+      preview.hidden = !open;
+      layout.setAttribute('data-oj-blockly-code-open', String(open));
+      previewToggle.setAttribute('aria-expanded', String(open));
+      previewToggle.textContent = open ? '생성 코드 접기' : '생성 코드 보기';
+      if (returnFocus) {
+        previewToggle.focus({ preventScroll: true });
+        var focusBox = previewToggle.getBoundingClientRect();
+        if (focusBox.top < 0 || focusBox.bottom > window.innerHeight) {
+          previewToggle.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
+      }
+      resizeWorkspace();
+    }
+    previewToggle.addEventListener('click', function () { setPreview(preview.hidden); });
+    root.querySelector('[data-oj-blockly-preview-close]').addEventListener('click', function () { setPreview(false); });
+    preview.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        setPreview(false);
+      }
     });
+    window.addEventListener('resize', resizeWorkspace);
+    if (typeof window.ResizeObserver === 'function') {
+      resizeObserver = new window.ResizeObserver(resizeWorkspace);
+      resizeObserver.observe(root);
+      resizeObserver.observe(workspaceElement);
+    }
+    resizeWorkspace();
     root.closest('form').addEventListener('submit', function (event) {
       update();
       if (!validate() || payload.value.length > maximumBytes) {

@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace CodingPanda\OjPlatform\Modules\Auth\Infrastructure\WordPress;
 
+use CodingPanda\OjPlatform\Modules\Auth\Application\SchoolScopedUserProfileQuery;
 use CodingPanda\OjPlatform\Modules\Auth\Contract\UserProfileRepository;
 use CodingPanda\OjPlatform\Modules\Auth\Contract\AccessStatus;
 use CodingPanda\OjPlatform\Modules\Auth\Domain\RegistrationRequirements;
 use CodingPanda\OjPlatform\Modules\Auth\Domain\UserProfile;
 use RuntimeException;
 
-final class WordPressUserProfileRepository implements UserProfileRepository
+final class WordPressUserProfileRepository implements UserProfileRepository, SchoolScopedUserProfileQuery
 {
     private const TABLE = 'user_profiles';
 
@@ -227,11 +228,49 @@ final class WordPressUserProfileRepository implements UserProfileRepository
         return (int) ($row['count'] ?? 0);
     }
 
+    public function findFilteredInSchools(
+        ?array $userIds,
+        ?AccessStatus $status,
+        array $schoolKeys,
+        int $limit,
+        int $offset = 0
+    ): array {
+        if ($userIds === [] || $schoolKeys === []) {
+            return [];
+        }
+        $limit = max(1, min(100, $limit));
+        $offset = max(0, $offset);
+        [$where, $params] = $this->filterClause($userIds, $status, $schoolKeys);
+        $rows = $this->rows(
+            'SELECT user_id, affiliation, bio, birth_date, access_status, must_change_password'
+            . ' FROM `' . self::TABLE . '`' . $where
+            . ' ORDER BY created_at DESC LIMIT %d OFFSET %d',
+            [...$params, $limit, $offset]
+        );
+
+        return array_map(fn (array $row): UserProfile => $this->hydrate($row), $rows);
+    }
+
+    public function countFilteredInSchools(?array $userIds, ?AccessStatus $status, array $schoolKeys): int
+    {
+        if ($userIds === [] || $schoolKeys === []) {
+            return 0;
+        }
+        [$where, $params] = $this->filterClause($userIds, $status, $schoolKeys);
+        $row = $this->row(
+            'SELECT COUNT(*) AS `count` FROM `' . self::TABLE . '`' . $where,
+            $params
+        );
+
+        return (int) ($row['count'] ?? 0);
+    }
+
     /**
      * @param list<int>|null $userIds
+     * @param list<int>|null $schoolKeys D-013 school keys (0 = default school); null for no limit
      * @return array{0: string, 1: list<mixed>}
      */
-    private function filterClause(?array $userIds, ?AccessStatus $status): array
+    private function filterClause(?array $userIds, ?AccessStatus $status, ?array $schoolKeys = null): array
     {
         $conditions = [];
         $params = [];
@@ -245,6 +284,23 @@ final class WordPressUserProfileRepository implements UserProfileRepository
         if ($status !== null) {
             $conditions[] = 'access_status = %s';
             $params[] = $status->value;
+        }
+        if ($schoolKeys !== null) {
+            $keys = array_map('intval', $schoolKeys);
+            $schoolIds = array_values(array_filter($keys, static fn (int $key): bool => $key > 0));
+            $schoolConditions = [];
+            if ($schoolIds !== []) {
+                $schoolConditions[] = 'user_id IN (SELECT user_id FROM `school_members` WHERE school_id IN ('
+                    . implode(',', array_fill(0, count($schoolIds), '%d')) . '))';
+                array_push($params, ...$schoolIds);
+            }
+            if (in_array(0, $keys, true)) {
+                // The default school: no school row at all, or a row in the saved default school.
+                $schoolConditions[] = 'user_id NOT IN (SELECT user_id FROM `school_members`)';
+                $schoolConditions[] = 'user_id IN (SELECT m.user_id FROM `school_members` m'
+                    . ' INNER JOIN `schools` s ON s.id = m.school_id WHERE s.is_default = 1)';
+            }
+            $conditions[] = $schoolConditions === [] ? '1 = 0' : '(' . implode(' OR ', $schoolConditions) . ')';
         }
         $where = $conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions);
 

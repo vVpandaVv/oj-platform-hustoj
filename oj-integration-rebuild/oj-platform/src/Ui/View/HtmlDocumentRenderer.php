@@ -10,6 +10,9 @@ use CodingPanda\OjPlatform\Kernel\Addon\AddonDocumentExtensions;
 
 final class HtmlDocumentRenderer
 {
+    private ?\Closure $participationBootstrap=null;
+    public function attachParticipationBootstrap(callable $bootstrap):void
+    {if($this->participationBootstrap!==null){throw new \LogicException('Participation bootstrap already attached.');}$this->participationBootstrap=\Closure::fromCallable($bootstrap);}
     /** @var string|Closure(): string */
     private readonly string|Closure $siteName;
 
@@ -17,7 +20,8 @@ final class HtmlDocumentRenderer
     public function __construct(
         private readonly UiAssetLocator $assets,
         string|Closure $siteName = 'OJ Platform',
-        private readonly ?AddonDocumentExtensions $addonExtensions = null
+        private readonly ?AddonDocumentExtensions $addonExtensions = null,
+        private readonly ?Closure $theme = null
     ) {
         $this->siteName = $siteName;
     }
@@ -29,6 +33,7 @@ final class HtmlDocumentRenderer
         int $actorUserId = 0
     ): string {
         $siteName = $this->resolvedSiteName();
+        $theme = \CodingPanda\OjPlatform\Shared\Theme\PlatformTheme::normalize($this->theme === null ? [] : ($this->theme)());
         $pageTitle = $title === ''
             ? $siteName
             : $title . ' | ' . $siteName;
@@ -36,11 +41,12 @@ final class HtmlDocumentRenderer
         // data-ojp-scheme: auto follows the OS; a saved light/dark choice is
         // applied before first paint so the page never flashes the other scheme.
         return '<!doctype html>'
-            . '<html lang="ko" data-ojp-scheme="auto"><head>'
+            . '<html lang="ko" data-ojp-design="clean-v2" data-ojp-scheme="' . $theme['scheme'] . '"><head>'
             . '<meta charset="UTF-8">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
             . '<meta name="robots" content="noindex,nofollow">'
             . '<meta name="color-scheme" content="light dark">'
+            . (function_exists('apply_filters') ? apply_filters('oj_platform_assessment_share_head', '') : '')
             . '<script>(function(){try{var s=window.localStorage.getItem("ojp-color-scheme");'
             . 'if(s==="light"||s==="dark"){document.documentElement.setAttribute("data-ojp-scheme",s);}'
             . '}catch(e){}})();</script>'
@@ -48,13 +54,20 @@ final class HtmlDocumentRenderer
             . '<link rel="icon" type="image/svg+xml" href="'
             . $this->escape($this->assets->faviconUrl()) . '">'
             . '<link rel="stylesheet" href="' . $this->escape($this->assets->stylesheetUrl()) . '">'
+            . '<style id="ojp-platform-theme">' . \CodingPanda\OjPlatform\Shared\Theme\PlatformTheme::css($theme) . '</style>'
+            . '<script type="application/json" data-ojp-platform-theme>' . json_encode(['current'=>$theme,'presets'=>\CodingPanda\OjPlatform\Shared\Theme\PlatformTheme::presets()], JSON_THROW_ON_ERROR | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . '</script>'
+            . '<script type="application/json" data-ojp-ui-assets>' . json_encode([
+                'stylesheet'=>$this->assets->stylesheetUrl(), 'script'=>$this->assets->scriptUrl(),
+                'iconSprite'=>$this->assets->iconSpriteUrl(), 'designVersion'=>'clean-workspace-v2',
+            ], JSON_THROW_ON_ERROR | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) . '</script>'
+            . '<script src="' . $this->escape($this->assets->scriptUrl()) . '" defer></script>'
+            . '<script src="' . $this->escape($this->assets->mathJaxLoaderUrl()) . '" defer></script>'
             . ($this->addonExtensions?->head($actorUserId) ?? '')
-            . '</head><body class="' . $this->escape($bodyClass) . '">'
+            . ($this->participationBootstrap===null?'':($this->participationBootstrap)($actorUserId))
+            . '</head><body class="' . $this->escape($bodyClass) . '"'
+            . ($actorUserId > 0 ? ' data-ojp-actor-id="' . $actorUserId . '"' : '') . '>'
             . $body
             . ($this->addonExtensions?->footer($actorUserId) ?? '')
-            . '<script src="' . $this->escape($this->assets->scriptUrl()) . '" defer></script>'
-            . '<script src="' . $this->escape($this->assets->mathJaxLoaderUrl())
-            . '" defer></script>'
             . '</body></html>';
     }
 

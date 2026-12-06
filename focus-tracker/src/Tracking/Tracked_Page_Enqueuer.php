@@ -5,6 +5,7 @@ namespace FocusTracker\Tracking;
 
 use FocusTracker\Support\Capabilities;
 use FocusTracker\Support\Clock;
+use FocusTracker\Support\School_Defaults;
 use FocusTracker\Support\Settings;
 use FocusTracker\Addon\Runtime_Bridge;
 
@@ -16,20 +17,22 @@ final class Tracked_Page_Enqueuer {
             return;
         }
 
-        wp_enqueue_script('focus-tracker-activity-gate', FOCUS_TRACKER_URL . 'resources/js/activity-gate.js', array(), FOCUS_TRACKER_VERSION, true);
-        wp_enqueue_style('focus-tracker-activity-status', FOCUS_TRACKER_URL . 'resources/css/activity-status.css', array(), FOCUS_TRACKER_VERSION);
+        do_action('oj_platform_enqueue_ui');
+        wp_enqueue_script('focus-tracker-activity-gate', FOCUS_TRACKER_URL . 'resources/js/activity-gate.js', array('oj-platform-ui'), FOCUS_TRACKER_VERSION, true);
+        wp_enqueue_style('focus-tracker-activity-status', FOCUS_TRACKER_URL . 'resources/css/activity-status.css', array('oj-platform-ui-system'), FOCUS_TRACKER_VERSION);
+        wp_enqueue_style('focus-tracker-notice', FOCUS_TRACKER_URL . 'resources/css/notice.css', array('oj-platform-ui-system'), FOCUS_TRACKER_VERSION);
         wp_enqueue_script(
             'focus-tracker-tracker',
             FOCUS_TRACKER_URL . 'resources/js/tracker.js',
-            array('focus-tracker-activity-gate'),
+            array('oj-platform-ui', 'focus-tracker-activity-gate'),
             FOCUS_TRACKER_VERSION,
             true
         );
 
         wp_localize_script('focus-tracker-tracker', 'FocusTrackerConfig', $config);
         if (! empty($config['checks']['enabled'])) {
-            wp_enqueue_style('focus-tracker-checks', FOCUS_TRACKER_URL . 'resources/css/checks.css', array(), FOCUS_TRACKER_VERSION);
-            wp_enqueue_script('focus-tracker-checks', FOCUS_TRACKER_URL . 'resources/js/checks.js', array('focus-tracker-tracker'), FOCUS_TRACKER_VERSION, true);
+            wp_enqueue_style('focus-tracker-checks', FOCUS_TRACKER_URL . 'resources/css/checks.css', array('oj-platform-ui-system'), FOCUS_TRACKER_VERSION);
+            wp_enqueue_script('focus-tracker-checks', FOCUS_TRACKER_URL . 'resources/js/checks.js', array('oj-platform-ui', 'focus-tracker-tracker'), FOCUS_TRACKER_VERSION, true);
         }
     }
 
@@ -45,7 +48,10 @@ final class Tracked_Page_Enqueuer {
         }
         $page = Page_Context::current($actor_user_id);
         if ($page === null) { return array(); }
-        $checks_enabled = (bool) Settings::get('checks_enabled') && Runtime_Bridge::learning_checks() !== null && $page['problemId'] !== null
+        // D-013: with school defaults the running activity's owner decides on
+        // the server (checks/next answers "disabled"), so the client may ask.
+        $site_checks = School_Defaults::available() || (bool) Settings::get('checks_enabled');
+        $checks_enabled = $site_checks && Runtime_Bridge::learning_checks() !== null && $page['problemId'] !== null
             && ($page['category'] === 'problem' || ($page['category'] === 'submission' && $page['subtype'] === 'form'));
 
         return array(
@@ -57,7 +63,7 @@ final class Tracked_Page_Enqueuer {
             'page' => array_intersect_key($page, array_flip(array('category', 'subtype', 'label', 'key', 'token', 'expiresAtMs'))),
             'heartbeatMs' => 15000,
             'flushMs' => 7000,
-            'activityWindowSeconds' => (int) Settings::get('activity_window_seconds'),
+            'activityWindowSeconds' => (int) School_Defaults::for_student($actor_user_id)['activity_window_seconds'],
             'noticeText' => $checks_enabled
                 ? __('소속 그룹·학급의 지정 활동 시간에만 기록하고 학습 확인 문항을 제시합니다. 활동 중 초안을 서버에서 일시 분석하고 문항에 필요한 일부만 저장합니다.', 'focus-tracker')
                 : __('소속 그룹·학급의 지정 활동 시간에만 페이지 종류와 화면 상태·학습 활동을 기록합니다.', 'focus-tracker'),

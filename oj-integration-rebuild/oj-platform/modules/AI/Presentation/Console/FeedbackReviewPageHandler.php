@@ -60,7 +60,7 @@ final class FeedbackReviewPageHandler implements RouteHandler, SubmissionAdminDe
             $owner = $this->users->findByLogin($submission->userLogin());
             $rows .= '<tr><td>' . $this->html->escape($owner?->displayName() ?? $submission->userLogin())
                 . '<br><small>' . $this->html->escape($submission->userLogin()) . '</small></td>'
-                . '<td>' . ($entry['class_id'] ?? '—') . '</td><td><a href="/problems/' . $submission->problemId() . '">' . $submission->problemId() . '</a></td>'
+                . '<td>' . ($entry['class_id'] ?? '—') . '</td><td><a class="ojp-table-title" href="/problems/' . $submission->problemId() . '">' . $submission->problemId() . '</a></td>'
                 . '<td>' . $this->html->escape($this->html->date($feedback->updatedAt())) . '</td><td><details><summary>피드백 보기</summary>'
                 . $this->storedContent($entry) . '</details></td><td><a class="ojp-button ojp-button--small" href="/oj-console/submissions/' . $id . '">제출 #' . $id . '</a></td></tr>';
         }

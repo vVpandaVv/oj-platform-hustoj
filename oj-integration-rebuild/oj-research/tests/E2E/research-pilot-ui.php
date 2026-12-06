@@ -8,7 +8,7 @@ $urls=new class implements ActionUrlProvider {public function actionUrl():string
 $security=new class implements ActionSecurity {public function hiddenFields(string $key):string{return '<input name="action" value="'.$key.'"><input name="_wpnonce" value="test">';}public function verify(string $key,HttpRequest $r):bool{return false;}};
 $ui=new PilotPages($service,$pilot,$urls,$security);$actions=new PilotActions($service,$pilot);
 $management=$ui->show(1,$id);$paper=$ui->report(1,$id);
-researchAssert(str_contains($management,'지금 할 일')&&str_contains($management,'ojp-research-card'),'Management shows current action and cards');
+researchAssert(str_contains($management,'ojr-classroom-operation')&&str_contains($management,'수집 현황')&&str_contains($management,'최종 판정 수집'),'Management separates the current operation, collection status and the real native collection form');
 researchAssert(!str_contains($management,'표 5.')&&!str_contains($management,'교육자료 개발 및 데이터 구축'),'Manuscript tables are not the management view');
 researchAssert(str_contains($paper,'교육자료 개발 및 데이터 구축')&&str_contains($paper,'수업 관리로 돌아가기'),'Report has manuscript sections and a return to operations');
 researchAssert(str_contains($paper,'&lt;script&gt;')&&!str_contains($paper,'<script>'),'Report title escaped');

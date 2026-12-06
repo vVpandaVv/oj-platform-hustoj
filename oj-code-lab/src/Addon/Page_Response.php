@@ -25,12 +25,13 @@ final class Page_Response {
         return AddonPageResponseV1::html($title, $body);
     }
 
-    /** The notebook: immersive layout (sidebar folded away), dark mode supported. */
-    public static function notebook(string $title, string $body): AddonPageResponseV1 {
+    /** Work screens such as the grading workbench: console max width removed, dark mode supported. */
+    public static function wide(string $title, string $body): AddonPageResponseV1 {
         if (method_exists(AddonPageResponseV1::class, 'page')) {
-            return AddonPageResponseV1::page($title, $body, 'immersive', true);
+            return AddonPageResponseV1::page($title, $body, 'wide', true);
         }
 
         return AddonPageResponseV1::html($title, $body);
     }
+
 }

@@ -118,6 +118,7 @@ foreach ( array(
 g6_imp05_assert( ! str_contains( $release_source, 'AllowDirty' ), 'Production packaging must not expose an AllowDirty bypass.' );
 g6_imp05_assert( ! str_contains( $release_source, 'Get-FileHash' ), 'Production packaging must use the PowerShell-compatible .NET SHA-256 implementation.' );
 g6_imp05_assert( ! str_contains( $release_source, 'Compress-Archive' ), 'Production ZIP entries must use portable forward-slash paths.' );
+g6_imp05_assert( str_contains( $release_source, 'status --porcelain --untracked-files=all -- .' ), 'The production builder must reject changes within this plugin rather than unrelated monorepo products.' );
 
 $gate_source = g6_imp05_source( $root, 'scripts/check-boundary-final-package-g6-imp-05.ps1' );
 foreach ( array_keys( $dimensions ) as $dimension ) {
@@ -128,10 +129,21 @@ foreach ( array(
 	'fingerprint-release-boundaries.mjs',
 	'release-boundary-fingerprint-v1.json',
 	'SkipProductionPackage',
+	'ValidateOnly',
 	'source_dirty=true',
 ) as $marker ) {
 	g6_imp05_assert( str_contains( $gate_source, $marker ), 'Final gate marker is missing: ' . $marker );
 }
+
+$dirty_guard_position = strpos( $gate_source, 'if ($sourceStatus.Count -gt 0)' );
+$validate_position    = strpos( $gate_source, 'if ($ValidateOnly)' );
+$builder_position     = strpos( $gate_source, "(Join-Path \$root 'scripts\\build-release.ps1')" );
+g6_imp05_assert( false !== $dirty_guard_position && false !== $validate_position && false !== $builder_position, 'Validate-only mode must retain the clean-source guard and production builder.' );
+g6_imp05_assert( $dirty_guard_position < $validate_position && $validate_position < $builder_position, 'Validate-only mode must check source cleanliness before exiting without packaging.' );
+g6_imp05_assert( str_contains( $gate_source, 'if ($SkipProductionPackage -and -not $ValidateOnly)' ), 'The legacy prepackage flag must not bypass source validation in validate-only mode.' );
+g6_imp05_assert( str_contains( $gate_source, '& $git -C $root.Path status --porcelain --untracked-files=all -- .' ), 'Validate-only source cleanliness must include all tracked and untracked plugin files with an explicit plugin pathspec.' );
+$validate_branch = substr( $gate_source, $validate_position, $builder_position - $validate_position );
+g6_imp05_assert( str_contains( $validate_branch, 'exit 0' ) && str_contains( $validate_branch, 'no ZIP was created' ), 'Validate-only mode must exit before executing the production builder.' );
 
 $documents = array(
 	'docs/ai-assessment/g6-imp-05-boundary-final-package.html',
@@ -149,16 +161,17 @@ foreach ( $documents as $relative_path ) {
 
 $package_source = g6_imp05_source( $root, 'package.json' );
 $runner_source  = g6_imp05_source( $root, 'scripts/run-tests.mjs' );
-foreach ( array( 'check:boundary-final-package-g6', 'check-boundary-final-package-g6-imp-05.ps1' ) as $marker ) {
+foreach ( array( 'check:boundary-final-package-g6', 'check-boundary-final-package-g6-imp-05.ps1 -ValidateOnly' ) as $marker ) {
 	g6_imp05_assert( str_contains( $package_source, $marker ), 'Package command marker is missing: ' . $marker );
 }
 foreach ( array(
 	'check-boundary-final-package-g6-imp-05.ps1',
 	'-SkipConstituentChecks',
-	'-SkipProductionPackage',
-	'G6-IMP-05 S01-S04 prepackage checks passed',
+	'-ValidateOnly',
+	'G6-IMP-05 S01-S05 validation passed',
 ) as $marker ) {
 	g6_imp05_assert( str_contains( $runner_source, $marker ), 'Aggregate runner marker is missing: ' . $marker );
 }
+g6_imp05_assert( ! str_contains( $runner_source, "'-SkipProductionPackage'" ), 'The aggregate must verify source cleanliness rather than use the legacy prepackage shortcut.' );
 
-fwrite( STDOUT, "G6-IMP-05 prepackage contract passed: S01-S04 are verified; S05 remains fail-closed until source_dirty=false.\n" );
+fwrite( STDOUT, "G6-IMP-05 contract passed: all five dimensions, package safeguards, and validate-only source-clean ordering are verified.\n" );

@@ -53,6 +53,7 @@
         var noiseAnalyser = null;
         var noiseFrame = null;
         var saveHandle = null;
+        var savedActivities = [];
 
         function request(path, method, body) {
             return fetch(config.restUrl + path, {
@@ -73,8 +74,8 @@
             });
         }
 
-        function loadTemplateList() {
-            request('/lesson-templates', 'GET').then(function (data) {
+        function loadTemplateList(selected, open) {
+            return request('/lesson-templates', 'GET').then(function (data) {
                 templateSelectEl.innerHTML = '<option value="">저장된 수업안</option>';
                 (data.items || []).forEach(function (item) {
                     var option = document.createElement('option');
@@ -82,6 +83,14 @@
                     option.textContent = item.name;
                     templateSelectEl.appendChild(option);
                 });
+                if (selected) templateSelectEl.value = selected;
+                var download = root.querySelector('[data-action="template-download"]');
+                if (download) {
+                    download.disabled = !templateSelectEl.value;
+                    download.onclick = () => window.OJAssessmentShare.download('teaching-tools-lesson',templateSelectEl.value);
+                    templateSelectEl.onchange = () => { download.disabled = !templateSelectEl.value; };
+                }
+                if (open && templateSelectEl.value) return loadTemplate();
             }).catch(function (error) {
                 saveStatusEl.textContent = error.message;
             });
@@ -92,7 +101,7 @@
                 var saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || '{}');
                 if (saved && typeof saved === 'object') {
                     state.agenda = Array.isArray(saved.agenda) ? saved.agenda.slice(0, 20).map(function (item) {
-                        return { text: String(item.text || '').slice(0, 80), done: Boolean(item.done) };
+                        return { text: String(item.text || '').slice(0, 120), done: Boolean(item.done), activity:item.activity, mode:item.mode, minutes:item.minutes };
                     }).filter(function (item) { return item.text; }) : [];
                     state.mode = MODE_LABELS[saved.mode] ? saved.mode : 'explain';
                     state.light = ['red', 'yellow', 'green'].indexOf(saved.light) >= 0 ? saved.light : 'green';
@@ -159,6 +168,22 @@
                 var text = document.createElement('span');
                 text.className = 'htt-operations-agenda-text';
                 text.textContent = item.text;
+                if (window.OJAssessmentShare && (savedActivities.length || item.activity)) {
+                    const select = document.createElement('select');
+                    select.setAttribute('aria-label', item.text+'에 사용할 평가');
+                    select.add(new Option('연결할 평가 선택', ''));
+                    for (const entry of savedActivities) select.add(new Option(entry.title,entry.ref));
+                    if (item.activity && !savedActivities.some(d=>d.ref===item.activity)) select.add(new Option('연결된 평가',item.activity));
+                    select.value = item.activity || '';
+                    select.onchange = () => { item.activity = select.value || undefined; saveState(); renderAgenda(); };
+                    text.append(' ',select);
+                    if (/^(quiz|timeattack):[0-9a-f]{32}$/.test(item.activity || '')) {
+                        const link = document.createElement('a'), parts = item.activity.split(':');
+                        const url = new URL(window.location.href);
+                        url.pathname = url.pathname.replace(/\/operations\/?$/, '/'+parts[0]); url.search = ''; url.searchParams.set('design',parts[1]);
+                        link.href = url.href; link.textContent = '평가 열기'; text.append(' ',link);
+                    }
+                }
                 var actions = document.createElement('span');
                 actions.className = 'htt-operations-agenda-actions';
                 var up = iconButton('위로 이동', 'up', 'up');
@@ -397,23 +422,22 @@
             request('/lesson-templates', 'POST', {
                 name: name,
                 steps: state.agenda.map(function (item) {
-                    return { text: item.text, mode: state.mode, minutes: state.minutes };
+                    return { text: item.text, mode: item.mode || state.mode, minutes: item.minutes || state.minutes, activity:item.activity };
                 }),
             }).then(function (data) {
                 saveStatusEl.textContent = '수업안을 저장했습니다.';
-                loadTemplateList();
-                templateSelectEl.value = String(data.id || '');
+                return loadTemplateList(String(data.id));
             }).catch(function (error) {
                 saveStatusEl.textContent = error.message;
             });
         });
-        root.querySelector('[data-action="template-load"]').addEventListener('click', function () {
+        function loadTemplate() {
             if (!templateSelectEl.value) {
                 return;
             }
-            request('/lesson-templates/' + templateSelectEl.value, 'GET').then(function (data) {
+            return request('/lesson-templates/' + templateSelectEl.value, 'GET').then(function (data) {
                 var steps = Array.isArray(data.steps) ? data.steps : [];
-                state.agenda = steps.map(function (step) { return { text: step.text, done: false }; });
+                state.agenda = steps.map(function (step) { return { text:step.text, done:false, mode:step.mode, minutes:step.minutes, activity:step.activity }; });
                 if (steps[0]) {
                     state.mode = MODE_LABELS[steps[0].mode] ? steps[0].mode : 'explain';
                     state.minutes = Math.max(1, Math.min(180, Number(steps[0].minutes || 5)));
@@ -427,7 +451,8 @@
             }).catch(function (error) {
                 saveStatusEl.textContent = error.message;
             });
-        });
+        }
+        root.querySelector('[data-action="template-load"]').addEventListener('click', loadTemplate);
         root.querySelector('[data-action="template-delete"]').addEventListener('click', function () {
             if (!templateSelectEl.value || !window.confirm('선택한 수업안을 삭제할까요?')) {
                 return;
@@ -455,6 +480,12 @@
         }
 
         loadState();
+        if (window.OJAssessmentShare) {
+            Promise.all(['quiz','timeattack'].map(tool => request('/assessment-designs/'+tool,'GET')
+                .then(items=>items.map(item=>({title:item.data.title,ref:tool+':'+item.ref})))))
+                .then(groups=>{savedActivities=groups.flat(); renderAgenda();})
+                .catch(error=>{saveStatusEl.textContent=error.message;});
+        }
         minutesEl.value = String(state.minutes);
         noiseThresholdEl.value = String(state.noiseThreshold);
         renderAgenda();
@@ -462,6 +493,6 @@
         renderLight();
         renderThreshold();
         renderClock();
-        loadTemplateList();
+        loadTemplateList(new URLSearchParams(location.search).get('design'), true);
     });
 })();

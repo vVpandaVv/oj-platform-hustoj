@@ -126,6 +126,10 @@ final class AiRoutingEndpointPolicy implements AiEndpointPolicy
 final class AiRoutingClient implements AiProviderClient
 {
     public int $calls = 0;
+    public bool $failPrimary = false;
+    public ?array $output = null;
+    public array $lastMessages = [];
+    public ?\Closure $duringGenerate = null;
 
     public function adapterKey(): string
     {
@@ -142,10 +146,12 @@ final class AiRoutingClient implements AiProviderClient
         array $messages,
         int $maxOutputTokens
     ): array {
-        unset($profile, $messages, $maxOutputTokens);
+        $this->lastMessages=$messages;unset($maxOutputTokens);
         ++$this->calls;
+        if($this->duringGenerate!==null){($this->duringGenerate)();}
+        if($this->failPrimary&&$profile->key()==='primary'){throw new \CodingPanda\OjPlatform\Modules\Settings\Contract\AiProviderException('test_transient','일시 응답 실패',true);}
 
-        return ['difficulty_score' => 3, 'topic_keys' => ['arithmetic'], 'confidence' => 0.8, 'rationale' => '산술 연산 문제입니다.'];
+        return $this->output??['difficulty_score' => 3, 'topic_keys' => ['arithmetic'], 'confidence' => 0.8, 'rationale' => '산술 연산 문제입니다.'];
     }
 }
 
@@ -336,6 +342,29 @@ aiRoutingAssert(
     ! $router->canRoute('problem_metadata_generate'),
     '유실된 대체 프로필이 있는 작업을 사용 가능으로 표시하면 안 됩니다.'
 );
+
+$settings->put('ai_task_routing',4,['assignments'=>[$assignment->toArray()]]);
+$guarded=$router->snapshot('problem_metadata_generate');
+$request=new AiTaskRequest('problem_metadata_generate','metadata-v1',['problem'=>['title'=>'합','description'=>'두 정수의 합']]);
+$before=$client->calls;
+try{$router->executeGuarded($guarded,$request,static fn(array $route):bool=>false);throw new RuntimeException('Missing consent accepted');}
+catch(\CodingPanda\OjPlatform\Shared\Ai\AiDestinationDenied $error){aiRoutingAssert(!$error->dispatched(),'전송 전 동의 거부는 미전송으로 구분합니다.');}
+aiRoutingAssert($client->calls===$before,'동의 없이 실제 공급자를 호출하지 않습니다.');
+$preview=$router->routingDestination($guarded);
+aiRoutingAssert($preview['profile_key']==='primary'&&$preview['fallback_destination']['profile_key']==='secondary','주·대체 실제 전송 대상을 미리 확인합니다.');
+$seen=[];$result=$router->executeGuarded($guarded,$request,static function(array $route)use(&$seen,$guarded):bool{$seen[]=$route;return $route['profile_fingerprint']===$guarded->profileFingerprint();});
+aiRoutingAssert(count($seen)===2&&$result->profileKey()==='primary','같은 목적지의 전송 직전·직후를 모두 검사합니다.');
+$calls=0;$before=$client->calls;
+try{$router->executeGuarded($guarded,$request,static function(array $route)use(&$calls):bool{return ++$calls===1;});throw new RuntimeException('Post-send revocation accepted');}
+catch(\CodingPanda\OjPlatform\Shared\Ai\AiDestinationDenied $error){aiRoutingAssert($error->dispatched(),'전송 중 동의 철회는 전송 후 거부로 구분합니다.');}
+aiRoutingAssert($client->calls===$before+1,'응답 뒤 동의 철회를 재전송하거나 대체 공급자로 우회하지 않습니다.');
+$client->failPrimary=true;$before=$client->calls;$seen=[];
+try{$router->executeGuarded($guarded,$request,static function(array $route)use(&$seen):bool{$seen[]=$route;return $route['role']==='primary';});throw new RuntimeException('Unapproved fallback accepted');}
+catch(\CodingPanda\OjPlatform\Shared\Ai\AiDestinationDenied $error){aiRoutingAssert($error->dispatched(),'주 전송 뒤 대체 대상 동의 거부를 구분합니다.');}
+aiRoutingAssert($client->calls===$before+1&&end($seen)['profile_key']==='secondary','승인하지 않은 대체 공급자에게 학생 자료를 보내지 않습니다.');
+$before=$client->calls;$result=$router->executeGuarded($guarded,$request,static fn(array $route):bool=>true);
+aiRoutingAssert($result->profileKey()==='secondary'&&$client->calls===$before+2,'명시 승인한 대체 대상만 사용할 수 있습니다.');
+$client->failPrimary=false;
 
 fwrite(
     STDOUT,

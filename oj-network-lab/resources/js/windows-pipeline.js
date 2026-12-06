@@ -1,8 +1,8 @@
-import {budget, compilePattern} from './text-pattern.js?ver=1.4.0-rc.4';
-import {bounded, linesOf, linesText} from './text-utils.js?ver=1.4.0-rc.4';
-import {windowsWords, psArguments, winNeed, winList, wildcard} from './windows-parser.js?ver=1.4.0-rc.4';
-import {winProperty, winText, formatWindows} from './windows-format.js?ver=1.4.0-rc.4';
-import {firewallFilterRows} from './windows-admin.js?ver=1.4.0-rc.4';
+import {budget, compilePattern} from './text-pattern.js?ver=2.0.0-rc.5';
+import {bounded, linesOf, linesText} from './text-utils.js?ver=2.0.0-rc.5';
+import {windowsWords, psArguments, winNeed, winList, wildcard} from './windows-parser.js?ver=2.0.0-rc.5';
+import {winProperty, winText, formatWindows} from './windows-format.js?ver=2.0.0-rc.5';
+import {firewallFilterRows} from './windows-admin.js?ver=2.0.0-rc.5';
 const rowsOf = value => { winNeed(Array.isArray(value.rows), '이 필터는 객체 입력을 받습니다. 텍스트 검색에는 Select-String을 사용하세요.'); return value.rows; };
 export function windowsResult(value, meter = budget()) {
     const text = value.text !== undefined ? value.text : value.matches ? value.rows.map(r => r.Path === 'InputStream' ? r.Line : `${r.Path}:${r.LineNumber}:${r.Line}`).join('\n') : formatWindows(value.rows || [], value.list, value.properties);

@@ -8,29 +8,35 @@ declare(strict_types=1);
 namespace OjCodeLab\Database;
 
 use OjCodeLab\Datasets\Sample_Dataset_Seeder;
+use OjCodeLab\Projects\Sample_Projects;
 
 final class Installer {
-    public const SCHEMA_VERSION = '2';
+    public const SCHEMA_VERSION = '6';
     public static function maybe_install(): void {
-        if (get_option('oj_code_lab_db_version') !== self::SCHEMA_VERSION || ! self::tables_exist()) {
+        if (! self::ready()) {
             self::install();
+            return;
         }
+        // Bundled sample templates can gain content without a schema change.
+        Sample_Projects::maybe_sync();
     }
 
     public static function install(): void {
-        $first_install = ! get_option('oj_code_lab_db_version');
+        $previous = (string) get_option('oj_code_lab_db_version');
+        $first_install = '' === $previous;
         self::create_notebooks_table();
         self::create_datasets_table();
         self::create_dataset_cache_table();
         self::create_uploads_table();
+        self::create_project_tables();
         global $wpdb;
         if (! self::tables_exist()) {
             update_option('oj_code_lab_install_error', '필수 테이블 생성에 실패했습니다.', false);
             return;
         }
-        $columns = $wpdb->get_col('SHOW COLUMNS FROM ' . self::notebooks_table());
-        if (array_diff(array('revision', 'cell_count', 'has_error'), $columns)) {
-            update_option('oj_code_lab_install_error', '노트북 스키마 변경에 실패했습니다.', false);
+        $error = self::column_error();
+        if ($error !== null) {
+            update_option('oj_code_lab_install_error', $error, false);
             return;
         }
         if ($first_install) {
@@ -40,8 +46,8 @@ final class Installer {
                 return;
             }
         }
-        // Legacy cache timestamps used site time. Cache content is disposable.
-        if (get_option('oj_code_lab_db_version') !== self::SCHEMA_VERSION) {
+        // Legacy (schema 1) cache timestamps used site time. Cache content is disposable.
+        if (! $first_install && version_compare($previous, '2', '<')) {
             if (false === $wpdb->query('DELETE FROM ' . self::dataset_cache_table())) {
                 update_option('oj_code_lab_install_error', '캐시 시간대 마이그레이션에 실패했습니다.', false);
                 return;
@@ -52,6 +58,14 @@ final class Installer {
             update_option('oj_code_lab_install_error', '노트북 요약 마이그레이션에 실패했습니다.', false);
             return;
         }
+        // Schema 3 (1.5.0): bundled project templates. Capabilities are granted
+        // only on the addon permission screen (D-012).
+        $samples = Sample_Projects::sync();
+        if (is_wp_error($samples)) {
+            update_option('oj_code_lab_install_error', $samples->get_error_message(), false);
+            return;
+        }
+        update_option(Sample_Projects::VERSION_OPTION, Sample_Projects::VERSION, true);
         delete_option('oj_code_lab_install_error');
         update_option('oj_code_lab_db_version', self::SCHEMA_VERSION, false);
     }
@@ -78,6 +92,129 @@ final class Installer {
         global $wpdb;
 
         return $wpdb->prefix . 'oj_code_lab_uploads';
+    }
+
+    public static function projects_table(): string {
+        global $wpdb;
+
+        return $wpdb->prefix . 'oj_code_lab_projects';
+    }
+
+    public static function work_table(): string {
+        global $wpdb;
+
+        return $wpdb->prefix . 'oj_code_lab_project_work';
+    }
+
+    public static function submissions_table(): string {
+        global $wpdb;
+
+        return $wpdb->prefix . 'oj_code_lab_project_submissions';
+    }
+
+    /** @return list<string> */
+    public static function all_tables(): array {
+        return array(self::notebooks_table(), self::datasets_table(), self::dataset_cache_table(), self::uploads_table(),
+            self::projects_table(), self::work_table(), self::submissions_table());
+    }
+
+    /**
+     * Schema 3: project templates/assignments, one notebook per learner and
+     * assignment, and submitted snapshots. Lists read only summary columns;
+     * the longtext notebook columns are read one learner at a time.
+     */
+    private static function create_project_tables(): void {
+        global $wpdb;
+        $charset_collate = $wpdb->get_charset_collate();
+        $projects = self::projects_table();
+        $work = self::work_table();
+        $submissions = self::submissions_table();
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        dbDelta("CREATE TABLE {$projects} (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            uuid char(36) NOT NULL,
+            kind varchar(16) NOT NULL,
+            source_id bigint(20) unsigned NULL,
+            sample_key varchar(64) NULL,
+            owner_user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            context_type varchar(16) NULL,
+            context_id varchar(64) NULL,
+            context_label varchar(191) NULL,
+            visibility varchar(16) NOT NULL DEFAULT 'private',
+            status varchar(16) NOT NULL,
+            title varchar(191) NOT NULL,
+            summary varchar(500) NOT NULL DEFAULT '',
+            brief longtext NOT NULL,
+            starter longtext NOT NULL,
+            rubric longtext NOT NULL,
+            solution longtext NOT NULL,
+            settings longtext NOT NULL,
+            teacher_report longtext NULL,
+            report_revision bigint(20) unsigned NOT NULL DEFAULT 0,
+            revision bigint(20) unsigned NOT NULL DEFAULT 1,
+            created_at datetime NOT NULL,
+            updated_at datetime NOT NULL,
+            published_at datetime NULL,
+            PRIMARY KEY  (id),
+            UNIQUE KEY uuid (uuid),
+            KEY context_status (context_type, context_id, status),
+            KEY owner_kind (owner_user_id, kind),
+            KEY kind_visibility (kind, visibility),
+            KEY sample_key (sample_key)
+        ) {$charset_collate};");
+        dbDelta("CREATE TABLE {$work} (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            project_id bigint(20) unsigned NOT NULL,
+            user_id bigint(20) unsigned NOT NULL,
+            cells longtext NOT NULL,
+            revision bigint(20) unsigned NOT NULL DEFAULT 1,
+            state varchar(16) NOT NULL DEFAULT 'in_progress',
+            checklist text NOT NULL,
+            cell_count int(10) unsigned NOT NULL DEFAULT 0,
+            has_error tinyint(1) NOT NULL DEFAULT 0,
+            submission_count int(10) unsigned NOT NULL DEFAULT 0,
+            score decimal(10,2) NULL,
+            last_saved_at datetime NULL,
+            last_submitted_at datetime NULL,
+            participation_generation varchar(96) NULL,
+            participation_state varchar(16) NULL,
+            teacher_note text NULL,
+            note_revision bigint(20) unsigned NOT NULL DEFAULT 0,
+            note_included tinyint(1) NOT NULL DEFAULT 0,
+            PRIMARY KEY  (id),
+            UNIQUE KEY project_user (project_id, user_id),
+            KEY project_state (project_id, state),
+            KEY user_id (user_id)
+        ) {$charset_collate};");
+        dbDelta("CREATE TABLE {$submissions} (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            project_id bigint(20) unsigned NOT NULL,
+            user_id bigint(20) unsigned NOT NULL,
+            attempt_no int(10) unsigned NOT NULL,
+            snapshot longtext NOT NULL,
+            content_hash char(64) NOT NULL,
+            checklist text NOT NULL,
+            reflection text NOT NULL,
+            submitted_at datetime NOT NULL,
+            check_status varchar(16) NOT NULL DEFAULT 'off',
+            check_result text NULL,
+            ai_status varchar(16) NOT NULL DEFAULT 'off',
+            ai_draft text NULL,
+            grade text NULL,
+            feedback text NULL,
+            score decimal(10,2) NULL,
+            graded_by bigint(20) unsigned NULL,
+            graded_at datetime NULL,
+            released_at datetime NULL,
+            previous_public longtext NULL,
+            grade_revision bigint(20) unsigned NOT NULL DEFAULT 0,
+            participation_generation varchar(96) NULL,
+            PRIMARY KEY  (id),
+            UNIQUE KEY project_user_attempt (project_id, user_id, attempt_no),
+            KEY user_id (user_id),
+            KEY graded_by (graded_by),
+            KEY participation_generation (project_id,user_id,participation_generation)
+        ) {$charset_collate};");
     }
 
     private static function create_notebooks_table(): void {
@@ -194,11 +331,51 @@ final class Installer {
         dbDelta($sql);
     }
 
+    public static function ready(): bool {
+        return get_option('oj_code_lab_db_version') === self::SCHEMA_VERSION
+            && ! get_option('oj_code_lab_install_error') && self::tables_exist();
+    }
+
+    /** Recheck install postconditions before dispatch or an explicit health report. */
+    public static function storage_ready(): bool {
+        return self::ready() && self::column_error() === null;
+    }
+
+    private static function column_error(): ?string {
+        global $wpdb;
+        $required = [
+            self::notebooks_table() => ['revision', 'cell_count', 'has_error'],
+            self::projects_table() => ['teacher_report', 'report_revision'],
+            self::submissions_table() => ['previous_public', 'grade_revision','participation_generation'],
+            self::work_table() => ['teacher_note', 'note_revision', 'note_included','participation_generation','participation_state'],
+        ];
+        $names = array_merge(...array_values($required));
+        $in = implode(',', array_fill(0, count($names), '%s'));
+        $sql = $wpdb->prepare("SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (%s,%s,%s,%s) AND COLUMN_NAME IN ($in)",
+            ...array_merge(array_keys($required), $names));
+        $rows = is_string($sql) && $sql !== '' ? $wpdb->get_results($sql, ARRAY_A) : null;
+        $found = [];
+        if (is_array($rows) && $wpdb->last_error === '') {
+            foreach ($rows as $row) { $found[$row['TABLE_NAME']][] = $row['COLUMN_NAME']; }
+        }
+        foreach ($required as $table => $columns) {
+            if (array_diff($columns, $found[$table] ?? [])) {
+                return $table === self::notebooks_table() ? '노트북 스키마 변경에 실패했습니다.' : '교사 보고서 스키마 변경에 실패했습니다.';
+            }
+        }
+        return null;
+    }
+
     public static function tables_exist(): bool {
         global $wpdb;
-        foreach (array(self::notebooks_table(), self::datasets_table(), self::dataset_cache_table(), self::uploads_table()) as $table) {
-            if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) !== $table) { return false; }
-        }
-        return true;
+        $expected = self::all_tables();
+        $in = implode(',', array_fill(0, count($expected), '%s'));
+        $sql = $wpdb->prepare("SELECT TABLE_NAME FROM information_schema.TABLES
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME IN ($in)", ...$expected);
+        if (! is_string($sql) || $sql === '') { return false; }
+        $found = $wpdb->get_col($sql);
+        return $wpdb->last_error === '' && is_array($found) && count($found) === count($expected)
+            && ! array_diff($expected, $found);
     }
 }

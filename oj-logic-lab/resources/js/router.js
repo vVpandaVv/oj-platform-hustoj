@@ -1,4 +1,4 @@
-import { GRID, WORLD, port, height, key } from './model.js?v=1.0.2';
+import { GRID, inWireBounds, port, height, key } from './model.js?v=1.0.4';
 const pointKey = p => `${p.x},${p.y}`;
 const edgeKey = (a, b) => a.x < b.x || (a.x === b.x && a.y < b.y) ? `${pointKey(a)}|${pointKey(b)}` : `${pointKey(b)}|${pointKey(a)}`;
 const axis = (a, b) => a.y === b.y ? 'h' : 'v';
@@ -45,13 +45,13 @@ export function routeCircuit(project) {
         if (failures.includes(w.id)) continue;
         const net = key(w.from.node, w.from.pin), points = [], ownAxes = new Map();
         let valid = Array.isArray(w.path) && w.path.length <= 64;
-        for (const p of w.path) if (!Number.isInteger(p?.x) || !Number.isInteger(p?.y) || p.x % GRID || p.y % GRID || p.x < GRID || p.y < GRID || p.x > WORLD.width - GRID || p.y > WORLD.height - GRID || blocked.has(pointKey(p))) valid = false;
+        for (const p of w.path) if (!Number.isInteger(p?.x) || !Number.isInteger(p?.y) || p.x % GRID || p.y % GRID || !inWireBounds(p) || blocked.has(pointKey(p))) valid = false;
         for (let i = 1; valid && i < w.path.length; i++) {
             const a = w.path[i - 1], b = w.path[i];
             if (a.x !== b.x && a.y !== b.y || a.x === b.x && a.y === b.y) { valid = false; break; }
             const dx = Math.sign(b.x - a.x) * GRID, dy = Math.sign(b.y - a.y) * GRID;
             if (!points.length) points.push(a);
-            for (let p = a; p.x !== b.x || p.y !== b.y;) {
+            for (let p = a; valid && (p.x !== b.x || p.y !== b.y);) {
                 const next = { x: p.x + dx, y: p.y + dy }, dir = axis(p, next), owner = edgeOwners.get(edgeKey(p, next));
                 if (owner && owner !== net) valid = false;
                 for (const v of [p, next]) {
@@ -67,7 +67,12 @@ export function routeCircuit(project) {
         spines.set(w.id, points);
         for (let i = 1; i < points.length; i++) mark(points[i - 1], points[i], net);
     }
-    const findPath = (start, end, net, startDir = 'h', endDir = null) => {
+    // Keep the established routes for circuits that fit the original sheet.
+    // Retry across its boundary when a new connection needs the surrounding space.
+    const onOriginalSheet = p => p.x >= GRID && p.y >= GRID && p.x <= 2400 - GRID && p.y <= 1440 - GRID;
+    const searchPath = (start, end, net, startDir, endDir, original) => {
+        const distance = Math.abs(start.x - end.x) + Math.abs(start.y - end.y);
+        const heuristicWeight = distance > 2400 && !original ? 1.05 : 0.35;
         const heap = new Heap(), costs = new Map(), parents = new Map();
         const stateKey = (p, dir) => `${pointKey(p)}:${dir}`;
         const initial = { ...start, dir: startDir, cost: 0, f: 0, k: stateKey(start, startDir) };
@@ -77,7 +82,7 @@ export function routeCircuit(project) {
             if (current.x === end.x && current.y === end.y && (!endDir || current.dir === endDir || ![...(vertices.get(pointKey(end))?.keys() || [])].some(n => n !== net))) { found = current; break; }
             for (const [dx, dy] of [[GRID, 0], [0, GRID], [-GRID, 0], [0, -GRID]]) {
                 const p = { x: current.x + dx, y: current.y + dy }, dir = dx ? 'h' : 'v', pk = pointKey(p);
-                if (p.x < GRID || p.y < GRID || p.x > WORLD.width - GRID || p.y > WORLD.height - GRID || blocked.has(pk)) continue;
+                if ((original ? !onOriginalSheet(p) : !inWireBounds(p)) || blocked.has(pk)) continue;
                 if (terminals.has(pk) && terminals.get(pk) !== net) continue;
                 const owner = edgeOwners.get(edgeKey(current, p)); if (owner && owner !== net) continue;
                 const here = vertices.get(pointKey(current)), there = vertices.get(pk);
@@ -88,13 +93,16 @@ export function routeCircuit(project) {
                 const cost = current.cost + (owner === net ? 0.35 : 1) + (dir !== current.dir ? 0.7 : 0) + (crossing ? 3 : 0);
                 if (cost >= (costs.get(k) ?? Infinity)) continue;
                 costs.set(k, cost); parents.set(k, current);
-                heap.push({ ...p, dir, cost, k, f: cost + (Math.abs(p.x - end.x) + Math.abs(p.y - end.y)) / GRID * 0.35 });
+                heap.push({ ...p, dir, cost, k, f: cost + (Math.abs(p.x - end.x) + Math.abs(p.y - end.y)) / GRID * heuristicWeight });
             }
         }
         if (!found) return null;
         const points = []; for (let cur = found; cur; cur = parents.get(cur.k)) points.push({ x: cur.x, y: cur.y });
         return points.reverse();
     };
+    const findPath = (start, end, net, startDir = 'h', endDir = null) =>
+        (onOriginalSheet(start) && onOriginalSheet(end) && searchPath(start, end, net, startDir, endDir, true))
+        || searchPath(start, end, net, startDir, endDir, false);
     const wires = [...project.wires].sort((a, b) => key(a.from.node, a.from.pin).localeCompare(key(b.from.node, b.from.pin)));
     for (const w of wires) {
         if (failures.includes(w.id)) continue;

@@ -53,7 +53,7 @@ for (const marker of [
   '활동지 채점 내용',
 ]) assert.ok(page.includes(marker), `Settings Page is missing ${marker}.`);
 
-for (const marker of ['.oj-ai-consent-settings__scope', '[data-consent-panel][hidden]', 'grid-template-columns: repeat(2, minmax(0, 1fr))']) {
+for (const marker of ['.oj-ai-consent-settings__scope', '.oj-ai-consent-settings [hidden]', '.oj-ai-consent-settings__destination', 'grid-template-columns: 140px minmax(0,1fr)', '@media (max-width: 480px)']) {
   assert.ok(styles.includes(marker), `Submission consent styles are missing ${marker}.`);
 }
 assert.equal(styles.includes('linear-gradient'), false, 'Operational consent UI must not use decorative gradients.');

@@ -15,6 +15,18 @@ if (-not $Node) { throw 'Node is required to verify the browser engine.' }
 if ($LASTEXITCODE -ne 0) { throw 'Curriculum link checks failed.' }
 & $Node (Join-Path $networkRoot 'tests/goals.mjs')
 if ($LASTEXITCODE -ne 0) { throw 'Goal context checks failed.' }
+& $Node (Join-Path $networkRoot 'tests/topology.mjs')
+if ($LASTEXITCODE -ne 0) { throw 'Topology editing checks failed.' }
+& $Node (Join-Path $networkRoot 'tests/hardware.mjs')
+if ($LASTEXITCODE -ne 0) { throw 'Hardware and physical link checks failed.' }
+& $Node (Join-Path $networkRoot 'tests/capacity.mjs')
+if ($LASTEXITCODE -ne 0) { throw 'Capacity and traffic load checks failed.' }
+& $Node (Join-Path $networkRoot 'tests/operations.mjs')
+if ($LASTEXITCODE -ne 0) { throw 'Operational simulation checks failed.' }
+& $Node (Join-Path $networkRoot 'tests/operations-course.mjs')
+if ($LASTEXITCODE -ne 0) { throw 'Operational course checks failed.' }
+& $Node (Join-Path $networkRoot 'scripts/course-guide.mjs') --check
+if ($LASTEXITCODE -ne 0) { throw 'Operational course guide is out of date.' }
 & $Node (Join-Path $networkRoot 'tests/engine.mjs')
 if ($LASTEXITCODE -ne 0) { throw 'Engine checks failed.' }
 & $Node (Join-Path $networkRoot 'tests/devices.mjs')
@@ -23,6 +35,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Device CLI checks failed.' }
 if ($LASTEXITCODE -ne 0) { throw 'Output tool checks failed.' }
 & $Node (Join-Path $networkRoot 'tests/windows.mjs')
 if ($LASTEXITCODE -ne 0) { throw 'Windows CLI checks failed.' }
+& $Node (Join-Path $networkRoot 'tests/routing.mjs')
+if ($LASTEXITCODE -ne 0) { throw 'IPv6 and dynamic routing checks failed.' }
 $networkHasSqlite = @(& $Php -m) -contains 'pdo_sqlite'
 if ($networkHasSqlite) { & $Php (Join-Path $networkRoot 'tests/backend.php') }
 else { & $Php -d extension=pdo_sqlite (Join-Path $networkRoot 'tests/backend.php') }

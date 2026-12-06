@@ -23,6 +23,7 @@
         var setup = root.querySelector('[data-field="setup"]');
         var messagesEl = root.querySelector('[data-field="messages"]');
         var board = root.querySelector('[data-field="board"]');
+        var readyStatus = root.querySelector('[data-field="ready-status"]');
         var joinInfo = root.querySelector('[data-field="join-info"]');
         var joinCodeEl = root.querySelector('[data-field="join-code"]');
         var connectionStatus = root.querySelector('[data-field="connection-status"]');
@@ -1082,6 +1083,9 @@
                 updateConnectionStatus();
                 setup.hidden = true;
                 board.hidden = false;
+                board.inert = false;
+                startButton.hidden = true;
+                if (readyStatus) readyStatus.hidden = true;
 
                 if (liveSyncEnabled) {
                     joinInfo.hidden = false;
@@ -1120,7 +1124,12 @@
                 currentPageIndex = 0;
                 imageCache = {};
                 board.hidden = true;
+                board.inert = true;
                 setup.hidden = false;
+                startButton.hidden = false;
+                if (readyStatus) readyStatus.hidden = false;
+                updatePageIndicator();
+                redrawAll();
                 showMessages([]);
             });
         });

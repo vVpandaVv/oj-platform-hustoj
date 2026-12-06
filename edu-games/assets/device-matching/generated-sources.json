@@ -1,0 +1,15 @@
+[
+  {
+    "id": "usb-drive",
+    "asset": "usb-drive-generated.webp",
+    "sourceFile": "AI-generated generic dual-connector USB flash drive",
+    "sourceUrl": "assets/device-matching/ATTRIBUTION.md#generated-educational-image",
+    "license": "AI 생성 교육용 이미지 · 실제품 사진 아님",
+    "author": "OpenAI image generation / Edu Games",
+    "generated": true,
+    "createdOn": "2026-11-18",
+    "sha256": "7da5c4c461869928c552d83131a26ff3addfc98c4ee540e7af5b4b309bd2e6ad",
+    "prompt": "Photorealistic educational product image, landscape 4:3. One generic modern dual-connector USB flash drive with a brushed silver metal body and dark central grip, a visible standard USB-A plug on the left and USB-C plug on the right. Three-quarter front/top view, entire device in frame with white margins, plain white studio background, soft shadow, neutral light and recognizable correct connector geometry. No brand, letters, packaging, cable, SD slot or extra objects. Generic illustrative device, not a claim of any real product model.",
+    "changes": "Resized to fit 640x480 and encoded as WebP; no object edits."
+  }
+]

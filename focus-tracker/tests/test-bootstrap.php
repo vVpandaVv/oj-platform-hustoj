@@ -14,12 +14,14 @@ define('ARRAY_A', 'ARRAY_A');
 define('MINUTE_IN_SECONDS', 60);
 define('HOUR_IN_SECONDS', 3600);
 define('DAY_IN_SECONDS', 86400);
-define('FOCUS_TRACKER_VERSION', '1.1.2');
+preg_match('/^ \* Version:\s*(\S+)/m', file_get_contents(dirname(__DIR__) . '/focus-tracker.php'), $fixture_version);
+define('FOCUS_TRACKER_VERSION', $fixture_version[1]);
 define('FOCUS_TRACKER_FILE', dirname(__DIR__) . '/focus-tracker.php');
 define('FOCUS_TRACKER_PATH', dirname(__DIR__) . '/');
 define('FOCUS_TRACKER_URL', '/__focus/');
-define('OJ_PLATFORM_VERSION', '2.3.22');
-define('OJ_PLATFORM_ADDON_API_VERSION', '1.4.0');
+preg_match('/^ \* Version:\s*(\S+)/m', file_get_contents(dirname(__DIR__, 2) . '/oj-integration-rebuild/oj-platform/oj-platform.php'), $core_fixture_version);
+define('OJ_PLATFORM_VERSION', $core_fixture_version[1]);
+define('OJ_PLATFORM_ADDON_API_VERSION', '1.16.0');
 $testRoot = dirname(__DIR__, 2) . '/_notes/tmp/focus-tracker-tests';
 if (! is_dir($testRoot . '/wp-admin/includes')) {
     mkdir($testRoot . '/wp-admin/includes', 0777, true);
@@ -62,6 +64,7 @@ final class Focus_Test_Wpdb {
     }
 
     public function get_charset_collate(): string { return ''; }
+    public function esc_like(string $value): string { return addcslashes($value, '_%\\'); }
 
     public function prepare(string $sql, ...$args): string {
         if (count($args) === 1 && is_array($args[0])) {
@@ -80,6 +83,9 @@ final class Focus_Test_Wpdb {
     }
 
     private function dialect(string $sql): string {
+        if (str_contains($sql, 'option_name LIKE') && str_contains($sql, 'ORDER BY option_id')) {
+            $sql = str_replace('ORDER BY option_id', "ESCAPE '\\' ORDER BY rowid", $sql);
+        }
         $sql = str_replace('START TRANSACTION', 'BEGIN', $sql);
         $sql = preg_replace('/\s+FOR UPDATE\b/i', '', $sql);
         $sql = preg_replace('/\s+LOCK IN SHARE MODE\b/i', '', $sql);
@@ -209,12 +215,18 @@ final class WP_REST_Response {
     public function header(string $name, string $value): void { $this->headers[$name] = $value; }
     public function get_headers(): array { return $this->headers; }
 }
-final class WP_REST_Request {
-    public function __construct(public array $data = array(), public array $params = array()) {}
+final class WP_REST_Request implements ArrayAccess {
+    public function __construct(public array $data = array(), public array $params = array(), private ?string $raw_body = null) {}
     public function get_json_params(): array { return $this->data; }
     public function get_param(string $key) { return $this->params[$key] ?? $this->data[$key] ?? null; }
     public function get_header(string $key): ?string { return $_SERVER['HTTP_' . strtoupper(str_replace('-', '_', $key))] ?? null; }
     public function get_route(): string { return $this->params['_route'] ?? '/focus-tracker/v1/test'; }
+    public function get_body(): string { return $this->raw_body ?? json_encode($this->data, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR); }
+    public function get_url_params(): array { return $this->params; }
+    public function offsetExists(mixed $key): bool { return array_key_exists($key, $this->params); }
+    public function offsetGet(mixed $key): mixed { return $this->get_param((string)$key); }
+    public function offsetSet(mixed $key, mixed $value): void { $this->params[$key] = $value; }
+    public function offsetUnset(mixed $key): void { unset($this->params[$key]); }
 }
 final class WP_REST_Server { public const CREATABLE = 'POST'; public const READABLE = 'GET'; public const EDITABLE = 'PATCH'; public const DELETABLE = 'DELETE'; }
 function rest_ensure_response(array $data): WP_REST_Response { return new WP_REST_Response($data); }
@@ -316,6 +328,9 @@ function wp_verify_nonce($nonce, $action): int|false { return $nonce === 'focus-
 function apply_filters($hook, $value, ...$args) {
     if ($hook === 'focus_tracker_checks_client_config') { return array_replace($value, $GLOBALS['focus_test_checks_client_config'] ?? array()); }
     if ($hook === 'focus_tracker_activity_gate_client_config') { return array_replace($value, $GLOBALS['focus_test_activity_gate_client_config'] ?? array()); }
+    if ($hook === 'oj_assessment_share_providers_v2') {
+        foreach ($GLOBALS['focus_test_filters'][$hook] ?? [] as $callback) { $value = $callback($value, ...$args); }
+    }
     return $value;
 }
 function get_userdata(int $id): object { return function_exists('student_role_fixture_enabled') && student_role_fixture_enabled() ? student_role_fixture_user($id) : (object) array('display_name' => '학생 ' . $id); }

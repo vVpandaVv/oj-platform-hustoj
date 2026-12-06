@@ -74,7 +74,7 @@ function runtime(options = {}) {
     };
     if (options.dom) { document.body = new StatusElement('body'); document.createElement = tag => new StatusElement(tag); }
     const window = {
-        performance: { now: () => elapsed }, crypto: { randomUUID: () => 'session-' + (++uuid) },
+        performance: { now: () => elapsed }, crypto: { randomUUID: () => 'session-' + (++uuid) }, AbortController,
         localStorage: {
             get length() { return storage.size; }, key(index) { return [...storage.keys()][index] || null; },
             getItem: key => storage.get(key) || null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key),
@@ -84,7 +84,14 @@ function runtime(options = {}) {
             const request = { url, ...init, startedAt: serverBase + elapsed, payload: JSON.parse(init.body) }; requests.push(request);
             if (url !== '/tracking/state') return Promise.resolve({ ok: true, json: async () => ({ acknowledged: true }) });
             gateInFlight += 1; peakGateInFlight = Math.max(peakGateInFlight, gateInFlight);
-            try { return Promise.resolve(responder(request)).finally(() => { gateInFlight -= 1; }); }
+            try {
+                const response = responder(request);
+                return new Promise((resolve, reject) => {
+                    const abort = () => reject(new Error('Request aborted'));
+                    init.signal?.addEventListener('abort', abort, { once: true });
+                    Promise.resolve(response).then(resolve, reject).finally(() => init.signal?.removeEventListener('abort', abort));
+                }).finally(() => { gateInFlight -= 1; });
+            }
             catch (error) { gateInFlight -= 1; throw error; }
         },
     };
@@ -141,7 +148,8 @@ test('persistent activity status distinguishes no schedule, waiting, recording, 
     assert.equal(app.document.body.children.length, 1, 'gate state survives independent of any dismissible privacy notice');
     const offline = runtime({ dom: true }); await offline.settle();
     offline.respondWith(() => Promise.reject(new Error('offline'))); await offline.advance(5000);
-    assert.match(offline.document.body.querySelector('[data-ftk-activity-status]').textContent, /연결 오류로 중단/);
+    assert.match(offline.document.body.querySelector('[data-ftk-activity-status]').textContent, /학습 활동 기록 일시 중지/);
+    assert.match(offline.document.body.querySelector('[data-ftk-gate-cause]').textContent, /통신 실패/);
 });
 
 test('initial state fails closed, waits for DOM context and sends only matching problem/scope identity', async () => {
@@ -263,7 +271,8 @@ test('an active response whose RTT leaves no usable lease is unavailable rather 
     const app = runtime({ dom: true, windows: [{ activityId: 1, startMs: 1000000, endMs: 1004000 }], responseDelay: () => 3000 });
     await app.advance(3000);
     assert.equal(app.gate.state().active, false); assert.equal(app.gate.state().reason, 'unavailable');
-    assert.match(app.document.body.textContent, /연결 오류로 중단/);
+    assert.match(app.document.body.textContent, /학습 활동 기록 일시 중지/);
+    assert.match(app.document.body.textContent, /승인 갱신 지연/);
     assert.doesNotMatch(app.document.body.textContent, /활동 종료/);
 });
 
@@ -271,7 +280,8 @@ test('an unavailable fetch API fails closed without a zero-delay polling loop', 
     const app = runtime({ tracker: true, dom: true, withoutFetch: true }); await app.advance(20000);
     assert.equal(app.gate.state().active, false); assert.equal(app.gate.state().reason, 'unavailable');
     assert.equal(app.requests.length, 0); assert.equal(app.events().length, 0);
-    assert.match(app.document.body.textContent, /연결 오류로 중단/);
+    assert.match(app.document.body.textContent, /학습 활동 기록 일시 중지/);
+    assert.match(app.document.body.textContent, /브라우저 기능 오류/);
 });
 
 test('fresh end extensions and a later activity remain accepted without cached authorization across their gap', async () => {
@@ -358,4 +368,121 @@ test('malformed, unauthorized and unavailable responses fail closed without coll
     const denied = runtime({ tracker: true, responder: () => Promise.resolve({ ok: false, status: 403 }) }); await denied.advance(20000);
     assert.equal(denied.requests.length, 1); assert.equal(denied.events().length, 0);
     denied.dispatch('window', 'online'); await denied.advance(10000); assert.equal(denied.requests.length, 1);
+});
+
+function rejected(status, data = {}, retryAfter = null) {
+    return Promise.resolve({ ok: false, status, headers: { get: name => name === 'Retry-After' ? retryAfter : null }, json: async () => data });
+}
+
+test('game-page warnings name only tracking and expose safe server error codes, never response messages', async () => {
+    const app = runtime({ dom: true, tracker: true, config: { problemId: null,
+        page: { category: 'game', label: '교육게임', token: 'private-page-token' } },
+        responder: () => rejected(503, { code: 'focus_tracker_schedule_unavailable', message: 'PRIVATE_SERVER_DETAIL' }) });
+    await app.settle();
+    const status = app.document.body.querySelector('[data-ftk-activity-status]');
+    assert.match(status.textContent, /학습 활동 기록 일시 중지/);
+    assert.match(status.textContent, /게임 진행·점수 저장 상태와는 별개/);
+    assert.match(status.textContent, /서버 오류.*HTTP 503.*학급·그룹 소속 또는 활동 일정 조회 실패/);
+    assert.match(status.textContent, /자동 재확인/);
+    assert.doesNotMatch(status.textContent, /PRIVATE_SERVER_DETAIL|private-page-token|연결 오류로 중단/);
+    assert.equal(app.gate.state().failure.kind, 'server_error');
+    assert.equal(app.events().length, 0);
+    app.gate.state().failure.kind = 'modified-copy';
+    assert.equal(app.gate.state().failure.kind, 'server_error');
+});
+
+test('a five-second hung request is identified as a timeout and aborted, not called a server error', async () => {
+    const app = runtime({ dom: true, tracker: true, responder: () => new Promise(() => {}) });
+    await app.advance(5000);
+    assert.equal(app.gate.state().failure.kind, 'timeout');
+    assert.match(app.document.body.textContent, /응답 지연 · 5초/);
+    assert.doesNotMatch(app.document.body.textContent, /HTTP 5\d\d|서버 오류/);
+    assert.equal(app.requests[0].signal.aborted, true);
+    assert.equal(app.events().length, 0);
+});
+
+test('connection and response-format failures are distinguished, and unsafe error codes are not displayed', async () => {
+    for (const [responder, kind, label] of [
+        [() => Promise.reject(new TypeError('PRIVATE_NETWORK_DETAIL')), 'network', '통신 실패'],
+        [() => Promise.resolve({ ok: true, status: 200, json: async () => { throw new SyntaxError('PRIVATE_HTML'); } }), 'invalid_response', '응답 형식 오류'],
+        [() => response({}), 'invalid_response', '응답 형식 오류'],
+    ]) {
+        const app = runtime({ dom: true, responder }); await app.settle();
+        assert.equal(app.gate.state().failure.kind, kind);
+        assert.ok(app.document.body.textContent.includes(label));
+        assert.doesNotMatch(app.document.body.textContent, /PRIVATE_/);
+    }
+    const app = runtime({ dom: true, responder: () => rejected(502, { code: '<img src=x onerror=alert(1)>', message: 'PRIVATE' }) });
+    await app.settle();
+    assert.match(app.document.body.textContent, /HTTP 502/);
+    assert.doesNotMatch(app.document.body.textContent, /<img|onerror|PRIVATE/);
+});
+
+for (const [name, header, body, wait] of [
+    ['Retry-After seconds', '30', {}, 30000],
+    ['JSON retryAfterSeconds', null, { data: { retryAfterSeconds: 25 } }, 25000],
+    ['Retry-After HTTP date', new Date(1030000).toUTCString(), {}, 30000],
+]) {
+    test(`request limits respect ${name} despite online, focus, refresh and a scheduled start`, async () => {
+        const app = runtime({ dom: true, windows: [{ activityId: 1, startMs: 1002000, endMs: 1060000 }],
+            responder: () => rejected(429, { code: 'focus_tracker_rate_limited', ...body }, header) });
+        await app.settle();
+        assert.equal(app.gate.state().failure.kind, 'rate_limited');
+        assert.match(app.document.body.textContent, /요청 제한.*HTTP 429/);
+        for (let i = 0; i < 8; i += 1) {
+            app.dispatch('window', 'online'); app.dispatch('document', 'visibilitychange'); app.gate.refresh();
+        }
+        await app.advance(wait - 1); assert.equal(app.requests.length, 1);
+        app.respondWith(() => response(app.policy()));
+        await app.advance(1); assert.equal(app.requests.length, 2);
+        assert.equal(app.gate.state().failure, null);
+        assert.equal(app.document.body.querySelector('[data-ftk-gate-cause]').hidden, true);
+        assert.equal(app.gate.state().active, true);
+    });
+}
+
+test('repeated failures back off to sixty seconds and a successful response restores normal polling', async () => {
+    const app = runtime({ responder: () => rejected(503) });
+    await app.advance(140000);
+    assert.deepEqual(app.requests.map(item => item.startedAt - 1000000), [0, 5000, 15000, 35000, 75000, 135000]);
+    assert.equal(app.peakGateInFlight(), 1);
+    app.respondWith(() => response(app.policy()));
+    await app.advance(60000);
+    assert.equal(app.gate.state().failure, null);
+    assert.deepEqual(app.requests.slice(-2).map(item => item.startedAt - 1000000), [195000, 200000]);
+});
+
+test('authorization and expired page information name the actual safe error code and stop retries', async () => {
+    const app = runtime({ dom: true, responder: () => rejected(403, { code: 'focus_tracker_page_expired' }) });
+    await app.advance(60000);
+    assert.match(app.document.body.textContent, /로그인·권한 확인 실패.*HTTP 403.*페이지 확인 정보 만료/);
+    assert.equal(app.gate.state().failure.retryAtMs, null);
+    assert.equal(app.requests.length, 1);
+});
+
+test('logout cancels an in-flight gate and all background retries without preventing or awaiting navigation', async () => {
+    const app = runtime({ dom: true, tracker: true }); await app.settle();
+    app.respondWith(() => new Promise(() => {})); await app.advance(5000);
+    let prevented = 0;
+    const target = { closest: selector => selector === 'form.ojp-account-logout' ? target : null };
+    app.dispatch('document', 'submit', { target, preventDefault() { prevented += 1; } });
+    await app.settle();
+    assert.equal(app.requests.at(-1).signal.aborted, true);
+    assert.equal(app.gate.state().reason, 'logging_out');
+    assert.equal(prevented, 0);
+    assert.equal(app.events().filter(item => item.type === 'session_end').length, 1);
+    const before = app.requests.length;
+    await app.advance(120000);
+    app.dispatch('window', 'online'); app.dispatch('document', 'visibilitychange'); app.gate.refresh(); await app.settle();
+    assert.equal(app.requests.length, before);
+    assert.equal(app.gate.state().active, false);
+});
+
+test('a cancelled logout or an ordinary form submission does not suspend recording', async () => {
+    const app = runtime({ tracker: true }); await app.settle();
+    const target = { closest: selector => selector === 'form.ojp-account-logout' ? target : null };
+    app.dispatch('document', 'submit', { target, defaultPrevented: true }); await app.settle();
+    assert.equal(app.gate.state().active, true);
+    app.dispatch('document', 'submit', { target: control('form') }); await app.settle();
+    assert.equal(app.gate.state().active, true);
 });

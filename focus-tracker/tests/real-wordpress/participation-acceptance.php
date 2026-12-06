@@ -27,7 +27,6 @@ use FocusTracker\Database\Installer;
 use FocusTracker\Database\Participation_Repository;
 use FocusTracker\Support\Capabilities;
 use FocusTracker\Support\Clock;
-use FocusTracker\Support\Student_Participation_Defaults;
 
 if (PHP_SAPI !== 'cli') { throw new RuntimeException('Run from PHP CLI or WP-CLI on a disposable site.'); }
 $acceptanceConfigPath = getenv('FOCUS_TRACKER_REAL_WP_CONFIG');
@@ -124,26 +123,26 @@ if (str_starts_with($acceptancePhase, 'lifecycle-')) {
         native_participation_assert($previous === $expectedPrevious[$acceptancePhase], 'Lifecycle phases run in the required fresh-request order');
     }
     if ($acceptancePhase === 'lifecycle-deactivate') {
-        native_participation_assert(is_plugin_active($plugin) && (get_role('subscriber')->capabilities[$capability] ?? null) === true, 'The native owned grant is active before core deactivation');
-        $fixture['lifecycle'] = array('originalState' => get_option('focus_tracker_student_participation_defaults', false),
-            'originalRoleGrant' => get_role('subscriber')->capabilities[$capability]);
+        native_participation_assert(is_plugin_active($plugin) && (get_role('subscriber')->capabilities[$capability] ?? null) === true, 'The learner role grant is active before core deactivation');
+        $fixture['lifecycle'] = array('originalRoleGrant' => get_role('subscriber')->capabilities[$capability]);
         deactivate_plugins($plugin, false, false);
         native_participation_assert(! is_plugin_active($plugin), 'WordPress core deactivate_plugins removes the addon from the active plugin list');
-        native_participation_assert(! array_key_exists($capability, get_role('subscriber')->capabilities), 'The actual deactivation hook durably removes only the owned learner grant');
+        native_participation_assert((get_role('subscriber')->capabilities[$capability] ?? null) === true, 'D-012: the actual deactivation hook leaves the learner role grant in place');
         native_participation_assert(current_user_can(AddonCapabilityKeyV1::wordpress('focus_tracker_manage')), 'The manually configured teacher role grant survives deactivation');
         native_participation_assert((new WP_User($fixture['deniedStudent']['userId']))->caps[$capability] === false, 'The individual learner denial survives core deactivation');
     } elseif ($acceptancePhase === 'lifecycle-activate') {
         native_participation_assert(! is_plugin_active($plugin), 'The next native request starts with Focus Tracker inactive');
         $activated = activate_plugin($plugin, '', false, false);
         native_participation_assert(! is_wp_error($activated) && is_plugin_active($plugin), 'WordPress core activate_plugin activates the actual addon');
-        native_participation_assert(! array_key_exists($capability, get_role('subscriber')->capabilities), 'Activation itself does not bypass the next-request accepted-runtime initialization');
+        native_participation_assert((get_role('subscriber')->capabilities[$capability] ?? null) === true, 'D-012: activation neither grants nor revokes; the existing role grant stays');
     } elseif ($acceptancePhase === 'lifecycle-restored') {
-        native_participation_assert(is_plugin_active($plugin) && (get_role('subscriber')->capabilities[$capability] ?? null) === true, 'A fresh native init restores the owned learner grant after reactivation');
+        native_participation_assert(is_plugin_active($plugin) && (get_role('subscriber')->capabilities[$capability] ?? null) === true, 'The learner role grant survives real deactivation and reactivation');
         native_participation_user($fixture['students'][0]['userId']);
         native_participation_assert(Capabilities::can_participate(), 'The existing learner again participates after real plugin reactivation');
         native_participation_user($acceptanceAdmin->ID);
         get_role('subscriber')->add_cap($capability, false);
-        native_participation_assert(Student_Participation_Defaults::maybe_apply() && get_role('subscriber')->capabilities[$capability] === false, 'An administrator’s later explicit false is not overwritten');
+        wp_roles()->for_site();
+        native_participation_assert(get_role('subscriber')->capabilities[$capability] === false, 'An administrator’s later explicit false is stored');
         deactivate_plugins($plugin, false, false);
         native_participation_assert(get_role('subscriber')->capabilities[$capability] === false, 'Core deactivation preserves the later explicit role denial');
         native_participation_assert(! is_wp_error(activate_plugin($plugin, '', false, false)), 'The denied-role scenario reactivates through WordPress core');
@@ -153,7 +152,8 @@ if (str_starts_with($acceptancePhase, 'lifecycle-')) {
         native_participation_assert(! Capabilities::can_participate(), 'The role denial really blocks the ordinary learner through native current_user_can');
         native_participation_user($acceptanceAdmin->ID);
         get_role('subscriber')->remove_cap($capability);
-        native_participation_assert(Student_Participation_Defaults::maybe_apply() && ! array_key_exists($capability, get_role('subscriber')->capabilities), 'A later administrator role-capability removal is not regranted');
+        wp_roles()->for_site();
+        native_participation_assert(! array_key_exists($capability, get_role('subscriber')->capabilities), 'A later administrator role-capability removal is stored');
         deactivate_plugins($plugin, false, false);
         native_participation_assert(! is_wp_error(activate_plugin($plugin, '', false, false)), 'The revoked-role scenario reactivates through WordPress core');
     } elseif ($acceptancePhase === 'lifecycle-revoked') {
@@ -164,7 +164,6 @@ if (str_starts_with($acceptancePhase, 'lifecycle-')) {
         // Restore only the deliberate fixture mutations before browser acceptance.
         // This is test-site cleanup, not production regrant behavior.
         get_role('subscriber')->add_cap($capability, $fixture['lifecycle']['originalRoleGrant']);
-        update_option('focus_tracker_student_participation_defaults', $fixture['lifecycle']['originalState'], false);
         wp_roles()->for_site();
     } elseif ($acceptancePhase === 'lifecycle-final') {
         native_participation_assert(is_plugin_active($plugin) && Runtime_Bridge::contexts() !== null, 'The browser fixture is back in a native accepted active state');
@@ -216,10 +215,13 @@ if (str_starts_with($acceptancePhase, 'lifecycle-')) {
     native_participation_assert(Runtime_Bridge::contexts() !== null && Runtime_Bridge::learning_checks() !== null, 'The real platform accepted the addon and connected its runtime gateways');
     native_participation_assert(Installer::ready(), 'The native MySQL addon schema passes its production readiness checks');
     $capability = AddonCapabilityKeyV1::wordpress(Capabilities::PARTICIPATE);
-    $state = get_option('focus_tracker_student_participation_defaults', false);
-    native_participation_assert(is_array($state) && ($state['status'] ?? null) === 'complete' && ($state['owned'] ?? null) === true, 'Native init durably completed the one-time automatic default');
+    native_participation_assert(! array_key_exists($capability, get_role('subscriber')->capabilities)
+        && get_option('focus_tracker_student_participation_defaults', false) === false, 'D-012: native init grants no learner participation automatically');
+    // Test-site setup equivalent of granting 참여 to the learner role on the addon permission screen.
+    get_role('subscriber')->add_cap($capability, true);
+    wp_roles()->for_site();
     $existing = native_participation_user($fixture['students'][0]['userId']);
-    native_participation_assert(Capabilities::can_participate() && current_user_can($capability), 'The account that existed before activation inherits the automatic role grant');
+    native_participation_assert(Capabilities::can_participate() && current_user_can($capability), 'The account that existed before activation inherits the learner role grant');
     native_participation_assert(! array_key_exists($capability, $existing->caps), 'The existing learner has no individual participation grant');
     native_participation_assert(! (new WordPressPrivilegedAccountDetector())->isPrivileged((new WordPressUserApiGateway())->findById($existing->ID)), 'The real platform account policy keeps the opted-in learner unprivileged');
     native_participation_user($fixture['deniedStudent']['userId']);
@@ -256,24 +258,6 @@ if (str_starts_with($acceptancePhase, 'lifecycle-')) {
     native_participation_user($acceptanceAdmin->ID);
     $acceptanceGroups->membership($acceptanceAdmin->ID, $fixture['group']['id'], 'add', $newStudent['userId']);
 
-    // A precomputed WP_User::allcaps cache is refreshed in the same native request.
-    $priorState = get_option('focus_tracker_student_participation_defaults', false);
-    try {
-        get_role('subscriber')->remove_cap($capability);
-        delete_option('focus_tracker_student_participation_defaults');
-        wp_roles()->for_site();
-        $cachedUser = native_participation_user($existing->ID);
-        native_participation_assert(! current_user_can($capability), 'The cache scenario starts from a native WP_User without the new grant');
-        native_participation_assert(Student_Participation_Defaults::maybe_apply(), 'The production default initializer succeeds against native role storage');
-        native_participation_assert($cachedUser === wp_get_current_user() && current_user_can($capability), 'The same preinitialized WP_User gains the durable role grant without changing the current user');
-        native_participation_assert(has_action('init', array(Student_Participation_Defaults::class, 'maybe_apply')) === 3, 'The automatic initializer is registered after platform role synchronization');
-    } finally {
-        get_role('subscriber')->add_cap($capability, true);
-        update_option('focus_tracker_student_participation_defaults', $priorState, false);
-        wp_roles()->for_site();
-        native_participation_user($acceptanceAdmin->ID);
-    }
-
     $problemFixturePath = $acceptanceOutput . '/problem-fixture.json';
     native_participation_assert(is_file($problemFixturePath), 'The actual platform problem fixture has been prepared');
     $problemFixture = json_decode((string) file_get_contents($problemFixturePath), true, 512, JSON_THROW_ON_ERROR);
@@ -281,8 +265,8 @@ if (str_starts_with($acceptancePhase, 'lifecycle-')) {
     native_participation_assert(is_int($fixture['problem']['id'] ?? null) && $fixture['problem']['id'] > 0, 'A real problem ID is available');
     $contexts = Context_Resolver::list_teaching_contexts($acceptanceAdmin->ID);
     native_participation_assert(count(array_filter($contexts, static fn (array $context): bool => $context['type'] === 'group' && $context['id'] === $fixture['group']['contextId'])) === 1, 'The accepted runtime sees the teacher’s actual group');
-    // Teacher feature permissions are an explicit site setup, separate from
-    // the automatic learner default. Use the same native gateway as the matrix.
+    // Teacher feature permissions are an explicit site setup, like the learner
+    // role grant above. Use the same native gateway as the matrix.
     $assignments = new WordPressAddonCapabilityAssignmentGateway();
     foreach (array(Capabilities::VIEW, Capabilities::MANAGE, Capabilities::SETTINGS) as $key) {
         $assignments->grantToRole('administrator', AddonCapabilityKeyV1::wordpress($key));

@@ -43,26 +43,29 @@ final class WordPress_Non_Submission_Grade_Repository implements Non_Submission_
 	/**
 	 * Read teacher-only grade projections after context authorization.
 	 *
-	 * @param array $scope Exact authorized assignment scope.
+	 * @param array       $scope Exact authorized assignment scope.
+	 * @param string|null $target_id Limit the result to this target public identifier, or null for the roster.
 	 * @return array
 	 * @throws RuntimeException Rejects invalid stored grade scope.
 	 */
-	public function read( array $scope ): array {
+	public function read( array $scope, ?string $target_id = null ): array {
 		$assignment = $this->assignment( $scope, false );
 		$limits     = $this->limits( $assignment );
-		$rows       = $this->rows( $this->prepare( 'SELECT t.*, s.official_revision_public_id FROM oj_ai_assignment_targets t LEFT JOIN oj_ai_submissions s ON s.assignment_id = t.assignment_id AND s.learner_user_id = t.learner_user_id WHERE t.assignment_id = %d', array( $assignment['id'] ) ) );
-		$result     = array();
+		$sql        = 'SELECT t.*, s.official_revision_public_id FROM oj_ai_assignment_targets t LEFT JOIN oj_ai_submissions s ON s.assignment_id = t.assignment_id AND s.learner_user_id = t.learner_user_id WHERE t.assignment_id = %d';
+		$args       = array( $assignment['id'] );
+		if ( null !== $target_id ) {
+			$sql   .= ' AND t.public_id = %s LIMIT 1';
+			$args[] = $target_id;
+		}
+		$rows   = $this->rows( $this->prepare( $sql, $args ) );
+		$result = array();
 		foreach ( $rows as $row ) {
 			if ( 'active' !== $row['state'] || ! empty( $row['official_revision_public_id'] ) ) {
 				continue;
 			}
-			$grade = $this->grade( $row, $limits );
-			if ( null !== $grade && ( $grade['assignment_id'] !== $scope['assignment_id'] || $grade['target_id'] !== $row['public_id'] || $grade['publication_hash'] !== $limits['publication_hash'] ) ) {
-				throw new RuntimeException( 'Stored target grade scope is invalid.' );
-			}
 			$result[ $row['public_id'] ] = array(
 				'grading' => $limits + array( 'allowed' => in_array( $assignment['state'], array( 'open', 'closed' ), true ) ),
-				'grade'   => $grade,
+				'grade'   => $this->verified_grade( $scope['assignment_id'], $row['public_id'], $row, $limits ),
 			);
 		}
 		return $result;
@@ -273,6 +276,18 @@ final class WordPress_Non_Submission_Grade_Repository implements Non_Submission_
 	 */
 	private function limits( array $assignment ): array {
 		$row = $this->row( $this->prepare( 'SELECT content_hash, publication_hash, grading_schema_schema, grading_schema_version, grading_schema_json, grading_schema_hash FROM oj_ai_worksheet_publications WHERE public_id = %s LIMIT 1', array( $assignment['worksheet_publication_public_id'] ) ) );
+		return $this->published_limits( $assignment, $row );
+	}
+
+	/**
+	 * Validate the same immutable profile and policy for single and joined reads.
+	 *
+	 * @param array      $assignment Assignment and its pinned publication hash.
+	 * @param array|null $row Published grading profile, or null when absent.
+	 * @return array Verified grading limits and exception policy.
+	 * @throws RuntimeException If the publication or grading profile fails integrity checks.
+	 */
+	public function published_limits( array $assignment, ?array $row ): array {
 		if ( null === $row || $assignment['publication_hash'] !== $row['publication_hash'] || $row['content_hash'] !== $row['publication_hash'] || 1 !== (int) $row['grading_schema_version'] ) {
 			throw new RuntimeException( 'Published grading profile is invalid.' );
 		}
@@ -393,10 +408,30 @@ final class WordPress_Non_Submission_Grade_Repository implements Non_Submission_
 	/**
 	 * Verify and present a stored grade.
 	 *
-	 * @param array $row Target row.
-	 * @param array $limits Immutable grading configuration.
+	 * @param string $assignment_id Expected assignment public identifier.
+	 * @param string $target_id Expected target public identifier.
+	 * @param array  $row Target row.
+	 * @param array  $limits Immutable grading configuration.
 	 * @return array|null
 	 * @throws RuntimeException Rejects partial or corrupt grade snapshots.
+	 */
+	public function verified_grade( string $assignment_id, string $target_id, array $row, array $limits ): ?array {
+		$grade = $this->grade( $row, $limits );
+		if ( null !== $grade && ( $grade['assignment_id'] !== $assignment_id || $grade['target_id'] !== $target_id
+			|| $grade['publication_hash'] !== $limits['publication_hash']
+			|| Manage_Non_Submission_Grade::units( $grade['maximum_score'] ) !== Manage_Non_Submission_Grade::units( $limits['maximum_score'] ) ) ) {
+			throw new RuntimeException( 'Stored target grade scope is invalid.' );
+		}
+		return $grade;
+	}
+
+	/**
+	 * Decode a target's non-submission grade without treating an absent grade as zero.
+	 *
+	 * @param array $row Target row containing the stored grade fields.
+	 * @param array $limits Verified grading configuration.
+	 * @return array|null Verified snapshot, or null when no grade is stored.
+	 * @throws RuntimeException If the stored snapshot is incomplete or corrupt.
 	 */
 	private function grade( array $row, array $limits ): ?array {
 		if ( null === $row['non_submission_grade_hash'] && null === $row['non_submission_grade_json'] && null === $row['non_submission_grade_schema'] && null === $row['non_submission_grade_version'] ) {

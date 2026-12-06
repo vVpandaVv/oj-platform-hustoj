@@ -44,6 +44,7 @@ function nocache_headers(): void {}
 function status_header(int $status): void {}
 function is_user_logged_in(): bool { return true; }
 function current_user_can(string $key): bool { return true; }
+function user_can(int $actor, string $key): bool { return $actor > 0; }
 function get_current_user_id(): int { return 1; }
 function esc_html__(string $text, string $domain): string { return $text; }
 $wpdb = new class {
@@ -54,7 +55,7 @@ $wpdb = new class {
         return array('id' => 1, 'storage_filename' => 'large.txt', 'original_filename' => 'large.txt', 'extension' => 'txt', 'mime_type' => 'text/plain', 'file_size' => 16 * 1024 * 1024);
     }
 };
-foreach (array('Database/Installer', 'Materials/Material', 'Materials/Material_Access', 'Materials/Material_Repository', 'Materials/Material_Storage', 'Support/Capabilities', 'Http/Materials_Action_Controller') as $class) {
+foreach (array('Database/Installer', 'Materials/Material', 'Addon/Runtime_Bridge', 'Materials/Material_Sharing', 'Materials/Material_Access', 'Materials/Material_Repository', 'Materials/Material_Storage', 'Support/Capabilities', 'Http/Materials_Action_Controller') as $class) {
     require_once dirname(__DIR__) . '/src/' . $class . '.php';
 }
 $_GET = array('material_id' => 1);

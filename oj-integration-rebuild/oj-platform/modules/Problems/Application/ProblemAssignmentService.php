@@ -27,14 +27,18 @@ final class ProblemAssignmentService
      * @return array{
      *     assignment:ProblemAssignment,
      *     users:array<int, UserIdentity>,
-     *     can_manage:bool
+     *     can_manage:bool,
+     *     can_transfer:bool
      * }
      */
     public function view(int $actorUserId, ProblemId $problemId): array
     {
         if (
             $this->problems->find($problemId) === null
-            || ! $this->access->canEdit($actorUserId, $problemId)
+            || (
+                ! $this->access->canEdit($actorUserId, $problemId)
+                && ! $this->access->canTransferOwnership($actorUserId, $problemId)
+            )
         ) {
             throw new DomainException('이 문제의 담당자 정보를 볼 수 없습니다.');
         }
@@ -55,6 +59,10 @@ final class ProblemAssignmentService
                 $actorUserId,
                 $problemId
             ),
+            'can_transfer' => $this->access->canTransferOwnership(
+                $actorUserId,
+                $problemId
+            ),
         ];
     }
 
@@ -64,11 +72,16 @@ final class ProblemAssignmentService
         string $userLogin,
         bool $confirmed
     ): UserIdentity {
-        $assignment = $this->assertCanManage($actorUserId, $problemId);
+        // D-013: school admins may hand a problem to another teacher of its school.
+        $assignment = $this->access->canTransferOwnership($actorUserId, $problemId)
+            && $this->problems->find($problemId) !== null
+            ? $this->assignments->find($problemId)
+            : $this->assertCanManage($actorUserId, $problemId);
         $target = $this->requireUser($userLogin);
         if ($assignment->isOwner($target->userId())) {
             return $target;
         }
+        $this->assertSameSchool($target, $problemId);
         if (! $confirmed) {
             throw new DomainException('소유권 이전 확인을 선택해 주세요.');
         }
@@ -93,6 +106,7 @@ final class ProblemAssignmentService
         if ($assignment->isOwner($target->userId())) {
             throw new DomainException('문제 소유자는 공동 담당자로 중복 등록할 수 없습니다.');
         }
+        $this->assertSameSchool($target, $problemId);
         $this->assignments->grant(
             $problemId,
             $target->userId(),
@@ -133,6 +147,13 @@ final class ProblemAssignmentService
         }
 
         return $this->assignments->find($problemId);
+    }
+
+    private function assertSameSchool(UserIdentity $target, ProblemId $problemId): void
+    {
+        if (! $this->access->belongsToSchoolOf($target->userId(), $problemId)) {
+            throw new DomainException('문제가 속한 학교의 사용자만 지정할 수 있습니다.');
+        }
     }
 
     private function requireUser(string $userLogin): UserIdentity

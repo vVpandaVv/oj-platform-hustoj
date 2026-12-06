@@ -414,6 +414,29 @@ $sitePage = $gateway->listTeachingContexts(new AddonTeachingContextQueryV1(I05_T
 i05Assert($sitePage->isSuccessful(), 'site/user 조회는 오류 없이 빈 목록을 반환해야 합니다.');
 i05Same([], $sitePage->items(), 'site/user 조회는 항상 빈 목록이어야 합니다.');
 
+// Groups (student cohorts) come first, then classes (lesson problem bundles); ids ascend within each type
+$orderClasses = new FakeClassContextAccess();
+foreach ([9, 3] as $orderClassId) {
+    $orderClasses->classes[$orderClassId] = i05LearningClass($orderClassId, I05_TEACHER);
+    $orderClasses->managers[$orderClassId] = [I05_TEACHER];
+}
+$orderGroups = new FakeGroupContextAccess();
+foreach ([12, 2] as $orderGroupId) {
+    $orderGroups->groups[$orderGroupId] = i05LearningGroup($orderGroupId, I05_TEACHER);
+    $orderGroups->managers[$orderGroupId] = [I05_TEACHER];
+}
+$orderGateway = new RealAddonContextGateway('stub-addon', $orderClasses, $orderGroups, $users, new AddonCorrelationIdFactory());
+$orderPage = $orderGateway->listTeachingContexts(new AddonTeachingContextQueryV1(I05_TEACHER, ['class', 'group']));
+i05Same(
+    ['group:2', 'group:12', 'class:3', 'class:9'],
+    array_map(static fn ($item) => $item->id(), $orderPage->items()),
+    '담당 Context 목록은 그룹을 먼저, 그다음 학급을 ID 순으로 보여야 합니다.'
+);
+$orderFirst = $orderGateway->listTeachingContexts(new AddonTeachingContextQueryV1(I05_TEACHER, ['class', 'group'], '', '', 3));
+i05Same('class:3', $orderFirst->nextCursor(), '그룹 우선 정렬에서 cursor가 다릅니다.');
+$orderRest = $orderGateway->listTeachingContexts(new AddonTeachingContextQueryV1(I05_TEACHER, ['class', 'group'], '', $orderFirst->nextCursor(), 3));
+i05Same(['class:9'], array_map(static fn ($item) => $item->id(), $orderRest->items()), '그룹 우선 정렬의 다음 page가 다릅니다.');
+
 // ===================== AI task gateway fixtures =====================
 
 final class FakeAiTaskRouter implements AiTaskRouter

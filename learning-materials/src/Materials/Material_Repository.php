@@ -20,14 +20,81 @@ final class Material_Repository {
         return is_array($row) ? Material::from_row($row) : null;
     }
 
-    /** @return list<Material> */
-    public function all(): array {
+    /** Yield bounded, display-ordered batches; school ACLs are an external gateway, not a SQL predicate. */
+    public function catalog_rows(bool $console, int $now, bool $searching, bool $filter_type = false): iterable {
         global $wpdb;
-
         $table = Installer::materials_table();
-        $rows = $wpdb->get_results("SELECT * FROM {$table} ORDER BY id DESC", ARRAY_A);
+        $columns = 'id,uploaded_by_user_id,created_at,category,tags_json,is_pinned,publication_status,publish_from,publish_until';
+        if ($searching) $columns .= ',title,description,original_filename';
+        if ($filter_type) $columns .= ',extension,source_url';
+        $cursor = null;
+        do {
+            $where = $console ? '1=1' : $this->available_sql($now);
+            if ($cursor !== null) {
+                $where .= $wpdb->prepare(' AND (is_pinned,created_at,id) < (%d,%s,%d)', ...$cursor);
+            }
+            $rows = $wpdb->get_results("SELECT $columns FROM $table WHERE $where ORDER BY is_pinned DESC,created_at DESC,id DESC LIMIT 64", ARRAY_A);
+            if (!is_array($rows) || ($wpdb->last_error ?? '') !== '') throw new RuntimeException('자료 목록을 확인하지 못했습니다.');
+            $groups = $this->group_ids_map(array_column($rows, 'id'));
+            foreach ($rows as $row) {
+                $material = Material::from_row($row);
+                yield [$material, $groups[$material->id] ?? []];
+            }
+            if (count($rows) === 64) $cursor = [(int)$row['is_pinned'], $row['created_at'], (int)$row['id']];
+        } while (count($rows) === 64);
+    }
 
-        return array_map(array(Material::class, 'from_row'), is_array($rows) ? $rows : array());
+    /** Hydrate only the selected page, preserving candidate order for cards and activity DTOs. */
+    public function selected_rows(array $ids): iterable {
+        global $wpdb;
+        if (!$ids) return;
+        $marks = implode(',', array_fill(0, count($ids), '%d'));
+        $table = Installer::materials_table();
+        $rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM $table WHERE id IN ($marks)", ...$ids), ARRAY_A);
+        if (!is_array($rows) || ($wpdb->last_error ?? '') !== '') throw new RuntimeException('자료 목록을 확인하지 못했습니다.');
+        $by_id = array_column($rows, null, 'id');
+        $groups = $this->group_ids_map($ids);
+        foreach ($ids as $id) {
+            if (isset($by_id[$id])) yield [Material::from_row($by_id[$id]), $groups[$id] ?? []];
+        }
+    }
+
+    private function available_sql(int $now): string {
+        global $wpdb;
+        $utc = gmdate('Y-m-d H:i:s', $now);
+        return $wpdb->prepare("publication_status = 'published' AND (publish_from IS NULL OR publish_from <= %s)
+            AND (publish_until IS NULL OR publish_until > %s)", $utc, $utc);
+    }
+
+    /** Only public candidates; the caller must still check current sharing and target groups. */
+    public function workspace_page(int $after, int $limit, int $now): array {
+        global $wpdb;
+        $sql = 'SELECT id,title,uploaded_by_user_id,publication_status,publish_from,publish_until FROM '
+            . Installer::materials_table() . ' WHERE ' . $this->available_sql($now)
+            . $wpdb->prepare(' AND id > %d ORDER BY id LIMIT %d', $after, $limit);
+        $rows = $wpdb->get_results($sql, ARRAY_A);
+        if (!is_array($rows) || $wpdb->last_error !== '') { throw new RuntimeException('자료 목록을 확인하지 못했습니다.'); }
+        return array_map([Material::class, 'from_row'], $rows);
+    }
+
+    /**
+     * @param callable(Material):bool|null $visible extra per-material check (D-013 sharing scope)
+     * @return list<string>
+     */
+    public function public_titles(array $ids, ?callable $visible = null): array {
+        global $wpdb;
+        $ids = array_slice(array_unique(array_map('intval', $ids)), 0, 12);
+        if (!$ids) { return []; }
+        $marks = implode(',', array_fill(0, count($ids), '%d'));
+        $sql = 'SELECT m.id,m.title,m.uploaded_by_user_id,m.publication_status,m.publish_from,m.publish_until FROM '.Installer::materials_table()
+            ." m WHERE m.id IN ($marks) AND NOT EXISTS (SELECT 1 FROM ".Installer::material_groups_table().' g WHERE g.material_id=m.id)';
+        $rows = $wpdb->get_results($wpdb->prepare($sql, ...array_values($ids)), ARRAY_A);
+        if (!is_array($rows) || ($wpdb->last_error ?? '') !== '') { throw new \RuntimeException('자료 공개 범위를 확인하지 못했습니다.'); }
+        $titles = [];
+        foreach ($rows as $row) { $material = Material::from_row($row); if ($material->is_available() && (null === $visible || $visible($material))) { $titles[$material->id] = $material->title; } }
+        $ordered = [];
+        foreach ($ids as $id) { if (isset($titles[$id])) { $ordered[] = $titles[$id]; } }
+        return $ordered;
     }
 
     /** @return list<string> */
@@ -39,14 +106,18 @@ final class Material_Repository {
             $wpdb->prepare("SELECT group_id FROM {$table} WHERE material_id = %d ORDER BY id", $material_id)
         );
 
-        return array_values(array_map('strval', is_array($rows) ? $rows : array()));
+        if (!is_array($rows) || ($wpdb->last_error ?? '') !== '') { throw new \RuntimeException('자료 공개 범위를 확인하지 못했습니다.'); }
+        return array_values(array_map('strval', $rows));
     }
 
     /** @return array<int, list<string>> */
-    public function group_ids_map(): array {
+    public function group_ids_map(array $ids): array {
         global $wpdb;
+        if (!$ids) return [];
         $table = Installer::material_groups_table();
-        $rows = $wpdb->get_results("SELECT material_id, group_id FROM {$table} ORDER BY id", ARRAY_A);
+        $marks = implode(',', array_fill(0, count($ids), '%d'));
+        $rows = $wpdb->get_results($wpdb->prepare("SELECT material_id, group_id FROM {$table} WHERE material_id IN ($marks) ORDER BY id", ...$ids), ARRAY_A);
+        if (!is_array($rows) || ($wpdb->last_error ?? '') !== '') { throw new \RuntimeException('자료 공개 범위를 확인하지 못했습니다.'); }
         $map = array();
         foreach (is_array($rows) ? $rows : array() as $row) $map[(int) $row['material_id']][] = (string) $row['group_id'];
         return $map;
@@ -56,8 +127,8 @@ final class Material_Repository {
      * @param array{storage_filename:string,original_filename:string,extension:string,mime_type:string,file_size:int} $file
      * @param list<string> $group_ids
      */
-    public function create(string $title, string $description, array $file, int $actor_user_id, array $group_ids, ?Material_Settings $settings = null): int {
-        return $this->transaction(function () use ($title, $description, $file, $actor_user_id, $group_ids, $settings): int {
+    public function create(string $title, string $description, array $file, int $actor_user_id, array $group_ids, ?Material_Settings $settings = null, bool $within_transaction = false): int {
+        $insert = function () use ($title, $description, $file, $actor_user_id, $group_ids, $settings): int {
             global $wpdb;
 
             $now = current_time('mysql', true);
@@ -85,7 +156,8 @@ final class Material_Repository {
             $this->replace_group_access($material_id, $group_ids);
 
             return $material_id;
-        });
+        };
+        return $within_transaction ? $insert() : $this->transaction($insert);
     }
 
     /**

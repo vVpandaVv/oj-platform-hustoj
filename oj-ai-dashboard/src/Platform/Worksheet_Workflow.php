@@ -24,14 +24,25 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class Worksheet_Workflow {
 
 	private const STEPS = array(
-		'criteria'   => '평가 기준',
-		'author'     => '활동지 작성',
-		'review'     => '활동지 검토',
-		'assignment' => '배포',
-		'assessment' => 'AI 평가',
-		'report'     => '보고서 작성',
-		'release'    => '학생 공개',
+		'criteria'    => '평가 기준',
+		'author'      => '활동 설계',
+		'review'      => '검토',
+		'assignment'  => '배포',
+		'submissions' => '제출 현황',
+		'assessment'  => '평가',
+		'report'      => '보고서',
+		'release'     => '공개',
 	);
+
+	/**
+	 * Preserve the native project stage, including its separate publication step.
+	 *
+	 * @param string $stage Stage.
+	 * @return string
+	 */
+	public static function stage( string $stage ): string {
+		return $stage;
+	}
 
 	/**
 	 * Allowed.
@@ -56,9 +67,11 @@ final class Worksheet_Workflow {
 	public static function stage_allowed( AddonPageRequestV1 $request, Access_Policy_Port_Interface $policy, string $stage ): bool {
 		return match ( $stage ) {
 			'criteria', 'author', 'review' => self::allowed( $request, $policy, Caps::MANAGE_WORKSHEETS ),
+			'submissions' => self::allowed( $request, $policy, Caps::MANAGE_SUBMISSIONS ),
 			'assignment' => self::allowed( $request, $policy, Caps::ASSIGN_WORKSHEETS ),
 			'assessment' => self::allowed( $request, $policy, Caps::VIEW_WORKSPACE, Caps::ASSESS_SUBMISSIONS ) || self::allowed( $request, $policy, Caps::VIEW_WORKSPACE, Caps::REVIEW_ASSESSMENTS ),
-			'report' => self::allowed( $request, $policy, Caps::VIEW_WORKSPACE, Caps::REVIEW_ASSESSMENTS ),
+			// Document work and publication retain separate native stages and capabilities.
+			'report' => self::allowed( $request, $policy, Caps::VIEW_WORKSPACE, Caps::REVIEW_ASSESSMENTS ) || self::allowed( $request, $policy, Caps::VIEW_WORKSPACE, Caps::MANAGE_STUDENT_NOTES ) || self::allowed( $request, $policy, Caps::VIEW_WORKSPACE, Caps::VIEW_REPORTS ) || self::stage_allowed( $request, $policy, 'release' ),
 			'release' => self::allowed( $request, $policy, Caps::PUBLISH_FEEDBACK ) && self::stage_allowed( $request, $policy, 'assessment' ),
 			default => false,
 		};
@@ -101,7 +114,7 @@ final class Worksheet_Workflow {
 		$worksheets = self::allowed( $request, $policy, Caps::VIEW_WORKSPACE, Caps::VIEW_WORKSHEETS );
 		$settings   = self::allowed( $request, $policy, Caps::MANAGE_POLICIES );
 		return array(
-			array( 'projects', '평가 프로젝트', Addon_Manifest::CONSOLE_PROJECTS, self::allowed( $request, $policy, Caps::VIEW_WORKSPACE ) ),
+			array( 'projects', '평가 목록', Addon_Manifest::CONSOLE_PROJECTS, self::allowed( $request, $policy, Caps::VIEW_WORKSPACE ) ),
 			array( $worksheets ? 'worksheets' : 'criteria', '활동지 보관함', Addon_Manifest::CONSOLE_WORKSHEETS, $worksheets || $settings ),
 			array( 'settings', '설정', Addon_Manifest::CONSOLE_SETTINGS, $settings ),
 		);
@@ -123,7 +136,7 @@ final class Worksheet_Workflow {
 		return self::stage_allowed( $request, $policy, 'assignment' )
 			|| self::allowed( $request, $policy, Caps::VIEW_WORKSPACE, Caps::ASSESS_WORKSHEETS )
 			|| self::stage_allowed( $request, $policy, 'assessment' )
-			|| self::allowed( $request, $policy, Caps::VIEW_REPORTS );
+			|| self::allowed( $request, $policy, Caps::VIEW_REPORTS ) || self::stage_allowed( $request, $policy, 'report' );
 	}
 
 	/**
@@ -199,6 +212,28 @@ final class Worksheet_Workflow {
 	}
 
 	/**
+	 * Return link of an assessment item (D-015 work bar).
+	 *
+	 * Inside an item the work bar starts with one "← 평가 목록" link; the list
+	 * itself has no return link because the console local navigation (or the
+	 * workspace navigation on older platforms) already lists the work areas.
+	 *
+	 * @param AddonPageRequestV1           $request Page request.
+	 * @param Access_Policy_Port_Interface $policy Actor policy.
+	 * @param bool                         $selected Inside a project.
+	 * @param bool                         $archived Use the archived return destination.
+	 * @return string
+	 */
+	public static function project_locations( AddonPageRequestV1 $request, Access_Policy_Port_Interface $policy, bool $selected, bool $archived ): string {
+		unset( $request, $policy );
+		if ( ! $selected ) {
+			return '';
+		}
+		$list = self::base() . 'projects' . ( $archived ? '?list=archived' : '' );
+		return '<a class="ojp-back-link oj-ai-project-back" data-ojp-return data-return href="' . self::escape( $list ) . '"><span aria-hidden="true">←</span> 평가 목록</a>';
+	}
+
+	/**
 	 * Navigation.
 	 *
 	 * @param AddonPageRequestV1                $request Request.
@@ -210,27 +245,19 @@ final class Worksheet_Workflow {
 	 * @return string
 	 */
 	public static function navigation( AddonPageRequestV1 $request, string $stage, string $worksheet_id = '', bool $editor = false, bool $project_owner = false, ?Access_Policy_Port_Interface $policy = null ): string {
-		if ( Addon_Manifest::CONSOLE_PROJECTS === $request->routeKey() && ! $project_owner ) {
-			return '';
+		if ( ! $project_owner || Addon_Manifest::CONSOLE_PROJECTS !== $request->routeKey() ) {
+			return self::header( $request, $stage, $policy );
 		}
-		$query   = $request->query();
-		$id      = $worksheet_id ? $worksheet_id : ( is_string( $query['worksheet_id'] ?? null ) ? $query['worksheet_id'] : '' );
-		$id      = Public_Id::is_valid( $id ) ? $id : '';
-		$base    = function_exists( 'home_url' ) ? (string) home_url( '/oj-console/addons/oj-ai-dashboard/' ) : '/oj-console/addons/oj-ai-dashboard/';
-		$html    = '<nav class="oj-ai-workflow oj-ai-workbench__phases" data-oj-ai-workflow data-workflow-base="' . self::escape( $base ) . '" data-current-step="' . self::escape( $stage ) . '" data-workflow-worksheet="' . self::escape( $id ) . '" aria-label="' . ( $project_owner ? '평가 진행 단계' : '활동지 진행 단계' ) . '"' . ( '' === $id && ! $project_owner ? ' hidden' : '' ) . '>';
-		$html   .= '<label class="oj-ai-workflow__compact">진행 단계<select data-workflow-select>';
-		$enabled = array();
-		foreach ( self::STEPS as $key => $label ) {
-			$disabled        = null !== $policy && ! self::stage_allowed( $request, $policy, $key );
-			$enabled[ $key ] = ! $disabled;
-			$html           .= '<option value="' . $key . '"' . ( $stage === $key ? ' selected' : '' ) . ( $disabled ? ' disabled' : '' ) . '>' . $label . ( $disabled ? ' (권한 필요)' : '' ) . '</option>';
-		}
-		$html  .= '</select></label><ol>';
+		$query  = $request->query();
+		$id     = $worksheet_id ? $worksheet_id : ( is_string( $query['worksheet_id'] ?? null ) ? $query['worksheet_id'] : '' );
+		$id     = Public_Id::is_valid( $id ) ? $id : '';
+		$base   = function_exists( 'home_url' ) ? (string) home_url( '/oj-console/addons/oj-ai-dashboard/' ) : '/oj-console/addons/oj-ai-dashboard/';
+		$html   = '<nav class="oj-ai-workflow oj-ai-workbench__phases ojp-assessment-steps" data-ojp-teacher-phases="v1" data-oj-ai-workflow data-assessment-steps data-workflow-base="' . self::escape( $base ) . '" data-current-step="' . self::escape( $stage ) . '" data-workflow-worksheet="' . self::escape( $id ) . '" aria-label="평가 단계">';
 		$number = 0;
 		foreach ( self::STEPS as $key => $label ) {
 			++$number;
-			if ( ! $enabled[ $key ] ) {
-				$html .= '<li><span data-workflow-step="' . $key . '" aria-disabled="true" title="이 단계의 작업 권한이 필요합니다."><b>' . $number . '</b><span>' . $label . '</span></span></li>';
+			if ( 'list' === $stage || ( null !== $policy && ! self::stage_allowed( $request, $policy, $key ) ) ) {
+				$html .= '<span class="ojp-tab" data-workflow-step="' . $key . '" aria-disabled="true" title="이 단계의 작업 권한이 필요합니다."><b class="ojp-step-index">' . $number . '</b><span>' . $label . '</span></span>';
 				continue;
 			}
 			$params = array(
@@ -243,28 +270,30 @@ final class Worksheet_Workflow {
 					$params[ $name ] = $value;
 				}
 			}
-			$path = match ( $key ) {
-				'criteria', 'author', 'review' => 'worksheets/' . rawurlencode( $id ),
-				'assignment' => 'assignments',
-				default => 'assessments',
-			};
-			if ( 'assessments' === $path ) {
+			if ( in_array( $key, array( 'assessment', 'report', 'release' ), true ) ) {
 				$params['type'] = 'submission';
 			}
-			if ( $project_owner ) {
-				$path = 'projects';
+			if ( 'review' === $key ) {
+				$params['review_view'] = 'list';
 			}
-			$url     = $base . $path . '?' . http_build_query( $params, '', '&', PHP_QUERY_RFC3986 );
+			if ( 'author' === $key ) {
+				$params['author_view'] = 'list';
+			}
+			$url     = $base . 'projects?' . http_build_query( $params, '', '&', PHP_QUERY_RFC3986 );
 			$current = $key === $stage ? ' aria-current="step"' : '';
 			$local   = $editor && in_array( $key, array( 'criteria', 'author', 'review' ), true );
-			$html   .= '<li>' . ( $local ? '<button type="button" data-action="workflow-' . $key . '"' : '<a href="' . self::escape( $url ) . '"' )
-				. ' data-workflow-step="' . $key . '"' . $current . '><b>' . $number . '</b><span>' . $label . '</span>' . ( $local ? '</button>' : '</a>' ) . '</li>';
+			$html   .= ( $local ? '<button type="button" data-action="workflow-' . $key . '"' : '<a href="' . self::escape( $url ) . '"' )
+				. ' class="ojp-tab" data-workflow-step="' . $key . '"' . $current . '><b class="ojp-step-index">' . $number . '</b><span>' . $label . '</span>' . ( $local ? '</button>' : '</a>' );
 		}
-		return $html . '</ol></nav>';
+		return $html . '</nav>';
 	}
 
 	/**
-	 * Header.
+	 * Workflow marker for list-level pages.
+	 *
+	 * Outside an assessment project the platform local navigation is the only
+	 * navigation row, so no step bar is drawn. A hidden marker keeps the stage
+	 * permissions and base URL available to the workflow script.
 	 *
 	 * @param AddonPageRequestV1                $request Request.
 	 * @param string                            $stage Stage.
@@ -275,8 +304,28 @@ final class Worksheet_Workflow {
 		if ( Addon_Manifest::CONSOLE_PROJECTS === $request->routeKey() ) {
 			return '';
 		}
-		return '<section class="oj-ai-workflow-context" data-workflow-context hidden><a data-workflow-return href="' . self::escape( self::base() . 'projects' ) . '">평가 프로젝트</a><strong data-workflow-title>활동지 작업</strong><span data-workflow-scope></span></section>'
-			. self::navigation( $request, $stage, '', false, false, $policy );
+		$allowed = array();
+		foreach ( array_keys( self::STEPS ) as $key ) {
+			if ( null === $policy || self::stage_allowed( $request, $policy, $key ) ) {
+				$allowed[] = $key;
+			}
+		}
+		return '<span class="oj-ai-workflow-access" data-oj-ai-workflow-access data-workflow-base="' . self::escape( self::base() ) . '" data-current-step="' . self::escape( $stage ) . '" data-allowed-stages="' . self::escape( implode( ' ', $allowed ) ) . '" hidden></span>';
+	}
+
+	/**
+	 * Turn page headers of a section embedded in another page into section headers.
+	 *
+	 * The host page owns the only h1 and the only ojp-page-header, so the
+	 * platform places its navigation under the host header.
+	 *
+	 * @param string $html Embedded markup.
+	 * @return string
+	 */
+	public static function embedded_section( string $html ): string {
+		$html = (string) preg_replace( '/<header class="([^"]*?)\s*\b(?:ojp-page-header|ojp-workspace__header)\b([^"]*)"/', '<header class="$1$2 oj-ai-embedded-header"', $html );
+		$html = (string) preg_replace( '/<h1(?=[\s>])/', '<h2 data-embedded-title', $html );
+		return str_replace( '</h1>', '</h2>', $html );
 	}
 
 	/**

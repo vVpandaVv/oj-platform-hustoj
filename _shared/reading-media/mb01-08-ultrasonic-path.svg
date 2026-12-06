@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="620" viewBox="0 0 1000 620">
+<rect width="1000" height="620" fill="white"/><style>text{font-family:'Malgun Gothic',Arial,sans-serif;font-size:30px;fill:#17232a}.t{font-size:36px;font-weight:700}.s{font-size:24px}</style>
+<text x="40" y="55" class="t">왕복 시간과 한쪽 거리</text><text x="40" y="98" class="s">가정: 음속 340m/s · 왕복 2ms · 같은 대상에서 반사</text>
+<rect x="80" y="190" width="130" height="230" fill="#e3edf2" stroke="#314650" stroke-width="4"/>
+<circle cx="145" cy="250" r="36" fill="white" stroke="#314650" stroke-width="4"/><circle cx="145" cy="360" r="36" fill="white" stroke="#314650" stroke-width="4"/>
+<rect x="850" y="170" width="35" height="300" fill="#627d89"/>
+<path d="M215 250H830 M805 235L830 250L805 265" stroke="#007b9e" stroke-width="6" fill="none"/>
+<path d="M830 360H215 M240 345L215 360L240 375" stroke="#26775f" stroke-width="6" fill="none"/>
+<text x="400" y="216" fill="#007b9e">가는 경로 d = 0.34m</text>
+<text x="399" y="407" fill="#26775f">돌아오는 경로 d = 0.34m</text>
+<text x="63" y="462" class="s">센서(개략)</text><text x="810" y="517" class="s">대상 표면</text>
+<text x="40" y="557">전체 2d = 340 × 0.002 = 0.68m → d = 0.34m</text>
+<text x="40" y="599" class="s">모듈 내부 지연·온도·반사 실패는 별도 조건이다. 실측 또는 배선도가 아니다.</text>
+</svg>

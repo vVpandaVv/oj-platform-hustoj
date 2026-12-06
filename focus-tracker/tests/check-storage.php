@@ -64,7 +64,7 @@ $gateway = new class implements Api\AddonLearningCheckGatewayV1 {
 $runtime = new class($gateway) implements Api\AddonLearningCheckRuntimeContextV1 {
     public function __construct(private Api\AddonLearningCheckGatewayV1 $gateway) {}
     public function snapshot(): Api\AddonRuntimeSnapshotV1 {
-        return new Api\AddonRuntimeSnapshotV1('focus-tracker', FOCUS_TRACKER_VERSION, '>=2.3.0 <3.0.0', '2.3.22-dev', '^1.4', '1.4.0', 'accepted', '', 'check-test-catalog', array(), 'check-test-runtime');
+        return new Api\AddonRuntimeSnapshotV1('focus-tracker', FOCUS_TRACKER_VERSION, '^2.16.0', platform_fixture_core_version(), '^1.16', '1.16.0', 'accepted', '', 'check-test-catalog', array(), 'check-test-runtime');
     }
     public function contexts(): Api\AddonContextGatewayV1 { return new Platform_Fixture_Context_Gateway(); }
     public function aiTasks(): Api\AddonAiTaskGatewayV1 { throw new LogicException('No AI is used to validate these checks.'); }
@@ -77,8 +77,8 @@ function check_user(int $id): void {
     $GLOBALS['focus_test_allowed'] = true;
     $GLOBALS['focus_test_nonce_age'] = 1;
 }
-function next_check(array $extra = array()): array|WP_Error {
-    $request = new WP_REST_Request(array_merge(array('problem_id' => 123, 'user_id' => get_current_user_id()), $extra), array('_wpnonce' => 'focus-test-nonce'));
+function next_check(array $extra = array(), ?string $raw_body = null): array|WP_Error {
+    $request = new WP_REST_Request(array_merge(array('problem_id' => 123, 'user_id' => get_current_user_id()), $extra), array('_wpnonce' => 'focus-test-nonce'), $raw_body);
     $allowed = Check_Api::authorize($request);
     if ($allowed instanceof WP_Error) { return $allowed; }
     $result = Check_Api::next($request);
@@ -139,7 +139,7 @@ check_user(1);
 // Seed actual observations and a settled grade, then prove every check outcome
 // leaves those independent records byte-for-byte unchanged.
 $start = Clock::now_ms() - 120000;
-$activity_result = \FocusTracker\Rest\Controllers\Activities_Controller::create(new WP_REST_Request(array(
+$activity_result = platform_fixture_create_activity(new WP_REST_Request(array(
     'name' => '확인 문항과 독립된 평가', 'context_type' => 'class', 'context_id' => 'class:1',
     'starts_at' => gmdate('c', intdiv($start, 1000)), 'ends_at' => gmdate('c', intdiv($start + 60000, 1000)), 'problem_ids' => array(123),
 )));
@@ -307,7 +307,9 @@ $unsupported = next_check(array('draft' => array('source' => 'if calculate(value
 expect_check('unavailable', $unsupported['status'], 'Unverifiable code with no reference sample produces no invented question');
 expect_check($before_count, (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . Installer::checks_table()), 'Unsupported grammar creates no evidence row');
 check_error(next_check(array('draft' => array('source' => str_repeat('a', 65537), 'language_id' => 6))), 400, 'Oversized draft rejected');
-check_error(next_check(array('draft' => array('source' => "if x > 1:\n\xFF", 'language_id' => 6))), 400, 'Invalid UTF-8 draft rejected');
+// A raw invalid request must reach the production validation, rather than
+// throwing while the test double serializes its deliberately malformed input.
+check_error(next_check(array('draft' => array('source' => "if x > 1:\n\xFF", 'language_id' => 6)), "{\"draft\":{\"source\":\"\xFF\"}}"), 400, 'Invalid UTF-8 draft rejected');
 check_error(next_check(array('draft' => array('source' => 'if x > 1:', 'language_id' => 'python'))), 400, 'Invalid editor language identifier rejected');
 check_error(next_check(array('problem_id' => 0)), 400, 'Invalid problem identifier rejected');
 check_error(next_check(array('submission_id' => -1)), 400, 'Invalid submission identifier rejected');

@@ -1,0 +1,503 @@
+/* Physical computing workbench: code first, measured board state alongside when requested. */
+.ojphysical{container:physical/inline-size;min-width:0;max-width:100%;color:var(--ojp-color-ink);font-family:var(--ojp-font-sans)}
+.ojphysical [hidden][hidden]{display:none}
+.ojphysical .ojphysical-page-header,.ojphysical .ojphysical-immersive-heading,.ojphysical .ojphysical-focus-header{display:flex;justify-content:space-between;align-items:center;gap:16px 24px;flex-wrap:wrap;padding-block:8px 24px;border-bottom:1px solid var(--ojp-color-line)}
+.ojphysical .ojphysical-immersive-heading .ojp-workspace__identity{display:flex;align-items:center;gap:16px;flex-wrap:wrap;min-width:0;flex:1}
+.ojphysical .ojphysical-surface-title{margin:0;font-size:28px;line-height:36px;font-weight:600;overflow-wrap:anywhere}
+.ojphysical .ojphysical-immersive-heading-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ojphysical .ojphysical-focus-chip,.ojphysical .ojphysical-workspace-saved{font-size:12px;color:var(--ojp-color-muted);overflow-wrap:anywhere}
+.ojphysical .ojphysical-immersive-summary{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-block:16px;border-bottom:1px solid var(--ojp-color-line);margin-bottom:24px;font-size:14px;color:var(--ojp-color-muted)}
+.ojphysical .ojphysical-immersive-summary>span{flex:1;min-width:160px;overflow-wrap:anywhere}
+.ojphysical .ojphysical-workspace.ojphysical-immersive-workspace.ojp-workspace__body{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start;min-width:0}
+.ojphysical .is-results-open .ojphysical-workspace.ojphysical-immersive-workspace.ojp-workspace__body{grid-template-columns:minmax(0,1fr) 340px}
+.ojphysical .ojphysical-editor{min-width:0}
+.ojphysical iframe.ojphysical-editor{display:block;width:100%;height:clamp(560px,72vh,900px);border:0;background:var(--ojp-color-surface)}
+.ojphysical .ojphysical-editor-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-block:12px;border-bottom:1px solid var(--ojp-color-line)}
+.ojphysical .ojphysical-editor-modes{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.ojphysical .ojphysical-editor-modes [aria-pressed=true]{color:var(--ojp-color-primary);background:var(--ojp-color-accent-bg)}
+.ojphysical .ojphysical-editor-connection{font-size:12px;color:var(--ojp-color-muted)}
+.ojphysical .ojphysical-editor-more{position:relative}
+.ojphysical .ojphysical-editor-more summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-size:14px}
+.ojphysical .ojphysical-editor-more>div{position:absolute;inset-inline-end:0;top:100%;z-index:30;display:grid;gap:8px;min-width:240px;max-width:calc(100vw - 32px);padding:12px;border:1px solid var(--ojp-color-line);border-radius:12px;background:var(--ojp-color-elevated);box-shadow:var(--ojp-shadow)}
+.ojphysical .ojphysical-workspace-results{min-width:0;border-inline-start:1px solid var(--ojp-color-line);padding-inline-start:24px;max-height:calc(100dvh - 32px);position:sticky;top:16px;overflow:auto;overscroll-behavior:contain}
+.ojphysical .ojphysical-workspace-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--ojp-color-line);margin-bottom:16px}
+.ojphysical .ojphysical-workspace-panel-heading h2{font-size:20px;line-height:28px;margin:0}
+.ojphysical .ojphysical-workspace-result-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.ojphysical .ojphysical-workspace-result-tabs [aria-pressed=true]{background:var(--ojp-color-accent-bg);color:var(--ojp-color-primary)}
+.ojphysical .ojphysical-workspace-problem{max-width:960px;margin-bottom:24px;padding-block:16px;border-bottom:1px solid var(--ojp-color-line)}
+.ojphysical .ojphysical-workspace-wiring{display:flex;gap:16px;flex-wrap:wrap}
+.ojphysical .ojphysical-workspace-wiring>span{display:flex;align-items:center;gap:8px;font-size:14px}
+.ojphysical .ojphysical-workspace-footer{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding-block:16px;border-top:1px solid var(--ojp-color-line);font-size:12px;color:var(--ojp-color-muted)}
+.ojphysical .ojphysical-toolbar,.ojphysical .ojphysical-list-tools,.ojphysical .ojphysical-row-actions,.ojphysical .ojphysical-live-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;margin-block:16px}
+.ojphysical .ojphysical-toolbar .ojp-field{min-width:0}
+.ojphysical .ojphysical-muted,.ojphysical .ojphysical-status,.ojphysical .ojphysical-description{font-size:14px;line-height:24px;color:var(--ojp-color-muted);overflow-wrap:anywhere}
+.ojphysical .ojphysical-card{min-width:0;padding-block:24px;border-top:1px solid var(--ojp-color-line);background:var(--ojp-color-surface)}
+.ojphysical .ojphysical-card h2{font-size:20px;line-height:28px;margin:0 0 16px}
+.ojphysical .ojphysical-card h3{font-size:16px;line-height:24px}
+.ojphysical .ojphysical-fields{display:grid;grid-template-columns:1fr 1fr;gap:24px;min-width:0}
+.ojphysical .ojphysical-fields>*{min-width:0}
+.ojphysical .ojphysical-list{display:grid;gap:0}
+.ojphysical .ojphysical-list>article{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;padding-block:20px;border-bottom:1px solid var(--ojp-color-line)}
+.ojphysical .ojphysical-list h3{font-size:20px;line-height:28px;margin:0 0 8px}
+.ojphysical .ojphysical-empty{padding-block:32px;font-size:14px;color:var(--ojp-color-muted)}
+.ojphysical .ojphysical-author-layout.ojp-workspace__body{display:grid;grid-template-columns:minmax(0,1fr);gap:32px;align-items:start}
+.ojphysical .ojphysical-author-nav{display:grid;gap:8px;position:sticky;top:16px;padding-inline-end:24px;border-inline-end:1px solid var(--ojp-color-line)}
+.ojphysical .ojphysical-author-nav>button{justify-content:start;text-align:left;gap:12px}
+.ojphysical .ojphysical-author-nav [aria-current=step],.ojphysical .ojphysical-author-nav [aria-selected=true]{background:var(--ojp-color-accent-bg);color:var(--ojp-color-primary)}
+.ojphysical .ojphysical-stage-picker{min-width:0;max-width:100%}
+.ojphysical .ojphysical-stage-picker>button{white-space:normal;max-width:100%}
+.ojphysical nav.ojphysical-stage-menu[popover]{position:fixed;inset:auto;margin:0;box-sizing:border-box;width:272px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);padding:8px;overflow:auto;background:var(--ojp-color-elevated);color:var(--ojp-color-ink);border:1px solid var(--ojp-color-line);border-radius:12px;box-shadow:var(--ojp-shadow)}
+.ojphysical nav.ojphysical-stage-menu[popover]:not(:popover-open){display:none}
+.ojphysical nav.ojphysical-stage-menu[popover]:popover-open{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.ojphysical nav.ojphysical-stage-menu>button{display:flex;justify-content:start;white-space:normal;min-height:44px;max-width:100%;gap:8px}
+.ojphysical nav.ojphysical-stage-menu small{margin-inline-start:auto}
+.ojphysical .ojphysical-author-index{font:12px/18px var(--ojp-font-mono)}
+.ojphysical .ojphysical-author-panels,.ojphysical .ojphysical-compose-section{min-width:0}
+.ojphysical .ojphysical-author-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-block:16px;border-top:1px solid var(--ojp-color-line);margin-top:24px}
+.ojphysical .ojphysical-author-footer-copy{display:grid;gap:4px;flex:1;min-width:0;font-size:12px;color:var(--ojp-color-muted)}
+.ojphysical .ojphysical-focus-heading-row{display:flex;justify-content:space-between;align-items:center;gap:16px;width:100%}
+.ojphysical .ojphysical-focus-breadcrumb{font-size:12px;color:var(--ojp-color-muted);margin:0}
+.ojphysical .ojphysical-focus-devices,.ojphysical .ojphysical-start-code,.ojphysical .ojphysical-focus-maintenance{padding-block:16px;border-top:1px solid var(--ojp-color-line);margin-top:16px}
+.ojphysical .ojphysical-focus-devices>summary,.ojphysical .ojphysical-start-code>summary,.ojphysical .ojphysical-focus-maintenance>summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-size:14px}
+.ojphysical .ojphysical-live-lab{min-width:0}
+.ojphysical .ojphysical-live-lab>h2{font-size:20px;line-height:28px}
+.ojphysical .ojphysical-live-status,.ojphysical .ojphysical-live-help{font-size:12px;line-height:20px;color:var(--ojp-color-muted);overflow-wrap:anywhere}
+.ojphysical .ojphysical-live-options summary{cursor:pointer;font-size:12px}
+.ojphysical .ojphysical-device-title{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px;min-width:0}
+.ojphysical .ojphysical-pinboard{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:20px;min-width:0}
+.ojphysical .ojphysical-pinboard>.ojphysical-device{min-width:0;padding-block:16px;border-bottom:1px solid var(--ojp-color-line)}
+.ojphysical .ojphysical-workspace-results .ojphysical-pinboard{grid-template-columns:1fr}
+.ojphysical .ojphysical-signal-lab{min-width:0;padding-block:24px;border-top:1px solid var(--ojp-color-line)}
+.ojphysical .ojphysical-signal-bar,.ojphysical .ojphysical-signal-fields{display:flex;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:24px}
+.ojphysical .ojphysical-signal-fields .ojp-field{flex:1;min-width:120px}
+.ojphysical .ojphysical-signal-lab canvas{display:block;width:100%;height:280px;background:var(--ojp-color-surface)}
+.ojphysical .ojphysical-signal-lab output{display:block;font:14px/24px var(--ojp-font-mono);margin-block:16px;overflow-wrap:anywhere}
+.ojphysical .ojphysical-signal-status,.ojphysical .ojphysical-signal-legend{font-size:14px;line-height:24px;color:var(--ojp-color-muted);overflow-wrap:anywhere}
+.ojphysical .ojphysical-signal-icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
+.ojphysical .ojphysical-field-error{font-size:12px;color:var(--ojp-color-danger);overflow-wrap:anywhere}
+.ojphysical .ojphysical-navigation,.ojphysical .ojphysical-item-nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-block:16px}
+.ojphysical .ojphysical-nav-item[aria-current=page]{color:var(--ojp-color-primary);background:var(--ojp-color-accent-bg)}
+.ojphysical .ojphysical-visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@container physical (max-width:1100px){.ojphysical .is-results-open .ojphysical-workspace.ojphysical-immersive-workspace.ojp-workspace__body{grid-template-columns:1fr}.ojphysical .ojphysical-workspace-results{position:static;max-height:none;border-inline-start:0;padding-inline-start:0;border-top:1px solid var(--ojp-color-line);padding-top:24px}}
+@container physical (max-width:767px){.ojphysical .ojphysical-fields{grid-template-columns:1fr}.ojphysical .ojphysical-author-layout.ojp-workspace__body{grid-template-columns:1fr}.ojphysical .ojphysical-author-nav{position:static;display:flex;gap:8px;overflow:auto;border:0;padding:0;max-width:100%}.ojphysical .ojphysical-author-nav>button{flex-shrink:0}.ojphysical iframe.ojphysical-editor{height:70vh;min-height:520px}.ojphysical .ojphysical-surface-title{font-size:24px;line-height:32px}.ojphysical .ojphysical-immersive-summary>span{flex-basis:100%;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:20px}.ojphysical .ojphysical-workspace-footer{align-items:start}.ojphysical .ojphysical-workspace-footer>div{display:flex;gap:8px;flex-wrap:wrap}}
+
+/* Native source editors and setup dialogs use common controls, without a second control theme. */
+.ojphysical :is(.ojphysical-wizard,dialog.ojphysical-immersive){width:min(960px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:24px;border:1px solid var(--ojp-color-line);border-radius:12px;background:var(--ojp-color-elevated);color:var(--ojp-color-ink)}
+.ojphysical .ojphysical-wizard[open]{display:flex;flex-direction:column;overflow:hidden}
+.ojphysical .ojphysical-wizard>:not(.ojphysical-wizard-body){flex:0 0 auto}
+.ojphysical .ojphysical-wizard::backdrop{background:var(--ojp-color-scrim)}
+.ojphysical .ojphysical-wizard-header,.ojphysical .ojphysical-wizard-footer{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding-block:16px;border-bottom:1px solid var(--ojp-color-line)}
+.ojphysical .ojphysical-wizard-body{display:grid;gap:24px;min-width:0;min-height:0;flex:1 1 auto;overflow:auto;overscroll-behavior:contain;padding-block:24px}
+@media(max-width:600px){.ojphysical .ojphysical-wizard{padding:16px}}
+.ojphysical .ojphysical-wizard-values,.ojphysical .ojphysical-wizard-timing,.ojphysical .ojphysical-batch-choices{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));min-width:0}
+.ojphysical .ojphysical-stage-flow,.ojphysical .ojphysical-stage-picker{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0}
+.ojphysical .ojphysical-stage-menu{position:absolute;z-index:30;background:var(--ojp-color-elevated);border:1px solid var(--ojp-color-line);border-radius:12px;padding:8px;max-width:calc(100vw - 32px);box-shadow:var(--ojp-shadow)}
+/* Native sensor, board, sequence and measured signal representations. */
+
+.ojphysical .ojphysical-device-value { display: block; padding-top: 8px; color: var(--ojp-color-ink); font-family: var(--ojp-font-mono); font-weight: 700; }
+
+.ojphysical .ojphysical-indicator { --mb-level: 0; position: relative; display: grid; place-items: center; width: 56px; height: 56px; margin: 8px auto 14px; border: 2px solid var(--ojp-color-line-strong); border-radius: var(--ojp-radius-pill); background: var(--ojp-color-fill-strong); }
+
+.ojphysical .ojphysical-indicator.is-led.is-active { background: var(--ojp-color-warning); opacity: max(.2, var(--mb-level)); box-shadow: 0 0 16px var(--ojp-color-warning-bg); }
+
+.ojphysical .ojphysical-indicator.is-motor > span { width: 40px; height: 10px; border-radius: var(--ojp-radius-pill); background: var(--ojp-color-muted); }
+
+.ojphysical .ojphysical-indicator.is-motor > span::after { content: ''; position: absolute; width: 10px; height: 40px; left: 21px; top: 6px; border-radius: var(--ojp-radius-pill); background: var(--ojp-color-muted); }
+
+.ojphysical .ojphysical-indicator.is-motor.is-active > span { animation: ojphysical-rotate calc(2s - var(--mb-level) * 1.8s) linear infinite; }
+
+.ojphysical .ojphysical-indicator.is-servo { border-radius: var(--ojp-radius-sm); background: var(--ojp-color-elevated); }
+
+.ojphysical .ojphysical-indicator.is-servo > span { position: absolute; width: 6px; height: 24px; bottom: 24px; left: 23px; background: var(--ojp-color-muted); transform-origin: 50% 100%; transform: rotate(var(--mb-angle, 0deg)); border-radius: var(--ojp-radius-pill); }
+
+.ojphysical .ojphysical-indicator.is-servo.is-active > span { background: var(--ojp-color-primary); }
+
+.ojphysical .ojphysical-indicator.is-servo::after { content: ''; position: absolute; width: 10px; height: 10px; border-radius: var(--ojp-radius-pill); background: var(--ojp-color-ink-2); }
+
+.ojphysical .ojphysical-indicator.is-servo.is-pulse > span { height: 20px; width: 24px; bottom: 16px; left: 14px; border: 3px solid var(--ojp-color-muted); border-bottom: 0; border-radius: 0; background: transparent; transform: none; }
+
+.ojphysical .ojphysical-indicator.is-servo.is-pulse::after { display: none; }
+
+.ojphysical .ojphysical-i2c-device { grid-column: 1 / -1; }
+
+.ojphysical .ojphysical-i2c-device .ojp-table input { min-width: 70px; }
+
+.ojphysical .ojphysical-register-value { font-family: var(--ojp-font-mono); font-weight: 700; }
+
+.ojphysical .ojphysical-i2c-scenario { padding-top: 12px; margin-top: 20px; border-top: 1px solid var(--ojp-color-line); }
+
+.ojphysical .ojphysical-example-heading, .ojphysical .ojphysical-step-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+
+.ojphysical .ojphysical-example-heading h3, .ojphysical .ojphysical-step-heading h4 { margin: 0; }
+
+.ojphysical .ojphysical-step-card { margin: 16px 0; padding: 18px; border-radius: var(--ojp-radius-md); border: 1px solid var(--ojp-color-line); background: var(--ojp-color-surface); }
+
+.ojphysical .ojphysical-step-summary { padding: 12px 14px; border-radius: var(--ojp-radius-sm); line-height: 1.7; background: var(--ojp-color-accent-bg); color: var(--ojp-color-ink); overflow-wrap: anywhere; }
+
+.ojphysical .ojphysical-step-flow { display: grid; grid-template-columns: minmax(0, 1fr) 30px minmax(0, 1fr); gap: 12px; align-items: start; }
+
+.ojphysical .ojphysical-step-side { min-width: 0; }
+
+.ojphysical .ojphysical-step-side h5 { margin: 0 0 14px; font-size: var(--ojp-text-body); }
+
+.ojphysical .ojphysical-step-arrow { align-self: center; text-align: center; color: var(--ojp-color-primary); font-size: 28px; }
+
+.ojphysical .ojphysical-condition { display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, .7fr); gap: 10px; padding: 12px; margin-bottom: 10px; border-radius: var(--ojp-radius-sm); background: var(--ojp-color-subtle); }
+
+.ojphysical .ojphysical-condition > strong, .ojphysical .ojphysical-condition > button { grid-column: 1 / -1; justify-self: start; }
+
+.ojphysical .ojphysical-condition-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+
+.ojphysical .ojphysical-output-sequence { padding: 14px; margin: 12px 0; border: 1px solid var(--ojp-color-line); border-radius: var(--ojp-radius-md); background: var(--ojp-color-subtle); }
+
+.ojphysical .ojphysical-sequence-heading { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+
+.ojphysical .ojphysical-sequence-heading > .ojp-field { flex: 1 1 180px; }
+
+.ojphysical .ojphysical-sequence-action { padding: 12px; border-radius: var(--ojp-radius-sm); background: var(--ojp-color-surface); }
+
+.ojphysical .ojphysical-sequence-main { display: grid; grid-template-columns: 24px minmax(90px, 1fr) minmax(90px, 1fr); align-items: start; gap: 10px; }
+
+.ojphysical .ojphysical-sequence-number { align-self: start; padding-top: 28px; color: var(--ojp-color-primary); }
+
+.ojphysical .ojphysical-sequence-time { margin-top: 12px; }
+
+.ojphysical .ojphysical-sequence-time > summary, .ojphysical .ojphysical-result-sequence > summary { cursor: pointer; font-weight: 600; }
+
+.ojphysical .ojphysical-sequence-time .ojphysical-fields { margin-top: 12px; }
+
+.ojphysical .ojphysical-sequence-arrow { padding: 8px; text-align: center; color: var(--ojp-color-primary); }
+
+.ojphysical .ojphysical-result-sequence { padding: 12px; margin: 12px 0; border: 1px solid var(--ojp-color-line); border-radius: var(--ojp-radius-sm); }
+
+.ojphysical .ojphysical-step-time, .ojphysical .ojphysical-advanced { margin: 14px 0 0; padding: 12px 14px; border-top: 1px solid var(--ojp-color-line); color: var(--ojp-color-ink-2); }
+
+.ojphysical .ojphysical-step-time > summary, .ojphysical .ojphysical-advanced > summary { cursor: pointer; font-weight: 600; }
+
+
+@keyframes ojphysical-rotate { to { transform: rotate(360deg); } }
+ @media (max-width: 800px) {
+.ojphysical .ojphysical-step-flow { grid-template-columns: minmax(0, 1fr); }
+ .ojphysical .ojphysical-step-arrow { transform: rotate(90deg); margin: 0; }
+
+} @media (prefers-reduced-motion: reduce) {
+.ojphysical .ojphysical-indicator.is-motor.is-active > span { animation: none; }
+
+}
+.ojphysical .ojphysical-step-card { padding: 0; margin-block: 10px; }
+
+.ojphysical .ojphysical-step-card > summary { padding: 12px 14px; cursor: pointer; }
+
+.ojphysical .ojphysical-step-card > summary .ojphysical-step-summary { margin: 8px 0 0; padding: 8px 10px; font-size: var(--ojp-text-caption); }
+
+.ojphysical .ojphysical-step-card > .ojphysical-step-flow, .ojphysical .ojphysical-step-card > .ojphysical-step-time, .ojphysical .ojphysical-step-card > .ojphysical-toolbar { margin: 12px 14px; }
+
+.ojphysical .ojphysical-story-step { min-width: 0; padding: 14px 16px; border: 1px solid var(--ojp-color-line); border-radius: var(--ojp-radius-md); background: var(--ojp-color-surface); }
+
+.ojphysical .ojphysical-story-heading { color: var(--ojp-color-primary); }
+
+.ojphysical .ojphysical-story-step p { margin: 8px 0 0; overflow-wrap: anywhere; }
+
+.ojphysical .ojphysical-story-output { font-weight: 600; }
+
+.ojphysical .ojphysical-story-example { margin-bottom: 16px; }
+
+.ojphysical .ojphysical-example-readout > summary { cursor: pointer; font-weight: 700; }
+
+.ojphysical .ojphysical-flow-input { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+
+.ojphysical .ojphysical-flow-input > span { min-width: 0; overflow-wrap: anywhere; }
+
+.ojphysical .ojphysical-flow-lanes { display: grid; gap: 12px; margin: 12px 0; }
+
+.ojphysical .ojphysical-flow-lanes.is-parallel { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); padding-left: 12px; border-left: 3px double var(--ojp-color-primary); }
+
+.ojphysical .ojphysical-flow-lane { min-width: 0; padding: 12px; border: 1px solid var(--ojp-color-line); border-radius: var(--ojp-radius-sm); background: var(--ojp-color-subtle); overflow-wrap: anywhere; }
+
+.ojphysical .ojphysical-flow-mode { display: block; margin: 8px 0; font-size: var(--ojp-text-caption); color: var(--ojp-color-primary-hover); font-weight: 600; }
+
+.ojphysical .ojphysical-flow-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+
+.ojphysical .ojphysical-flow-action { display: grid; flex: 1 1 110px; gap: 6px; min-width: 0; padding: 10px; border-radius: var(--ojp-radius-sm); background: var(--ojp-color-surface); }
+
+.ojphysical .ojphysical-flow-action > strong { color: var(--ojp-color-primary-hover); }
+
+.ojphysical .ojphysical-flow-action > small { display: block; line-height: 1.5; }
+
+.ojphysical .ojphysical-flow-action > button { justify-self: start; }
+
+.ojphysical .ojphysical-flow-arrow { flex: 0 0 auto; color: var(--ojp-color-primary); font-weight: 700; }
+
+.ojphysical .ojphysical-flow-gap { margin: 12px 0 0; font-size: var(--ojp-text-caption); color: var(--ojp-color-muted); }
+
+.ojphysical .ojphysical-author-panels .ojphysical-story-step { min-width: 0; padding: 18px; border: 1px solid var(--ojp-color-line); border-radius: 10px; background: var(--ojp-color-surface); }
+
+.ojphysical .ojphysical-focus-surface .ojphysical-flow-mode[data-mb-parallel-caption] { margin: 0 0 12px; color: var(--ojp-color-muted); font-size: 12px; font-weight: 400; }
+
+.ojphysical .ojphysical-focus-surface .ojphysical-flow-lanes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin: 0; }
+
+.ojphysical .ojphysical-focus-surface .ojphysical-flow-lanes.is-parallel { grid-template-columns: minmax(0, 1fr); padding-left: 14px; border-left: 2px solid var(--ojp-color-line); }
+
+.ojphysical .ojphysical-focus-surface .ojphysical-flow-lane { display: grid; grid-template-columns: 80px minmax(0, 1fr); align-items: center; gap: 10px; min-width: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
+
+.ojphysical .ojphysical-flow-lane-name { font-size: 13px; font-weight: 400; }
+
+.ojphysical .ojphysical-flow-lane-name small { display: block; color: var(--ojp-color-muted); font-size: 11px; }
+
+.ojphysical .ojphysical-focus-surface .ojphysical-flow-lane > .ojphysical-flow-mode { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.ojphysical .ojphysical-focus-surface .ojphysical-flow-actions { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; min-width: 0; }
+
+.ojphysical .ojphysical-focus-surface .ojphysical-flow-action { display: grid; flex: 0 0 auto; gap: 1px; min-width: 100px; padding: 9px 12px; border-radius: 7px; background: var(--ojp-color-fill-2); color: var(--ojp-color-ink); font-size: 13px; }
+
+.ojphysical .ojphysical-focus-surface .ojphysical-flow-action.is-on { background: var(--ojp-color-accent-bg); color: var(--ojp-color-primary-hover); }
+
+.ojphysical .ojphysical-focus-surface .ojphysical-flow-action strong { color: inherit; font-size: 13px; font-weight: 600; }
+
+.ojphysical .ojphysical-focus-surface .ojphysical-flow-action > span { color: var(--ojp-color-muted); font-size: 11px; }
+
+.ojphysical .ojphysical-focus-surface .ojphysical-flow-action > small { display: none; }
+
+.ojphysical .ojphysical-focus-surface .ojphysical-flow-arrow { color: var(--ojp-color-muted); font-size: 14px; font-weight: 600; }
+
+.ojphysical .ojphysical-focused-examples .ojphysical-story-example { margin: 0; }
+
+.ojphysical .ojphysical-focused-examples .ojphysical-story > .ojphysical-story-step:only-child > .ojphysical-story-heading { display: none; }
+
+.ojphysical .ojphysical-focused-examples .ojphysical-story-example > h3 { margin: 0 0 12px; font-size: 14px; }
+
+.ojphysical .ojphysical-focused-examples .ojphysical-story-step { border: 0; border-radius: 0; padding: 0; background: transparent; }
+
+.ojphysical .ojphysical-focused-examples .ojphysical-story-heading { display: block; margin-bottom: 12px; color: var(--ojp-color-muted); font-size: 12px; font-weight: 400; }
+
+  @media (max-width: 520px) {
+.ojphysical .ojphysical-author-panels .ojphysical-story-step { padding: 16px; }
+
+  .ojphysical .ojphysical-focus-surface .ojphysical-flow-lane { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+
+  .ojphysical .ojphysical-flow-lane-name small { display: inline; margin-left: 6px; }
+
+  .ojphysical .ojphysical-focus-surface .ojphysical-flow-action { min-width: 80px; padding: 8px 10px; }
+
+}
+.ojphysical .ojphysical-focused-problem .ojphysical-student-scene { min-width: 0; padding: 16px; border: 1px solid var(--ojp-color-line); border-radius: 10px; background: var(--ojp-color-surface); }
+
+.ojphysical .ojphysical-focused-problem .ojphysical-student-scene-heading { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+
+.ojphysical .ojphysical-focused-problem .ojphysical-student-scene-heading > h3 { font-size: 14px; }
+
+.ojphysical .ojphysical-focused-problem .ojphysical-student-scene-number { display: grid; place-items: center; flex: 0 0 24px; height: 24px; border-radius: 50%; background: var(--ojp-color-fill-2); color: var(--ojp-color-muted); font-size: 12px; }
+
+.ojphysical .ojphysical-focused-problem .ojphysical-student-input { padding: 12px; border-radius: 8px; background: var(--ojp-color-accent-bg); }
+
+.ojphysical .ojphysical-focused-problem .ojphysical-student-input-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+.ojphysical .ojphysical-focused-problem .ojphysical-student-input-row + .ojphysical-student-input-row { margin-top: 10px; }
+
+.ojphysical .ojphysical-focused-problem .ojphysical-student-input-row > span { display: grid; gap: 2px; font-size: 13px; }
+
+.ojphysical .ojphysical-focused-problem .ojphysical-student-input-row small { color: var(--ojp-color-primary-hover); font-size: 11px; }
+
+.ojphysical .ojphysical-focused-problem .ojphysical-student-input-row > strong { font-size: 25px; line-height: 1.2; color: var(--ojp-color-primary-hover); }
+
+.ojphysical .ojphysical-focused-problem .ojphysical-student-unchanged { margin-top: 7px; font-size: 11px; color: var(--ojp-color-muted); }
+
+.ojphysical .ojphysical-focused-problem .ojphysical-student-down { text-align: center; font-size: 20px; line-height: 1; color: var(--ojp-color-muted); margin: 10px 0; }
+
+.ojphysical .ojphysical-focused-problem .ojphysical-student-scene .ojphysical-flow-mode[data-mb-parallel-caption] { margin-bottom: 8px; font-size: 11px; }
+
+.ojphysical .ojphysical-focused-problem .ojphysical-student-scene .ojphysical-flow-lanes.is-parallel { border: 0; padding: 0; }
+
+.ojphysical .ojphysical-focused-problem .ojphysical-student-scene .ojphysical-flow-lanes { gap: 10px; }
+
+.ojphysical .ojphysical-focused-problem .ojphysical-student-scene .ojphysical-flow-lane { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 8px; }
+
+.ojphysical .ojphysical-focused-problem .ojphysical-student-scene .ojphysical-flow-actions { gap: 5px; }
+
+.ojphysical .ojphysical-focused-problem .ojphysical-student-scene .ojphysical-flow-action { min-width: 0; padding: 7px 9px; flex: 0 1 auto; }
+
+.ojphysical .ojphysical-focused-problem .ojphysical-student-scene .ojphysical-flow-action > strong { font-size: 14px; }
+
+.ojphysical .ojphysical-focused-problem .ojphysical-student-scene [data-mb-action-count="1"] .ojphysical-flow-action > span { display: none; }
+
+  @media (max-width: 620px) {
+.ojphysical .ojphysical-focused-problem .ojphysical-student-scene .ojphysical-flow-lane { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); }
+
+  .ojphysical .ojphysical-focused-problem .ojphysical-student-scene .ojphysical-flow-lane-name small { display: block; margin: 0; }
+
+  .ojphysical .ojphysical-focused-problem .ojphysical-student-scene { display: grid; grid-template-columns: minmax(80px, .9fr) 16px minmax(0, 1.3fr); gap: 10px 8px; }
+
+  .ojphysical .ojphysical-focused-problem .ojphysical-student-scene-heading { grid-column: 1 / -1; margin: 0; }
+
+  .ojphysical .ojphysical-focused-problem .ojphysical-student-input { grid-column: 1; grid-row: 2; padding: 10px; }
+
+  .ojphysical .ojphysical-focused-problem .ojphysical-student-input-row { display: grid; gap: 8px; }
+
+  .ojphysical .ojphysical-focused-problem .ojphysical-student-down { grid-column: 2; grid-row: 2; align-self: center; margin: 0; transform: rotate(-90deg); }
+
+  .ojphysical .ojphysical-focused-problem .ojphysical-student-outputs { grid-column: 3; grid-row: 2; min-width: 0; }
+
+  .ojphysical .ojphysical-focused-problem .ojphysical-student-scene .ojphysical-flow-lane { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+
+  .ojphysical .ojphysical-focused-problem .ojphysical-student-scene .ojphysical-flow-lane-name small { display: inline; margin-left: 5px; }
+
+  .ojphysical .ojphysical-focused-problem .ojphysical-student-scene .ojphysical-flow-lane-name { font-size: 12px; }
+
+}
+
+/* Public-example hardware illustration: no network execution or background replay. */
+.ojphysical .ojphysical-expected-lab { padding: 18px; margin: 16px 0 8px; border: 1px solid var(--ojp-color-line); border-radius: 12px; background: var(--ojp-color-surface); }
+
+.ojphysical .ojphysical-expected-heading { display: grid; gap: 5px; margin-bottom: 14px; }
+
+.ojphysical .ojphysical-expected-tools { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+
+.ojphysical .ojphysical-expected-tools > label { flex: 1 1 180px; max-width: 340px; }
+
+.ojphysical .ojphysical-expected-tools .ojp-label { font-size: 12px; }
+
+.ojphysical .ojphysical-expected-flow { display: grid; grid-template-columns: minmax(0, 1fr) 120px minmax(0, 1.4fr); align-items: center; gap: 16px; }
+
+.ojphysical .ojphysical-expected-inputs, .ojphysical .ojphysical-expected-outputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; min-width: 0; }
+
+.ojphysical .ojphysical-expected-outputs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.ojphysical .ojphysical-expected-sensor, .ojphysical .ojphysical-expected-actuator { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 14px; border: 1px solid var(--ojp-color-line); border-radius: 10px; min-width: 0; text-align: center; color: var(--ojp-color-ink); background: var(--ojp-color-subtle); }
+
+.ojphysical .ojphysical-expected-sensor > strong, .ojphysical .ojphysical-expected-actuator > strong { font-size: 14px; }
+
+.ojphysical .ojphysical-expected-sensor > .ojp-field { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; width: 100%; }
+
+.ojphysical .ojphysical-expected-sensor .ojp-label { font-size: 12px; font-weight: 400; }
+
+.ojphysical .ojphysical-expected-sensor input[type="number"] { width: 84px; padding: 7px 8px; text-align: center; }
+
+.ojphysical .ojphysical-expected-sensor input[type="range"] { width: 100%; max-width: 240px; accent-color: var(--ojp-color-primary); margin: 9px 0; min-height: 26px; }
+
+.ojphysical .ojphysical-expected-sensor input[type="checkbox"] { accent-color: var(--ojp-color-primary); }
+
+.ojphysical .ojphysical-expected-sensor-value { font-size: 12px; color: var(--ojp-color-muted); }
+
+.ojphysical .ojphysical-expected-output { font-size: 18px; line-height: 1.5; font-weight: 700; color: var(--ojp-color-primary-hover); }
+
+.ojphysical .ojphysical-expected-board { display: flex; flex-direction: row; align-items: center; gap: 8px; color: var(--ojp-color-muted); }
+
+.ojphysical .ojphysical-expected-board > span { font-size: 20px; }
+
+.ojphysical .ojphysical-expected-status { margin: 14px 0 6px; font-size: 13px; color: var(--ojp-color-primary-hover); }
+
+.ojphysical .ojphysical-expected-lab > p { margin-top: 10px; }
+
+.ojphysical .ojphysical-hardware-picture { display: block; width: 120px; max-width: 100%; height: 90px; overflow: visible; color: var(--ojp-color-primary); }
+
+.ojphysical .ojphysical-expected-board .ojphysical-hardware-picture { width: 64px; flex: 0 0 64px; height: 52px; }
+
+.ojphysical .ojphysical-hardware-body { fill: var(--ojp-color-accent-bg); stroke: currentColor; stroke-width: 2; }
+
+.ojphysical .ojphysical-hardware-ring { fill: var(--ojp-color-surface); stroke: currentColor; stroke-width: 2; }
+
+.ojphysical .ojphysical-hardware-stroke, .ojphysical .ojphysical-hardware-knob { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+
+.ojphysical .ojphysical-hardware-knob { transform-origin: 60px 44px; transform: rotate(var(--mb-preview-knob, 0deg)); }
+
+.ojphysical .ojphysical-hardware-bulb { fill: var(--ojp-color-fill-2); stroke: currentColor; stroke-width: 2; }
+
+.ojphysical .ojphysical-hardware-rays { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; opacity: 0; }
+
+.ojphysical .is-on .ojphysical-hardware-bulb { fill: currentColor; opacity: calc(.2 + .8 * var(--mb-preview-level, 1)); filter: drop-shadow(0 0 7px currentColor); }
+
+.ojphysical .is-on .ojphysical-hardware-rays { opacity: var(--mb-preview-level, 1); }
+
+.ojphysical .ojphysical-hardware-push { fill: var(--ojp-color-fill-2); stroke: currentColor; stroke-width: 2; }
+
+.ojphysical .is-on .ojphysical-hardware-push { fill: currentColor; }
+
+.ojphysical .ojphysical-hardware-propeller, .ojphysical .ojphysical-hardware-center { fill: currentColor; }
+
+.ojphysical .ojphysical-hardware-rotor { transform-origin: 85px 46px; animation: ojphysical-rotate var(--mb-preview-spin, 2s) linear infinite; animation-play-state: paused; }
+
+.ojphysical .is-on .ojphysical-hardware-rotor { animation-play-state: running; }
+
+.ojphysical .is-paused .ojphysical-hardware-rotor { animation-play-state: paused; }
+
+.ojphysical .ojphysical-hardware-arm { transform-origin: 60px 35px; transform: rotate(var(--mb-preview-angle, 0deg)); }
+
+.ojphysical .ojphysical-hardware-board { fill: var(--ojp-color-ink); }
+
+.ojphysical .ojphysical-hardware-board-text { fill: var(--ojp-color-surface); font: 10px var(--ojp-font-sans); }
+
+.ojphysical .ojphysical-hardware-dot { fill: var(--ojp-color-primary); }
+
+.ojphysical [data-state="unknown"] > .ojphysical-hardware-picture { opacity: .35; }
+
+.ojphysical .ojphysical-student-scene-details { margin: 12px 0 0; padding: 0; font-size: 12px; color: var(--ojp-color-muted); }
+
+.ojphysical .ojphysical-student-scene-details > summary { padding: 8px 0; cursor: pointer; }
+
+.ojphysical .ojphysical-student-scene-details > [data-mb-more-scenes]:not([hidden]) { display: block; margin: 12px auto; }
+
+.ojphysical .ojphysical-student-scene-heading > button { min-height: 30px; padding: 4px 6px; font-size: 11px; margin-left: auto; }
+
+  @media (max-width: 700px) {
+.ojphysical .ojphysical-expected-flow { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+
+  .ojphysical .ojphysical-expected-board { flex-direction: row; justify-content: center; }
+
+  .ojphysical .ojphysical-expected-board .ojphysical-hardware-picture { width: 78px; height: 58px; }
+
+  .ojphysical .ojphysical-expected-inputs { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+
+  .ojphysical .ojphysical-expected-tools > label { flex-basis: 100%; max-width: none; }
+
+  .ojphysical .ojphysical-expected-lab { padding: 14px; }
+
+}
+  @media (prefers-reduced-motion: reduce) {
+.ojphysical .ojphysical-expected-lab .ojphysical-hardware-rotor { animation: none; }
+
+}
+.ojphysical .ojphysical-live-lab .ojphysical-device > .ojphysical-hardware-picture { margin: 0 auto 10px; }
+
+.ojphysical .ojphysical-live-lab .ojphysical-indicator { display: none; }
+
+.ojphysical .ojphysical-live-trace { min-width: 0; margin-top: 12px; font-size: 12px; }
+
+.ojphysical .ojphysical-live-trace > summary { cursor: pointer; padding: 8px 0; color: var(--ojp-color-muted); }
+
+  @media (prefers-reduced-motion:reduce) {
+.ojphysical .ojphysical-live-lab .ojphysical-hardware-rotor{animation:none;}
+
+}
+.ojphysical .ojphysical-live-lab .ojphysical-i2c-device { grid-column: 1 / -1; }
+
+.ojphysical .ojphysical-live-lab [data-mb-live-input] > .ojphysical-hardware-picture { grid-column: 1; grid-row: 2 / 5; width: 85px; height: 76px; margin: 0; }
+
+.ojphysical .ojphysical-connected-device { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 7px 9px; border-radius: 7px; background: var(--ojp-color-subtle); }
+
+.ojphysical .ojphysical-connected-device .ojphysical-hardware-picture { width: 22px; height: 22px; margin: 0; }
+
+.ojphysical .ojphysical-condition-tabs { display: flex; gap: 7px; padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid var(--ojp-color-line); }
+
+.ojphysical .ojphysical-immersive .ojphysical-condition-tabs > button { font-size: 12px; }
+
+.ojphysical .ojphysical-workspace-results [data-mb-live-input] > .ojphysical-hardware-picture { position: absolute; top: 14px; left: 12px; width: 20px; height: 20px; margin: 0; }
+
+.ojphysical .ojphysical-workspace-results [data-mb-live-input] > .ojphysical-device-value { display: none; }
+
+.ojphysical .ojphysical-workspace-results [data-mb-actual-output] > .ojphysical-hardware-picture { grid-column: 1; grid-row: 1 / 3; width: 54px; height: 54px; margin: 0; border-radius: 50%; background: var(--ojp-color-subtle); padding: 7px; }
+
+.ojphysical .ojphysical-workspace-results [data-mb-actual-output].is-on > .ojphysical-hardware-picture { background: var(--ojp-color-accent-bg); }
+
+.ojphysical .ojphysical-workspace-results [data-mb-actual-output] > .ojphysical-device-value { grid-column: 2; grid-row: 2; padding: 0; margin: 0; text-align: start; font: 500 16px/1.55 var(--ojp-font-sans); }
+
+.ojphysical .ojphysical-workspace-results .ojphysical-expected-flow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+
+.ojphysical .ojphysical-workspace-results .ojphysical-expected-board { display: none; }
+
+.ojphysical .ojphysical-workspace-results .ojphysical-expected-outputs { display: grid; grid-template-columns: minmax(0, 1fr); }
+
+.ojphysical .ojphysical-workspace-results .ojphysical-expected-lab { padding: 0; border: 0; background: transparent; margin: 12px 0; }
+
+.ojphysical .ojphysical-workspace-results .ojphysical-expected-source { font-size: 12px; color: var(--ojp-color-primary-hover); margin: 12px 0; }
+
+.ojphysical .ojphysical-workspace-wiring .ojphysical-hardware-picture { width: 24px; height: 24px; margin: 0; }

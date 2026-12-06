@@ -151,7 +151,7 @@ final class LessonOutlineRenderer
             $slug = (string) ($lesson['slug'] ?? '');
             $current = '' !== $currentLessonId && $currentLessonId === (string) ($lesson['id'] ?? '');
             $html .= '<li><a class="rcis-reader__lesson" href="'
-                . esc_url(home_url(AddonRoutes::topicPath($slug))) . '"'
+                . esc_url(home_url(AddonRoutes::lessonPath((string) $lesson['id'], $slug))) . '"'
                 . ($current ? ' aria-current="page"' : '') . '>'
                 . esc_html((string) ($lesson['title'] ?? $slug)) . '</a></li>';
         }

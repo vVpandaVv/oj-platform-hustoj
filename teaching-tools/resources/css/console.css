@@ -601,3 +601,24 @@ a.htt-app-tile:hover .htt-app-tile__icon {
 [data-htt-host][data-config] [hidden] {
     display: none;
 }
+.htt-page-header[data-ojp-workbar], .htt-console-hub [data-ojp-workbar], .htt-participation-controls[data-ojp-workbar] {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    min-height: 48px;
+}
+.htt-page-header[data-ojp-workbar] .htt-audience {
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+    border: 0;
+}
+.htt-console-hub [data-htt-tool-search] { max-width: 100%; min-height: 44px; }
+.htt-console-hub .htt-app-grid > li[hidden] { display: none; }
+.htt-page-header[data-ojp-workbar] .ojp-workbar-back {
+    display: inline-flex;
+    align-items: center;
+    width: auto;
+    font-size: inherit;
+}

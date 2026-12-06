@@ -12,6 +12,7 @@ final class SiteSettings
 
     /** @var list<array{label: string, url: string}> */
     private readonly array $footerLinks;
+    private readonly array $theme;
 
     /**
      * @param list<array{label: string, url: string}> $footerLinks
@@ -23,7 +24,8 @@ final class SiteSettings
         private readonly string $copyrightNotice = '',
         private readonly string $administratorEmail = '',
         array $footerLinks = [],
-        private readonly array $footerVisibility = []
+        private readonly array $footerVisibility = [],
+        array $theme = []
     ) {
         $this->assertText($this->serviceName, 40, '서비스 이름');
         $this->assertText($this->shortDescription, 100, '짧은 설명', true);
@@ -31,6 +33,7 @@ final class SiteSettings
         $this->assertText($this->copyrightNotice, 160, '저작권 표시', true);
         $this->assertEmail($this->administratorEmail);
         $this->footerLinks = $this->normalizeFooterLinks($footerLinks);
+        $this->theme = \CodingPanda\OjPlatform\Shared\Theme\PlatformTheme::normalize($theme);
         foreach ($this->footerVisibility as $path => $visible) {
             if (! isset(self::FOOTER_LINKS[$path]) || ! is_bool($visible)) {
                 throw new InvalidArgumentException('하단 링크 표시 설정이 올바르지 않습니다.');
@@ -52,7 +55,8 @@ final class SiteSettings
             is_array($value['footer_links'] ?? null)
                 ? array_values($value['footer_links'])
                 : [],
-            is_array($value['footer_visibility'] ?? null) ? $value['footer_visibility'] : []
+            is_array($value['footer_visibility'] ?? null) ? $value['footer_visibility'] : [],
+            is_array($value['theme'] ?? null) ? $value['theme'] : []
         );
     }
 
@@ -60,6 +64,7 @@ final class SiteSettings
     {
         return $this->serviceName;
     }
+    public function theme(): array { return $this->theme; }
 
     public function shortDescription(): string
     {
@@ -115,6 +120,7 @@ final class SiteSettings
             'administrator_email' => $this->administratorEmail,
             'footer_links' => $this->footerLinks,
             'footer_visibility' => $this->footerVisibility,
+            'theme' => $this->theme,
         ];
     }
 

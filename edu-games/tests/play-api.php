@@ -11,7 +11,11 @@ $base=$checks;
 check(Play_API::start(new WP_REST_Request('outlier-detection',array('version'=>'stale-cached-page')))->data['status']===409,'stale daily preview cannot submit different data');
 foreach(Play_Catalog::GAMES as $game=>$class){
     $request=fn($p=array())=>new WP_REST_Request($game,$p);
-    check(Play_API::allowed($request()),'known game permitted');
+    // Moved concept activities retain legacy engines/records but no longer
+    // expose a new EDU play session through the REST permission callback.
+    check(Play_API::allowed($request()) === !EduGames\Games\Experience_Separation::moved($game), 'only native EDU games permit a new play session');
+    // Direct calls below exercise every retained engine/storage implementation;
+    // their WordPress request authorization is asserted separately above.
     $start=Play_API::start($request(array('level'=>'board-01')));
     check(!is_wp_error($start)&&strlen($start['token'])===48,'opaque game session');
     $wpdb->db->prepare('UPDATE wp_edu_games_learning_runs SET content_version=? WHERE token=?')->execute(array(Play_Catalog::base_version($game).'-'.gmdate('Y-m-d',time()-86400),$start['token']));
@@ -46,6 +50,6 @@ check(!empty($archive['records'])&&!in_array(Play_Catalog::version('outlier-dete
 $report=EduGames\Reports\Report::read(array(7),'outlier-detection','play','','',1,20);
 check($report['students'][0]['completed']===1&&$report['students'][0]['best']===65.0,'teacher report includes new game result');
 $wpdb->fail=true;check(Play_API::summary(new WP_REST_Request('outlier-detection'))->data['status']===500,'query outage visible');$wpdb->fail=false;
-$GLOBALS['caps']=array();check(!Play_API::allowed(new WP_REST_Request('outlier-detection')),'permission denied');unset($GLOBALS['caps']);
+$GLOBALS['caps']=array();check(!Play_API::allowed(new WP_REST_Request('ai-model-lab')),'permission denied for a native EDU game');unset($GLOBALS['caps']);
 check(!Play_API::allowed(new WP_REST_Request('unknown')),'unknown game denied');
 echo ($checks-$base)." play API/query checks passed\n";

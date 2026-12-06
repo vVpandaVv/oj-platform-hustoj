@@ -194,7 +194,14 @@ final class Result_Pdf_Request_Snapshot {
 	 * @throws \Throwable Propagates validation or dependency failures.
 	 */
 	private static function assert_public_result( array $result, string $state, string $released ): void {
-		self::exact( $result, array( 'feedback', 'release', 'schema_id', 'schema_version', 'score', 'worksheet' ) );
+		self::exact( $result, array_key_exists( 'special_note', $result ) ? array( 'feedback', 'release', 'schema_id', 'schema_version', 'score', 'special_note', 'worksheet' ) : array( 'feedback', 'release', 'schema_id', 'schema_version', 'score', 'worksheet' ) );
+		if ( array_key_exists( 'special_note', $result ) ) {
+			$note = self::map( $result['special_note'] );
+			self::exact( $note, array( 'text', 'visibility' ) );
+			if ( 'shown' !== ( $note['visibility'] ?? null ) || ! is_string( $note['text'] ?? null ) || '' === trim( $note['text'] ) ) {
+				throw new InvalidArgumentException( 'Result PDF special note is invalid.' );
+			}
+		}
 		$release   = self::map( $result['release'] ?? null );
 		$worksheet = self::map( $result['worksheet'] ?? null );
 		$score     = self::map( $result['score'] ?? null );

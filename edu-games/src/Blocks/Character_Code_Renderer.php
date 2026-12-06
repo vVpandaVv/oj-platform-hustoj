@@ -28,32 +28,32 @@ final class Character_Code_Renderer extends Abstract_Game_Renderer {
         ob_start();
         ?>
         <section <?php echo $wrapper; ?> data-character-code data-config="<?php echo esc_attr(wp_json_encode($config)); ?>">
-            <div class="oj-code-shell">
-                <header class="oj-code-topbar">
+            <div class="ojp-workspace ojp-workspace--lab oj-code-shell">
+                <header class="ojp-workspace__header oj-code-topbar">
                     <div class="oj-code-brand">
                         <div>
                             <h2>문자 코드 연습</h2>
                         </div>
                     </div>
 
-                    <div class="oj-code-actions">
+                    <div class="ojp-workspace__actions oj-code-actions">
                         <select class="oj-code-select" data-field="difficulty" aria-label="난이도">
                             <?php foreach ($difficulties as $difficulty_id => $difficulty) : ?>
                                 <option value="<?php echo esc_attr((string) $difficulty_id); ?>"><?php echo esc_html((string) ($difficulty['label'] ?? $difficulty_id)); ?></option>
                             <?php endforeach; ?>
                         </select>
-                        <button type="button" class="oj-code-button oj-code-tool" data-action="hint" aria-label="연습 힌트" title="연습 힌트">
+                        <button type="button" class="ojp-button ojp-button--plain oj-code-button oj-code-tool" data-action="hint" aria-label="연습 힌트" title="연습 힌트">
                             <svg aria-hidden="true"><use href="<?php echo esc_url($icons); ?>#lightbulb"></use></svg>
                         </button>
-                        <button type="button" class="oj-code-button oj-code-tool" data-action="new-round" aria-label="새 연습 문제" title="새 연습 문제">
+                        <button type="button" class="ojp-button ojp-button--plain oj-code-button oj-code-tool" data-action="new-round" aria-label="새 연습 문제" title="새 연습 문제">
                             <svg aria-hidden="true"><use href="<?php echo esc_url($icons); ?>#refresh-cw"></use></svg>
                         </button>
-                        <button type="button" class="oj-code-button is-primary" data-action="start-ranked">이전 실전 시작</button>
+                        <button type="button" class="ojp-button ojp-button--primary oj-code-button is-primary" data-action="start-ranked">이전 실전 시작</button>
                     </div>
                 </header>
                 <?php echo Game_Shell_Renderer::cipher_navigation('practice'); ?>
 
-                <div class="oj-code-controls">
+                <div class="ojp-workspace__toolbar oj-code-controls">
                 <div class="oj-code-typebar" role="tablist" aria-label="플레이 방식">
                     <button type="button" class="oj-code-type is-active" data-play-type="practice">연습 모드</button>
                     <button type="button" class="oj-code-type" data-play-type="ranked">이전 실전</button>
@@ -82,8 +82,8 @@ final class Character_Code_Renderer extends Abstract_Game_Renderer {
                 </div>
                 <div class="oj-code-time-track" data-field="time-track" role="progressbar" aria-label="남은 문제 시간" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" hidden><span data-field="time-fill"></span></div>
 
-                <main class="oj-code-layout">
-                    <section class="oj-code-panel oj-code-problem-panel oj-code-board" aria-label="암호 게임판">
+                <main class="ojp-workspace__body oj-code-layout">
+                    <section class="oj-code-panel oj-code-problem-panel oj-code-board ojp-workspace__main" aria-label="암호 게임판">
                         <div class="oj-code-panel-head">
                             <span data-field="mode-label">Decode</span>
                             <span data-field="difficulty-label">Easy</span>
@@ -99,7 +99,7 @@ final class Character_Code_Renderer extends Abstract_Game_Renderer {
                         <small class="oj-code-score-detail" data-field="score-detail"></small>
                     </section>
 
-                    <aside class="oj-code-side">
+                    <aside class="ojp-workspace__inspector oj-code-side">
                         <section class="oj-code-panel oj-code-table-panel">
                             <div class="oj-code-panel-head">
                                 <span>코드표</span>

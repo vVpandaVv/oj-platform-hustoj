@@ -32,14 +32,16 @@ final class Control_Teacher_Submission {
 	/**
 	 * Initialize control teacher submission dependencies and state.
 	 *
-	 * @param Teacher_Submission_Control_Repository_Port_Interface $submissions Submissions.
-	 * @param Public_Id_Generator                                  $ids Ids.
-	 * @param callable|null                                        $clock Clock.
+	 * @param Teacher_Submission_Control_Repository_Port_Interface                              $submissions Submissions.
+	 * @param Public_Id_Generator                                                               $ids Ids.
+	 * @param callable|null                                                                     $clock Clock.
+	 * @param \OJAI\Dashboard\Submission\Teacher\Port\Participation_Control_Port_Interface|null $participation Optional native teacher control lifecycle.
 	 */
 	public function __construct(
 		private Teacher_Submission_Control_Repository_Port_Interface $submissions,
 		private Public_Id_Generator $ids,
-		?callable $clock = null
+		?callable $clock = null,
+		private ?\OJAI\Dashboard\Submission\Teacher\Port\Participation_Control_Port_Interface $participation = null
 	) {
 		$this->clock = null === $clock ? static fn (): string => gmdate( 'Y-m-d H:i:s' ) : Closure::fromCallable( $clock );
 	}
@@ -54,6 +56,7 @@ final class Control_Teacher_Submission {
 	public function execute( Control_Teacher_Submission_Command $command ): Control_Teacher_Submission_Result {
 		$receipt = $this->submissions->find_receipt( $command->idempotency_storage_key(), $command->request_digest(), $command->action() );
 		if ( $receipt instanceof Control_Teacher_Submission_Result ) {
+			$this->participation?->after_control( $command->actor_user_id(), $command->submission_id(), $command->command_id(), $command->reason(), $command->action(), $receipt->receipt()['id'] );
 			return $receipt;
 		}
 		$occurred_at = ( $this->clock )();
@@ -69,7 +72,7 @@ final class Control_Teacher_Submission {
 			throw new InvalidArgumentException( 'Teacher submission control generated duplicate public IDs.' );
 		}
 
-		return $this->submissions->control(
+		$result = $this->submissions->control(
 			array(
 				'action'                        => $command->action(),
 				'actor_user_id'                 => $command->actor_user_id(),
@@ -96,5 +99,7 @@ final class Control_Teacher_Submission {
 				'authorized_context_revision'   => $command->authorized_context_revision(),
 			)
 		);
+		$this->participation?->after_control( $command->actor_user_id(), $command->submission_id(), $command->command_id(), $command->reason(), $command->action(), $result->receipt()['id'] );
+		return $result;
 	}
 }

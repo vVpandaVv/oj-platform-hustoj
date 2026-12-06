@@ -12,6 +12,7 @@ use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\HttpRequest;
 use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\HttpResponse;
 use CodingPanda\OjPlatform\Modules\AdminConsole\Contract\ConsoleResponder;
 use CodingPanda\OjPlatform\Modules\Auth\Contract\CurrentAccountProvider;
+use CodingPanda\OjPlatform\Modules\Problems\Domain\SharedMaterial;
 use CodingPanda\OjPlatform\Modules\Problems\Application\ProblemBookService;
 use CodingPanda\OjPlatform\Modules\Problems\Domain\JudgeProblem;
 use CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemBook;
@@ -51,7 +52,8 @@ final class ProblemBookAdminPageHandler implements RouteHandler
                 403
             );
         }
-        $content = '<header class="ojp-page-header"><div><p class="ojp-eyebrow">'
+        $content = \CodingPanda\OjPlatform\Shared\AssessmentShareButtons::upload('oj-problem-book')
+            . '<header class="ojp-page-header"><div><p class="ojp-eyebrow">'
             . '문제</p><h1>문제집 관리</h1><p>공용 문제집만 관리하며 개인 문제집은 조회하지 않습니다.</p>'
             . '</div><a class="ojp-button ojp-button--primary"'
             . ' href="/oj-console/problem-books">문제집 추가</a></header>'
@@ -60,12 +62,17 @@ final class ProblemBookAdminPageHandler implements RouteHandler
             . count($view['books']) . '개</p></div></div>'
             . $this->bookTable($view['books'], $view['selected'])
             . '</section><section class="ojp-form-section">'
-            . '<h2>' . ($view['selected'] === null ? '새 문제집' : '문제집 편집')
-            . '</h2>' . $this->editForm(
-                $view['books'],
-                $view['selected'],
-                $view['problems']
-            ) . '</section></div>';
+            . '<h2>' . ($view['selected'] === null ? '새 문제집' : (($view['can_edit'] ?? true) ? '문제집 편집' : '문제집 보기'))
+            . '</h2>' . (($view['can_edit'] ?? true)
+                ? $this->editForm(
+                    $view['books'],
+                    $view['selected'],
+                    $view['problems']
+                )
+                : $this->readOnly($view['selected']))
+            . '</section>'
+            . $this->sharing($view['share'] ?? null, $userId)
+            . '</div>';
 
         return $this->pages->respond(
             '문제집 관리',
@@ -73,6 +80,32 @@ final class ProblemBookAdminPageHandler implements RouteHandler
             'problems.books',
             $request
         );
+    }
+
+    /** D-013: the creator and co-editors edit; others see the book and may build their own. */
+    private function readOnly(?ProblemBook $book): string
+    {
+        if ($book === null) {
+            return '';
+        }
+
+        // Only book managers (oj_manage_problem_books) reach this page, so the viewer may create the copy.
+        return '<p>' . $this->html->escape($book->name()) . ' · 문제 ' . count($book->problemIds()) . '개</p>'
+            . '<p class="ojp-muted">문제집은 만든 사람과 공동 편집자만 고칩니다. 복제하면 같은 문제 구성으로 내 문제집을 만들어 고칠 수 있습니다.</p>'
+            . '<form method="post" action="' . $this->html->escape($this->actionUrls->actionUrl()) . '">'
+            . $this->security->hiddenFields('oj_problem_book_copy')
+            . '<input type="hidden" name="book_id" value="' . $book->id() . '">'
+            . '<div class="ojp-command-group"><button class="ojp-button ojp-button--primary" type="submit">'
+            . '복제해서 내 문제집으로</button></div></form>';
+    }
+
+    private function sharing(?SharedMaterial $share, int $userId): string
+    {
+        if ($share === null) {
+            return '';
+        }
+
+        return $this->books->sharingPanel($share, $userId, '/oj-console/problem-books?book_id=' . $share->itemId());
     }
 
     /**
@@ -88,9 +121,13 @@ final class ProblemBookAdminPageHandler implements RouteHandler
                 . '</a><span class="ojp-table-subvalue">'
                 . $this->html->escape($book->slug()) . '</span></td><td>'
                 . ($book->visibility() === ProblemBookVisibility::Members
-                    ? '전체 사용자'
-                    : '비공개')
+                    ? '게시'
+                    : '게시 안 함')
+                . (($share = $this->books->shareOf($book)) === null
+                    ? ''
+                    : '<span class="ojp-table-subvalue">' . SharedMaterial::label($share->scope()) . '</span>')
                 . '</td><td>' . count($book->problemIds()) . '</td><td>'
+                . \CodingPanda\OjPlatform\Shared\AssessmentShareButtons::download('oj-problem-book', $book->id())
                 . '<a class="ojp-button ojp-button--small"'
                 . ' href="/oj-console/problem-books?book_id=' . $book->id()
                 . '">편집</a></td></tr>';
@@ -100,7 +137,7 @@ final class ProblemBookAdminPageHandler implements RouteHandler
         }
 
         return '<div class="ojp-table-wrap"><table class="ojp-table"><thead><tr>'
-            . '<th>이름</th><th>공개</th><th>문제</th><th>작업</th></tr></thead>'
+            . '<th>이름</th><th>게시 · 공개 범위</th><th>문제</th><th>작업</th></tr></thead>'
             . '<tbody>' . $rows . '</tbody></table></div>';
     }
 
@@ -137,17 +174,18 @@ final class ProblemBookAdminPageHandler implements RouteHandler
             . '<label class="ojp-field"><span class="ojp-label">상위 문제집</span>'
             . '<select class="ojp-select" name="parent_id">' . $parentOptions
             . '</select></label>'
-            . '<label class="ojp-field"><span class="ojp-label">공개 범위</span>'
+            . '<label class="ojp-field"><span class="ojp-label">문제집 페이지 게시</span>'
             . '<select class="ojp-select" name="visibility">'
             . '<option value="members"'
             . ($selected?->visibility() !== ProblemBookVisibility::Private
                 ? ' selected'
                 : '')
-            . '>전체 사용자</option><option value="private"'
+            . '>게시 (공개 범위 안의 사용자)</option><option value="private"'
             . ($selected?->visibility() === ProblemBookVisibility::Private
                 ? ' selected'
                 : '')
-            . '>비공개</option></select></label>'
+            . '>게시 안 함</option></select></label>'
+
             . '<label class="ojp-field"><span class="ojp-label">정렬 순서</span>'
             . '<input class="ojp-input" type="number" min="0" name="sort_order" value="'
             . ($selected?->sortOrder() ?? 0) . '"></label>'

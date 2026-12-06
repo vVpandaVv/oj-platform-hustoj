@@ -39,7 +39,7 @@ defined( 'OJ_AI_DASHBOARD_BASENAME' ) || define( 'OJ_AI_DASHBOARD_BASENAME', 'oj
 
 $GLOBALS['ojai_load_order_actions']      = array();
 $GLOBALS['ojai_load_order_filters']      = array();
-$GLOBALS['ojai_load_order_capabilities'] = array( 'manage_options' );
+$GLOBALS['ojai_load_order_capabilities'] = array( 'oj_manage_roles' );
 $GLOBALS['ojai_load_order_options']      = array( 'oj_ai_dashboard_version' => OJ_AI_DASHBOARD_VERSION );
 $GLOBALS['ojai_load_order_option_reads'] = 0;
 $GLOBALS['ojai_load_order_super_admin']  = false;
@@ -297,7 +297,7 @@ load_order_assert(
 );
 
 $GLOBALS['ojai_load_order_capabilities'] = array(
-	'manage_options',
+	'oj_manage_roles',
 	Addon_Capabilities::wordpress( Addon_Capabilities::VIEW_WORKSPACE ),
 	Addon_Capabilities::wordpress( Addon_Capabilities::VIEW_WORKSHEETS ),
 	Addon_Capabilities::wordpress( Addon_Capabilities::MANAGE_WORKSHEETS ),
@@ -317,10 +317,21 @@ load_order_assert( '' === ( $authorizedNotice ), 'The permission notice must clo
 $GLOBALS['ojai_load_order_super_admin'] = true;
 $siteAdminLinks                         = Plugin::instance()->add_plugin_action_links( array() );
 load_order_assert(
-	3 === ( count( $siteAdminLinks ) )
-	&& str_contains( $siteAdminLinks[0], '/oj-console/addons/oj-ai-dashboard/settings' )
-	&& str_contains( $siteAdminLinks[0], '>설정<' ),
-	'A site administrator must get the console settings link first.'
+	$authorizedLinks === $siteAdminLinks,
+	'D-012: a site administrator without the granted settings capability gets no settings link.'
+);
+$GLOBALS['ojai_load_order_capabilities'][] = Addon_Capabilities::wordpress( Addon_Capabilities::MANAGE_POLICIES );
+$settingsAdminLinks                        = Plugin::instance()->add_plugin_action_links( array() );
+load_order_assert(
+	3 === ( count( $settingsAdminLinks ) )
+	&& str_contains( $settingsAdminLinks[0], '/oj-console/addons/oj-ai-dashboard/settings' )
+	&& str_contains( $settingsAdminLinks[0], '>설정<' ),
+	'A role granted the settings capability must get the console settings link first.'
+);
+$GLOBALS['ojai_load_order_capabilities'] = array( 'manage_options' );
+load_order_assert(
+	array() === Plugin::instance()->add_plugin_action_links( array() ),
+	'D-012: manage_options alone opens no add-on links.'
 );
 $GLOBALS['ojai_load_order_super_admin']  = false;
 $GLOBALS['ojai_load_order_capabilities'] = array( Addon_Capabilities::wordpress( Addon_Capabilities::MANAGE_POLICIES ) );

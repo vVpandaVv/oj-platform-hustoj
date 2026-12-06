@@ -1,0 +1,139 @@
+{
+  "management": {
+    "ssh": false,
+    "telnet": false,
+    "winrm": false,
+    "rdp": false,
+    "port": 22,
+    "allow": [
+      "0.0.0.0/0"
+    ],
+    "interfaces": [],
+    "maxSessions": 4,
+    "idleSeconds": 300,
+    "hostKey": "sim-host",
+    "users": []
+  },
+  "switching": {
+    "stp": "off",
+    "priority": 32768,
+    "edge": [],
+    "bpduGuard": [],
+    "bundles": []
+  },
+  "qos": {
+    "enabled": false,
+    "mode": "priority",
+    "classes": [
+      {
+        "name": "control",
+        "dscp": [
+          48
+        ],
+        "ports": [
+          22,
+          23,
+          5985,
+          3389
+        ],
+        "priority": 0,
+        "weight": 4,
+        "shapeMbps": 0,
+        "policeMbps": 0,
+        "burstBytes": 65536,
+        "queueBytes": 65536
+      },
+      {
+        "name": "voice",
+        "dscp": [
+          46
+        ],
+        "ports": [],
+        "priority": 1,
+        "weight": 3,
+        "shapeMbps": 0,
+        "policeMbps": 0,
+        "burstBytes": 65536,
+        "queueBytes": 65536
+      },
+      {
+        "name": "default",
+        "dscp": [],
+        "ports": [],
+        "priority": 2,
+        "weight": 1,
+        "shapeMbps": 0,
+        "policeMbps": 0,
+        "burstBytes": 65536,
+        "queueBytes": 65536
+      }
+    ]
+  },
+  "security": {
+    "maxMac": 0,
+    "sticky": false,
+    "dhcpSnooping": false,
+    "trusted": [],
+    "arpInspection": false,
+    "bindings": []
+  },
+  "addressing": {
+    "leaseSeconds": 3600,
+    "autoRenew": false,
+    "relay": [],
+    "dns": [],
+    "ra": [],
+    "slaac": [],
+    "dhcp6Server": "",
+    "dhcp6Pool": "",
+    "dhcp6Dns": "",
+    "filter6": []
+  },
+  "ha": {
+    "group": 0,
+    "interface": "",
+    "address": "",
+    "priority": 100,
+    "preempt": true,
+    "track": [],
+    "syncPeer": "",
+    "syncSessions": false
+  },
+  "monitoring": {
+    "lldp": false,
+    "cdp": false,
+    "snmp": false,
+    "syslogReceiver": false,
+    "ntpServer": false,
+    "snmpUser": "observer",
+    "snmpSecret": "",
+    "syslog": "",
+    "ntp": "",
+    "clockOffset": 0
+  },
+  "power": {
+    "deviceRole": "generic",
+    "on": true,
+    "poeBudget": 0,
+    "poePorts": [],
+    "consumer": false,
+    "drawWatts": 0,
+    "input": ""
+  },
+  "wireless": {
+    "mode": "off",
+    "ssid": "",
+    "security": "wpa2",
+    "key": "",
+    "vlan": 1,
+    "port": "",
+    "ap": ""
+  },
+  "transport": {
+    "server": false,
+    "port": 5201,
+    "windowBytes": 65536,
+    "mss": 1200
+  },
+  "files": []
+}

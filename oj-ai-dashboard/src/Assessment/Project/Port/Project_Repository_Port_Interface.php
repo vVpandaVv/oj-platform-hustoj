@@ -40,6 +40,15 @@ interface Project_Repository_Port_Interface {
 	 * @return array
 	 */
 	public function read( int $actor, string $id, ?string $revision = null ): array;
+
+	/**
+	 * Current-revision check metadata for an authorized owner's review list.
+	 *
+	 * @param int    $actor Project owner.
+	 * @param string $id Project identifier.
+	 * @return array
+	 */
+	public function current_checks( int $actor, string $id ): array;
 	/**
 	 * Create repository port interface.
 	 *

@@ -16,6 +16,12 @@ final class AiProviderCatalog
         'problem_testcase_generate',
         'submission_feedback',
         'feedback_prompt_validation',
+        'assessment_task_review',
+        'assessment_rubric_suggest',
+        'assessment_feedback',
+        'assessment_note',
+        'assessment_report',
+        'learning_chat',
     ];
 
     /**
@@ -47,7 +53,7 @@ final class AiProviderCatalog
                 ['x_api_key'],
                 false,
                 "Base URL: https://generativelanguage.googleapis.com/v1beta\n인증: X-API-Key\n모델: models/gemini-*",
-                "GET /v1beta/models\nPOST /v1beta/models/{model}:generateContent\nx-goog-api-key: {API_KEY}"
+                "GET /v1beta/models\nPOST /v1beta/models/{model}:generateContent\n학습 챗봇: streamGenerateContent 선택 가능\nx-goog-api-key: {API_KEY}"
             ),
             new AiProviderDefinition(
                 'ollama',
@@ -58,7 +64,7 @@ final class AiProviderCatalog
                 ['bearer', 'x_api_key'],
                 true,
                 "Base URL: https://ai.example.com\n인증: Reverse Proxy의 Bearer 또는 X-API-Key\n모델: gemma4:latest",
-                "GET /api/tags\nPOST /api/chat\nstream: false · think: false"
+                "GET /api/tags\nPOST /api/chat\nstream: 기본 false, 학습 챗봇 선택 가능 · think: false"
             ),
             new AiProviderDefinition(
                 'mlx_lm',
@@ -69,7 +75,7 @@ final class AiProviderCatalog
                 ['bearer', 'x_api_key'],
                 true,
                 "Base URL: Apple Silicon AI 서버의 HTTPS Reverse Proxy\n인증: Bearer 또는 X-API-Key\n모델: /v1/models에 등록한 모델 ID",
-                "GET /v1/models\nPOST /v1/chat/completions\nstream: false"
+                "GET /v1/models\nPOST /v1/chat/completions\nstream: 기본 false, 학습 챗봇 선택 가능(서버 지원 필요)"
             ),
             new AiProviderDefinition(
                 'vllm',
@@ -137,6 +143,9 @@ final class AiProviderCatalog
 
     public function taskLabel(string $taskType): string
     {
+        if (\CodingPanda\OjPlatform\Shared\Ai\AssessmentAiTasks::supports($taskType)) {
+            return \CodingPanda\OjPlatform\Shared\Ai\AssessmentAiTasks::LABELS[$taskType];
+        }
         if ($this->addonTasks->has($taskType)) {
             return $this->addonTasks->label($taskType);
         }
@@ -147,6 +156,7 @@ final class AiProviderCatalog
             'problem_testcase_generate' => '테스트케이스 초안',
             'submission_feedback' => '제출 AI 피드백',
             'feedback_prompt_validation' => '피드백 프롬프트 검증 (합성 코드)',
+            'learning_chat' => '학습 챗봇',
             default => throw new DomainException('등록되지 않은 AI 작업입니다.'),
         };
     }
@@ -176,7 +186,7 @@ final class AiProviderCatalog
             throw new DomainException('등록되지 않은 AI 작업입니다.');
         }
 
-        return hash('sha256', 'core-task-contract-v1|' . $taskType);
+        return hash('sha256', ($taskType === 'learning_chat' ? 'core-task-contract-v2|' : 'core-task-contract-v1|') . $taskType);
     }
 
     /**
@@ -187,7 +197,8 @@ final class AiProviderCatalog
      */
     public function requiresSubmissionSource(string $taskType): bool
     {
-        return $taskType === 'submission_feedback'
+        if (\CodingPanda\OjPlatform\Shared\Ai\AssessmentAiTasks::supports($taskType)) { return true; }
+        return in_array($taskType, ['submission_feedback', 'learning_chat'], true)
             || $this->addonTasks->requiresSubmissionSource($taskType);
     }
 }

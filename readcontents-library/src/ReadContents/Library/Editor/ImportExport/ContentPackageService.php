@@ -37,8 +37,15 @@ final class ContentPackageService
     private const LESSON_CONFLICT_REPLACE = 'replace';
     private const LESSON_CONFLICT_SKIP = 'skip';
 
-    public function __construct(private readonly ContentRepository $repository)
-    {
+    /**
+     * @param (\Closure(ContentNode): void)|null $topicGuard called before an import writes into an existing topic; throws to refuse (D-013 shared materials)
+     * @param (\Closure(ContentNode): void)|null $topicCreated called after an import creates a new topic
+     */
+    public function __construct(
+        private readonly ContentRepository $repository,
+        private readonly ?\Closure $topicGuard = null,
+        private readonly ?\Closure $topicCreated = null
+    ) {
     }
 
     /**
@@ -1331,6 +1338,10 @@ final class ContentPackageService
         $existing = $this->findMatchingContainerNode($node, $type, $parent_id);
         $counter_key = $this->counterKey($type);
 
+        if ($existing && ContentNodeType::TOPIC === $type && $this->topicGuard) {
+            ($this->topicGuard)($existing);
+        }
+
         if ($existing) {
             ++$reused[$counter_key];
 
@@ -1344,6 +1355,10 @@ final class ContentPackageService
 
         $created_node = $this->createImportedNode($node, $type, $parent_id, $next_order);
         ++$created[$counter_key];
+
+        if (ContentNodeType::TOPIC === $type && $this->topicCreated) {
+            ($this->topicCreated)($created_node);
+        }
 
         if (null !== $next_order) {
             ++$next_order;

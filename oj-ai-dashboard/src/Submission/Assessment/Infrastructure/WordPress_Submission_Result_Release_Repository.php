@@ -35,6 +35,7 @@ final class WordPress_Submission_Result_Release_Repository implements Submission
 	private const TABLE_REVIEWS     = 'oj_ai_submission_evaluation_reviews';
 	private const TABLE_FEEDBACK    = 'oj_ai_submission_feedback_revisions';
 	private const TABLE_RELEASES    = 'oj_ai_submission_release_revisions';
+	private const TABLE_NOTES       = 'oj_ai_student_note_revisions';
 	private const TABLE_AUDIT       = 'oj_ai_audit_events';
 	private const TABLE_OUTBOX      = 'oj_ai_outbox_events';
 
@@ -237,6 +238,7 @@ final class WordPress_Submission_Result_Release_Repository implements Submission
 
 		$feedback = $this->latest_feedback( $row, $evaluation_id, $this->non_negative_integer( $row['feedback_count'] ?? null ) );
 		$current  = $this->current_release( $row, $evaluation_id, $this->non_negative_integer( $row['release_count'] ?? null ) );
+		$note     = $this->latest_note( $this->positive_integer( $row['evaluation_pk'] ?? null ), $for_update );
 		return array(
 			'evaluation_pk'                   => $this->positive_integer( $row['evaluation_pk'] ?? null ),
 			'evaluation_id'                   => $evaluation_id,
@@ -270,6 +272,50 @@ final class WordPress_Submission_Result_Release_Repository implements Submission
 			'current_release_same_evaluation' => $current['same_evaluation'] ?? true,
 			'current_projection_hash'         => $current['projection_hash'],
 			'release_count'                   => $current['count'],
+			'latest_note_revision_id'         => $note['id'],
+			'latest_note_state'               => $note['state'],
+			'latest_note_review_id'           => $note['review_id'],
+			'latest_note_text'                => $note['text'],
+		);
+	}
+
+	/**
+	 * Latest student note (D-017). A missing or unreadable note never blocks a score/feedback release;
+	 * it only makes a special-note release unavailable.
+	 *
+	 * @param int  $evaluation_pk Evaluation primary key.
+	 * @param bool $for_update Lock the row inside the release transaction.
+	 * @return array{id:?string,state:?string,review_id:?string,text:?string}
+	 * @throws \Throwable Propagates storage failures.
+	 */
+	private function latest_note( int $evaluation_pk, bool $for_update ): array {
+		$empty = array(
+			'id'        => null,
+			'state'     => null,
+			'review_id' => null,
+			'text'      => null,
+		);
+		$sql   = 'SELECT note.public_id AS note_id, note.state AS note_state, note.note_json, note.note_hash, review.public_id AS note_review_id FROM ' . self::TABLE_NOTES . ' note '
+			. 'INNER JOIN ' . self::TABLE_REVIEWS . ' review ON review.id = note.submission_review_id '
+			. 'WHERE note.submission_evaluation_id = %d ORDER BY note.revision_no DESC LIMIT 1';
+		if ( $for_update ) {
+			$sql .= ' FOR UPDATE';
+		}
+		$row = $this->row( $this->prepare( $sql, array( $evaluation_pk ) ) );
+		if ( null === $row || ! is_string( $row['note_id'] ?? null ) || ! is_string( $row['note_state'] ?? null ) || ! is_string( $row['note_review_id'] ?? null ) ) {
+			return $empty;
+		}
+		$text = null;
+		if ( 'approved' === $row['note_state'] && is_string( $row['note_json'] ?? null ) && is_string( $row['note_hash'] ?? null ) && hash_equals( (string) $row['note_hash'], hash( 'sha256', (string) $row['note_json'] ) ) ) {
+			$profile = json_decode( (string) $row['note_json'], true );
+			$summary = is_array( $profile ) ? ( $profile['summary']['text'] ?? null ) : null;
+			$text    = is_string( $summary ) && '' !== trim( $summary ) ? trim( $summary ) : null;
+		}
+		return array(
+			'id'        => (string) $row['note_id'],
+			'state'     => (string) $row['note_state'],
+			'review_id' => (string) $row['note_review_id'],
+			'text'      => $text,
 		);
 	}
 
@@ -420,8 +466,10 @@ final class WordPress_Submission_Result_Release_Repository implements Submission
 				&& in_array( $snapshot['current_release_state'], array( 'released', 'corrected', 'withdrawn', 'stale' ), true )
 				&& $record['release_no'] === $snapshot['release_count'] + 1
 				&& $record['previous_release_id'] === $snapshot['current_release_id'];
+		$note_matches       = ! array_key_exists( 'expected_student_note_revision_id', $record ) || ( $record['expected_student_note_revision_id'] === $snapshot['latest_note_revision_id'] && 'approved' === $snapshot['latest_note_state'] && $snapshot['official_review_id'] === $snapshot['latest_note_review_id'] );
 		if (
-			$record['expected_evaluation_lock_version'] !== $snapshot['evaluation_lock_version']
+			! $note_matches
+			|| $record['expected_evaluation_lock_version'] !== $snapshot['evaluation_lock_version']
 			|| $record['expected_evaluation_state'] !== $snapshot['evaluation_state']
 			|| $record['expected_submission_lock_version'] !== $snapshot['submission_lock_version']
 			|| $record['context_type'] !== $snapshot['context_type'] || $record['context_id'] !== $snapshot['context_id'] || $record['context_revision'] !== $snapshot['context_revision']
@@ -714,6 +762,11 @@ final class WordPress_Submission_Result_Release_Repository implements Submission
 	 */
 	private function assert_record( array $record ): void {
 		$expected = array( 'actor_user_id', 'audit_public_id', 'command_id', 'command_storage_key', 'content_hash', 'context_id', 'context_revision', 'context_type', 'correlation_id', 'evaluation_public_id', 'expected_current_release_hash', 'expected_current_release_id', 'expected_evaluation_lock_version', 'expected_evaluation_state', 'expected_feedback_revision_hash', 'expected_feedback_revision_id', 'expected_official_review_hash', 'expected_official_review_id', 'expected_submission_lock_version', 'outbox_public_id', 'previous_release_id', 'projection_hash', 'projection_json', 'projection_schema', 'projection_version', 'reason_code', 'reason_note', 'release_no', 'release_public_id', 'released_at_utc', 'request_digest', 'state', 'visible_score' );
+		if ( array_key_exists( 'expected_student_note_revision_id', $record ) ) {
+			// D-017: optional pointer to the approved note released with this record.
+			new Public_Id( (string) $record['expected_student_note_revision_id'] );
+			$expected[] = 'expected_student_note_revision_id';
+		}
 		$this->exact_keys_argument( $record, $expected );
 		if ( ! is_int( $record['actor_user_id'] ) || $record['actor_user_id'] < 1 || ! is_int( $record['expected_evaluation_lock_version'] ) || $record['expected_evaluation_lock_version'] < 0 || ! is_int( $record['expected_submission_lock_version'] ) || $record['expected_submission_lock_version'] < 0 || ! is_int( $record['release_no'] ) || $record['release_no'] < 1 || ! in_array( $record['state'], array( 'released', 'corrected' ), true ) || 'reviewed' !== $record['expected_evaluation_state'] || Submission_Result_Projection::SCHEMA !== $record['projection_schema'] || Submission_Result_Projection::VERSION !== $record['projection_version'] ) {
 			throw new InvalidArgumentException( 'Submission result release record is invalid.' );

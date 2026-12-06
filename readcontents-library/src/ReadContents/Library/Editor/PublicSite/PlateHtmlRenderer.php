@@ -11,6 +11,15 @@ namespace ReadContents\Library\Editor\PublicSite;
 
 final class PlateHtmlRenderer
 {
+    private bool $chatMarkers = false;
+    private int $renderDepth = 0;
+
+    public function renderForChat(array $plateValue): string
+    {
+        $this->chatMarkers=true;
+        try{return $this->render($plateValue);}
+        finally{$this->chatMarkers=false;}
+    }
     private int $heading_counter = 0;
 
     /** @var list<array{id: string, level: int, text: string}> */
@@ -30,6 +39,7 @@ final class PlateHtmlRenderer
         $this->headings = [];
         $this->quiz_counter = 0;
         $this->image_sources = [];
+        $this->renderDepth = 0;
         $this->collectHeadings($plate_value);
         $html = $this->renderNodes($plate_value);
         $html .= $this->renderImageSourceList();
@@ -68,6 +78,8 @@ final class PlateHtmlRenderer
      */
     private function renderNodes(array $nodes): string
     {
+        $mark=$this->chatMarkers && $this->renderDepth===0;
+        ++$this->renderDepth;
         $html = '';
         $count = count($nodes);
 
@@ -82,7 +94,10 @@ final class PlateHtmlRenderer
             $list_tag = $this->listTag($node);
 
             if (null === $list_tag) {
-                $html .= $this->renderNode($node);
+                $rendered=$this->renderNode($node);
+                // Annotate only the serializer's own first tag; never alter source HTML or reset counters.
+                if($mark)$rendered=preg_replace('/\A(<[a-z][a-z0-9-]*)(?=[\s>])/i','$1 data-rcis-chat-block="'.$index.'"',$rendered,1)??$rendered;
+                $html .= $rendered;
                 $index++;
                 continue;
             }
@@ -98,7 +113,7 @@ final class PlateHtmlRenderer
 
                 $indent = max(0, min(8, (int) ($item['indent'] ?? 0)));
                 $style = $indent > 1 ? ' style="margin-inline-start: ' . (($indent - 1) * 1.25) . 'rem"' : '';
-                $html .= '<li data-list-indent="' . $indent . '"' . $style . '>';
+                $html .= '<li data-list-indent="' . $indent . '"' . ($mark?' data-rcis-chat-block="'.$index.'"':'') . $style . '>';
 
                 if ('todo' === (string) ($item['listStyleType'] ?? '')) {
                     $html .= '<input type="checkbox" disabled' . (! empty($item['checked']) ? ' checked' : '') . ' aria-label="할 일 상태">';
@@ -111,6 +126,7 @@ final class PlateHtmlRenderer
             $html .= '</' . $list_tag . '>';
         }
 
+        --$this->renderDepth;
         return $html;
     }
 

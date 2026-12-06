@@ -28,7 +28,9 @@ final class ProblemXmlWriter
         private readonly ProblemAssignmentRepository $assignments,
         private readonly ProblemTransaction $transaction,
         private readonly ProblemFileManager $files,
-        private readonly ProblemXmlMaterializer $materializer
+        private readonly ProblemXmlMaterializer $materializer,
+        private readonly ?ProblemCategoryService $categories = null,
+        private readonly ?ProblemAccessPolicy $access = null
     ) {
     }
 
@@ -38,6 +40,7 @@ final class ProblemXmlWriter
         ProblemXmlItem $item,
         ProblemXmlImportPlan $plan
     ): void {
+        $this->prepareCategories($actorUserId, $item, $plan);
         $draft = $this->materializer->draftFor($item, null);
         $this->problems->create(
             $problemId,
@@ -52,13 +55,28 @@ final class ProblemXmlWriter
         ProblemXmlItem $item,
         ProblemXmlImportPlan $plan
     ): ProblemId {
+        $this->prepareCategories($actorUserId, $item, $plan);
         $draft = $this->materializer->draftFor($item, null);
-        $problemId = $this->problems->createNext(
-            $draft->withVisibility(ProblemVisibility::Archived)
-        );
+        $path = $plan->includeMetadata() ? $item->categoryPath() : [];
+        if ($path !== [] && $this->categories !== null) {
+            if (! $this->problems instanceof \CodingPanda\OjPlatform\Modules\Problems\Contract\ProblemRangeGateway) {
+                throw new DomainException('카테고리 번호 배정을 사용할 수 없습니다.');
+            }
+            $ranges = $this->categories->tree()->allocationRanges($path[count($path) - 1]->start());
+            $problemId = $this->problems->createNextInRanges($draft->withVisibility(ProblemVisibility::Archived), $ranges);
+        } else {
+            $problemId = $this->problems->createNext($draft->withVisibility(ProblemVisibility::Archived));
+        }
         $this->finishCreate($actorUserId, $problemId, $item, $plan, $draft);
 
         return $problemId;
+    }
+
+    private function prepareCategories(int $actorUserId, ProblemXmlItem $item, ProblemXmlImportPlan $plan): void
+    {
+        if ($plan->includeMetadata()) {
+            $this->categories?->importXmlPath($actorUserId, $item->categoryPath());
+        }
     }
 
     private function finishCreate(
@@ -107,6 +125,16 @@ final class ProblemXmlWriter
                     (string) $metadata->dictionaryVersion()
                 );
             });
+            // D-013: imported problems are new problems of the importer's school (학교 내부).
+            if ($this->access?->isSharingEnabled() === true && $this->problems instanceof ScopedProblemGateway) {
+                $this->problems->applyScope(
+                    $problemId,
+                    $this->access->homeStoredSchoolId($actorUserId),
+                    \CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemShare::SCHOOL,
+                    $actorUserId,
+                    false
+                );
+            }
             $platformStored = true;
             if ($requestedVisibility === ProblemVisibility::Published) {
                 $this->problems->archive($problemId, false);
@@ -134,6 +162,7 @@ final class ProblemXmlWriter
         ProblemXmlItem $item,
         ProblemXmlImportPlan $plan
     ): void {
+        $this->prepareCategories($actorUserId, $item, $plan);
         $draft = $this->materializer->draftFor($item, $existing);
         $metadata = $this->materializer->metadataFor(
             $problemId,

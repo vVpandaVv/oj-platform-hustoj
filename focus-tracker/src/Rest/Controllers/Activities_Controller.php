@@ -8,25 +8,33 @@ use DateTimeZone;
 use Exception;
 use FocusTracker\Addon\Context_Resolver;
 use FocusTracker\Database\Activity_Repository;
+use FocusTracker\Database\Observation_Design;
+use FocusTracker\Database\Observation_Receipts;
 use FocusTracker\Database\Score_Repository;
 use FocusTracker\Database\Participation_Repository;
 use FocusTracker\Support\Capabilities;
-use FocusTracker\Support\Settings;
+use FocusTracker\Support\School_Defaults;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
 
 /**
- * CRUD for teacher-created "활동" (activity) rows: name, target class/group,
+ * CRUD for teacher-created "활동" (activity) rows: name, target group,
  * time window, per-activity scoring weights (see docs/DESIGN.md §4, §7).
  * Every write authorizes the specific context via the Context Gateway
  * (Context_Resolver::authorize) — Capabilities::can_manage() alone only
  * proves the *feature* is enabled for this user, not that they own this
- * particular class.
+ * particular group. New schedules target groups only; older schedules that
+ * target a class (수업) keep working unchanged and are flagged legacyTarget.
  */
 final class Activities_Controller {
     public static function register_routes(): void {
+        \FocusTracker\Addon\Assessment_Participation::registerRoutes();
+        register_rest_route('focus-tracker/v1', '/observation-design', array(
+            array('methods'=>WP_REST_Server::READABLE,'callback'=>[__CLASS__, 'read_design'],'permission_callback'=>[__CLASS__, 'can_manage']),
+            array('methods'=>WP_REST_Server::CREATABLE,'callback'=>[__CLASS__, 'save_design'],'permission_callback'=>[__CLASS__, 'can_manage']),
+        ));
         register_rest_route('focus-tracker/v1', '/activities', array(
             array(
                 'methods' => WP_REST_Server::READABLE,
@@ -40,6 +48,9 @@ final class Activities_Controller {
             ),
         ));
 
+        register_rest_route('focus-tracker/v1', '/activities/(?P<id>\d+)/receipts', [
+            'methods'=>WP_REST_Server::READABLE, 'callback'=>[__CLASS__, 'receipts'], 'permission_callback'=>[__CLASS__, 'can_view'],
+        ]);
         register_rest_route('focus-tracker/v1', '/activities/(?P<id>\d+)', array(
             array('methods' => WP_REST_Server::EDITABLE, 'callback' => array(__CLASS__, 'update'), 'permission_callback' => array(__CLASS__, 'can_manage')),
             array('methods' => WP_REST_Server::DELETABLE, 'callback' => array(__CLASS__, 'delete'), 'permission_callback' => array(__CLASS__, 'authorize_delete')),
@@ -84,7 +95,7 @@ final class Activities_Controller {
             catch (\Throwable $error) { $revision = null; }
             if ($revision === null) {
                 $wpdb->query('ROLLBACK');
-                return new WP_Error('focus_tracker_context_denied', __('해당 학급/그룹을 관리할 권한이 없습니다.', 'focus-tracker'), array('status' => 403));
+                return new WP_Error('focus_tracker_context_denied', __('이 활동의 대상을 관리할 권한이 없습니다.', 'focus-tracker'), array('status' => 403));
             }
             if ($activity['status'] === Activity_Repository::STATUS_DELETED) {
                 if (false === $wpdb->query('COMMIT')) { $wpdb->query('ROLLBACK'); return self::delete_failed(); }
@@ -96,6 +107,8 @@ final class Activities_Controller {
             if (! Activity_Repository::update($id, array('status' => Activity_Repository::STATUS_DELETED, 'ends_at' => $end))
                 || ! \FocusTracker\Checks\Check_Service::reconcile_activity_windows($id)) { throw new \RuntimeException('activity_delete'); }
             Score_Repository::invalidate_activity($id);
+            if ('' !== (string) $wpdb->last_error) { throw new \RuntimeException('score_delete'); }
+            if (false === $wpdb->delete(\FocusTracker\Database\Installer::journal_table(), ['activity_id' => $id])) { throw new \RuntimeException('journal_delete'); }
             if ('' !== (string) $wpdb->last_error || false === $wpdb->query('COMMIT')) { throw new \RuntimeException('activity_commit'); }
         } catch (\Throwable $error) { $wpdb->query('ROLLBACK'); return self::delete_failed(); }
         \FocusTracker\Support\Audit_Log::record('activity_deleted', $id, array('status', 'ends_at'));
@@ -106,32 +119,130 @@ final class Activities_Controller {
 
     public static function index(WP_REST_Request $request): WP_REST_Response|WP_Error {
         $status = $request->get_param('status');
+        $ref = $request->get_param('design_ref');
         $type = $request->get_param('context_type');
         $id = $request->get_param('context_id');
-        if ((null !== $status && (! is_string($status) || ! in_array($status, array('scheduled', 'active', 'closed'), true)))
+        if (($ref !== null && (!is_string($ref) || ($ref !== 'primary' && !preg_match('/^[a-f0-9]{24}$/D', $ref))))
+            || (null !== $status && (! is_string($status) || ! in_array($status, array('scheduled', 'active', 'closed'), true)))
             || ((null === $type) !== (null === $id))
             || (null !== $type && (! is_string($type) || ! in_array($type, array('class', 'group'), true) || ! is_string($id) || ! self::valid_context_id($id)))) {
             return self::validation_error(__('활동 조회 조건이 올바르지 않습니다.', 'focus-tracker'));
         }
         if (null !== $type && null === Context_Resolver::authorize(get_current_user_id(), $type, $id, Context_Resolver::OPERATION_REPORT)) {
-            return new WP_Error('focus_tracker_context_denied', __('해당 학급/그룹의 활동을 열람할 권한이 없습니다.', 'focus-tracker'), array('status' => 403));
+            return new WP_Error('focus_tracker_context_denied', __('해당 대상의 활동을 열람할 권한이 없습니다.', 'focus-tracker'), array('status' => 403));
         }
-        $activities = Activity_Repository::list_for_owner(get_current_user_id(), $status, $type, $id);
+        $activities = Activity_Repository::list_for_owner(get_current_user_id(), $status, $type, $id, $ref);
         $contexts = array();
         foreach (Context_Resolver::list_teaching_contexts(get_current_user_id()) as $context) { $contexts[$context['type'] . ':' . $context['id']] = $context['label']; }
-        $presented = array();
+        $presented = $visible = $revisions = $rosters = [];
         foreach ($activities as $activity) {
-            if (null === Context_Resolver::authorize(get_current_user_id(), $activity['context_type'], $activity['context_id'], Context_Resolver::OPERATION_REPORT)) { continue; }
+            $key = $activity['context_type'] . ':' . $activity['context_id'];
+            if (!array_key_exists($key, $revisions)) {
+                $revisions[$key] = Context_Resolver::authorize(get_current_user_id(), $activity['context_type'], $activity['context_id'], Context_Resolver::OPERATION_REPORT);
+                if ($revisions[$key] !== null) {
+                    try { $ids = Context_Resolver::verified_learner_ids(get_current_user_id(), $activity['context_type'], $activity['context_id'], $revisions[$key]); }
+                    catch (\Throwable $error) { $ids = null; }
+                    $rosters[$key] = $ids === null ? null : array_fill_keys($ids, true);
+                }
+            }
+            if ($revisions[$key] === null) { continue; }
+            $visible[] = $activity;
+        }
+        try { $members = Observation_Receipts::members($visible, $rosters); } catch (\Throwable $error) { $members = []; }
+        foreach ($visible as $activity) {
             $item = self::present($activity);
+            $item['participantCount'] = isset($members[$activity['id']]) ? count($members[$activity['id']]) : null;
             $item['contextLabel'] = $contexts[$activity['context_type'] . ':' . $activity['context_id']] ?? $activity['context_id'];
             $presented[] = $item;
         }
         return rest_ensure_response($presented);
     }
 
+    public static function receipts(WP_REST_Request $request): WP_REST_Response|WP_Error {
+        if (true !== ($allowed = self::can_view())) { return $allowed; }
+        $actor = get_current_user_id();
+        $a = Activity_Repository::find((int)$request->get_param('id'));
+        if (!$a || $a['status'] === Activity_Repository::STATUS_DELETED || $a['owner_user_id'] !== $actor) {
+            return new WP_Error('focus_tracker_not_found', '활동을 찾을 수 없습니다.', ['status'=>404]);
+        }
+        $revision = Context_Resolver::authorize($actor, $a['context_type'], $a['context_id'], Context_Resolver::OPERATION_REPORT);
+        if ($revision === null) { return new WP_Error('focus_tracker_context_denied', '열람 권한이 없습니다.', ['status'=>403]); }
+        try {
+            $ids = Context_Resolver::verified_learner_ids($actor, $a['context_type'], $a['context_id'], $revision);
+            if ($ids === null) { throw new \RuntimeException('receipt_roster'); }
+            $members = Observation_Receipts::members([$a], [$a['context_type'].':'.$a['context_id']=>array_fill_keys($ids, true)], true);
+            $rows = [];
+            $users = array_keys($members[$a['id']]);
+            sort($users, SORT_NUMERIC);
+            foreach (array_chunk($users, 100) as $chunk) {
+                if (function_exists('cache_users')) { cache_users($chunk); }
+                foreach ($chunk as $id) { $rows[] = ['userId'=>$id, 'displayName'=>get_userdata($id)->display_name ?? (string)$id] + $members[$a['id']][$id]; }
+            }
+            return rest_ensure_response(['rows'=>$rows]);
+        } catch (\Throwable $e) { return new WP_Error('focus_tracker_receipts_unavailable', '참여 기록을 확인할 수 없습니다.', ['status'=>503]); }
+    }
+
+    public static function read_design(?WP_REST_Request $request = null): WP_REST_Response|WP_Error {
+        if (true !== ($allowed = self::can_manage())) { return $allowed; }
+        try {
+            $actor = get_current_user_id();
+            if ($request?->get_param('list') === '1') return rest_ensure_response(['designs'=>Observation_Design::listing($actor)]);
+            return rest_ensure_response(['design'=>Observation_Design::read($actor, $request?->get_param('design_ref') ?? 'primary')]);
+        }
+        catch (\Throwable $e) { return self::design_unavailable(); }
+    }
+
+    private static function design_unavailable(): WP_Error {
+        return new WP_Error('focus_tracker_design_unavailable', __('관찰 작업본을 읽거나 저장하지 못했습니다.', 'focus-tracker'), ['status'=>503]);
+    }
+
+    private static function design_conflict(): WP_Error {
+        return new WP_Error('focus_tracker_design_conflict', __('다른 창에서 작업본이 바뀌었습니다. 목록에서 작업본을 다시 열어 주세요.', 'focus-tracker'), ['status'=>409]);
+    }
+
+    public static function save_design(WP_REST_Request $request): WP_REST_Response|WP_Error {
+        if (true !== ($allowed = self::can_manage())) { return $allowed; }
+        $p = self::json_body($request);
+        if (!is_string($p['revision'] ?? null)) return self::design_conflict();
+        $scope = self::design_scope($p);
+        if ($scope instanceof WP_Error) return $scope;
+        try {
+            $ref = $p['design_ref'] ?? 'primary';
+            // Retain the policy captured with an imported observation when the teacher edits it.
+            $existing = Observation_Design::read(get_current_user_id(), $ref);
+            if (isset($existing['scope']['policy'])) $scope['policy'] = $existing['scope']['policy'];
+            $design = Observation_Design::save(get_current_user_id(), $p['revision'], $scope, $ref);
+        } catch (\Throwable $e) { return self::design_unavailable(); }
+        return $design === null ? self::design_conflict() : rest_ensure_response(['design'=>$design]);
+    }
+
+    public static function design_scope(array $p): array|WP_Error {
+        $name = is_string($p['name'] ?? null) ? sanitize_text_field($p['name']) : '';
+        if (!self::valid_name($name)) { return self::validation_error(__('관찰 이름을 확인해 주세요.', 'focus-tracker')); }
+        $problems = self::sanitize_problem_ids($p['problem_ids'] ?? null);
+        $targets = self::target_pages($p['target_pages'] ?? []);
+        if ($problems instanceof WP_Error) { return $problems; }
+        if ($targets instanceof WP_Error) { return $targets; }
+        if (!self::targets_in_problem_scope($targets, $problems)) { return self::validation_error(__('목표 문제를 대상 문제 번호에 포함해 주세요.', 'focus-tracker')); }
+        $scope = ['name'=>$name, 'problem_ids'=>$problems,'target_pages'=>array_column($targets, 'path')];
+        $defaults = School_Defaults::for_teacher(get_current_user_id());
+        foreach (['weight_focus','weight_selfreg','weight_activity'] as $key) {
+            $value = $p[$key] ?? $defaults[$key];
+            if (!self::valid_weight($value)) { return self::validation_error(__('가중치는 0 이상 100 이하의 숫자여야 합니다.', 'focus-tracker')); }
+            $scope[$key] = round((float)$value, 1);
+        }
+        return $scope;
+    }
+
     public static function create(WP_REST_Request $request): WP_REST_Response|WP_Error {
         $params = self::json_body($request);
         $user_id = get_current_user_id();
+        if (array_key_exists('design_revision', $params)) {
+            try { $design = Observation_Design::read($user_id, $params['design_ref'] ?? 'primary'); }
+            catch (\Throwable $e) { return self::design_unavailable(); }
+            if ($design === null || $params['design_revision'] !== $design['revision']) { return self::design_conflict(); }
+            $params = array_merge($params, $design['scope']);
+        }
 
         foreach (array('name', 'context_type', 'context_id', 'starts_at', 'ends_at') as $field) {
             if (! isset($params[$field]) || ! is_string($params[$field])) { return self::validation_error(__('활동 입력 형식이 올바르지 않습니다.', 'focus-tracker')); }
@@ -144,13 +255,20 @@ final class Activities_Controller {
         $ends_at = self::to_mysql_utc(isset($params['ends_at']) ? (string) $params['ends_at'] : '');
         $problem_ids = self::sanitize_problem_ids($params['problem_ids'] ?? null);
         if ($problem_ids instanceof WP_Error) { return $problem_ids; }
+        $targets = self::target_pages($params['target_pages'] ?? array());
+        if ($targets instanceof WP_Error) { return $targets; }
+        if (! self::targets_in_problem_scope($targets, $problem_ids)) { return self::validation_error(__('목표 문제를 대상 문제 번호에 포함해 주세요.', 'focus-tracker')); }
 
         if (! self::valid_name($name)) {
             return self::validation_error(__('활동 이름을 입력해 주세요.', 'focus-tracker'));
         }
 
-        if (! in_array($context_type, array('class', 'group'), true) || ! self::valid_context_id($context_id)) {
-            return self::validation_error(__('대상 학급/그룹을 선택해 주세요.', 'focus-tracker'));
+        if ('class' === $context_type) {
+            // A 수업 is a bundle of problems, not a cohort: schedules go to groups.
+            return new WP_Error('focus_tracker_group_required', __('새 활동은 그룹을 선택해 만들어 주세요. 기존 수업 대상 활동은 그대로 열람·관리할 수 있습니다.', 'focus-tracker'), array('status' => 400));
+        }
+        if ('group' !== $context_type || ! self::valid_context_id($context_id)) {
+            return self::validation_error(__('대상 그룹을 선택해 주세요.', 'focus-tracker'));
         }
 
         if (null === $starts_at || null === $ends_at || $ends_at <= $starts_at) {
@@ -159,35 +277,52 @@ final class Activities_Controller {
 
         $context_revision = Context_Resolver::authorize($user_id, $context_type, $context_id, Context_Resolver::OPERATION_MANAGE);
         if (null === $context_revision) {
-            return new WP_Error('focus_tracker_context_denied', __('해당 학급/그룹을 관리할 권한이 없습니다.', 'focus-tracker'), array('status' => 403));
+            return new WP_Error('focus_tracker_context_denied', __('해당 그룹을 관리할 권한이 없습니다.', 'focus-tracker'), array('status' => 403));
         }
 
-        $settings = Settings::all();
+        // D-013: the creating teacher's default (own version or school default).
+        $settings = School_Defaults::for_teacher($user_id);
         foreach (array('weight_focus', 'weight_selfreg', 'weight_activity') as $key) {
             if (isset($params[$key]) && ! self::valid_weight($params[$key])) {
                 return self::validation_error(__('가중치는 0 이상 100 이하의 숫자여야 합니다.', 'focus-tracker'));
             }
         }
-        $activity_id = Activity_Repository::create(array(
+        $data = array(
             'name' => $name,
             'owner_user_id' => $user_id,
+            'design_version' => $design['version'] ?? null,
+            'design_ref' => isset($design) ? ($params['design_ref'] ?? 'primary') : null,
+            'observation_policy' => $design['scope']['policy'] ?? null,
             'context_type' => $context_type,
             'context_id' => $context_id,
             'problem_ids' => $problem_ids,
+            'target_pages' => $targets,
             'starts_at' => $starts_at,
             'ends_at' => $ends_at,
             'weight_focus' => isset($params['weight_focus']) ? (float) $params['weight_focus'] : $settings['weight_focus'],
             'weight_selfreg' => isset($params['weight_selfreg']) ? (float) $params['weight_selfreg'] : $settings['weight_selfreg'],
             'weight_activity' => isset($params['weight_activity']) ? (float) $params['weight_activity'] : $settings['weight_activity'],
-        ));
+        );
 
-        if (null === $activity_id) {
+        if(isset($params['assessment_mode'])&&!is_bool($params['assessment_mode']))return self::validation_error('평가 배포 여부를 확인해 주세요.');
+        if(($params['assessment_mode']??false)===true){
+            if(!isset($design))return self::validation_error('저장한 관찰 설계에서 평가를 배포해 주세요.');
+            try{$data['workflow_snapshot']=\FocusTracker\Addon\Workflow_Source::deploymentSnapshot($user_id,$params['design_ref']??'primary',$design);}catch(\Throwable $e){return new WP_Error('focus_tracker_workflow_snapshot',$e instanceof \DomainException?$e->getMessage():'평가 기준과 검토 판을 고정하지 못했습니다.',['status'=>409]);}
+            if(\FocusTracker\Addon\Assessment_Participation::gateway())$data['workflow_snapshot']['participationPolicyVersion']=1;
+        }
+        $result = isset($design) ? Activity_Repository::deploy($data) : ['id'=>Activity_Repository::create($data),'new'=>true];
+        if(($result['conflict']??null)==='assessment_mode')return new WP_Error('focus_tracker_assessment_mode','이미 평가로 배포한 관찰입니다. 평가 선택을 해제해 검토를 우회할 수 없습니다.',['status'=>409]);
+        if (!isset($result['id'])) {
             return new WP_Error('focus_tracker_create_failed', __('활동을 만들지 못했습니다.', 'focus-tracker'), array('status' => 500));
         }
 
-        $created = Activity_Repository::find($activity_id);
-        \FocusTracker\Support\Audit_Log::record('activity_created', $activity_id);
-        self::reconcile($created, $context_revision);
+        $created = Activity_Repository::find($result['id']);
+        try{\FocusTracker\Addon\Assessment_Participation::freeze($created);}
+        catch(\DomainException $error){return \FocusTracker\Addon\Assessment_Participation::failure($error);}
+        if ($result['new']) {
+            \FocusTracker\Support\Audit_Log::record('activity_created', $result['id']);
+            self::reconcile($created, $context_revision);
+        }
         return rest_ensure_response(self::present($created));
     }
 
@@ -211,7 +346,7 @@ final class Activities_Controller {
 
         $context_revision = Context_Resolver::authorize(get_current_user_id(), (string) $activity['context_type'], (string) $activity['context_id'], Context_Resolver::OPERATION_MANAGE);
         if (null === $context_revision) {
-            return new WP_Error('focus_tracker_context_denied', __('해당 학급/그룹을 관리할 권한이 없습니다.', 'focus-tracker'), array('status' => 403));
+            return new WP_Error('focus_tracker_context_denied', __('이 활동의 대상을 관리할 권한이 없습니다.', 'focus-tracker'), array('status' => 403));
         }
         if ($activity['status'] === Activity_Repository::STATUS_CLOSED) {
             return new WP_Error('focus_tracker_activity_closed', __('종료한 활동은 변경할 수 없습니다. 새 활동을 만들어 주세요.', 'focus-tracker'), array('status' => 409));
@@ -260,6 +395,12 @@ final class Activities_Controller {
             if ($update['problem_ids'] instanceof WP_Error) { return $update['problem_ids']; }
         }
 
+        if (array_key_exists('target_pages', $params)) {
+            $targets = self::target_pages($params['target_pages']);
+            if ($targets instanceof WP_Error) { return $targets; }
+            $update['target_pages'] = $targets;
+        }
+
         // Closing an activity early also closes its observation window.
         if (($update['status'] ?? '') === Activity_Repository::STATUS_CLOSED && $activity['status'] !== Activity_Repository::STATUS_CLOSED) {
             $update['ends_at'] = min($update['ends_at'] ?? $activity['ends_at'], current_time('mysql', true));
@@ -280,8 +421,21 @@ final class Activities_Controller {
         if ($locked['status'] === Activity_Repository::STATUS_CLOSED) {
             $wpdb->query('ROLLBACK'); return new WP_Error('focus_tracker_activity_closed', __('종료한 활동은 변경할 수 없습니다.', 'focus-tracker'), array('status' => 409));
         }
+        if (isset($locked['design_version']) && array_intersect(array_keys($update), ['name','problem_ids','target_pages','weight_focus','weight_selfreg','weight_activity'])) {
+            $wpdb->query('ROLLBACK');
+            return new WP_Error('focus_tracker_design_locked', __('배포한 관찰 설계는 바꿀 수 없습니다. 작업본을 수정해 새로 배포해 주세요.', 'focus-tracker'), ['status'=>409]);
+        }
         if (($update['ends_at'] ?? $locked['ends_at']) <= ($update['starts_at'] ?? $locked['starts_at'])) {
             $wpdb->query('ROLLBACK'); return self::validation_error(__('종료 시각은 시작 시각보다 뒤여야 합니다.', 'focus-tracker'));
+        }
+        if (! self::targets_in_problem_scope($update['target_pages'] ?? $locked['target_pages'], array_key_exists('problem_ids', $update) ? $update['problem_ids'] : $locked['problem_ids'])) {
+            $wpdb->query('ROLLBACK');
+            return self::validation_error(__('목표 문제를 대상 문제 번호에 포함해 주세요.', 'focus-tracker'));
+        }
+        if (isset($update['target_pages']) && $update['target_pages'] !== $locked['target_pages']
+            && $locked['starts_at'] <= current_time('mysql', true)) {
+            $wpdb->query('ROLLBACK');
+            return self::validation_error(__('관찰이 시작된 뒤에는 목표 페이지를 바꿀 수 없습니다. 새 활동을 만들어 주세요.', 'focus-tracker'));
         }
         if (! Activity_Repository::update($id, $update)
             || ! \FocusTracker\Checks\Check_Service::reconcile_activity_windows($id)) {
@@ -295,6 +449,7 @@ final class Activities_Controller {
         }
 
         $updated = Activity_Repository::find($id);
+        if (isset($update['ends_at'])) { Teacher_Journal_Controller::schedule($id); }
         \FocusTracker\Support\Audit_Log::record('activity_updated', $id, array_keys($update));
         self::reconcile($updated, $context_revision);
         return rest_ensure_response(self::present($updated));
@@ -311,7 +466,13 @@ final class Activities_Controller {
             'name' => $activity['name'],
             'contextType' => $activity['context_type'],
             'contextId' => $activity['context_id'],
+            // Older schedules may target a class (수업); they keep working as before.
+            'legacyTarget' => 'group' !== $activity['context_type'],
             'problemIds' => $activity['problem_ids'],
+            'targetPages' => $activity['target_pages'] ?? array(),
+            'designVersion' => isset($activity['design_version']) ? (int)$activity['design_version'] : null,
+            'designRef' => $activity['design_ref'] ?? null,
+            'participationManaged' => \FocusTracker\Addon\Assessment_Participation::required($activity),
             // Stored values are always UTC (converted on write by to_mysql_utc()).
             'startsAt' => str_replace(' ', 'T', (string) $activity['starts_at']) . 'Z',
             'endsAt' => str_replace(' ', 'T', (string) $activity['ends_at']) . 'Z',
@@ -320,7 +481,7 @@ final class Activities_Controller {
             'weightActivity' => $activity['weight_activity'],
             'status' => $activity['status'],
             'effectiveStatus' => Activity_Repository::effective_status($activity),
-            'canEditSchedule' => $activity['status'] !== Activity_Repository::STATUS_CLOSED && ! Activity_Repository::has_archived_scores($activity['id']),
+            'canEditSchedule' => $activity['status'] !== Activity_Repository::STATUS_CLOSED && !(isset($activity['has_archived_scores']) ? (bool)$activity['has_archived_scores'] : Activity_Repository::has_archived_scores($activity['id'])),
         );
     }
 
@@ -359,6 +520,29 @@ final class Activities_Controller {
     }
 
     /** @return list<int>|WP_Error|null */
+    private static function targets_in_problem_scope(array $targets, ?array $problems): bool {
+        if ($problems === null) { return true; }
+        foreach ($targets as $target) {
+            $page = \FocusTracker\Tracking\Page_Context::classify($target['path']);
+            if ($page !== null && $page['problemId'] !== null && ! in_array($page['problemId'], $problems, true)) { return false; }
+        }
+        return true;
+    }
+
+    private static function target_pages(mixed $paths): array|WP_Error {
+        $error = static fn () => self::validation_error(__('인식 가능한 내부 학습 페이지 경로를 최대 30개까지 선택하세요. URL 매개변수는 저장하지 않습니다.', 'focus-tracker'));
+        if (! is_array($paths) || ! array_is_list($paths) || count($paths) > 30) { return $error(); }
+        $targets = array();
+        foreach ($paths as $path) {
+            if (! is_string($path) || strlen($path) > 200 || ! str_starts_with($path, '/')) { return $error(); }
+            $page = \FocusTracker\Tracking\Page_Context::classify($path);
+            if ($page === null) { return $error(); }
+            $targets[$page['key']] = array('key' => $page['key'], 'path' => rtrim($path, '/') ?: '/');
+        }
+        ksort($targets);
+        return array_values($targets);
+    }
+
     private static function sanitize_problem_ids($value): array|WP_Error|null {
         if (null === $value || $value === array()) {
             return null;

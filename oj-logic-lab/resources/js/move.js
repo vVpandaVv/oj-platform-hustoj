@@ -1,5 +1,5 @@
-import { GRID, canPlace } from './model.js?v=1.0.2';
-import { routeCircuit } from './router.js?v=1.0.2';
+import { GRID, canPlace } from './model.js?v=1.0.4';
+import { routeCircuit } from './router.js?v=1.0.4';
 
 // A drag preview is committed only when the node and every wire have a legal
 // location. Rejected pointer positions never replace the last valid routing.

@@ -80,7 +80,7 @@ final class AiProviderSettingsPageHandler implements RouteHandler
                 . OperationsHtml::escape($definition->key()) . '"'
                 . ($definition->key() === $selectedProviderKey ? '' : ' hidden')
                 . '><h3>' . OperationsHtml::escape($definition->label())
-                . '</h3><div class="ojp-two-column"><pre><code>'
+                . '</h3><div class="ojp-form-grid"><pre><code>'
                 . OperationsHtml::escape($definition->configurationExample())
                 . '</code></pre><pre><code>'
                 . OperationsHtml::escape($definition->requestExample())
@@ -159,7 +159,7 @@ final class AiProviderSettingsPageHandler implements RouteHandler
             . '<thead><tr><th>프로필</th><th>Provider</th><th>모델</th><th>허용 작업</th>'
             . '<th>상태</th><th>관리</th></tr></thead><tbody>'
             . $profileRows . '</tbody></table></div></section>'
-            . '<div class="ojp-two-column"><section class="ojp-section">'
+            . '<div class="ojp-form-stack" data-ojp-provider-layout><section class="ojp-section">'
             . ($copySource !== null
                 ? '<div class="ojp-notice ojp-notice--info"><strong>AI 연결 프로필 복제</strong><p>'
                     . OperationsHtml::escape($copySource->name())

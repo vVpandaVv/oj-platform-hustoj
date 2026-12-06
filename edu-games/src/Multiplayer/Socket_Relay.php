@@ -21,7 +21,7 @@ final class Socket_Relay {
             try{
                 if(!is_string($session['ticket']??null))throw new Failure('입장권을 확인하세요.',401);
                 $sessions[$id]=array('actor'=>Ticket::read($session['ticket'],$secret,(int)floor($now/1000),$game),
-                    'watch'=>Binary_Room::integer($session['watch']??0,0,6));
+                    'watch'=>Binary_Room::integer($session['watch']??0,0,36));
             }catch(Failure $e){$errors[$id]=array('status'=>$e->status,'message'=>$e->getMessage());}
         }
         $service=new Service($store,$game);$reply=null;$action=$input['action']??null;

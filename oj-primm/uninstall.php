@@ -5,7 +5,7 @@ defined('WP_UNINSTALL_PLUGIN') || exit;
 // Removing plugin files preserves learning evidence by default.
 if (! in_array(get_option('oj_primm_delete_on_uninstall', false), [true, 1, '1'], true)) { return; }
 global $wpdb;
-foreach (['events', 'attempts', 'practices', 'generations', 'generation_control', 'activities'] as $name) {
+foreach (['reports', 'events', 'attempts', 'practices', 'generations', 'generation_control', 'activities'] as $name) {
     $table = $wpdb->prefix . 'oj_primm_' . $name;
     $wpdb->query('DROP TABLE IF EXISTS `' . str_replace('`', '``', $table) . '`');
 }

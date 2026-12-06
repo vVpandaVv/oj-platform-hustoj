@@ -54,16 +54,15 @@ function student_role_fixture_enabled(): bool { return ! empty($GLOBALS['focus_s
 function student_role_fixture_can(string $key): bool {
     return get_current_user_id() > 0 && ! empty(wp_get_current_user()->allcaps[$key]);
 }
-function student_role_fixture_load(bool $apply = true): void {
+function student_role_fixture_load(): void {
     $config = get_option('focus_tracker_fixture_student_roles', array());
     $GLOBALS['focus_student_config'] = is_array($config) ? $config : array();
     if (! student_role_fixture_enabled()) { return; }
     $GLOBALS['focus_test_user_id'] = (int) ($config['actorId'] ?? 1);
     unset($GLOBALS['focus_student_roles'], $GLOBALS['focus_student_user']);
     wp_roles();
-    // This is the production init callback, after the accepted runtime connects.
+    // D-012: the production registration only declares the unprivileged key.
     \FocusTracker\Support\Student_Participation_Defaults::register();
-    if ($apply) { \FocusTracker\Support\Student_Participation_Defaults::maybe_apply(); }
 }
 function student_role_fixture_reset(): void {
     foreach (array('focus_tracker_fixture_student_roles', 'focus_tracker_student_participation_defaults', 'wp_user_roles') as $key) { delete_option($key); }
@@ -90,7 +89,7 @@ function student_role_fixture_config(array $input): array {
     foreach ((array) ($input['users'] ?? array()) as $id => $user) { $config['users'][$id] = $user; }
     if (! empty($input['newStudentId'])) { $config['users'][(int) $input['newStudentId']] = array('roles' => array('subscriber'), 'caps' => array()); }
     update_option('focus_tracker_fixture_student_roles', $config, false);
-    student_role_fixture_load(! empty($input['applyDefaults']));
+    student_role_fixture_load();
     if (array_key_exists('roleTracking', $input)) {
         $key = \CodingPanda\OjPlatform\AddonApi\V1\AddonCapabilityKeyV1::wordpress(\FocusTracker\Support\Capabilities::PARTICIPATE);
         if ($input['roleTracking'] === null) { get_role('subscriber')->remove_cap($key); }
@@ -105,6 +104,5 @@ function student_role_fixture_snapshot(): array {
     return array('actorId' => get_current_user_id(), 'roles' => wp_get_current_user()->roles,
         'roleCaps' => $caps, 'userCaps' => wp_get_current_user()->caps,
         'participateCapability' => \CodingPanda\OjPlatform\AddonApi\V1\AddonCapabilityKeyV1::wordpress(\FocusTracker\Support\Capabilities::PARTICIPATE),
-        'canTrack' => \FocusTracker\Support\Capabilities::can_participate(),
-        'migration' => get_option('focus_tracker_student_participation_defaults', null));
+        'canTrack' => \FocusTracker\Support\Capabilities::can_participate());
 }

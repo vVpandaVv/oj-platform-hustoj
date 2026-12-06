@@ -1,10 +1,27 @@
+.ftk-console .ftk-workbar { display:flex; flex-flow:row wrap; align-items:center; gap:4px 12px; min-height:48px; margin:0 0 8px; padding:4px 0; }
+.ftk-console .ftk-workbar h1 { flex:1 1 auto; min-width:0; margin:0; font-size:18px; overflow-wrap:anywhere; }
+.ftk-console .ftk-workbar :is(label,summary) { display:flex; align-items:center; gap:8px; min-height:44px; }
+.ftk-console .ftk-options summary { cursor:pointer; text-decoration:underline; }
+.ftk-console .ftk-location { display:flex; flex:1; flex-wrap:wrap; align-items:center; gap:.375rem; min-width:0; }
+.ftk-console .ftk-location h1 { flex:0 1 auto; }
+.ftk-console .ftk-options { position:relative; margin-inline-start:auto; }
+.ftk-console .ftk-options div { position:absolute; inset-inline-end:0; z-index:3; display:grid; gap:8px; width:max-content; max-width:80vw; padding:.6rem 1rem; background:var(--ojp-color-surface,Canvas); border:1px solid var(--ojp-color-line); }
+.ftk-console[data-width="wide"] { width:100%; max-width:none; }
+.ftk-console .ftk-scope-bar:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin-block:.75rem; }
+.ftk-console .ftk-scope-bar select { width:min(100%,32rem); min-width:0; }
 /*
- * 집중도 평가 콘솔 화면. 버튼·표·입력·알림·배지는 OJ Platform 공용 부품(ojp-*)을 쓰고,
+ * 집중도 관찰 콘솔 화면. 버튼·표·입력·알림·배지는 OJ Platform 공용 부품(ojp-*)을 쓰고,
  * 여기에는 배치와 타임라인 그래프 색만 둔다. 색은 --ojp-* 토큰만 쓰므로 어두운 화면도 따라간다.
  */
 .ftk-console {
     max-width: 960px;
 }
+.ftk-console [data-focus-picker] .choice { display: inline-flex; gap: .35rem; margin: .25rem .9rem .4rem 0; align-items: center; }
+.ftk-console [data-focus-picker] textarea { display: block; width: 100%; }
+.ftk-console .focus-metrics { display: flex; flex-wrap: wrap; gap: 1rem 2rem; padding: 0; }
+.ftk-console .focus-metrics dd { margin: .2rem 0; font-weight: 650; }
+.ftk-console .focus-readout progress { width: 5rem; max-width: 100%; }
+.ftk-console .focus-readout td { overflow-wrap: anywhere; }
 
 .ftk-console .ftk-section {
     margin-top: var(--ojp-space-6, 32px);
@@ -21,6 +38,19 @@
 
 .ftk-console .ftk-form {
     max-width: 720px;
+}
+.ftk-console .ftk-deploy { box-sizing: border-box; width: min(36rem, 94%); max-height: 85vh; overflow: auto; color: inherit; background: var(--ojp-color-surface, Canvas); }
+.ftk-console .ftk-scope { display: grid; grid-template-columns: minmax(6rem, 1fr) minmax(0, 2fr); gap: .4rem 1rem; }
+.ftk-console .ftk-scope dd { margin: 0; overflow-wrap: anywhere; }
+
+.ftk-console .ftk-receipts { min-width: 0; table-layout: fixed; }
+.ftk-receipts > thead > tr > th:first-child { width: 24%; }
+.ftk-receipts > thead > tr > th:last-child { width: 24%; }
+.ftk-receipts th[scope="row"] { overflow-wrap: anywhere; }
+.ftk-receipt-time { display: block; margin-top: .25rem; color: var(--ojp-color-muted); }
+@media (max-width: 600px) {
+    .ftk-receipts > :is(thead,tbody) > tr > :is(th,td) { padding: .5rem .375rem; }
+    .ftk-receipts [data-action="view-original"] { max-width: 100%; white-space: normal; min-height: 44px; }
 }
 
 .ftk-console .ftk-weights {
@@ -175,6 +205,44 @@
         grid-template-columns: 1fr;
     }
 }
-.ftk-console [hidden] {
-    display: none !important;
+.ftk-console [hidden],
+.ftk-console[data-ftk-dashboard] [hidden] {
+    display: none;
 }
+.ftk-console .ftk-journal { width: min(40rem, 90%); max-height: 85vh; overflow: auto; color: inherit; background: var(--ojp-surface, Canvas); }
+.ftk-console .ftk-journal label { display: block; margin-block: .65rem; }
+.ftk-console .ftk-journal textarea { display: block; width: 100%; box-sizing: border-box; }
+.ftk-console .ftk-journal pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ftk-console .ftk-journal-tools { display: flex; flex-wrap: wrap; gap: .4rem; }
+
+.ftk-console[data-ojp-teacher-workspace="compact"] {
+    --ftk-control: var(--ojp-teacher-control-height, 32px);
+    --ftk-gap: var(--ojp-teacher-gap, 8px);
+    --ftk-inset: var(--ojp-teacher-inset, 12px);
+    --ftk-corner: var(--ojp-teacher-radius, 4px);
+    min-inline-size: 0;
+}
+@media (pointer: coarse) {
+    .ftk-console[data-ojp-teacher-workspace="compact"] { --ftk-control: var(--ojp-teacher-control-height, 44px); }
+}
+.ftk-console[data-ojp-teacher-workspace] .ftk-section { margin-top: var(--ftk-gap); }
+.ftk-console[data-ojp-teacher-workspace] .ftk-workbar,
+.ftk-console[data-ojp-teacher-workspace] .ftk-workbar :is(label,summary) { min-height: var(--ftk-control); }
+.ftk-console[data-ojp-teacher-workspace] :is(.ftk-section h2, .ftk-section p, .ftk-scope, .ftk-scope-bar, .ftk-journal h2, .ftk-journal h3, .ftk-journal p) {
+    margin-block: var(--ftk-gap); overflow-wrap: anywhere;
+}
+.ftk-console[data-ojp-teacher-workspace] :is(.ftk-form,.ojp-form-grid,.ftk-weights,.ftk-scope,.ojp-form-actions,.ftk-journal-tools) { gap: var(--ftk-gap); min-inline-size: 0; }
+.ftk-console[data-ojp-teacher-workspace] :is(.ojp-fieldset, dialog) { padding: var(--ftk-inset); min-inline-size: 0; border-radius: var(--ftk-corner); }
+.ftk-console[data-ojp-teacher-workspace] dialog { border: 1px solid var(--ojp-color-line); box-sizing: border-box; }
+.ftk-console[data-ojp-teacher-workspace] :is(.ftk-section,dialog,.ftk-scope-bar) :is(button,input[type="text"],input[type="number"],.ojp-select,textarea) {
+    border-radius: var(--ftk-corner); max-inline-size: 100%; box-sizing: border-box;
+}
+.ftk-console[data-ojp-teacher-workspace] :is(.ftk-section,dialog,.ftk-scope-bar) :is(button,input.ojp-input:not([type="datetime-local"]),select) {
+    min-height: var(--ftk-control); padding-block: 3px;
+}
+.ftk-console[data-ojp-teacher-workspace] :is(.ftk-section,dialog,.ftk-scope-bar) button {
+    height: auto; white-space: normal; overflow-wrap: anywhere;
+}
+.ftk-console[data-ojp-teacher-workspace] .ftk-row-actions { white-space: normal; }
+.ftk-console[data-ojp-teacher-workspace] .ftk-journal label { margin-block: var(--ftk-gap); }
+.ftk-console[data-ojp-teacher-workspace] .ftk-weights { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr)); }

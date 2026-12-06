@@ -99,6 +99,9 @@ final class AcceptedAddonCatalog
                     ? self::aiTaskContracts($manifest)
                     : [],
             ];
+            if ($manifest?->learningWorkspace() !== null) {
+                $data[$addonId]['learning_workspace'] = [$manifest->learningWorkspace()['label'], $manifest->learningWorkspace()['assessments']];
+            }
         }
 
         $json = json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);

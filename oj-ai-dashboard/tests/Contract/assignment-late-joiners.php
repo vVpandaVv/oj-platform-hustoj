@@ -29,6 +29,12 @@ final class Late_Joiner_Database {
 	 */
 	public PDO $connection;
 	/**
+	 * Number of result-set reads.
+	 *
+	 * @var int
+	 */
+	public int $result_reads = 0;
+	/**
 	 * Last SQL error.
 	 *
 	 * @var string
@@ -111,6 +117,7 @@ final class Late_Joiner_Database {
 	 * @return array
 	 */
 	public function get_results( string $sql, string $format = 'ARRAY_A' ): array {
+		++$this->result_reads;
 		return $this->connection->query( str_replace( ' FOR UPDATE', '', $sql ) )->fetchAll( PDO::FETCH_ASSOC );
 	}
 	/**

@@ -15,10 +15,12 @@ final class SetupBootstrap
     ) {
     }
 
-    public function registerTemporaryHooks(?SetupSnapshot $snapshot = null): void
+    public function registerHooks(): SetupSnapshot
     {
-        if (($snapshot ?? $this->coordinator->inspect())->allowsRuntime()) {
-            return;
+        $this->screen->registerDiagnostics();
+        $snapshot = $this->coordinator->inspectRuntime();
+        if ($snapshot->allowsRuntime()) {
+            return $snapshot;
         }
 
         $this->hooks->addAction(
@@ -39,5 +41,6 @@ final class SetupBootstrap
             10,
             1
         );
+        return $snapshot;
     }
 }

@@ -1,7 +1,7 @@
 (function () {
     'use strict';
 
-    var CLASSROOM_SESSION_STORAGE_KEY = 'teachingTools.classroom.active.v1';
+    var CLASSROOM_SESSION_STORAGE_KEY = 'teachingTools.classroom.active.v2';
     var SIGNALS = [
         { key: 'ready', label: '준비됨' },
         { key: 'understood', label: '이해함' },
@@ -79,6 +79,7 @@
                         requestError.status = response.status;
                         throw requestError;
                     }
+                    if(window.HttAudience)window.HttAudience.completed(root,path,data);
                     return data;
                 });
             });
@@ -159,17 +160,18 @@
             }
             contextsLoading = true;
             loadContextsButton.disabled = true;
-            contextStatusEl.textContent = '학급·그룹 목록을 불러오고 있습니다.';
+            contextStatusEl.textContent = '그룹 목록을 불러오고 있습니다.';
             var previousValue = contextSelectEl.value;
 
             request('/contexts', 'GET').then(function (data) {
                 contextSelectEl.innerHTML = '';
                 var empty = document.createElement('option');
                 empty.value = '';
-                empty.textContent = '학급/그룹 선택';
+                empty.textContent = '그룹 선택';
                 contextSelectEl.appendChild(empty);
 
-                var items = Array.isArray(data.items) ? data.items : [];
+                // New sessions target groups only (a 수업 is a bundle of problems).
+                var items = (Array.isArray(data.items) ? data.items : []).filter(function (item) { return item.type === 'group'; });
                 items.forEach(function (item) {
                     var option = document.createElement('option');
                     option.value = JSON.stringify({
@@ -178,7 +180,7 @@
                         revision: item.revision,
                         label: item.label,
                     });
-                    option.textContent = (item.type === 'group' ? '그룹 · ' : '학급 · ') + item.label;
+                    option.textContent = item.label;
                     contextSelectEl.appendChild(option);
                 });
                 if (previousValue && Array.prototype.some.call(contextSelectEl.options, function (option) {
@@ -191,7 +193,7 @@
                 loadContextsButton.disabled = false;
                 contextStatusEl.textContent = items.length
                     ? '대상을 선택하세요. 수업 시작 시점의 명단이 자동 등록됩니다.'
-                    : '자동 참여로 사용할 학급이나 그룹이 없습니다.';
+                    : '배정할 그룹이 없습니다. 콘솔의 그룹 관리에서 그룹과 학생 명단을 먼저 준비하세요.';
             }).catch(function (error) {
                 contextsLoaded = false;
                 contextsLoading = false;
@@ -215,7 +217,7 @@
             currentAudience = audience;
             audienceEl.hidden = !audience;
             audienceLabelEl.textContent = audience
-                ? ((audience.label || (audience.type === 'group' ? '지정 그룹' : '지정 학급'))
+                ? ((audience.type === 'group' ? (audience.label || '지정 그룹') : '이전 수업 대상' + (audience.label ? ' · ' + audience.label : ''))
                     + ' · ' + Number(audience.memberCount || 0) + '명')
                 : '';
         }
@@ -678,12 +680,12 @@
             if (selectedJoinMode() === 'context') {
                 var context = selectedContext();
                 if (!context) {
-                    showMessage('자동 참여시킬 학급이나 그룹을 선택해 주세요.', 'danger');
+                    showMessage('배정할 그룹을 선택해 주세요.', 'danger');
                     contextSelectEl.focus();
                     return;
                 }
                 payload.context = context;
-                payload.autoOpen = root.querySelector('[data-field="audience-auto-open"]').checked;
+                payload.highlight = root.querySelector('[data-field="audience-highlight"]').checked;
             }
 
             startButton.disabled = true;
@@ -807,8 +809,8 @@
             usageButton.addEventListener('click', function () {
                 window.HttUsageModal.show('수업 신호 사용법', '<ul>'
                     + '<li>실시간 수업을 시작하고 참여 코드나 링크를 학생에게 전달하세요.</li>'
-                    + '<li>학급·그룹 자동 참여를 선택하면 수업 시작 시점의 명단을 등록하고, 대상 학생 화면이 수업을 자동으로 찾습니다.</li>'
-                    + '<li>자동 참여 수업의 코드는 지정 명단에 포함된 학생만 사용할 수 있습니다.</li>'
+                    + '<li>그룹에 배정하면 대상 학생에게 활동이 표시됩니다. 학생이 직접 열 때 참여합니다.</li>'
+                    + '<li>그룹 배정 수업의 코드는 지정 명단에 포함된 학생만 사용할 수 있습니다.</li>'
                     + '<li>한 번 참여한 학생은 사이트의 다른 화면에서도 수업 신호 바를 사용할 수 있습니다.</li>'
                     + '<li>교사도 다른 화면에서 접속 수와 주요 신호를 확인할 수 있습니다.</li>'
                     + '<li>활동 주소를 보내면 학생 화면에 바로 열기 버튼이 나타납니다.</li>'

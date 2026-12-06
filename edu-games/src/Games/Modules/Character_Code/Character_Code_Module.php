@@ -97,8 +97,18 @@ final class Character_Code_Module implements Game_Module {
         );
     }
 
+    /** Untranslated content for the authoritative SHORTINIT game engine. */
+    public static function phrases(string $difficulty): array {
+        return match ($difficulty) {
+            'easy' => self::easy_phrases(),
+            'normal' => self::normal_phrases(),
+            'hard' => self::hard_phrases(),
+            default => throw new \InvalidArgumentException('문자 코드 난이도를 확인하세요.'),
+        };
+    }
+
     /** @return array<string|int, string> */
-    private static function code_table(): array {
+    public static function code_table(): array {
         $table = array();
         foreach (array_merge(range('A', 'Z'), array_map('strval', range(0, 9))) as $index => $symbol) {
             $table[$symbol] = str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT);

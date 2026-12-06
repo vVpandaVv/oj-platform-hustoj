@@ -94,9 +94,8 @@ async function openDeniedStudent() {
 }
 async function createActivity() {
     await teacherDashboard();
-    const form = teacher.page.locator('[data-field="create-form"]');
+    const form = await require('../observation-steps.cjs').openDeployment(teacher.page, '실제 WordPress 자동 참여 검증 ' + Date.now());
     const contextId = config.group.contextId || 'group:' + config.group.id;
-    await form.locator('[data-field="name"]').fill('실제 WordPress 자동 참여 검증 ' + Date.now());
     await form.locator('[data-field="context"]').selectOption('group:' + contextId);
     const dates = await teacher.page.evaluate(() => {
         // The page bootstrap timestamp can be old after real asset/context loads.
@@ -109,12 +108,12 @@ async function createActivity() {
     await form.locator('[data-field="starts-at"]').fill(dates.start);
     await form.locator('[data-field="ends-at"]').fill(dates.end);
     const pending = teacher.page.waitForResponse(response => response.request().method() === 'POST' && isApi(response.url(), 'activities'));
-    await form.getByRole('button', { name: '활동 만들기', exact: true }).click();
+    await require('../observation-steps.cjs').confirmDeployment(form);
     const response = await pending;
     check(response.ok(), 'Native teacher cookie and nonce authorize activity creation through the actual dashboard UI.');
     const activity = await response.json();
     const body = response.request().postDataJSON();
-    check(body.context_type === 'group' && body.context_id === contextId && body.problem_ids === null,
+    check(body.context_type === 'group' && body.context_id === contextId && body.design_revision && activity.problemIds === null,
         'Teacher selects only the group and schedule without per-student tracking grants.');
     check(Date.parse(activity.endsAt) - Date.parse(activity.startsAt) >= 75000, 'The real activity lasts at least seventy-five seconds.');
     report.activity = { id: activity.id, startsAt: activity.startsAt, endsAt: activity.endsAt, contextId };

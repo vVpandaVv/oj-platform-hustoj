@@ -77,7 +77,7 @@ final class Upload_Store {
      * rather than an incoming $_FILES entry — used only to seed the
      * bundled sample datasets (Datasets\Sample_Dataset_Seeder).
      */
-    public static function store_bytes(string $content): string|WP_Error {
+    public static function store_bytes(string $content, bool $sharing = false): string|WP_Error {
         // Also covers UTF-8 expansion after a Korean CSV upload.
         $limit = Database_Packet::payload_limit(Dataset_Limits::configured_max_bytes());
         if (is_wp_error($limit)) { return $limit; }
@@ -90,7 +90,7 @@ final class Upload_Store {
         }
         try {
             $table = Installer::uploads_table();
-            $used = $wpdb->get_var("SELECT COALESCE(SUM(OCTET_LENGTH(content)), 0) FROM {$table}");
+            $used = $wpdb->get_var("SELECT COALESCE(SUM(OCTET_LENGTH(content)), 0) FROM {$table}" . ($sharing ? ' FOR UPDATE' : ''));
             if ('' !== $wpdb->last_error) { return new WP_Error('oj_code_lab_upload_save_failed', '업로드 용량을 확인하지 못했습니다.', array('status' => 500)); }
             if ((int) $used + strlen($content) > max(1, (int) apply_filters('oj_code_lab_uploads_max_bytes', 256_000_000))) {
                 return new WP_Error('oj_code_lab_upload_quota', '사이트 업로드 저장 공간이 가득 찼습니다. 불필요한 추천 데이터를 삭제해 주세요.', array('status' => 413));
@@ -99,7 +99,10 @@ final class Upload_Store {
             $result = $wpdb->query($wpdb->prepare("INSERT INTO {$table} (upload_key, content, created_at) VALUES (%s, %s, %s)", $key, $content, gmdate('Y-m-d H:i:s')));
             if (false === $result) { return new WP_Error('oj_code_lab_upload_save_failed', '파일을 저장하지 못했습니다. 다시 시도해 주세요.', array('status' => 500)); }
             return $key;
-        } finally { Database_Lock::release('uploads'); }
+        } finally {
+            if ($sharing) { do_action('oj_assessment_share_on_finish', static fn() => Database_Lock::release('uploads')); }
+            else { Database_Lock::release('uploads'); }
+        }
     }
 
     public static function read(string $key): string|WP_Error|null {

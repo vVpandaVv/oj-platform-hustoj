@@ -1,9 +1,9 @@
-import {cidr, ipv4, integer, contains, validateProject} from './model.js?ver=1.4.0-rc.4';
-import {update} from './cli-common.js?ver=1.4.0-rc.4';
-import {winAlias, winAdapter, WIN_PROFILES} from './windows-config.js?ver=1.4.0-rc.4';
-import {selectWindowsAdapters, windowsAddresses, windowsRoutes, windowsAdapters, windowsIPConfiguration, windowsConnections, windowsFirewallRows} from './windows-query.js?ver=1.4.0-rc.4';
-import {psArguments, winNeed, winEnum, winBool, winList, wildcard} from './windows-parser.js?ver=1.4.0-rc.4';
-import {budget} from './text-pattern.js?ver=1.4.0-rc.4';
+import {cidr, ipv4, integer, contains, validateProject} from './model.js?ver=2.0.0-rc.5';
+import {update} from './cli-common.js?ver=2.0.0-rc.5';
+import {winAlias, winAdapter, WIN_PROFILES} from './windows-config.js?ver=2.0.0-rc.5';
+import {selectWindowsAdapters, windowsAddresses, windowsRoutes, windowsAdapters, windowsIPConfiguration, windowsConnections, windowsFirewallRows} from './windows-query.js?ver=2.0.0-rc.5';
+import {psArguments, winNeed, winEnum, winBool, winList, wildcard} from './windows-parser.js?ver=2.0.0-rc.5';
+import {budget} from './text-pattern.js?ver=2.0.0-rc.5';
 const selectors = ['interfacealias', 'interfaceindex'];
 const family = a => { if (a.addressfamily) winNeed(a.addressfamily.toLowerCase() === 'ipv4', '현재 Windows 프로필은 IPv4만 지원합니다.'); };
 const dryRun = (a, command) => a.whatif ? {text: `What if: ${command} (가상 설정을 변경하지 않았습니다.)`} : null;

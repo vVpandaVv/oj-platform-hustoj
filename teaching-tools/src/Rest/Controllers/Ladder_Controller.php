@@ -42,7 +42,8 @@ final class Ladder_Controller {
         $code = (string) $request['code'];
         $session = Tool_Session_Repository::find_active_by_code($code);
 
-        if (null === $session || 'ladder' !== (string) $session['tool_type'] || 'live' !== (string) $session['mode']) {
+        if (null === $session || 'ladder' !== (string) $session['tool_type'] || 'live' !== (string) $session['mode']
+            || !Tool_Session_Repository::is_participant((int) $session['id'], $user_id)) {
             Session_Code_Guard::record_failed_attempt($user_id, (string) $request['code']);
 
             return self::not_found_error();
@@ -112,8 +113,6 @@ final class Ladder_Controller {
 
             return new WP_Error('teaching_tools_ladder_claim_failed', $message, array('status' => 409));
         }
-
-        Tool_Session_Repository::add_participant((int) $session['id'], $user_id);
 
         $mapping = is_array($state['mapping'] ?? null) ? $state['mapping'] : array();
         $results = is_array($state['results'] ?? null) ? $state['results'] : array();

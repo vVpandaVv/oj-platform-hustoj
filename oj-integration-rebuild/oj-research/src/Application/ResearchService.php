@@ -52,6 +52,43 @@ final class ResearchService implements FeedbackResearchPolicy, ActorAiAccessPoli
         $this->assertManager($actor, ['data'=>['protocol'=>$protocol]]);
     }
 
+    public function canShare(int $actor): bool
+    {
+        return $actor > 0 && $this->features->isEnabled('research') && $this->permissions->can($actor,'oj_access_console')
+            && ($this->permissions->can($actor,'oj_manage_groups') || $this->managedGroups($actor) !== []);
+    }
+
+    public function assignShared(int $actor, array $content, array $groups, array $raters, string $consent, int $sourceDesign = 0): int
+    {
+        if (!$this->canShare($actor)) { throw new DomainException('연구 운영 권한이 필요합니다.'); }
+        $clean = ResearchAssessmentShare::normalize($content,$groups,$raters,$consent,$actor,false);
+        $protocol = $clean['protocol'];
+        $study = ['title'=>$clean['title'],'owner_id'=>$actor,'status'=>'draft','revision'=>1,
+            'data'=>Participation::mark(['protocol'=>$protocol,'lesson'=>0,'phase'=>'draft','phase_started_at'=>$this->now(),'shared_design_id'=>$sourceDesign]),
+            'created_at'=>$this->now(),'updated_at'=>$this->now()];
+        $this->assertManager($actor,$study);
+        foreach ($protocol['raters'] as $rater) {
+            if (!$this->users->findById($rater) || !$this->permissions->can($rater,'oj_access_console')) { throw new DomainException('독립 평가자 계정을 확인하세요.'); }
+        }
+        return $this->store->transaction(function() use($study,$actor): int {
+            $id=$this->store->create($study);
+            $this->store->append($id,0,'created','study.created',['actor'=>$actor],$this->now());
+            return $id;
+        });
+    }
+
+    /** Only the active, consented study served by the learner page can be linked. */
+    public function workspaceStudyFor(int $student, array $groups): ?array
+    {
+        if (!$this->features->isEnabled('research')) { return null; }
+        $p=$this->store->activeForUser($student);
+        if (!$p || $p['consent']!=='granted' || !in_array($p['group_id'],$groups,true)
+            || !$this->groups->isActiveMember($p['group_id'],$student)) { return null; }
+        $s=$this->store->study($p['study_id']);
+        if (!$s || !in_array($p['group_id'],$s['data']['protocol']['groups'],true)) { return null; }
+        return ['study'=>$s,'group'=>$p['group_id']];
+    }
+
     public function listFor(int $actor): array
     {
         $result = [];
@@ -66,7 +103,7 @@ final class ResearchService implements FeedbackResearchPolicy, ActorAiAccessPoli
         $this->assertEnabled();
         $protocol = ResearchProtocol::validate($input, $actor);
         $study = ['title' => trim($input['title']), 'owner_id' => $actor, 'status' => 'draft', 'revision' => 1,
-            'data' => ['protocol' => $protocol, 'lesson' => 0, 'phase' => 'draft', 'phase_started_at' => $this->now()],
+            'data' => Participation::mark(['protocol' => $protocol, 'lesson' => 0, 'phase' => 'draft', 'phase_started_at' => $this->now()]),
             'created_at' => $this->now(), 'updated_at' => $this->now()];
         $this->assertManager($actor, $study);
         foreach ($protocol['raters'] as $rater) {
@@ -174,6 +211,7 @@ final class ResearchService implements FeedbackResearchPolicy, ActorAiAccessPoli
 
     public function transition(int $actor, int $studyId, int $revision, string $next, string $reason = ''): void
     {
+        Participation::current()?->freeze($actor,$this->managed($actor,$studyId),$next);
         $this->store->transaction(function () use ($actor, $studyId, $revision, $next, $reason): void {
             $study = $this->locked($actor, $studyId, $revision);
             $current = $study['status'];
@@ -238,6 +276,7 @@ final class ResearchService implements FeedbackResearchPolicy, ActorAiAccessPoli
 
     public function submitAnswer(int $actor, int $studyId, int $revision, string $code, string $explanation): void
     {
+        Participation::current()?->requireStarted($actor);
         $code = ResearchProtocol::text($code, 100000);
         $explanation = ResearchProtocol::text($explanation, 16000);
         $this->store->transaction(function () use ($actor, $studyId, $revision, $code, $explanation): void {
@@ -252,6 +291,7 @@ final class ResearchService implements FeedbackResearchPolicy, ActorAiAccessPoli
                 'code' => $code, 'explanation' => $explanation, 'support' => 'ai_disabled', 'submitted_at' => $this->now()];
             $this->store->append($studyId, $participant['id'], 'answer:' . $participant['id'] . ':' . $assessment, 'answer.submitted', $data, $this->now());
         });
+        Participation::current()?->bind($actor);
     }
 
     public function ratingTasks(int $actor): array

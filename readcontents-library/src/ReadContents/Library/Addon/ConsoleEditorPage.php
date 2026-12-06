@@ -15,7 +15,11 @@ use ReadContents\Library\Editor\Migration\ContentReimportService;
 
 final class ConsoleEditorPage
 {
-    public static function response(string $title = '읽기자료'): AddonPageResponseV1
+    /**
+     * @param string $sharingHtml D-013 "공개 범위 · 편집 권한" panel (or a read-only
+     *                            notice) shown above the editor; '' for none.
+     */
+    public static function response(string $title = '읽기자료', string $sharingHtml = '', string $notice = ''): AddonPageResponseV1
     {
         $max_upload_size = wp_max_upload_size();
         $script_url = add_query_arg(
@@ -25,7 +29,7 @@ final class ConsoleEditorPage
         );
 
         $html = sprintf(
-            '<div id="contents-editor-admin-root" class="rcis-editor-root" data-rest-url="%1$s" data-rest-namespace="%2$s" data-rest-nonce="%3$s" data-version="%4$s" data-max-upload-size="%5$d" data-max-upload-size-label="%6$s" data-public-base-url="%7$s" data-can-publish="%8$s" data-can-reimport-json="%10$s" data-can-import-server="%11$s"><div class="rcis-editor-loading" role="status">읽기자료 편집기를 불러오는 중입니다.</div></div><div id="contents-editor-overlay-root"></div><script type="module" src="%9$s"></script>',
+            '<div id="contents-editor-admin-root" class="ojp-app rcis-editor-root" data-rest-url="%1$s" data-rest-namespace="%2$s" data-rest-nonce="%3$s" data-version="%4$s" data-max-upload-size="%5$d" data-max-upload-size-label="%6$s" data-public-base-url="%7$s" data-can-publish="%8$s" data-can-reimport-json="%10$s" data-can-import-server="%11$s"><div class="rcis-editor-loading" role="status">읽기자료 편집기를 불러오는 중입니다.</div></div><div id="contents-editor-overlay-root" class="ojp-app"></div><script type="module" src="%9$s"></script>',
             esc_attr(rest_url()),
             esc_attr('readcontents-library/v1'),
             esc_attr(wp_create_nonce('wp_rest')),
@@ -38,17 +42,23 @@ final class ConsoleEditorPage
             ) ? '1' : '0'),
             esc_url($script_url),
             ContentReimportService::hasLegacySources() ? '1' : '0',
-            current_user_can('manage_options') && current_user_can('upload_files') &&
-                current_user_can(AddonCapabilityKeyV1::wordpress(AddonRoutes::CAPABILITY_EDIT)) &&
+            current_user_can(AddonCapabilityKeyV1::wordpress(AddonRoutes::CAPABILITY_EDIT)) &&
                 current_user_can(AddonCapabilityKeyV1::wordpress(AddonRoutes::CAPABILITY_PUBLISH)) ? '1' : '0'
         );
 
-        if (current_user_can('install_plugins')) {
-            $html = '<details class="ojp-section"><summary>서버 ZIP 가져오기 준비</summary>' . self::server_install_markup() . '</details>' . $html;
+        if (current_user_can(AddonCapabilityKeyV1::wordpress(AddonRoutes::CAPABILITY_PUBLISH))) {
+            $sharingHtml .= '<details class="ojp-section"><summary>서버 ZIP 가져오기 준비</summary>' . self::server_install_markup() . '</details>';
         }
 
+        $command = $sharingHtml !== '' ? '<button type="button" class="ojp-button" popovertarget="rcis-workbar-tools">자료 관리</button>' : '';
+        $panel = $sharingHtml !== '' ? '<section popover id="rcis-workbar-tools" aria-label="자료 관리">' . $sharingHtml
+            . '<button type="button" class="ojp-button" popovertarget="rcis-workbar-tools" popovertargetaction="hide">닫기</button></section>' : '';
+        $html = '<header class="ojp-page-header ojp-workbar" data-ojp-workbar id="rcis-workbar-loading"><h1>'
+            . esc_html($title) . '</h1>' . $command . '</header>' . $notice . $panel . $html
+            . '<script type="module" src="' . esc_url(add_query_arg('ver', READCONTENTS_LIBRARY_VERSION, READCONTENTS_LIBRARY_URL . 'assets/editor-workbar.js')) . '"></script>';
+
         // The editor is an immersive screen (D-010 5장): the shell folds its
-        // sidebar away and gives the workspace the full width.
+        // sidebar into the left icon rail and gives the workspace the full width.
         return PageResponse::immersive($title, $html);
     }
 

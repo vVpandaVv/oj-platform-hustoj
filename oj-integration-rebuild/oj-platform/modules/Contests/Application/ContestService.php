@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace CodingPanda\OjPlatform\Modules\Contests\Application;
 
+use CodingPanda\OjPlatform\Modules\Auth\Contract\SchoolRepository;
+use CodingPanda\OjPlatform\Modules\Auth\Contract\SchoolScope;
 use CodingPanda\OjPlatform\Modules\Auth\Contract\UserIdentity;
 use CodingPanda\OjPlatform\Modules\Auth\Contract\WordPressUserGateway;
 use CodingPanda\OjPlatform\Modules\Contests\Contract\ContestSubmissionAccess;
@@ -11,9 +13,11 @@ use CodingPanda\OjPlatform\Modules\Contests\Domain\Contest;
 use CodingPanda\OjPlatform\Modules\Contests\Domain\ContestIpChangeRequest;
 use CodingPanda\OjPlatform\Modules\Contests\Domain\ContestProblem;
 use CodingPanda\OjPlatform\Modules\Contests\Domain\ContestReport;
+use CodingPanda\OjPlatform\Modules\Problems\Contract\ContextProblemLinking;
 use CodingPanda\OjPlatform\Modules\Problems\Contract\SubmissionProblemProvider;
 use CodingPanda\OjPlatform\Modules\Contests\Domain\ContestScoringPolicy;
 use CodingPanda\OjPlatform\Modules\Contests\Domain\ContestSettings;
+use CodingPanda\OjPlatform\Modules\JudgeDb\Contract\JudgeDatabaseNotConfigured;
 use CodingPanda\OjPlatform\Modules\Submissions\Contract\SubmissionProjectionProvider;
 use CodingPanda\OjPlatform\Modules\Submissions\Contract\SubmissionProjectionQuery;
 use CodingPanda\OjPlatform\Modules\Submissions\Contract\SubmissionProjection;
@@ -27,6 +31,12 @@ use Throwable;
 
 final class ContestService implements ContestSubmissionAccess
 {
+    private ?\Closure $assessmentParticipationGuard=null;
+    private ?\Closure $assessmentParticipationView=null;
+    public function attachAssessmentParticipation(callable $guard,callable $view):void
+    {if($this->assessmentParticipationGuard!==null){throw new \LogicException('참여 연결 중복');}$this->assessmentParticipationGuard=\Closure::fromCallable($guard);$this->assessmentParticipationView=\Closure::fromCallable($view);}
+    public function assessmentParticipationPanel(int $actor,int $contestId,bool $teacher=false):string
+    {return $this->assessmentParticipationView===null?'':($this->assessmentParticipationView)($actor,$contestId,$teacher);}
     private const VISIBILITIES = ['public', 'private', 'group_only'];
     private const RESULT_VISIBILITIES = ['private', 'participants', 'public'];
     private const RANKING_VISIBILITIES = ['private', 'live', 'final'];
@@ -46,7 +56,9 @@ final class ContestService implements ContestSubmissionAccess
         private readonly ContestRankingCalculator $rankings,
         private readonly ContestStatisticsCalculator $statistics,
         private readonly Clock $clock,
-        private readonly ChoiceProvider $groupChoices
+        private readonly ChoiceProvider $groupChoices,
+        private readonly ?SchoolScope $schools = null,
+        private readonly ?SchoolRepository $schoolDirectory = null
     ) {
     }
 
@@ -62,7 +74,7 @@ final class ContestService implements ContestSubmissionAccess
                 $settings = $this->platform->settings($contest->id());
                 return $settings !== null
                     && (
-                        $settings->visibility() === 'public'
+                        $this->isPublicFor($userId, $settings)
                         || $this->isParticipant($contest->id(), $userId, $settings)
                         || $this->canManage($userId, $contest->id(), $settings)
                     );
@@ -79,6 +91,7 @@ final class ContestService implements ContestSubmissionAccess
         $items = []; $cursor = null;
         $all = $managed && $this->staff->isGlobalManager($userId);
         $managedIds = $managed && !$all ? array_flip($this->platform->managedContestIds($userId)) : [];
+        $schoolKeys = $managed && !$all ? array_flip($this->staff->managedSchoolKeys($userId) ?? []) : [];
         do {
             $batch = $this->judge->homeCandidates($now, $cursor, 50);
             $ids = array_map(static fn (Contest $contest): int => $contest->id(), $batch);
@@ -87,8 +100,9 @@ final class ContestService implements ContestSubmissionAccess
             foreach ($batch as $contest) {
                 $cursor = $contest->id();
                 $settings = $settingsMap === null ? $this->platform->settings($contest->id()) : ($settingsMap[$contest->id()] ?? null);
-                $allowed = $managed ? ($all || isset($managedIds[$contest->id()]))
-                    : ($settings !== null && ($settings->visibility() === 'public'
+                $allowed = $managed ? ($all || isset($managedIds[$contest->id()])
+                        || isset($schoolKeys[$settings === null ? SchoolScope::DEFAULT_SCHOOL : $this->staff->schoolKeyOf($settings)]))
+                    : ($settings !== null && ($this->isPublicFor($userId, $settings)
                         || $this->isParticipant($contest->id(), $userId, $settings) || $this->canManage($userId, $contest->id(), $settings)));
                 if ($allowed) { $items[] = $contest; }
                 if (count($items) >= $limit) { return $items; }
@@ -100,14 +114,87 @@ final class ContestService implements ContestSubmissionAccess
     /** @return list<Contest> */
     public function managedBy(int $userId): array
     {
-        $all = $this->staff->isGlobalManager($userId);
+        $schoolKeys = $this->staff->managedSchoolKeys($userId);
+        $contests = $this->judge->all();
+        if ($schoolKeys === null) {
+            return $contests;
+        }
         $managedIds = array_flip($this->platform->managedContestIds($userId));
+        $schoolKeys = array_flip($schoolKeys);
+        $settingsMap = $schoolKeys === [] ? [] : $this->settingsFor($contests);
 
         return array_values(array_filter(
-            $this->judge->all(),
-            static fn (Contest $contest): bool =>
-                $all || isset($managedIds[$contest->id()])
+            $contests,
+            fn (Contest $contest): bool => isset($managedIds[$contest->id()])
+                || (
+                    $schoolKeys !== []
+                    && isset($schoolKeys[isset($settingsMap[$contest->id()])
+                        ? $this->staff->schoolKeyOf($settingsMap[$contest->id()])
+                        : SchoolScope::DEFAULT_SCHOOL])
+                )
         ));
+    }
+
+    public function hasManagedContest(int $userId): bool
+    {
+        try {
+            return $this->managedBy($userId) !== [];
+        } catch (JudgeDatabaseNotConfigured) {
+            return false;
+        }
+    }
+
+    /** May the person open the contest console (manages contests, or is a school admin)? */
+    public function canOpenContestConsole(int $userId): bool
+    {
+        return $this->hasManagedContest($userId)
+            || ($this->schools?->adminSchoolKeysOf($userId) ?? []) !== [];
+    }
+
+    /**
+     * Schools the person may create a contest in, key => name (the create
+     * form offers a choice when there is more than one).
+     *
+     * @return array<int, string>
+     */
+    public function creatableSchoolChoices(int $userId): array
+    {
+        $choices = [];
+        foreach ($this->schools?->schoolKeysOf($userId) ?? [SchoolScope::DEFAULT_SCHOOL] as $key) {
+            $school = $key === SchoolScope::DEFAULT_SCHOOL
+                ? $this->schoolDirectory?->defaultSchool()
+                : $this->schoolDirectory?->find($key);
+            $choices[$key] = $school?->name()
+                ?? ($key === SchoolScope::DEFAULT_SCHOOL ? '기본 학교' : '학교 #' . $key);
+        }
+
+        return $choices;
+    }
+
+    public function homeSchoolKey(int $userId): int
+    {
+        return $this->schools?->homeSchoolKey($userId) ?? SchoolScope::DEFAULT_SCHOOL;
+    }
+
+    /**
+     * @param list<Contest> $contests
+     * @return array<int, ContestSettings>
+     */
+    private function settingsFor(array $contests): array
+    {
+        $ids = array_map(static fn (Contest $contest): int => $contest->id(), $contests);
+        if ($this->platform instanceof \CodingPanda\OjPlatform\Modules\Contests\Contract\ContestSettingsBatchRepository) {
+            return $this->platform->settingsMany($ids);
+        }
+        $map = [];
+        foreach ($ids as $id) {
+            $settings = $this->platform->settings($id);
+            if ($settings !== null) {
+                $map[$id] = $settings;
+            }
+        }
+
+        return $map;
     }
 
     /** @return list<string> */
@@ -138,7 +225,7 @@ final class ContestService implements ContestSubmissionAccess
         if (
             $contest->isArchived()
             || (
-                $settings->visibility() !== 'public'
+                ! $this->isPublicFor($userId, $settings)
                 && ! $this->isParticipant($contestId, $userId, $settings)
                 && ! $this->staff->canConfigure($userId, $contestId, $settings)
             )
@@ -281,6 +368,7 @@ final class ContestService implements ContestSubmissionAccess
             }
             $ownerUserId = $actorUserId;
             $currentGroupId = null;
+            $schoolKey = $this->newContestSchoolKey($actorUserId, $command);
         } else {
             $beforeContest = $this->findManaged(
                 $command->contestId(),
@@ -301,11 +389,22 @@ final class ContestService implements ContestSubmissionAccess
             );
             $ownerUserId = $beforeSettings->ownerUserId();
             $currentGroupId = $beforeSettings->groupId();
+            // Editing never changes the school.
+            $schoolKey = $this->staff->schoolKeyOf($beforeSettings);
         }
         $this->validateGroupSelection(
             $actorUserId,
             $command,
             $currentGroupId
+        );
+        $this->validateSchoolLinks(
+            $schoolKey,
+            $command,
+            $currentGroupId,
+            $beforeManagers
+        );
+        $command = $command->withStoredSchoolId(
+            $this->schools?->storedIdOf($schoolKey)
         );
         $owner = $this->users->findById($ownerUserId);
         $ownerLogin = $owner?->userLogin() ?? ($new ? $actorLogin : '');
@@ -314,7 +413,12 @@ final class ContestService implements ContestSubmissionAccess
         }
         $this->validateProblemSelection(
             $actorUserId,
-            $command->problemIds()
+            $command->problemIds(),
+            array_map(
+                static fn (ContestProblem $problem): int => $problem->problemId(),
+                $beforeProblems
+            ),
+            $schoolKey
         );
         $contestId = $this->judge->save($command, $ownerLogin);
         try {
@@ -404,7 +508,7 @@ final class ContestService implements ContestSubmissionAccess
             }
             if ($operation === 'request') {
                 $settings = $this->requireSettings($contestId);
-                if ($contest->isArchived() || $settings->visibility() !== 'public') {
+                if ($contest->isArchived() || ! $this->isPublicFor($targetUserId, $settings)) {
                     throw new DomainException('이 대회에는 직접 참여할 수 없습니다.');
                 }
                 if ($currentStatus === 'active') { return; }
@@ -518,7 +622,7 @@ final class ContestService implements ContestSubmissionAccess
         if (! $staffView) {
             if (
                 $statistics
-                && ! $this->resultReportVisible($contest, $settings, $participant)
+                && ! $this->resultReportVisible($contest, $settings, $participant, $actorUserId)
             ) {
                 throw new DomainException('대회 결과 통계가 아직 공개되지 않았습니다.');
             }
@@ -870,6 +974,7 @@ final class ContestService implements ContestSubmissionAccess
             throw new DomainException('대회에 포함된 문제가 아닙니다.');
         }
         $this->validateIp($userId, $contestId, $ipAddress, $settings);
+        if($this->assessmentParticipationGuard!==null){($this->assessmentParticipationGuard)($userId,$contestId,$problemId);}
 
         return $resolvedNumber;
     }
@@ -983,6 +1088,62 @@ final class ContestService implements ContestSubmissionAccess
         return $this->staff->canOpenConsole($userId, $contestId, $settings);
     }
 
+    /** D-013: a public contest is open only to people of its school. */
+    private function isPublicFor(int $userId, ContestSettings $settings): bool
+    {
+        return $settings->visibility() === 'public'
+            && $this->staff->belongsToSchoolOf($userId, $settings);
+    }
+
+    private function newContestSchoolKey(int $actorUserId, ContestSaveCommand $command): int
+    {
+        $requested = $command->requestedSchoolKey();
+        if ($this->schools === null) {
+            return SchoolScope::DEFAULT_SCHOOL;
+        }
+        if ($requested === null) {
+            return $this->schools->homeSchoolKey($actorUserId);
+        }
+        if (! in_array($requested, $this->schools->schoolKeysOf($actorUserId), true)) {
+            throw new DomainException('선택할 수 없는 학교입니다.');
+        }
+
+        return $requested;
+    }
+
+    /**
+     * D-013: staff and the linked group must belong to the contest's school.
+     *
+     * @param array<int, string> $currentManagers
+     */
+    private function validateSchoolLinks(
+        int $schoolKey,
+        ContestSaveCommand $command,
+        ?int $currentGroupId,
+        array $currentManagers
+    ): void {
+        if ($this->schools === null) {
+            return;
+        }
+        foreach (array_keys($command->managerRoles()) as $userId) {
+            if (
+                ! isset($currentManagers[$userId])
+                && ! $this->schools->belongsTo((int) $userId, $schoolKey)
+            ) {
+                throw new DomainException('다른 학교 사용자는 대회 담당자로 지정할 수 없습니다.');
+            }
+        }
+        $groupId = $command->groupId();
+        if (
+            $groupId !== null
+            && $groupId !== $currentGroupId
+            && $this->platform instanceof ContestGroupSchoolLookup
+            && $this->schools->keyOf($this->platform->groupSchoolId($groupId)) !== $schoolKey
+        ) {
+            throw new DomainException('다른 학교의 그룹은 대회에 연결할 수 없습니다.');
+        }
+    }
+
     private function isParticipant(
         int $contestId,
         int $userId,
@@ -1041,11 +1202,12 @@ final class ContestService implements ContestSubmissionAccess
     private function resultReportVisible(
         Contest $contest,
         ContestSettings $settings,
-        bool $participant
+        bool $participant,
+        int $userId
     ): bool {
         return match ($settings->resultVisibility()) {
             'participants' => $participant,
-            'public' => $participant || $settings->visibility() === 'public',
+            'public' => $participant || $this->isPublicFor($userId, $settings),
             default => false,
         };
     }
@@ -1407,23 +1569,49 @@ final class ContestService implements ContestSubmissionAccess
         }
     }
 
-    /** @param list<int> $problemIds */
+    /**
+     * D-013 follow-up: only newly added problems are checked. The teacher must
+     * be able to view them, and a problem that is not site-public must belong
+     * to the contest's school. Problems already in the contest stay.
+     *
+     * @param list<int> $problemIds
+     * @param list<int> $currentProblemIds
+     */
     private function validateProblemSelection(
         int $actorUserId,
-        array $problemIds
+        array $problemIds,
+        array $currentProblemIds,
+        int $schoolKey
     ): void {
+        $added = array_values(array_diff($problemIds, $currentProblemIds));
+        if ($added === []) {
+            return;
+        }
         $visible = $this->problems->findVisibleMany(
             $actorUserId,
-            $problemIds
+            $added
         );
         $missing = array_values(array_diff(
-            $problemIds,
+            $added,
             array_map('intval', array_keys($visible))
         ));
         if ($missing !== []) {
             throw new DomainException(sprintf(
                 '존재하지 않거나 연결할 권한이 없는 문제 번호: %s',
                 implode(', ', $missing)
+            ));
+        }
+        if (! $this->problems instanceof ContextProblemLinking) {
+            return;
+        }
+        $otherSchool = array_values(array_diff(
+            $added,
+            $this->problems->linkableProblemIds($actorUserId, $added, $schoolKey)
+        ));
+        if ($otherSchool !== []) {
+            throw new DomainException(sprintf(
+                '다른 학교의 학교 내부·나만 문제는 이 대회에 추가할 수 없습니다: %s',
+                implode(', ', $otherSchool)
             ));
         }
     }

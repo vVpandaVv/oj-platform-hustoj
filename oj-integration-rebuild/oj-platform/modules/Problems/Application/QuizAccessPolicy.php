@@ -23,6 +23,11 @@ final class QuizAccessPolicy
             && $this->problems->canEdit($userId, $problemId);
     }
 
+    public function canManageXml(int $userId): bool
+    {
+        return $this->permissions->can($userId, 'oj_manage_quizzes');
+    }
+
     public function canRegradeCompleted(int $userId): bool
     {
         return $this->permissions->can($userId, 'oj_manage_quizzes')

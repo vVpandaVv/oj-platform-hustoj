@@ -4073,6 +4073,10 @@ for (const marker of [
   'final class AddonAiTaskRequestV1',
   'private readonly int $actorUserId',
   'private readonly string $idempotencyKey',
+  'private readonly array $images = []',
+  'count($this->images) > 4',
+  "['image/png', 'image/jpeg', 'image/webp']",
+  '$total > 12582912',
   "ValueValidator::safeToken($this->idempotencyKey, 'idempotencyKey', 128);",
   "ValueValidator::jsonMap($this->input, 'input', 1048576);",
 ]) {
@@ -4087,7 +4091,7 @@ for (const marker of [
   'final class AddonAiTaskRuntimeGateway implements AddonAiTaskGatewayV1',
   "$request->contractVersion() !== $definition->inputContractVersion()",
   "$definition->sourceKind() === 'platform_submission'",
-  'new AiTaskRequest($taskKey, $request->contractVersion(), $request->input());',
+  'new AiTaskRequest($taskKey, $request->contractVersion(), $request->input(), $request->images());',
   'addon_ai_task_unroutable',
   'addon_ai_task_failed',
 ]) {
@@ -4161,9 +4165,10 @@ if (
   fail('platform AI actor preflight/postflight changed; reconcile R171 and A-DS-07');
 }
 for (const marker of [
-  'new AiTaskRequest($taskKey, $request->contractVersion(), $request->input())',
+  "hash('sha256', $image['data'])",
+  "$image['mime'] . ':'",
   '$this->requestLedger->execute($this->addonId,$request->actorUserId(),$request->idempotencyKey(),',
-  "hash('sha256',json_encode([$taskKey,$request->contractVersion(),$request->input(),$assignment->profileFingerprint(),$assignment->routingRevision()],JSON_THROW_ON_ERROR))",
+  "hash('sha256',json_encode([$taskKey,$request->contractVersion(),$request->input(),$imageHash,$assignment->profileFingerprint(),$assignment->routingRevision()],JSON_THROW_ON_ERROR))",
   "true,'addon_ai_request_pending'",
   "false,'addon_ai_outcome_uncertain'",
 ]) {
@@ -8925,7 +8930,7 @@ for (const marker of [
   if (!upgradeRollbackContractG6Imp04.includes(marker)) fail('G6 IMP-04 PHP contract: missing marker ' + marker);
 }
 checkPhpFragments('G6 IMP-04 PHP contract', upgradeRollbackContractG6Imp04, [
-  "'ADDON_API_RANGE' => '>=1.1.0 <2.0.0'",
+  "'ADDON_API_RANGE' => '>=1.17.0 <2.0.0'",
   "'BASELINE_SCHEMA_VERSION' => '1.0.0'",
   "'PREVIOUS_SCHEMA_VERSION' => '1.0.1'",
   "g6_imp04_same( '1.0.6', \\OJAI\\Dashboard\\Tests\\Support\\Source_Contract_Tokens::string_constant( $catalog_source, 'SCHEMA_VERSION' )",
@@ -9202,14 +9207,21 @@ for (const marker of ['check:boundary-final-package-g6', 'scripts/check-boundary
 for (const marker of [
   'scripts/check-boundary-final-package-g6-imp-05.ps1',
   '-SkipConstituentChecks',
-  '-SkipProductionPackage',
-  'G6-IMP-05 S01-S04 prepackage checks passed',
+  '-ValidateOnly',
+  'G6-IMP-05 S01-S05 validation passed',
 ]) {
   if (!runTestsSource.includes(marker)) fail('scripts/run-tests.mjs: missing G6 IMP-05 aggregate marker ' + marker);
 }
-for (const marker of ['SkipProductionPackage', 'src/AddonApi/V1', 'fingerprint-release-boundaries.mjs', 'source_dirty=true']) {
+for (const marker of ['SkipProductionPackage', 'ValidateOnly', 'src/AddonApi/V1', 'fingerprint-release-boundaries.mjs', 'source_dirty=true', '& $git -C $root.Path status --porcelain --untracked-files=all -- .']) {
   if (!boundaryFinalPackageCheckG6Imp05.includes(marker)) fail('G6 IMP-05 gate: missing marker ' + marker);
 }
+const sourceCleanGuardIndex = boundaryFinalPackageCheckG6Imp05.indexOf('if ($sourceStatus.Count -gt 0)');
+const validateOnlyIndex = boundaryFinalPackageCheckG6Imp05.indexOf('if ($ValidateOnly)');
+const productionBuilderIndex = boundaryFinalPackageCheckG6Imp05.indexOf("(Join-Path $root 'scripts\\build-release.ps1')");
+if (sourceCleanGuardIndex < 0 || validateOnlyIndex <= sourceCleanGuardIndex || productionBuilderIndex <= validateOnlyIndex) {
+  fail('G6 IMP-05 validate-only must verify clean source before exiting without executing the production builder');
+}
+if (runTestsSource.includes("'-SkipProductionPackage'")) fail('G6 IMP-05 aggregate must not skip source-clean validation');
 for (const marker of ['oj_ai.release_boundary_fingerprint@1', 'Runtime depends on an OJ Platform internal namespace', 'release-manifest.json', 'source_dirty=false']) {
   if (!boundaryFinalPackageContractG6Imp05.includes(marker)) fail('G6 IMP-05 PHP contract: missing marker ' + marker);
 }

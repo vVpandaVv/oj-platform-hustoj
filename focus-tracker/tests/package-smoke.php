@@ -43,7 +43,7 @@ $source_main = (string) file_get_contents($root . '/focus-tracker.php');
 preg_match('/^ \* Version:\s*([^\r\n]+)\s*$/m', $source_main, $source_version);
 package_check(isset($source_version[1]) && preg_match('/^ \* Version:\s*' . preg_quote(trim($source_version[1]), '/') . '\s*$/m', $main) === 1, 'The final release version is present in the WordPress header.');
 package_check(str_contains($main, 'Requires PHP: 8.3') && str_contains($main, 'Requires Plugins: oj-platform'), 'The installer advertises the required runtime.');
-package_check(str_contains((string) $archive->getFromName('focus-tracker/plugin-package.php'), 'oj-platform:^2.3.22'), 'The package requires the full platform feature contract.');
+package_check(str_contains((string) $archive->getFromName('focus-tracker/plugin-package.php'), 'oj-platform:^2.16.0'), 'The package requires the full platform feature contract.');
 $checksum = $argv[1] . '.sha256';
 if (is_file($checksum)) {
     package_check(str_contains(strtolower(file_get_contents($checksum)), hash_file('sha256', $argv[1])), 'The release-kit checksum matches the ZIP.');

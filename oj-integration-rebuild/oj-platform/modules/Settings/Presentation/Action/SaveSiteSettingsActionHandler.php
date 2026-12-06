@@ -43,7 +43,9 @@ final class SaveSiteSettingsActionHandler implements ActionHandler
                 $request->bodyString('administrator_email'),
                 $this->footerLinks($request),
                 $request->bodyInt('expected_revision'),
-                $this->footerVisibility($request)
+                $this->footerVisibility($request),
+                $request->bodyString('theme_present') === '1' ? ['preset'=>$request->bodyString('theme_preset'),
+                    'accent'=>$request->bodyString('theme_accent'),'scheme'=>$request->bodyString('theme_scheme')] : null
             );
 
             return $this->responses->redirect(

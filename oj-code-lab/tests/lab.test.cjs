@@ -12,6 +12,9 @@ class Element {
   set textContent(value) { this._text=value; this._html=''; this.children=[]; }
   get textContent() { return this._text; }
   appendChild(child) { return this.insertBefore(child,null); }
+  replaceChildren(...children) { for (const child of [...this.children]) child.remove(); this._text=''; this._html=''; children.forEach(child=>this.appendChild(child)); }
+  get parentNode() { return this.parent; }
+  get firstChild() { return this.children[0] || null; }
   insertBefore(child,reference) {
     if(reference!==null && !this.children.includes(reference)) throw new Error('Reference is not a child');
     if(child.parent) child.remove();
@@ -22,13 +25,18 @@ class Element {
   get nextElementSibling() { return this.parent?.children[this.parent.children.indexOf(this)+1] || null; }
   get tagName() { return this.tag.toUpperCase(); }
   get lastElementChild() { return this.children.at(-1); }
-  get classList() { return {contains:name=>(this.className||'').split(' ').includes(name)}; }
+  get classList() {
+    const values=()=>new Set((this.className||'').split(/\s+/).filter(Boolean));
+    const write=names=>{this.className=[...names].join(' ');};
+    return {contains:name=>values().has(name),add:(...names)=>{const set=values();names.forEach(x=>set.add(x));write(set);},remove:(...names)=>{const set=values();names.forEach(x=>set.delete(x));write(set);},toggle:(name,force)=>{const set=values(),on=force===undefined?!set.has(name):force;if(on)set.add(name);else set.delete(name);write(set);return on;}};
+  }
   setAttribute(name,value) { (this.attributes ||= {})[name]=String(value); }
+  removeAttribute(name) { if(this.attributes)delete this.attributes[name]; }
   focus(options) { this.focusOptions=options; this.ownerDocument.activeElement=this; }
   scrollIntoView(options) { this.scrollOptions=options; }
   addEventListener(type,fn) { this.events[type]=fn; }
   fire(type,event={}) { this.events[type]?.(event); }
-  getAttribute(name) { return name==='data-config'?JSON.stringify({restUrl:'/api',nonce:'test-only'}):(this.attributes?.[name] ?? null); }
+  getAttribute(name) { return name==='data-config'?JSON.stringify(this.config||{restUrl:'/api',nonce:'test-only'}):(this.attributes?.[name] ?? null); }
   querySelector(selector) {
     if(selector.startsWith('.')) {
       return this.descendants().find(x=>(x.className||'').split(' ').includes(selector.slice(1))) || null;
@@ -45,7 +53,7 @@ class Element {
 }
 const flush = () => new Promise(resolve=>setImmediate(resolve));
 function app(options={}) {
-  const root=new Element(); const requests=[]; const timers=[]; const events={}; const workers=[];
+  const root=new Element(); root.config=options.config; const requests=[]; const timers=[]; const events={}; const workers=[];
   class Worker { constructor(){this.sent=[];workers.push(this);} postMessage(data){this.sent.push(data);if(data.type==='init' && options.autoReady!==false)queueMicrotask(()=>this.emit({type:'ready'}));} terminate(){this.terminated=true;} emit(data){this.onmessage({data});} }
   const document={querySelector:()=>root,createElement:tag=>Object.assign(new Element(tag),{ownerDocument:document}),createTextNode:text=>Object.assign(new Element('text'),{textContent:text,ownerDocument:document}),addEventListener:(_,cb)=>{document.ready=cb;}};
   root.ownerDocument=document;
@@ -110,6 +118,20 @@ test('stopping execution preserves the existing editors and note focus',async()=
   note.value='중단 후에도 기록';note.fire('input');const code=cellRows(a)[0].querySelector('.ocl-code');
   a.action('stop');assert.equal(cellRows(a)[1].querySelector('.ocl-text'),note);
   assert.equal(cellRows(a)[0].querySelector('.ocl-code'),code);assert.equal(a.document.activeElement,note);
+});
+test('manual width preserves the pending run, unsaved code and original editor',async()=>{
+  const a=await loaded(), editor=cellRows(a)[0].querySelector('.ocl-code');
+  edit(a,'print(42)');a.action('run-all');await flush();
+  const worker=a.workers[0],run=worker.sent[1],control=a.root.querySelector('[data-action="notebook-width"]');
+  assert.equal(run.code,'print(42)');
+  for(const expected of ['wide',null]){
+    a.action('notebook-width');
+    assert.equal(control.getAttribute('data-ojp-layout'),expected);
+    assert.equal(a.workers.length,1);assert.ok(!worker.terminated);assert.equal(worker.sent.length,2);
+    assert.equal(a.requests.length,1);assert.equal(cellRows(a)[0].querySelector('.ocl-code'),editor);assert.ok(isDirty(a));
+  }
+  worker.emit({type:'result',id:run.id});await flush();a.action('save');
+  assert.equal(JSON.parse(a.requests[1].options.body).cells[0].code,'print(42)');a.action('stop');
 });
 test('in-flight save preserves subsequent edits for autosave',async()=>{
   const a=await loaded(); edit(a,'print(2)'); a.action('save'); edit(a,'print(3)');
@@ -707,4 +729,49 @@ test('automatic dataset preview keeps the acknowledged file when another batch c
  const preview=worker.sent.find(job=>job.code?.includes('pd.read_csv'));assert.ok(preview);
  assert.ok(preview.code.includes('/home/pyodide/ocl-datasets/ok.csv'));
  worker.emit({type:'result',id:preview.id});await flush();assert.equal(a.workers.length,1);a.action('stop');
+});
+
+// ---- 1.5.0 project notebook (format 3) ----------------------------------
+const projectConfig={restUrl:'/api',nonce:'test-only',notebookPath:'/my-projects/p1',formatVersion:3,chat:false};
+async function projectLoaded(revision=0) {
+  const a=app({config:projectConfig});
+  assert.equal(a.requests[0].url,'/api/my-projects/p1');
+  a.respond(0,{formatVersion:3,revision,cells:[
+    {id:'guide',type:'text',role:'guide',locked:true,code:'# 안내',outputs:[]},
+    {id:'work',type:'code',role:'work',locked:false,code:'x = 1',outputs:[]},
+    {id:'check',type:'code',role:'check',locked:true,code:'assert x == 1',outputs:[]},
+  ]}); await flush(); return a;
+}
+test('project notebook keeps locked cells read-only and undeletable',async()=>{
+  const a=await projectLoaded(); const rows=cellRows(a);
+  assert.equal(rows[0].querySelector('.ocl-text').hidden,true,'locked explanation shows only the rendered text');
+  assert.ok(rows[0].querySelector('.ocl-locked-text'));
+  assert.equal(rows[0].querySelector('.ocl-btn-danger'),null); assert.equal(rows[2].querySelector('.ocl-btn-danger'),null);
+  assert.ok(rows[1].querySelector('.ocl-btn-danger'),'learner cells stay deletable');
+  const locked=rows[2].querySelector('.ocl-code'); assert.equal(locked.readOnly,true);
+  locked.value='pass'; locked.fire('input'); assert.equal(locked.value,'assert x == 1','typing into a locked cell is reverted');
+  assert.match(rows[2].querySelector('.ocl-role-badge').textContent,/점검/);
+});
+test('project saves send format 3, roles, locks and page extras',async()=>{
+  const a=await projectLoaded(4); a.root.oclLabExtras={payload:()=>({checklist:{k1:true}})};
+  a.action('add-cell'); a.action('save'); const body=JSON.parse(a.requests[1].options.body);
+  assert.equal(a.requests[1].url,'/api/my-projects/p1'); assert.equal(body.formatVersion,3); assert.equal(body.revision,4);
+  assert.deepEqual(body.checklist,{k1:true});
+  assert.deepEqual(body.cells.map(c=>[c.id.length>0,c.role,c.locked]).slice(0,3),[[true,'guide',true],[true,'work',false],[true,'check',true]]);
+  assert.deepEqual([body.cells[3].role,body.cells[3].locked],['work',false],'new learner cells are plain work cells');
+});
+test('flush saves a fresh starter before submission and resolves the stored revision',async()=>{
+  const a=await projectLoaded(0); let resolved=null; a.root.oclLab.flush().then(r=>resolved=r);
+  await flush(); assert.equal(a.requests.length,2,'a never-saved starter is saved first');
+  a.respond(1,{updatedAt:'now',revision:1}); await flush(); await flush(); assert.equal(resolved,1);
+  let again=null; a.root.oclLab.flush().then(r=>again=r); await flush(); assert.equal(again,1); assert.equal(a.requests.length,2,'nothing to save twice');
+});
+test('flush rejects when the save fails so nothing stale is submitted',async()=>{
+  const a=await projectLoaded(2); edit(a,'x = 2'); let failure=null; a.root.oclLab.flush().catch(e=>failure=e);
+  await flush(); a.respond(1,{message:'선생님이 고정한 셀은 수정할 수 없습니다.'},false,409); await flush(); await flush();
+  assert.ok(failure); assert.match(failure.message,/고정한 셀/);
+});
+test('free notebook payload keeps format 2 without project fields',async()=>{
+  const a=await loaded(); a.action('save'); const body=JSON.parse(a.requests[1].options.body);
+  assert.equal(body.formatVersion,2); assert.equal('role' in body.cells[0],false); assert.equal('checklist' in body,false);
 });

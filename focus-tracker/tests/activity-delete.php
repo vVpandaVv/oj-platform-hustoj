@@ -163,7 +163,7 @@ $GLOBALS['focus_test_user_id'] = 2;
 deletion_expect(false, Gate::state(2, 123)['active'], 'Future adjacent activity does not start early');
 
 // Pending retirement, cache invalidation, and commit failures roll back together.
-foreach (array('UPDATE ' . Installer::activities_table(), 'UPDATE ' . Installer::checks_table(), 'DELETE FROM ' . Installer::scores_table(), 'COMMIT') as $failure) {
+foreach (array('UPDATE ' . Installer::activities_table(), 'UPDATE ' . Installer::checks_table(), 'DELETE FROM ' . Installer::scores_table(), 'DELETE FROM ' . Installer::journal_table(), 'COMMIT') as $failure) {
     deletion_reset();
     $failed_id = deletion_activity($now - 30000, $now + 300000);
     $q = deletion_question($failed_id);

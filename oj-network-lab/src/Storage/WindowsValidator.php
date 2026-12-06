@@ -18,7 +18,7 @@ final class WindowsValidator
         $ports = [];
         foreach ($node['interfaces'] as $port) { self::need(is_array($port) && ($port['kind'] ?? null) === 'ethernet' && is_string($port['name'] ?? null)); $ports[] = $port['name']; }
         $windows = $node['windows'] ?? null; self::need(is_array($windows));
-        $adapters = self::items($windows['adapters'] ?? null, 10); self::need(count($adapters) === count($ports)); $seen = [];
+        $adapters = self::items($windows['adapters'] ?? null, 64); self::need(count($adapters) === count($ports)); $seen = [];
         foreach ($adapters as $adapter) {
             self::need(is_array($adapter) && in_array($adapter['name'] ?? null, $ports, true) && !isset($seen[$adapter['name']]) && is_bool($adapter['dhcp'] ?? null) && is_bool($adapter['dnsAutomatic'] ?? null)
                 && in_array($adapter['category'] ?? null, ['Public', 'Private'], true) && is_int($adapter['metric'] ?? null) && $adapter['metric'] >= 0 && $adapter['metric'] <= 65535);
@@ -34,7 +34,7 @@ final class WindowsValidator
             foreach (['localAddress', 'remoteAddress'] as $key) { self::list($rule[$key] ?? null, 16, static function (mixed $s): void { self::need(is_string($s)); if (in_array($s, ['Any', 'LocalSubnet'], true)) { return; } $parts = explode('/', $s); self::need(count($parts) <= 2); self::ip($parts[0]); if (isset($parts[1])) { self::need(preg_match('/\A(?:[0-9]|[12][0-9]|3[0-2])\z/', $parts[1]) === 1); } }); }
             foreach (['localPort', 'remotePort'] as $key) { self::list($rule[$key] ?? null, 16, static function (mixed $s): void { self::need(is_string($s)); if ($s === 'Any') { return; } self::need(preg_match('/\A[0-9]+(?:-[0-9]+)?\z/', $s) === 1); $parts = array_map('intval', explode('-', $s)); self::need($parts[0] >= 1 && $parts[0] <= 65535 && ($parts[1] ?? $parts[0]) >= $parts[0] && ($parts[1] ?? $parts[0]) <= 65535); }); }
             self::list($rule['icmpType'] ?? null, 16, static function (mixed $s): void { self::need(is_string($s) && ($s === 'Any' || (ctype_digit($s) && (int) $s <= 255))); });
-            self::list($rule['interfaces'] ?? null, 10, static function (mixed $s) use ($ports): void { self::need($s === 'Any' || in_array($s, $ports, true)); });
+            self::list($rule['interfaces'] ?? null, 64, static function (mixed $s) use ($ports): void { self::need($s === 'Any' || in_array($s, $ports, true)); });
             if (!in_array($rule['protocol'], ['TCP', 'UDP'], true)) { self::need($rule['localPort'] === ['Any'] && $rule['remotePort'] === ['Any']); }
             if ($rule['protocol'] !== 'ICMPv4') { self::need($rule['icmpType'] === ['Any']); }
         }

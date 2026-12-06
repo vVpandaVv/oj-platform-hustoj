@@ -12,14 +12,14 @@ final class AI_Model_Lab_Assets {
         wp_register_style(
             'edu-games-ai-model-lab',
             plugins_url('blocks/ai-model-lab/style.css', EDU_GAMES_FILE),
-            array(),
+            array('oj-platform-ui-system'),
             self::asset_version('blocks/ai-model-lab/style.css')
         );
 
         wp_register_script(
             'edu-games-ai-model-lab',
             plugins_url('blocks/ai-model-lab/view.js', EDU_GAMES_FILE),
-            array(),
+            array('oj-platform-ui'),
             self::asset_version('blocks/ai-model-lab/view.js'),
             true
         );
@@ -30,6 +30,7 @@ final class AI_Model_Lab_Assets {
             return;
         }
 
+        \EduGames\Blocks\Game_Shell_Renderer::platform_assets();
         wp_enqueue_style('edu-games-ai-model-lab');
         wp_enqueue_script('edu-games-ai-model-lab');
     }

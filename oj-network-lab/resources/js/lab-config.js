@@ -1,0 +1,7 @@
+import {integer,text,token,ipv4} from './model.js?ver=2.0.0-rc.5';
+export function normalizeLab(raw,nodes,links){
+    if(raw===undefined)return undefined;
+    if(!raw||typeof raw!=='object'||!Array.isArray(raw.faults)||raw.faults.length>32||!Array.isArray(raw.tasks)||raw.tasks.length>16)throw Error('실습 계획은 장애 32개·문제 16개 이내입니다.');
+    const lab={faults:raw.faults.map(f=>{const kind=f.kind;if(!['link','power','http','dns','dhcp'].includes(kind)||!(kind==='link'?links:nodes).some(x=>x.id===f.target)||typeof f.on!=='boolean')throw Error('예약 장애의 대상·동작을 확인하세요.');return {id:token(f.id),atMs:integer(f.atMs,0,3600000),kind,target:f.target,on:f.on};}),tasks:raw.tasks.map(t=>{if(!Array.isArray(t.hints)||t.hints.length>5||!Array.isArray(t.conditions)||!t.conditions.length||t.conditions.length>12)throw Error('문제는 힌트 5개·검증 조건 1~12개입니다.');return {id:token(t.id),title:text(t.title,80),hints:t.hints.map(h=>text(h,300)),conditions:t.conditions.map(c=>{if(!['ping','http','link','power','stp','sessions'].includes(c.kind)||typeof c.expected!=='boolean')throw Error('실습 검증 조건을 확인하세요.');if(c.kind==='link'){if(!links.some(l=>l.id===c.node))throw Error('조건의 링크가 없습니다.');}else if(!nodes.some(n=>n.id===c.node))throw Error('조건의 장비가 없습니다.');if(['ping','http'].includes(c.kind))ipv4(c.target);return {kind:c.kind,node:c.node,target:text(c.target||'',100),expected:c.expected};})};})};
+    if(new Set(lab.faults.map(f=>f.id)).size!==lab.faults.length||new Set(lab.tasks.map(t=>t.id)).size!==lab.tasks.length)throw Error('실습 항목 ID가 중복입니다.');return lab;
+}

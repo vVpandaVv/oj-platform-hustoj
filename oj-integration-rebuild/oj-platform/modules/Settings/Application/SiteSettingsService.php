@@ -39,7 +39,8 @@ final class SiteSettingsService implements SiteBrandingProvider, SiteFooterVisib
         string $administratorEmail,
         array $footerLinks,
         int $expectedRevision,
-        ?array $footerVisibility = null
+        ?array $footerVisibility = null,
+        ?array $theme = null
     ): SettingsSnapshot {
         $site = new SiteSettings(
             trim($serviceName),
@@ -48,7 +49,8 @@ final class SiteSettingsService implements SiteBrandingProvider, SiteFooterVisib
             trim($copyrightNotice),
             trim($administratorEmail),
             $footerLinks,
-            $footerVisibility ?? $this->current()->toArray()['footer_visibility']
+            $footerVisibility ?? $this->current()->toArray()['footer_visibility'],
+            $theme ?? $this->current()->theme()
         );
 
         return $this->settings->save('site', $site->toArray(), $expectedRevision);

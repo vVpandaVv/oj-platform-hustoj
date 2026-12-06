@@ -1,6 +1,15 @@
 // All simulated times are integer nanoseconds. X = unknown, Z = high impedance.
 export const GRID = 12;
-export const WORLD = { width: 2400, height: 1440 };
+export const WORLD = { left: -12288, top: -12288, right: 12288, bottom: 12288 };
+export function inWireBounds(p) {
+    return p.x >= WORLD.left + GRID && p.x <= WORLD.right - GRID && p.y >= WORLD.top + GRID && p.y <= WORLD.bottom - GRID;
+}
+export function noteAt(x, y) {
+    return {
+        x: Math.max(WORLD.left + GRID, Math.min(WORLD.right - 216, Math.round(x / GRID) * GRID)),
+        y: Math.max(WORLD.top + GRID, Math.min(WORLD.bottom - 180, Math.round(y / GRID) * GRID)),
+    };
+}
 const def = (name, group, inputs, outputs, description) => ({ name, group, inputs, outputs, description });
 export const TYPES = {
     SWITCH: def('입력 스위치', '입력 · 출력', [], ['Q'], '0과 1을 직접 전환합니다.'),
@@ -114,7 +123,7 @@ export const height = n => Math.max(72, (Math.max(spec(n).inputs.length, spec(n)
 export const port = (n, name, output) => ({ x: n.x + (output ? 120 : 0), y: n.y + (spec(n)[output ? 'outputs' : 'inputs'].indexOf(name) + 1) * GRID * 2 });
 export const key = (id, pin) => `${id}:${pin}`;
 export function canPlace(nodes, n, except = n.id) {
-    return n.x >= 36 && n.y >= 36 && n.x + 120 <= WORLD.width - 36 && n.y + height(n) <= WORLD.height - 36
+    return n.x >= WORLD.left + 36 && n.y >= WORLD.top + 36 && n.x + 120 <= WORLD.right - 36 && n.y + height(n) <= WORLD.bottom - 36
         && nodes.every(o => o.id === except || n.x + 144 <= o.x || o.x + 144 <= n.x || n.y + height(n) + 24 <= o.y || o.y + height(o) + 24 <= n.y);
 }
 export function validateProject(raw) {
@@ -154,7 +163,7 @@ export function validateProject(raw) {
         occupied.add(key(to.id, w.to.pin));
         const result = { id: `w${i}`, from: { node: from.id, pin: w.from.pin }, to: { node: to.id, pin: w.to.pin } };
         if (w.path !== undefined) {
-            if (!Array.isArray(w.path) || w.path.length < 2 || w.path.length > 64 || w.path.some((p, j) => !Number.isInteger(p?.x) || !Number.isInteger(p?.y) || p.x % GRID || p.y % GRID || p.x < GRID || p.y < GRID || p.x > WORLD.width - GRID || p.y > WORLD.height - GRID || j > 0 && (p.x !== w.path[j - 1].x && p.y !== w.path[j - 1].y || p.x === w.path[j - 1].x && p.y === w.path[j - 1].y))) throw new Error('수동 배선 경로는 작업 영역 안의 직각 그리드 좌표 2~64개여야 합니다.');
+            if (!Array.isArray(w.path) || w.path.length < 2 || w.path.length > 64 || w.path.some((p, j) => !Number.isInteger(p?.x) || !Number.isInteger(p?.y) || p.x % GRID || p.y % GRID || !inWireBounds(p) || j > 0 && (p.x !== w.path[j - 1].x && p.y !== w.path[j - 1].y || p.x === w.path[j - 1].x && p.y === w.path[j - 1].y))) throw new Error('수동 배선 경로는 작업 영역 안의 직각 그리드 좌표 2~64개여야 합니다.');
             result.path = w.path.map(p => ({ x: p.x, y: p.y, ...(p.waypoint === true ? { waypoint: true } : {}) }));
         }
         return result;
@@ -192,7 +201,7 @@ export function validateProject(raw) {
     if (!names || typeof names !== 'object' || Array.isArray(names) || Object.keys(names).length > 240 || !Array.isArray(notes) || notes.length > 100) throw new Error('신호 이름 또는 주석 형식이 올바르지 않습니다.');
     const outputKeys = new Set(graph.nodes.flatMap(n => spec(n).outputs.map(p => key(n.id, p))));
     const netNames = Object.fromEntries(Object.entries(names).filter(([k]) => outputKeys.has(k)).map(([k, v]) => [k, String(v).slice(0, 40)]));
-    const noteIds = new Set(), annotations = notes.map((n, i) => { if (!n || typeof n.text !== 'string' || !Number.isFinite(n.x) || !Number.isFinite(n.y)) throw new Error('주석 좌표와 내용이 올바르지 않습니다.'); let id = n.id, suffix = i; if (!idOK(id) || noteIds.has(id)) { do { id = `note${suffix++}`; } while (noteIds.has(id)); } noteIds.add(id); return { id, text: n.text.slice(0, 300), x: Math.max(12, Math.min(WORLD.width - 216, Math.round(n.x / GRID) * GRID)), y: Math.max(12, Math.min(WORLD.height - 180, Math.round(n.y / GRID) * GRID)) }; });
+    const noteIds = new Set(), annotations = notes.map((n, i) => { if (!n || typeof n.text !== 'string' || !Number.isFinite(n.x) || !Number.isFinite(n.y)) throw new Error('주석 좌표와 내용이 올바르지 않습니다.'); let id = n.id, suffix = i; if (!idOK(id) || noteIds.has(id)) { do { id = `note${suffix++}`; } while (noteIds.has(id)); } noteIds.add(id); return { id, text: n.text.slice(0, 300), ...noteAt(n.x, n.y) }; });
     const wave = c.wave || {}, signals = wave.signals === null || wave.signals === undefined ? null : Array.isArray(wave.signals) ? [...new Set(wave.signals)].filter(k => graph.nodes.some(n => (spec(n).outputs.length ? spec(n).outputs : spec(n).inputs).some(p => key(n.id, p) === k))).slice(0, 600) : null;
     return { schema: 1, formatVersion: 1, title: String(raw.title || '새 회로').slice(0, 80), ...graph, components, stimuli: scheduled, netNames, notes: annotations,
         exercise: raw.exercise && ['and', 'xor', 'half', 'full', 'dff', 'counter'].includes(raw.exercise.id) ? { id: raw.exercise.id, attempts: Math.max(0, Math.min(9999, Number(raw.exercise.attempts) || 0)), solved: !!raw.exercise.solved } : null,

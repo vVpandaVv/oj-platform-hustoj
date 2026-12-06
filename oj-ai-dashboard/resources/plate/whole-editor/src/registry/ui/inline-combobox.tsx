@@ -1,5 +1,6 @@
 'use client';
 
+import { editorComboboxPortal } from '@/lib/editor-scope';
 import * as React from 'react';
 
 import type { PointRef, TElement } from 'platejs';
@@ -300,7 +301,7 @@ const InlineComboboxContent: typeof ComboboxPopover = ({
   }
 
   return (
-    <Portal>
+    <Portal portalElement={editorComboboxPortal}>
       <ComboboxPopover
         className={cn(
           'z-[100000] max-h-[288px] w-[300px] overflow-y-auto rounded-md bg-popover shadow-md',

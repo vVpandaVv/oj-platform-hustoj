@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "snapshotDate": "2026-11-18",
+  "snapshotDate": "2026-12-06",
   "mode": "source-only",
   "defaultOutput": ".codex-work/github/oj-platform-hustoj",
   "includeRoots": [
@@ -19,11 +19,15 @@
     "_notes/readcontents-server-import-2026-09-12/editor-source/assets/src",
     "_notes/readcontents-server-import-2026-09-12/editor-source/tests",
     "source",
-    "developer-kit",
-    "oj-microbit",
     "oj-network-lab",
     "oj-logic-lab",
-    "oj-concept-lab"
+    "oj-concept-lab",
+    "oj-physical-computing",
+    "oj-essay-interview",
+    "oj-os-lab",
+    "integration-tests",
+    "developer-kit",
+    "oj-microbit"
   ],
   "includeFiles": [
     ".editorconfig",
@@ -56,10 +60,12 @@
     "readcontents-library",
     "teaching-tools",
     "_shared/oj-realtime-hub",
-    "oj-microbit",
     "oj-network-lab",
     "oj-logic-lab",
-    "oj-concept-lab"
+    "oj-concept-lab",
+    "oj-physical-computing",
+    "oj-essay-interview",
+    "oj-os-lab"
   ],
   "excludeDirectoryNames": [
     ".git",
@@ -144,7 +150,8 @@
     "_release-kit/guides/_standalone-header.md",
     "_release-kit/guides/_standalone-footer.md",
     "_release-kit/guides/oj-platform-judge0.md",
-    "_release-kit/guides/oj-platform-standalone.md"
+    "_release-kit/guides/oj-platform-standalone.md",
+    "_release-kit/guides/oj-microbit.md"
   ],
   "excludePrefixes": [
     "oj-code-arena",
@@ -155,7 +162,8 @@
     "oj-platform-judge0",
     "oj-platform-standalone",
     "judge0",
-    "_release-kit/workflows"
+    "_release-kit/workflows",
+    "docs/plugin-lifecycle"
   ],
   "excludeOperationalDocumentNamePatterns": [
     "production-*",
@@ -236,6 +244,7 @@
   "releaseLayoutPlugins": [
     "oj-platform",
     "edu-games",
+    "oj-concept-lab",
     "learning-materials",
     "oj-ai-dashboard",
     "oj-code-lab",
@@ -243,10 +252,11 @@
     "teaching-tools",
     "focus-tracker",
     "oj-primm",
-    "oj-microbit",
+    "oj-physical-computing",
     "oj-research",
     "oj-network-lab",
     "oj-logic-lab",
-    "oj-concept-lab"
+    "oj-essay-interview",
+    "oj-os-lab"
   ]
 }

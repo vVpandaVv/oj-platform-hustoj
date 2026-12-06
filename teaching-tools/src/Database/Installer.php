@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace TeachingTools\Database;
 
 final class Installer {
-    public const SCHEMA_VERSION = '2.2.0';
+    public const SCHEMA_VERSION = '2.5.0';
 
     public static function maybe_install(): void {
         // The installed version is the normal request's schema marker. Keep
@@ -18,6 +18,7 @@ final class Installer {
     public static function install(): void {
         self::create_sessions_table();
         self::create_participants_table();
+        // Older joins could be automatic even for code links. Never infer consent from a roster row.
         self::create_session_hosts_table();
         self::backfill_session_hosts();
         self::create_seating_layouts_table();
@@ -77,6 +78,8 @@ final class Installer {
             context_type varchar(20) NULL,
             context_id varchar(160) NULL,
             state longtext NULL,
+            share_design_ref char(32) NULL,
+            share_definition longtext NULL,
             status varchar(20) NOT NULL DEFAULT 'active',
             created_at datetime NOT NULL,
             updated_at datetime NOT NULL,
@@ -84,6 +87,7 @@ final class Installer {
             PRIMARY KEY  (id),
             UNIQUE KEY join_code (join_code),
             KEY owner_status (owner_user_id, status),
+            KEY share_design (share_design_ref, tool_type),
             KEY status_expires (status, expires_at)
         ) {$charset_collate};";
 
@@ -102,6 +106,8 @@ final class Installer {
             session_id bigint(20) unsigned NOT NULL,
             user_id bigint(20) unsigned NOT NULL,
             joined_at datetime NOT NULL,
+            accepted_at datetime NULL,
+            participation_reservation varchar(64) NULL,
             data longtext NULL,
             PRIMARY KEY  (id),
             UNIQUE KEY session_user (session_id, user_id),

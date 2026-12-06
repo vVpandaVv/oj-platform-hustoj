@@ -76,7 +76,7 @@
   const own = (value, key) => Object.prototype.hasOwnProperty.call(value || {}, key);
   const create = (tag, className = '', text = '') => {
     const node = document.createElement(tag);
-    if (className) node.className = className;
+    const primitive={button:'ojp-button',input:'ojp-input',select:'ojp-select',textarea:'ojp-textarea',dialog:'ojp-dialog'}[tag]; node.className=[primitive,className,className.includes('student-primary')?'ojp-button--primary':''].filter(Boolean).join(' ');
     if (text) node.textContent = text;
     return node;
   };

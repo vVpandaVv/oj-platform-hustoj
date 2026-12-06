@@ -18,7 +18,8 @@ final class SqlWpdb
     {
         try { return $this->pdo->exec($this->sql($sql)); } catch (\PDOException $e) { $this->last_error = $e->getMessage(); return false; }
     }
-    public function get_results(string $sql, mixed $format = null): array { return $this->pdo->query($this->sql($sql))->fetchAll(\PDO::FETCH_ASSOC); }
+    public int $selects = 0;
+    public function get_results(string $sql, mixed $format = null): array { ++$this->selects; return $this->pdo->query($this->sql($sql))->fetchAll(\PDO::FETCH_ASSOC); }
     public function get_row(string $sql, mixed $format = null): ?array { return $this->get_results($sql)[0] ?? null; }
     public function get_var(string $sql): mixed { $row = $this->get_row($sql); return $row === null ? null : array_values($row)[0]; }
     public function insert(string $table, array $data): int|false
@@ -41,9 +42,10 @@ final class SqlWpdb
         $s = $this->pdo->prepare('DELETE FROM `' . $table . '` WHERE `' . implode('`=? AND `', array_keys($where)) . '`=?');
         $s->execute(array_values($where)); return $s->rowCount();
     }
-    public static function create(): self
+    public static function create(string $dsn = 'sqlite::memory:'): self
     {
-        $db = new self(new \PDO('sqlite::memory:', null, null, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]));
+        $db = new self(new \PDO($dsn, null, null, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]));
+        $db->pdo->exec('CREATE TABLE test_oj_primm_reports(id INTEGER PRIMARY KEY AUTOINCREMENT, activity_id INTEGER,teacher_id INTEGER,student_id INTEGER,revision INTEGER,members TEXT,body TEXT,saved_at TEXT,UNIQUE(activity_id,teacher_id,student_id,revision))');
         $db->pdo->exec('CREATE TABLE test_oj_primm_activities(id INTEGER PRIMARY KEY AUTOINCREMENT,creator_user_id INTEGER NOT NULL,context_type TEXT,context_id TEXT,title TEXT,family_id INTEGER DEFAULT 0,parent_activity_id INTEGER NULL,content_version INTEGER DEFAULT 1,revision INTEGER DEFAULT 1,status TEXT DEFAULT "active",request_key_hash TEXT NULL,data_json TEXT,created_at TEXT,updated_at TEXT,UNIQUE(creator_user_id,request_key_hash))');
         $db->pdo->exec('CREATE TABLE test_oj_primm_attempts(id INTEGER PRIMARY KEY AUTOINCREMENT,activity_id INTEGER,user_id INTEGER,version INTEGER,state_json TEXT,last_request_hash TEXT,created_at TEXT,updated_at TEXT,UNIQUE(activity_id,user_id))');
         $db->pdo->exec('CREATE TABLE test_oj_primm_events(id INTEGER PRIMARY KEY AUTOINCREMENT,attempt_id INTEGER,user_id INTEGER,stage TEXT,event_type TEXT,payload_json TEXT,created_at TEXT)');

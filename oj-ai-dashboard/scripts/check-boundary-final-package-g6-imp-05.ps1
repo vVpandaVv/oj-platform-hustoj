@@ -2,6 +2,7 @@
 param(
     [switch]$SkipConstituentChecks,
     [switch]$SkipProductionPackage,
+    [switch]$ValidateOnly,
     [string]$PlatformSource = ''
 )
 
@@ -71,19 +72,24 @@ $contract = Join-Path $root 'tests\Contract\boundary-final-package-g6-imp-05.php
 Invoke-Checked $php @('-l', $contract)
 Invoke-Checked $php @($contract)
 
-if ($SkipProductionPackage) {
+if ($SkipProductionPackage -and -not $ValidateOnly) {
     Write-Output 'G6-IMP-05 S01-S04 prepackage checks passed; S05 requires a clean committed source tree.'
     exit 0
 }
 
 $sourceStatus = @(
-    & $git -C $root.Path status --porcelain --untracked-files=all
+    & $git -C $root.Path status --porcelain --untracked-files=all -- .
 )
 if ($LASTEXITCODE -ne 0) {
     throw 'Unable to inspect the add-on release source state.'
 }
 if ($sourceStatus.Count -gt 0) {
     throw "G6-IMP-05-S05 blocked: source_dirty=true ($($sourceStatus.Count) entries). Commit the accepted source before production packaging."
+}
+
+if ($ValidateOnly) {
+    Write-Output 'G6-IMP-05 S01-S05 validation passed; source_dirty=false; no ZIP was created. Run the release-kit pipeline separately to build and verify the production ZIP.'
+    exit 0
 }
 
 Invoke-Checked (Get-Command powershell -ErrorAction Stop).Source @(

@@ -41,7 +41,7 @@ final class Statistics_Controller {
         $id = $request->get_param('context_id');
         $target = filter_var($request->get_param('user_id'), FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
         if (! is_string($type) || ! in_array($type, array('class', 'group'), true) || ! is_string($id) || trim($id) === '' || strlen($id) > 160 || preg_match('//u', $id) !== 1 || preg_match('/[\x00-\x1F\x7F]/', $id) || false === $target) {
-            return new WP_Error('focus_tracker_invalid_statistics', '학급·모둠과 학생을 선택해 주세요.', array('status' => 400));
+            return new WP_Error('focus_tracker_invalid_statistics', '대상 그룹과 학생을 선택해 주세요.', array('status' => 400));
         }
         try {
             $revision = Context_Resolver::authorize(get_current_user_id(), $type, $id, Context_Resolver::OPERATION_REPORT, $target);
@@ -71,5 +71,5 @@ final class Statistics_Controller {
         }
     }
 
-    private static function forbidden(): WP_Error { return new WP_Error('focus_tracker_statistics_denied', '이 학생의 해당 학급·모둠 통계를 열람할 권한이 없습니다.', array('status' => 403)); }
+    private static function forbidden(): WP_Error { return new WP_Error('focus_tracker_statistics_denied', '이 학생의 해당 그룹 통계를 열람할 권한이 없습니다.', array('status' => 403)); }
 }

@@ -47,11 +47,11 @@ final class PilotProtocol
         if (filter_var($value, FILTER_VALIDATE_INT) === false || (int) $value < $min || (int) $value > $max) { throw new DomainException('숫자 입력 범위를 확인해 주세요.'); }
         return (int) $value;
     }
-    public static function validate(array $input): array
+    public static function validate(array $input, bool $unassigned = false): array
     {
         $p = ['type'=>self::TYPE, 'groups'=>self::ids($input['groups'] ?? []), 'raters'=>[], 'materials'=>[]];
         $p['title'] = self::text($input['title'] ?? '', 191);
-        if ($p['title'] === '' || $p['groups'] === []) { throw new DomainException('연구 제목과 대상 그룹을 선택해 주세요.'); }
+        if ($p['title'] === '' || (!$unassigned && $p['groups'] === [])) { throw new DomainException('연구 제목과 대상 그룹을 선택해 주세요.'); }
         foreach (['practice','pretest','posttest'] as $key) { $p[$key] = self::ids($input[$key] ?? []); }
         foreach (['pretest','posttest'] as $key) {
             if (array_intersect($p['practice'], $p[$key]) !== []) { throw new DomainException('연습 문제와 공통 평가 문제를 분리해 주세요.'); }

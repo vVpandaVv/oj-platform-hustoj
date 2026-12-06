@@ -9,7 +9,8 @@ use CodingPanda\OjPlatform\Modules\PlatformDb\Contract\ApplicationDatabase;
 
 final class AiFeedbackAccountErasureParticipant implements AccountErasureParticipant
 {
-    public function __construct(private readonly ApplicationDatabase $database)
+    public function __construct(private readonly ApplicationDatabase $database,
+        private readonly ?\CodingPanda\OjPlatform\Modules\AI\Contract\LearningAssistanceStore $conversations = null)
     {
     }
 
@@ -32,13 +33,14 @@ final class AiFeedbackAccountErasureParticipant implements AccountErasurePartici
     ): void {
         unset($currentUserLogin, $anonymousUserLogin);
         $this->database->delete('learner_level_profiles', ['user_id' => $userId], ['%d']);
+        $this->conversations?->erase($userId);
     }
 
     public function verify(int $userId, string $anonymousUserLogin): bool
     {
         unset($anonymousUserLogin);
 
-        return (int) $this->database->value(
+        return ! ($this->conversations?->exists($userId) ?? false) && (int) $this->database->value(
             'SELECT COUNT(*) FROM `learner_level_profiles` WHERE `user_id` = %d',
             [$userId]
         ) === 0;

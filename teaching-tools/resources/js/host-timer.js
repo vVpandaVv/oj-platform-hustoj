@@ -22,6 +22,7 @@
         var copyLinkButton = root.querySelector('[data-action="copy-link"]');
         var usageButton = root.querySelector('[data-action="show-usage"]');
         var previewSoundButton = root.querySelector('[data-action="preview-sound"]');
+        var timerStatus = root.querySelector('[data-field="timer-status"]');
 
         if (previewSoundButton && window.HttTimerSound) {
             previewSoundButton.addEventListener('click', function () {
@@ -64,6 +65,7 @@
         function setEnded(ended) {
             clockEl.classList.toggle('is-ended', ended);
             endedMessageEl.hidden = !ended;
+            if (ended && timerStatus) timerStatus.textContent = '시간 종료';
         }
 
         function request(path, method, body) {
@@ -139,6 +141,13 @@
             }
         }
 
+        function previewConfiguredClock() {
+            if (state.joinCode) return;
+            state.remainingSeconds = Math.max(0, (parseInt(root.querySelector('[data-field="minutes"]').value, 10) || 0) * 60 + (parseInt(root.querySelector('[data-field="seconds"]').value, 10) || 0));
+            renderClock();
+        }
+        root.querySelectorAll('[data-field="minutes"],[data-field="seconds"]').forEach(function (input) { input.addEventListener('input', previewConfiguredClock); });
+        previewConfiguredClock();
         startButton.addEventListener('click', function () {
             var minutes = parseInt(root.querySelector('[data-field="minutes"]').value, 10) || 0;
             var seconds = parseInt(root.querySelector('[data-field="seconds"]').value, 10) || 0;
@@ -160,6 +169,9 @@
 
                 setup.hidden = true;
                 display.hidden = false;
+                startButton.hidden = true;
+                toggleButton.disabled = false;
+                if (timerStatus) timerStatus.textContent = '진행 중';
 
                 if (state.mode === 'live') {
                     joinInfo.hidden = false;
@@ -199,6 +211,7 @@
         toggleButton.addEventListener('click', function () {
             state.running = !state.running;
             toggleButton.textContent = state.running ? '일시정지' : '계속';
+            if (timerStatus) timerStatus.textContent = state.running ? '진행 중' : '일시정지';
             pushState();
         });
 
@@ -212,6 +225,11 @@
             display.hidden = true;
             joinInfo.hidden = true;
             setup.hidden = false;
+            startButton.hidden = false;
+            toggleButton.disabled = true;
+            state.running = false;
+            if (timerStatus) timerStatus.textContent = '시간 설정 후 시작하세요.';
+            previewConfiguredClock();
         });
     });
 })();

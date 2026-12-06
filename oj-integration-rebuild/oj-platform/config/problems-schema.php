@@ -15,17 +15,25 @@ return [
     [
         'name' => 'problem_ownerships',
         'owner_module' => 'problems',
-        'schema_version' => '1',
+        'schema_version' => '2',
         'columns' => [
             ['name' => 'problem_id', 'type' => 'INT UNSIGNED'],
             ['name' => 'owner_user_id', 'type' => 'BIGINT UNSIGNED'],
             ['name' => 'assigned_by_user_id', 'type' => 'BIGINT UNSIGNED'],
             ['name' => 'assigned_at', 'type' => 'DATETIME', 'default_expression' => 'CURRENT_TIMESTAMP'],
             ['name' => 'updated_at', 'type' => 'DATETIME', 'default_expression' => 'CURRENT_TIMESTAMP'],
+            // D-013 phase 5: NULL school = default school; NULL scope = legacy row
+            // (published -> site, hidden -> private); is_published keeps the publish
+            // state of scoped problems, which the judge DB stores as hidden unless site-public.
+            ['name' => 'school_id', 'type' => 'BIGINT UNSIGNED', 'nullable' => true, 'default' => null],
+            ['name' => 'share_scope', 'type' => 'VARCHAR(10)', 'nullable' => true, 'default' => null],
+            ['name' => 'is_published', 'type' => 'TINYINT UNSIGNED', 'nullable' => true, 'default' => null],
         ],
         'indexes' => [
             ['name' => null, 'columns' => ['problem_id'], 'unique' => true, 'primary' => true],
             ['name' => 'ix_problem_ownerships_owner', 'columns' => ['owner_user_id']],
+            ['name' => 'ix_problem_ownerships_share', 'columns' => ['share_scope', 'is_published', 'school_id']],
+            ['name' => 'ix_problem_ownerships_school', 'columns' => ['school_id']],
         ],
     ],
     [

@@ -13,6 +13,9 @@ use Throwable;
 
 final class RouteDispatcher
 {
+    private ?\Closure $participationGuard=null;
+    public function attachParticipationGuard(callable $guard):void
+    {if($this->participationGuard!==null){throw new \LogicException('Participation guard already attached.');}$this->participationGuard=\Closure::fromCallable($guard);}
     public function __construct(
         private readonly RouteMatcher $matcher,
         private readonly RouteHandlerRegistry $handlers,
@@ -43,6 +46,8 @@ final class RouteDispatcher
         }
 
         try {
+            $blocked=$this->participationGuard===null?null:($this->participationGuard)(['kind'=>'route','key'=>$match->route()->key(),'path'=>$request->path(),'method'=>$request->method(),'parameters'=>$match->parameters(),'query'=>$request->query(),'body'=>$request->body()]);
+            if($blocked instanceof HttpResponse){return $blocked;}
             return $handler->handle($match, $request);
         } catch (Throwable $error) {
             $this->errorReporter->report($error);

@@ -12,7 +12,7 @@ use DomainException;
 use JsonException;
 use RuntimeException;
 
-final class WordPressQuizBankRepository implements QuizBankRepository
+final class WordPressQuizBankRepository implements QuizBankRepository, \CodingPanda\OjPlatform\Modules\Problems\Contract\QuizBankSharedSearch
 {
     public function __construct(private readonly ProblemPlatformDatabase $database)
     {
@@ -48,8 +48,57 @@ final class WordPressQuizBankRepository implements QuizBankRepository
         return array_map(fn (array $row): QuizBankQuestion => $this->hydrate($row), $rows);
     }
 
+    public function searchVisible(string $keyword, int $userId, ?array $schools): array
+    {
+        $keyword = trim($keyword);
+        $values = ['platform', 'quiz_bank_question'];
+        $where = [];
+        if ($keyword !== '') {
+            $where[] = 'b.`title` LIKE %s';
+            $values[] = '%' . $keyword . '%';
+        }
+        if ($schools !== null) {
+            $member = $this->keys($schools['member'] ?? []);
+            $managed = $this->keys($schools['managed'] ?? []);
+            $condition = 's.`id` IS NULL OR s.`creator_user_id` = %d'
+                . ' OR EXISTS (SELECT 1 FROM `content_editors` e WHERE e.`owner` = s.`owner`'
+                . ' AND e.`item_type` = s.`item_type` AND e.`item_id` = s.`item_id` AND e.`user_id` = %d)'
+                . " OR s.`share_scope` = 'site'";
+            array_push($values, $userId, $userId);
+            if ($member !== []) {
+                $condition .= " OR (s.`share_scope` = 'school' AND s.`school_key` IN ("
+                    . implode(', ', array_fill(0, count($member), '%d')) . '))';
+                array_push($values, ...$member);
+            }
+            if ($managed !== []) {
+                $condition .= ' OR s.`school_key` IN (' . implode(', ', array_fill(0, count($managed), '%d')) . ')';
+                array_push($values, ...$managed);
+            }
+            $where[] = '(' . $condition . ')';
+        }
+        $rows = $this->database->rows(
+            'SELECT b.* FROM `quiz_question_bank` b'
+                . ' LEFT JOIN `content_shares` s ON s.`owner` = %s AND s.`item_type` = %s AND s.`item_id` = b.`id`'
+                . ($where === [] ? '' : ' WHERE ' . implode(' AND ', $where))
+                . ' ORDER BY b.`id` DESC LIMIT 200',
+            $values
+        );
+
+        return array_map(fn (array $row): QuizBankQuestion => $this->hydrate($row), $rows);
+    }
+
+    /**
+     * @param list<int> $keys
+     * @return list<int>
+     */
+    private function keys(array $keys): array
+    {
+        return array_values(array_unique(array_filter(array_map('intval', $keys), static fn (int $key): bool => $key >= 0)));
+    }
+
     public function save(?int $id, QuizQuestion $question, int $actorUserId): QuizBankQuestion
     {
+
         if ($actorUserId < 1) {
             throw new DomainException('문항 은행 작성 사용자를 확인할 수 없습니다.');
         }

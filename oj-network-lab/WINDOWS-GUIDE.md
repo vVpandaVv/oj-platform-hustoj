@@ -92,7 +92,7 @@ Remove-NetRoute -DestinationPrefix 192.168.20.0/24 -Confirm:$false
 
 인터페이스당 IPv4·DNS 서버 하나를 지원합니다. 기존 정적 주소는 New 전에 Remove-NetIPAddress로 지웁니다. DHCP 주소에 New-NetIPAddress를 적용하면 DHCP를 해제합니다. Set-NetIPAddress의 IPAddress는 **기존 주소 선택 조건**이고 PrefixLength를 변경합니다. 기본 게이트웨이는 같은 서브넷이어야 합니다. 경로는 최장 접두사 → 경로 메트릭+인터페이스 메트릭 순입니다.
 
-DHCP Enabled는 켜진 어댑터의 주소 취득을 시작합니다. 수동 DNS는 갱신으로 덮어쓰지 않고 ResetServerAddresses는 마지막 DHCP 응답의 DNS로 돌아갑니다. GUI에서 DHCP를 켠 뒤에는 /renew를 실행합니다. DHCP 자동 갱신·APIPA·DAD·Windows 저장소별 경로 수명은 미지원입니다. localhost/127.0.0.1·활성 자체 주소는 내부 전달로 처리하며 케이블·호스트 방화벽 판정과 구분합니다.
+DHCP Enabled는 켜진 어댑터의 주소 취득을 시작합니다. 수동 DNS는 갱신으로 덮어쓰지 않고 ResetServerAddresses는 마지막 DHCP 응답의 DNS로 돌아갑니다. GUI에서 DHCP를 켠 뒤에는 /renew를 실행합니다. DHCP 임대 자동 갱신은 운영 설정에서 선택합니다. APIPA·Windows DAD·Windows 저장소별 경로 수명은 미지원입니다. localhost/127.0.0.1·활성 자체 주소는 내부 전달로 처리하며 케이블·호스트 방화벽 판정과 구분합니다.
 
 ## Windows 방화벽
 
@@ -134,7 +134,7 @@ PowerShell 조회는 문자열·숫자·불리언·배열 속성의 모델 객�
 | Out-String | 객체 표시를 텍스트로 변환, -Stream도 허용 |
 | Select-String | Pattern, SimpleMatch·CaseSensitive·NotMatch·Quiet·List. 가상 Path 또는 파이프 텍스트 |
 
-where/select/sort/measure/ft/fl/sls 별칭도 지원합니다. 텍스트는 Select-String/findstr, 객체는 속성으로 검색합니다. Get-Content·Get-ChildItem·Get/Set-Location·Get-History·Write-Output·Clear-Host·Get-Help도 제공합니다. 작은따옴표의 $는 리터럴입니다. Write-Output의 $?·$true·$false·$null은 제한적으로 지원합니다. 일반 변수·복합 조건·배열 스크립트·함수·루프·명령 치환·중첩 블록·CimSession·원격 실행은 미지원입니다.
+where/select/sort/measure/ft/fl/sls 별칭도 지원합니다. 텍스트는 Select-String/findstr, 객체는 속성으로 검색합니다. Get-Content·Get-ChildItem·Get/Set-Location·Get-History·Write-Output·Clear-Host·Get-Help도 제공합니다. 작은따옴표의 $는 리터럴입니다. Write-Output의 $?·$true·$false·$null은 제한적으로 지원합니다. 일반 변수·복합 조건·배열 스크립트·함수·루프·명령 치환·중첩 블록·CimSession·일반 원격 스크립트는 미지원입니다. Enter-PSSession/Invoke-Command 단일 명령과 mstsc 관리 모델은 OPERATIONS-GUIDE.md의 부분집합을 지원합니다.
 
 파이프는 동기 조회만 받습니다. New/Set/Remove/Enable/Disable, Test-NetConnection·Resolve-DnsName·ping·tracert는 단독 실행합니다. 필터 문법·패턴을 먼저 검증하며 쓰기 파이프 대신 별도 설정 명령을 사용합니다.
 
@@ -143,3 +143,7 @@ where/select/sort/measure/ft/fl/sls 별칭도 지원합니다. 텍스트는 Sele
 한 줄 2048자·8단계·텍스트 200,000자/4000줄·객체 4000개·패턴 256자·NFA 512상태·공유 작업 예산 8,000,000회를 제한합니다. 정규식은 제한된 NFA이며 .NET·PCRE·역참조·lookaround 전체를 지원하지 않습니다. 이력은 장비별 100개, 화면 출력은 400줄입니다. 동기 상태는 0 성공·findstr 미일치 1·오류 2이며 비동기 상태는 접수 기준입니다. 실제 PowerShell 오류/경고 스트림과 모든 형식 강제 변환·종료 상태는 재현하지 않습니다.
 
 기준 자료: Microsoft [Windows 명령](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/windows-commands), [NetTCPIP](https://learn.microsoft.com/en-us/powershell/module/nettcpip/), [주소 추가](https://learn.microsoft.com/en-us/powershell/module/nettcpip/new-netipaddress), [연결 검사](https://learn.microsoft.com/en-us/powershell/module/nettcpip/test-netconnection), [방화벽 규칙](https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/rules), [방화벽 명령](https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/configure-with-command-line), [객체 파이프](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_pipelines). 지원 목록·한도가 이 구현의 기준이며 실제 Windows 전 명령의 동등성을 보증하지 않습니다.
+
+## 원격 운영 확장
+
+SSH·WinRM·RDP 모델의 인증·대상 명령·방화벽 조건, RDP 네트워크 관리 모달과 한계는 [OPERATIONS-GUIDE.md](OPERATIONS-GUIDE.md)를 참조하세요. 실제 Windows 바탕화면이나 Kerberos/NTLM을 실행하지 않습니다.

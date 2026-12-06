@@ -7,7 +7,7 @@ const STORAGE_KEY = "readcontents-outline-width";
 type WidthRange = { min: number; max: number; now: number };
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
-export function OutlineResizeHandle() {
+export function OutlineResizeHandle({ reservedWidth = 0 }: { reservedWidth?: number }) {
   const handleRef = React.useRef<HTMLDivElement>(null);
   const [range, setRange] = React.useState<WidthRange>({ min: MIN_WIDTH, max: MAX_WIDTH, now: DEFAULT_WIDTH });
 
@@ -30,7 +30,7 @@ export function OutlineResizeHandle() {
 
     const isAvailable = () => desktop.matches && handle.getClientRects().length > 0 && grid.clientWidth > 0;
     const bounds = () => {
-      const max = Math.min(MAX_WIDTH, Math.max(0, Math.floor(grid.clientWidth - 480 - 12)));
+      const max = Math.min(MAX_WIDTH, Math.max(0, Math.floor(grid.clientWidth - reservedWidth - 480 - 12)));
       return { min: Math.min(MIN_WIDTH, max), max };
     };
     const applyWidth = () => {
@@ -147,7 +147,7 @@ export function OutlineResizeHandle() {
       if (previousWidth) grid.style.setProperty("--rcis-outline-width", previousWidth, previousWidthPriority);
       else grid.style.removeProperty("--rcis-outline-width");
     };
-  }, []);
+  }, [reservedWidth]);
 
   return (
     <div

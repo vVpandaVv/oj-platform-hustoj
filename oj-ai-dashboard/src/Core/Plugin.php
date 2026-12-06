@@ -341,21 +341,18 @@ final class Plugin {
 	 */
 	private function can_manage_addon_roles() {
 		return function_exists( 'current_user_can' )
-			&& ( current_user_can( 'oj_manage_roles' ) || current_user_can( 'manage_options' ) );
+			&& current_user_can( 'oj_manage_roles' );
 	}
 
 	/**
 	 * Whether the current user may open the console settings screen.
 	 *
-	 * Site administrators pass without a granted role, like the platform's own
-	 * console page check; teachers need the settings capability.
+	 * Only roles granted the operator settings capability on the add-on
+	 * permission screen qualify (D-012: no site-administrator pass).
 	 *
 	 * @return bool
 	 */
 	private function can_manage_settings() {
-		if ( function_exists( 'is_super_admin' ) && is_super_admin() ) {
-			return true;
-		}
 		$wordpress_capability = Addon_Capabilities::wordpress( Addon_Capabilities::MANAGE_POLICIES );
 
 		return '' !== $wordpress_capability

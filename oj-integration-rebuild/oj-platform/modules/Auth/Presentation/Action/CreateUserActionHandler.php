@@ -45,7 +45,8 @@ final class CreateUserActionHandler implements ActionHandler
                 $request->bodyString('display_name'),
                 $request->bodyString('affiliation'),
                 $request->bodyString('birth_date'),
-                'subscriber'
+                'subscriber',
+                $actorUserId
             );
 
             return $this->responses->redirect(

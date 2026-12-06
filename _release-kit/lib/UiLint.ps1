@@ -5,6 +5,14 @@ Errors (block the check):
   - bare global selectors in addon CSS: :root, html, body, *, or an element
     selector with no class/attribute (button, input, a, h1 ...). Addon CSS must
     stay inside its own root class; html:has(...) and html[data-ojp-...] are allowed.
+  - D-011: addon CSS that targets the platform shell (.ojp-console-sidebar,
+    .ojp-console-layout, .ojp-console-main). Use the page layout parameter instead.
+  - D-011: wp-admin menu or settings screens in addon PHP (add_menu_page,
+    add_submenu_page, add_options_page). Settings belong to the console local nav.
+  - D-012: addon permissions come only from the addon permission screen. Addon PHP
+    must not grant capabilities (add_cap, add_role) or open features with WordPress
+    capabilities (manage_options, install_plugins, delete_plugins, upload_files,
+    is_super_admin()). Use the addon's own declared capabilities instead.
 Warnings:
   - hex colours outside var() fallbacks (use --ojp-* tokens)
   - !important
@@ -14,7 +22,7 @@ Compiled bundles and game artwork are listed per plugin in plugins.json "uiLintE
 (globs relative to the plugin folder, forward slashes).
 #>
 
-$script:UiLintSkip = '[\\/](vendor|node_modules|dist|build|tests?|_notes|docs|tmp|\.cache)[\\/]|\.min\.'
+$script:UiLintSkip = '[\\/](vendor|node_modules|dist|build|tests?|_notes|docs|tmp|\.cache|\.venv)[\\/]|\.min\.'
 $script:UiLintGlobal = '^(:root|html|body|\*|button|input|select|textarea|a|h[1-6]|p|ul|ol|li|table|th|td|img|label|form|fieldset|legend)(\s|$|:(?!has\()|>|~|\+)'
 
 function Test-UiLintExcluded([string]$Relative, [string[]]$Patterns) {
@@ -40,18 +48,32 @@ function Split-CssSelectors([string]$List) {
 function Get-UiLintFindings($Registry) {
     $errors = @(); $warnings = @()
     foreach ($plugin in $Registry.plugins) {
-        if ($plugin.id -eq 'oj-platform') { continue }
+        # Platform builds (core, judge0 fork, standalone) own the shell.
+        if ($plugin.id -like 'oj-platform*') { continue }
         $root = Resolve-KitPath $plugin.source
         if (-not (Test-Path -LiteralPath $root)) { continue }
         $exclude = @()
         if ($plugin.PSObject.Properties.Name -contains 'uiLintExclude') { $exclude = @($plugin.uiLintExclude) }
         $hexTotal = 0; $importantTotal = 0
         foreach ($file in Get-ChildItem -LiteralPath $root -Recurse -File) {
-            if ($file.Extension -notin @('.css', '.js')) { continue }
+            if ($file.Extension -notin @('.css', '.js', '.php')) { continue }
             if ($file.FullName -match $script:UiLintSkip) { continue }
             $relative = $file.FullName.Substring($root.Length).TrimStart('\', '/').Replace('\', '/')
             if (Test-UiLintExcluded $relative $exclude) { continue }
             $text = [IO.File]::ReadAllText($file.FullName, [Text.Encoding]::UTF8)
+            if ($file.Extension -eq '.php') {
+                $php = [regex]::Replace($text, '(?s)/\*.*?\*/|(?m)//[^\r\n]*$', '')
+                foreach ($m in [regex]::Matches($php, '\b(add_menu_page|add_submenu_page|add_options_page)\s*\(')) {
+                    $errors += "$($plugin.id)/${relative}: $($m.Groups[1].Value)() adds a wp-admin screen (D-011: settings go to the console local nav settings segment)"
+                }
+                foreach ($m in [regex]::Matches($php, '(->\s*add_cap|\badd_role)\s*\(')) {
+                    $errors += "$($plugin.id)/${relative}: $($m.Groups[1].Value.Trim('-', '>', ' '))() grants a capability (D-012: grant only on the addon permission screen)"
+                }
+                foreach ($m in [regex]::Matches($php, '\bis_super_admin\s*\(|[''"](manage_options|install_plugins|delete_plugins|upload_files)[''"]')) {
+                    $errors += "$($plugin.id)/${relative}: $($m.Value.Trim([char]39, [char]34)) used as a permission (D-012: check the addon's declared capability)"
+                }
+                continue
+            }
             if ($file.Extension -eq '.css') {
                 $css = [regex]::Replace($text, '/\*[\s\S]*?\*/', '')
                 foreach ($m in [regex]::Matches($css, '(?:^|[{}])\s*([^{}@][^{}]*?)\{')) {
@@ -59,6 +81,9 @@ function Get-UiLintFindings($Registry) {
                         $s = $selector.Trim()
                         if ($s -match $script:UiLintGlobal -and $s -notmatch '^html(:has\(|\[data-ojp)') {
                             $errors += "$($plugin.id)/${relative}: global selector '$s' (scope it under the addon root class)"
+                        }
+                        if ($s -match '\.ojp-console-(sidebar|layout|main)\b') {
+                            $errors += "$($plugin.id)/${relative}: selector '$s' changes the platform shell (D-011: use the page layout instead)"
                         }
                     }
                 }

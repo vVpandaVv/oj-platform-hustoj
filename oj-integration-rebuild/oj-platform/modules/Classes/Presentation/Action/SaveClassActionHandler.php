@@ -11,6 +11,7 @@ use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\HttpResponse;
 use CodingPanda\OjPlatform\Modules\Auth\Contract\ActionAccessGuard;
 use CodingPanda\OjPlatform\Modules\Auth\Contract\ActionResponse;
 use CodingPanda\OjPlatform\Modules\Classes\Application\ClassService;
+use CodingPanda\OjPlatform\Modules\Classes\Application\ClassWorkspace;
 use CodingPanda\OjPlatform\Modules\Classes\Presentation\ClassRequestFactory;
 use CodingPanda\OjPlatform\Ui\Message\MessageTone;
 use CodingPanda\OjPlatform\Ui\Message\UiMessage;
@@ -26,7 +27,8 @@ final class SaveClassActionHandler implements ActionHandler
         private readonly ClassRequestFactory $requests,
         private readonly ActionAccessGuard $guard,
         private readonly ActionResponse $responses,
-        private readonly ErrorReporter $errors
+        private readonly ErrorReporter $errors,
+        private readonly ?ClassWorkspace $workspace = null
     ) {
     }
 
@@ -36,10 +38,28 @@ final class SaveClassActionHandler implements ActionHandler
         try {
             $actor = $this->guard->authenticatedActor(self::ACTION, $request);
             $actorId = $actor->userId();
-            $classId = $this->classes->save(
-                $actorId,
-                $this->requests->saveCommand($request)
-            );
+            if ($request->bodyBool('workspace_edit')) {
+                if ($this->workspace === null) {
+                    throw new DomainException('수업 자료 구성을 사용할 수 없습니다.');
+                }
+                $classId = $request->bodyInt('class_id');
+                $this->workspace->save($classId, $actorId, $request->bodyInt('workspace_revision', -1), $request->body());
+                $provider = $request->bodyString('provider');
+                $back = '/oj-console/classes/' . $classId . '/edit?workspace=1'
+                    . ($provider !== '' && strlen($provider) <= 160 ? '&provider=' . rawurlencode($provider) : '');
+                return $this->responses->redirect($back,
+                    new UiMessage('classes.workspace_saved', MessageTone::Success, '자료 구성 저장 완료', '단원과 자료 순서를 저장했습니다.'), $actorId);
+            }
+            if ($request->bodyBool('class_editor_form') && !$request->bodyBool('class_form_complete')) {
+                throw new DomainException('수업 입력 일부가 누락되어 저장하지 않았습니다.');
+            }
+            $command = $this->requests->saveCommand($request);
+            if (array_key_exists('class_blocks',$request->body())) {
+                if (!$this->workspace) { throw new DomainException('수업 블록을 저장할 수 없습니다.'); }
+                $command = $this->workspace->prepareBlocks($command,$actorId,$request->bodyInt('workspace_revision',-1),
+                    $request->bodyString('class_blocks'));
+            }
+            $classId = $this->classes->save($actorId,$command);
 
             return $this->responses->redirect(
                 '/oj-console/classes/' . $classId . '/edit',
@@ -73,7 +93,7 @@ final class SaveClassActionHandler implements ActionHandler
 
         return $this->responses->redirect(
             $classId > 0
-                ? '/oj-console/classes/' . $classId . '/edit'
+                ? '/oj-console/classes/' . $classId . '/edit' . ($request->bodyBool('workspace_edit') ? '?workspace=1' : '')
                 : '/oj-console/classes/new',
             new UiMessage(
                 'classes.save_failed',

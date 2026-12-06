@@ -195,8 +195,11 @@ foreach ( array( 'localStorage', 'sessionStorage' ) as $storage_marker ) {
 }
 
 $css = (string) file_get_contents( $addon_root . '/resources/css/student-results.css' );
-foreach ( array( '.oj-ai-result-pdf', '.oj-ai-result-pdf__button', '.oj-ai-result-pdf__status', 'min-height: 44px', '@media (max-width: 700px)', 'overflow-wrap: anywhere' ) as $marker ) {
+foreach ( array( '.oj-ai-result-pdf', '.oj-ai-result-pdf__status', '.oj-ai-result-workspace', '@media (max-width: 767px)', 'overflow-wrap: anywhere' ) as $marker ) {
 	g4_s04_ui_assert( str_contains( $css, $marker ), 'S04 responsive PDF UI marker is missing: ' . $marker );
 }
+g4_s04_ui_assert( str_contains( $javascript, 'oj-ai-result-pdf__button' ) && str_contains( $javascript, "button:'ojp-button'" ), 'S04 PDF button must use the shared control primitive.' );
+$host_styles = (string) file_get_contents( dirname( $addon_root ) . '/oj-integration-rebuild/oj-platform/resources/ui/css/oj-ui-system.css' );
+g4_s04_ui_assert( 1 === preg_match( '/--ojp-control-height-large:\s*44px/', $host_styles ) && str_contains( $host_styles, '.ojp-button' ), 'S04 shared host touch control contract is missing.' );
 
 fwrite( STDOUT, "G4-IMP-07-S04 UI contract passed: normalized locale, exact C52, allowlisted Q23, private Q24, revocation clearing, expiry remake, and responsive state controls are frozen.\n" );

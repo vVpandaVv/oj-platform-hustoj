@@ -11,7 +11,7 @@ use CodingPanda\OjPlatform\Modules\Settings\Domain\AiStructuredOutput;
 use CodingPanda\OjPlatform\Modules\Settings\Domain\AiProviderProfile;
 use JsonException;
 
-final class OllamaClient implements StructuredAiProviderClient
+final class OllamaClient implements StructuredAiProviderClient, \CodingPanda\OjPlatform\Modules\Settings\Contract\StreamedAiProviderClient, \CodingPanda\OjPlatform\Modules\Settings\Contract\TextAiProviderClient
 {
     public function __construct(private readonly AiHttpJson $http)
     {
@@ -20,6 +20,11 @@ final class OllamaClient implements StructuredAiProviderClient
     public function adapterKey(): string
     {
         return 'ollama';
+    }
+
+    public function generateText(AiProviderProfile $profile, array $messages, int $maxOutputTokens, array $options = [], ?callable $onDelta = null): array
+    {
+        return (new TextChatClient($this->http, 'ollama'))->generate($profile, $messages, $maxOutputTokens, $options, $onDelta);
     }
 
     public function models(AiProviderProfile $profile): array
@@ -71,6 +76,16 @@ final class OllamaClient implements StructuredAiProviderClient
         ?array $schema,
         array $options
     ): array {
+        return $this->generateResponse($profile, $messages, $maxOutputTokens, $schema, $options, false);
+    }
+
+    public function generateStreamed(AiProviderProfile $profile, array $messages, int $maxOutputTokens, ?array $schema, array $options): array
+    {
+        return $this->generateResponse($profile, $messages, $maxOutputTokens, $schema, $options, true);
+    }
+
+    private function generateResponse(AiProviderProfile $profile, array $messages, int $maxOutputTokens, ?array $schema, array $options, bool $stream): array
+    {
         $validated = AiTaskAssignment::parseOllamaOptions($options);
         if ($schema !== null) {
             $schema = AiStructuredOutput::fromInput(['output_contract' => ['json_schema' => $schema]]);
@@ -89,8 +104,10 @@ final class OllamaClient implements StructuredAiProviderClient
         }
         $body = [
             'model' => $profile->model(),
-            'messages' => $messages,
-            'stream' => false,
+            // Ollama takes images as plain base64 strings on the message.
+            'messages' => array_map(static fn (array $message): array => isset($message['images'])
+                ? ['images' => array_column($message['images'], 'data')] + $message : $message, $messages),
+            'stream' => $stream,
             'think' => false,
             'format' => $schema ?? 'json',
             'options' => array_replace([

@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const workspace = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const output = path.join(workspace, '_notes/tmp/readcontents-reader-2026-10-25');
+const output = process.env.RCIS_TEST_OUTPUT || path.join(workspace, '_notes/tmp/readcontents-reader-2026-10-25');
 const require = createRequire(path.join(workspace, '_notes/readcontents-server-import-2026-09-12/editor-source/package.json'));
 const bundled = 'C:/Users/user/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright';
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || (fs.existsSync(bundled) ? bundled : '@playwright/test'));
@@ -15,7 +15,8 @@ const fixture = path.join(workspace, 'readcontents-library/tests/reader-layout.p
 process.stdout.write(execFileSync(php, [fixture], { encoding: 'utf8' }));
 fs.mkdirSync(output, { recursive: true });
 const pages = new Map();
-const url = number => `https://reader-layout.test/school/oj-addons/readcontents-library/lesson-${number}`;
+const lessonIds = JSON.parse(execFileSync(php, [fixture, '--routes'], {encoding:'utf8'}));
+const url = number => `https://reader-layout.test/school/oj-addons/readcontents-library/lesson-${number}?lesson_id=${lessonIds[number]}`;
 const widthKey = 'readcontents-reader-outline-width', hiddenKey = 'readcontents-reader-outline-hidden';
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const near = (a, b) => Math.abs(a - b) <= 1.5;
@@ -41,8 +42,10 @@ try {
     const pathname = decodeURIComponent(new URL(route.request().url()).pathname);
     const lesson = pathname.match(/^\/school\/oj-addons\/readcontents-library\/lesson-(\d+)$/);
     if (lesson) {
-      if (!pages.has(lesson[1])) pages.set(lesson[1], execFileSync(php, [fixture, '--fixture', `--lesson=lesson-${lesson[1]}`], { encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 }));
-      return route.fulfill({ contentType: 'text/html; charset=utf-8', body: pages.get(lesson[1]) });
+      const id = new URL(route.request().url()).searchParams.get('lesson_id');
+      const key = `${lesson[1]}:${id ?? ''}`;
+      if (!pages.has(key)) pages.set(key, execFileSync(php, [fixture, '--fixture', `--lesson=lesson-${lesson[1]}`, ...(id === null ? [] : [`--lesson-id=${id}`])], { encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 }));
+      return route.fulfill({ contentType: 'text/html; charset=utf-8', body: pages.get(key) });
     }
     if (pathname === '/noop.js') return route.fulfill({ contentType: 'text/javascript', body: '' });
     if (pathname === '/empty.svg') return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' });
@@ -82,10 +85,14 @@ try {
   async function drag(delta) {
     const box = await handle().boundingBox();
     const x = box.x + box.width / 2, y = box.y + Math.min(70, box.height / 2);
+    const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 250), [x, y]);
+    assert.ok(hit?.includes('data-rcis-reader-resize'), 'Resize handle obscured at ' + [x, y] + ': ' + hit);
     await page.mouse.move(x, y); await page.mouse.down();
     await page.mouse.move(x + delta, y, { steps: 8 }); await page.mouse.up();
   }
   async function inspectTheme(expected) {
+    // Measure the settled theme, not the button's intermediate 140ms color transition.
+    await toggle().evaluate(async element => { await Promise.all(element.getAnimations().map(animation => animation.finished.catch(() => {}))); });
     const state = await page.evaluate(() => {
       const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1;
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -100,7 +107,7 @@ try {
         const element = document.querySelector(selector);
         if (!element || !element.getClientRects().length) return null;
         const bg = background(element), fg = rgba(getComputedStyle(element).color), a = luminance(fg), b = luminance(bg);
-        return { selector, contrast: (Math.max(a, b) + .05) / (Math.min(a, b) + .05) };
+        return { selector, fg, bg, contrast: (Math.max(a, b) + .05) / (Math.min(a, b) + .05) };
       }).filter(Boolean);
       const panel = document.querySelector('[data-rcis-reader-outline]');
       return { scheme: getComputedStyle(document.documentElement).colorScheme, overflow: document.documentElement.scrollWidth - innerWidth, probes,
@@ -119,7 +126,7 @@ try {
   assert.equal(await toggle().getAttribute('aria-controls'), 'rcis-reader-outline');
   assert.equal(await outline().locator('a[aria-current="page"]').count(), 1);
   assert.equal(await outline().locator('.rcis-reader__lesson').count(), 24);
-  assert.equal(await outline().locator('a[href$="/lesson-2"]').getAttribute('href'), url(2));
+  assert.equal(await outline().locator('a[href*="/lesson-2?lesson_id="]').getAttribute('href'), url(2));
   assert.ok(!(await outline().textContent()).includes('SECRET_'));
   let state = await metrics();
   assert.ok(near(state.max, Math.min(560, state.layout - 480 - 12)));
@@ -186,9 +193,9 @@ try {
   await page.goto(url(2)); await expectOpen(false); assert.ok((await article().textContent()).includes('레슨 02'));
   await clickToggleWithoutScrolling(); await expectOpen(true); await expectWidth(420); assert.equal(await storage(hiddenKey), 'false');
   await page.reload(); await expectOpen(true); await expectWidth(420);
-  const secondChapter = outline().locator('details').filter({ has: page.locator('a[href$="/lesson-13"]') });
+  const secondChapter = outline().locator('details').filter({ has: page.locator('a[href*="/lesson-13?lesson_id="]') });
   await secondChapter.locator('summary').click();
-  await outline().locator('a[href$="/lesson-13"]').click();
+  await outline().locator('a[href*="/lesson-13?lesson_id="]').click();
   await page.waitForURL(url(13)); await expectOpen(true); await expectWidth(420);
   assert.ok((await outline().locator('a[aria-current="page"]').textContent()).includes('레슨 13'));
   assert.equal(await outline().locator('details[open] [aria-current="page"]').count(), 1);

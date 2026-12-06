@@ -106,7 +106,7 @@
 
   function textNode(tag, className, value) {
     const node = document.createElement(tag);
-    if (className) node.className = className;
+    const primitive = {button:'ojp-button',input:'ojp-input',select:'ojp-select',textarea:'ojp-textarea',table:'ojp-table',dialog:'ojp-dialog'}[tag]; node.className = [primitive,className,/(__primary|student-primary)/.test(className) ? 'ojp-button--primary' : ''].filter(Boolean).join(' ');
     node.textContent = value;
     return node;
   }
@@ -114,7 +114,7 @@
   function button(label, action, className = 'oj-ai-config__button') {
     const control = document.createElement('button');
     control.type = 'button';
-    control.className = className;
+    control.className = ['ojp-button',className,className.includes('--primary')?'ojp-button--primary':''].filter(Boolean).join(' ');
     control.dataset.configAction = action;
     control.textContent = label;
     return control;
@@ -122,6 +122,7 @@
 
   function input(type, value, label) {
     const control = document.createElement('input');
+    control.className = 'ojp-input';
     control.type = type;
     control.value = value;
     control.setAttribute('aria-label', label);
@@ -355,7 +356,7 @@
     row.append(textNode('span', 'oj-ai-config__position', String(index + 1)));
     const label = input('text', dimension.label || '', '평가 항목');
     label.dataset.field = 'label';
-    const description = document.createElement('textarea');
+    const description = textNode('textarea','ojp-textarea','');
     description.rows = 2;
     description.value = dimension.description || '';
     description.dataset.field = 'description';
@@ -419,7 +420,7 @@
     row.append(textNode('span', 'oj-ai-config__position', String(index + 1)));
     const label = input('text', criterion.label || '', '평가 항목');
     label.dataset.field = 'label';
-    const scope = document.createElement('select');
+    const scope = textNode('select','ojp-select','');
     scope.dataset.field = 'scope';
     [['submission', '활동지 전체'], ['response', '문항 응답']].forEach(([value, text]) => {
       const option = document.createElement('option');
@@ -429,7 +430,7 @@
       scope.append(option);
     });
     row.append(field('평가 항목', label), field('기본 대상', scope));
-    const description = document.createElement('textarea');
+    const description = textNode('textarea','ojp-textarea','');
     description.rows = 2;
     description.value = criterion.description
       || '학생 응답에서 이 항목을 판단할 수 있는 구체적인 근거를 확인합니다.';

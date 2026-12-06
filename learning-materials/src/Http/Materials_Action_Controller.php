@@ -6,11 +6,13 @@ namespace LearningMaterials\Http;
 use DomainException;
 use LearningMaterials\Materials\Material_Access;
 use LearningMaterials\Materials\Material_Repository;
+use LearningMaterials\Materials\Material_Sharing;
 use LearningMaterials\Materials\Material_Storage;
 use LearningMaterials\Materials\Preview_Link;
 use LearningMaterials\Materials\Google_Link;
 use LearningMaterials\Materials\Material_Settings;
 use LearningMaterials\Support\Capabilities;
+use LearningMaterials\Addon\Runtime_Bridge;
 use Throwable;
 
 /**
@@ -44,6 +46,8 @@ final class Materials_Action_Controller {
         $retry_url = $material_id > 0
             ? home_url(self::CONSOLE_INDEX_URL_PATH . '/' . $material_id . '/edit')
             : home_url(self::CONSOLE_INDEX_URL_PATH . '/new');
+        $list_args = \LearningMaterials\Addon\Material_List_Ui::list_args(array_map(static fn ($v) => is_string($v) ? wp_unslash($v) : '', (array) ($_POST['lmt_list'] ?? [])));
+        $retry_url = \LearningMaterials\Addon\Material_List_Ui::url($list_args, $retry_url);
 
         try {
             if ('' === trim($title)) {
@@ -72,6 +76,10 @@ final class Materials_Action_Controller {
                 if (null === $existing) {
                     throw new DomainException(__('학습자료를 찾을 수 없습니다.', 'learning-materials'));
                 }
+                if (! (new Material_Sharing())->can_edit(get_current_user_id(), $existing)) {
+                    throw new DomainException(self::edit_denied_message());
+                }
+                self::assert_managed_groups($group_ids, $repository->group_ids_for($material_id));
                 if ($existing->is_google_link() && $linked === null && $file === null) {
                     throw new DomainException(__('파일 또는 Google 공유 링크를 입력해 주세요.', 'learning-materials'));
                 }
@@ -91,20 +99,22 @@ final class Materials_Action_Controller {
                     throw new DomainException(__('파일 또는 Google 공유 링크를 입력해 주세요.', 'learning-materials'));
                 }
                 $settings = Material_Settings::from_input(array_map(static fn ($v) => is_string($v) ? wp_unslash($v) : $v, $_POST), wp_timezone());
+                self::assert_managed_groups($group_ids, array());
                 $stored = $linked ?? $storage->store($file);
                 try {
-                    $repository->create($title, $description, $stored, get_current_user_id(), $group_ids, $settings);
+                    $new_id = $repository->create($title, $description, $stored, get_current_user_id(), $group_ids, $settings);
                 } catch (Throwable $error) {
                     if ($stored['storage_filename'] !== '') $storage->delete($stored['storage_filename']);
                     throw $error;
                 }
+                (new Material_Sharing())->register(get_current_user_id(), $new_id);
             }
         } catch (Throwable $error) {
             wp_safe_redirect(add_query_arg('lmt_error', $error->getMessage(), $retry_url));
             exit;
         }
 
-        wp_safe_redirect(add_query_arg('lmt_notice', $material_id > 0 ? 'saved' : 'created', home_url(self::CONSOLE_INDEX_URL_PATH)));
+        wp_safe_redirect(\LearningMaterials\Addon\Material_List_Ui::url($list_args + ['lmt_notice'=>$material_id > 0 ? 'saved' : 'created'], home_url(self::CONSOLE_INDEX_URL_PATH)));
         exit;
     }
 
@@ -116,8 +126,14 @@ final class Materials_Action_Controller {
         $repository = new Material_Repository();
         $material = $repository->find($material_id);
         if (null !== $material) {
+            $sharing = new Material_Sharing();
+            if (! $sharing->can_edit(get_current_user_id(), $material)) {
+                wp_safe_redirect(add_query_arg('lmt_error', self::edit_denied_message(), home_url(self::CONSOLE_INDEX_URL_PATH)));
+                exit;
+            }
             try {
                 $repository->delete($material_id);
+                $sharing->forget($material_id);
                 if (! $material->is_google_link()) (new Material_Storage())->delete($material->storage_filename);
             } catch (Throwable $error) {
                 wp_safe_redirect(add_query_arg('lmt_error', $error->getMessage(), home_url(self::CONSOLE_INDEX_URL_PATH)));
@@ -147,13 +163,13 @@ final class Materials_Action_Controller {
         $repository = new Material_Repository();
         $material = $repository->find($id);
         $groups = null !== $material ? $repository->group_ids_for($id) : array();
-        if (null === $material || ! is_user_logged_in() || (! Capabilities::can_view() && ! Capabilities::can_manage()) || ! (new Material_Access())->can_view(get_current_user_id(), $groups)
-            || (! $material->is_available() && ! Capabilities::can_manage()) || ! $material->uses_google_viewer()) {
+        if (null === $material || ! is_user_logged_in() || (! Capabilities::can_view() && ! Capabilities::can_manage()) || ! (new Material_Access())->can_view(get_current_user_id(), $groups, $material)
+            || (! $material->is_available() && ! (new Material_Sharing())->can_edit(get_current_user_id(), $material)) || ! $material->uses_google_viewer()) {
             wp_send_json_error(array('message' => __('미리보기를 사용할 수 없습니다.', 'learning-materials')), 404);
             return;
         }
         try {
-            $data = Preview_Link::data($material, $groups, Capabilities::can_manage());
+            $data = Preview_Link::data($material, $groups, (new Material_Sharing())->can_edit(get_current_user_id(), $material));
         } catch (DomainException $error) {
             wp_send_json_error(array('message' => $error->getMessage()), 400);
             return;
@@ -181,8 +197,8 @@ final class Materials_Action_Controller {
             ? ($material->uses_google_viewer()
                 && ($manager_preview || $material->is_available())
                 && Preview_Link::valid($material, $group_ids, $expires, $signature, wp_salt('auth'), time(), $manager_preview))
-            : (is_user_logged_in() && (Capabilities::can_view() || Capabilities::can_manage()) && (new Material_Access())->can_view(get_current_user_id(), $group_ids)
-                && ($material->is_available() || Capabilities::can_manage())
+            : (is_user_logged_in() && (Capabilities::can_view() || Capabilities::can_manage()) && (new Material_Access())->can_view(get_current_user_id(), $group_ids, $material)
+                && ($material->is_available() || (new Material_Sharing())->can_edit(get_current_user_id(), $material))
                 && (! $inline || $material->is_viewable_inline())));
         if (! $allowed) {
             self::not_found();
@@ -273,6 +289,31 @@ final class Materials_Action_Controller {
                 esc_html__('권한 없음', 'learning-materials'),
                 array('response' => 403)
             );
+        }
+    }
+
+    public static function edit_denied_message(): string {
+        return __('이 학습자료를 고칠 권한이 없습니다. 만든 교사와 공동 편집자만 고치거나 삭제할 수 있습니다.', 'learning-materials');
+    }
+
+    /**
+     * Assigned groups must be groups the teacher manages (platform context
+     * gateway, listTeachingContexts). Groups already on the material stay
+     * allowed so a co-editor can save without dropping another teacher's
+     * group. Without the gateway the pre-existing behaviour is kept.
+     *
+     * @param list<string> $group_ids
+     * @param list<string> $existing
+     */
+    private static function assert_managed_groups(array $group_ids, array $existing): void {
+        if (array() === $group_ids || null === Runtime_Bridge::context_gateway()) {
+            return;
+        }
+        $allowed = array_merge(array_map('strval', array_keys((new Material_Access())->group_choices(get_current_user_id()))), $existing);
+        foreach ($group_ids as $group_id) {
+            if (! in_array($group_id, $allowed, true)) {
+                throw new DomainException(__('담당하지 않는 그룹은 고를 수 없습니다. 그룹 선택을 다시 확인해 주세요.', 'learning-materials'));
+            }
         }
     }
 

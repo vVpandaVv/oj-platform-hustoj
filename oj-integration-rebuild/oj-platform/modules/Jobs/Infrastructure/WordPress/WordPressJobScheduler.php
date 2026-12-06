@@ -19,7 +19,8 @@ final class WordPressJobScheduler
         private readonly FormDraftStore $drafts,
         private readonly ErrorReporter $errors,
         private readonly ?WordPressJobWakeup $wakeup = null,
-        private readonly ?JobQueueReadiness $queue = null
+        private readonly ?JobQueueReadiness $queue = null,
+        private readonly string $hook = self::HOOK
     ) {
     }
 
@@ -28,11 +29,11 @@ final class WordPressJobScheduler
         if (
             ! function_exists('wp_next_scheduled')
             || ! function_exists('wp_schedule_single_event')
-            || wp_next_scheduled(self::HOOK) !== false
+            || wp_next_scheduled($this->hook) !== false
         ) {
             return;
         }
-        wp_schedule_single_event(time() + 60, self::HOOK);
+        wp_schedule_single_event(time() + 60, $this->hook);
     }
 
     public function run(): void

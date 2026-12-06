@@ -23,12 +23,13 @@
         // Like run(), but Python pauses before each line (or, given
         // breakpoints, at the first one) and calls onPause(snapshot, resume);
         // resume({action, breakpoints}) continues. Resolves with `debugEnd`,
-        // the final or failing-line snapshot.
-        debug(cellId, code, onStream, onStart, onPause, breakpoints) {
+        // the final or failing-line snapshot. In record mode every line
+        // arrives through onStep(snapshot) without pausing.
+        debug(cellId, code, onStream, onStart, onPause, breakpoints, onStep) {
             if (!this.canShare()) {
                 return Promise.reject(new Error('디버깅에는 HTTPS와 cross-origin isolation 지원이 필요합니다.'));
             }
-            return this.enqueue('debug', { code: code, breakpoints: breakpoints || [] }, { cellId, onStream, onStart, onPause });
+            return this.enqueue('debug', { code: code, breakpoints: breakpoints || [] }, { cellId, onStream, onStart, onPause, onStep });
         }
         canShare() {
             return typeof SharedArrayBuffer !== 'undefined' && (this.options.sharedInput === true || host.crossOriginIsolated === true);
@@ -91,6 +92,7 @@
                         this.waitingInput = job.id;
                         this.options.onInput(job.callbacks.cellId, value => this.submitInput(job.id, value), () => this.submitInput(job.id, null));
                     }
+                    if (data.type === 'debug-step' && job.type === 'debug' && job.callbacks.onStep) { job.callbacks.onStep(data.snapshot || {}); }
                     if (data.type === 'debug-pause' && job.type === 'debug' && job.callbacks.onPause) {
                         this.waitingDebug = job.id;
                         job.callbacks.onPause(data.snapshot || {}, command => this.resumeDebug(job.id, command));

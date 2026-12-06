@@ -92,7 +92,9 @@ const previewRenderer = source.slice(
 for (const forbidden of ['innerHTML', 'outerHTML', 'insertAdjacentHTML', 'grading', 'correct_answer', 'teacher_note', 'rubric_ref']) {
   assert.ok(!previewRenderer.includes(forbidden), `The public preview renderer must not consume ${forbidden}.`);
 }
-for (const marker of ['position: fixed', 'z-index: 2147483000', 'width: min(720px, calc(100vw - 48px))', '@media (max-width: 760px)', '@media print']) {
+assert.ok(handler.includes('<dialog class="oj-ai-workbench__preview-shell"'), 'Preview must use the native top layer.');
+assert.ok(source.includes('shell.showModal()'), 'Opening preview must enter the native modal top layer.');
+for (const marker of ['position: fixed', 'height: 100dvh', 'width: min(960px, 100%)', '@container worksheet-author (max-width: 600px)', '@media print']) {
   assert.ok(styles.includes(marker), `The preview layout is missing ${marker}.`);
 }
 for (const marker of ['__lastValidationRequest', "__lastPreviewKind = 'student'", "__lastPreviewKind = 'print'"]) {

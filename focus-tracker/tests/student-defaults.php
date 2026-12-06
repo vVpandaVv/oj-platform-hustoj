@@ -140,13 +140,10 @@ function student_reset(array $caps = array('read' => true), bool $present = true
 }
 
 Defaults::register();
-student_expect(array(Defaults::class, 'maybe_apply'), $GLOBALS['student_actions']['init'][3][0], 'Migration is registered after the platform init-2 role synchronization');
+student_expect(array(), $GLOBALS['student_actions'] ?? array(), 'D-012: no init grant or migration is registered');
 student_expect(array(Defaults::class, 'unprivileged_capabilities'), $GLOBALS['student_filters']['oj_platform_unprivileged_addon_capabilities'][0], 'Participation is declared through the platform unprivileged-cap contract');
 student_expect(array('oj_addon_other_readonly', $cap), Defaults::unprivileged_capabilities(array('oj_addon_other_readonly', $cap)), 'The filter preserves other contracts and adds only the mapped participation key once');
-student_reset();
-student_expect(false, Defaults::maybe_apply(), 'An addon without an accepted runtime cannot grant rights');
-student_expect(false, get_option($option, false), 'An unavailable platform never completes the migration');
-student_expect(false, Capabilities::can_participate(), 'No permission fallback bypasses the existing capability check');
+student_expect(false, method_exists(Defaults::class, 'maybe_apply') || method_exists(Defaults::class, 'deactivate'), 'D-012: the addon has no automatic grant or deactivation revoke');
 
 $runtime = new class implements Api\AddonRuntimeContextV1 {
     public function snapshot(): Api\AddonRuntimeSnapshotV1 { return new Api\AddonRuntimeSnapshotV1('focus-tracker', '1.0.0-test', '>=2.3.22 <3.0.0', '2.3.22', '^1.4', '1.4.0', 'accepted', '', 'student-defaults', array(), 'student-defaults'); }
@@ -160,19 +157,20 @@ $runtime = new class implements Api\AddonRuntimeContextV1 {
     public function aiTasks(): Api\AddonAiTaskGatewayV1 { throw new LogicException('Not needed'); }
 };
 Runtime_Bridge::connect($runtime);
-student_reset(array('read' => true), false);
-student_expect(false, Defaults::maybe_apply(), 'A missing subscriber role is retried instead of invented');
-student_expect(false, get_option($option, false), 'A missing role never records migration completion');
-$roles = get_option('wp_user_roles');
-$roles['subscriber'] = array('capabilities' => array('read' => true));
-update_option('wp_user_roles', $roles);
+student_reset();
+student_expect(false, Capabilities::can_participate(), 'D-012: an accepted runtime alone never makes a learner a tracking participant');
+student_expect(false, isset(get_role('subscriber')->capabilities[$cap]), 'D-012: the learner role is not modified by the addon');
+student_expect(0, $GLOBALS['student_add_calls'], 'D-012: no role write happens without the permission screen');
+student_expect(false, get_option($option, false), 'D-012: no ownership bookkeeping is written');
+
+// A role grant made on the addon permission screen (참여) is honoured.
+get_role('subscriber')->add_cap($cap, true);
 wp_roles()->for_site();
-student_expect(true, Defaults::maybe_apply(), 'A later-created subscriber role gets its one-time default');
-student_expect(true, Capabilities::can_participate(), 'The already loaded learner is refreshed in the same request');
-student_expect(true, get_option($option)['owned'], 'Only a newly introduced role grant records plugin ownership');
+wp_get_current_user()->get_role_caps();
+student_expect(true, Capabilities::can_participate(), 'A learner role granted 참여 on the permission screen is tracked');
 $identity = new \CodingPanda\OjPlatform\Modules\Auth\Contract\UserIdentity(10, 'student', 'student@example.test', '학생', array('subscriber'));
 $detector = new \CodingPanda\OjPlatform\Modules\Auth\Infrastructure\WordPress\WordPressPrivilegedAccountDetector();
-student_expect(false, $detector->isPrivileged($identity), 'The actual platform detector keeps an automatic participant a normal learner');
+student_expect(false, $detector->isPrivileged($identity), 'The actual platform detector keeps a granted participant a normal learner');
 wp_get_current_user()->caps['oj_manage_users'] = true;
 wp_get_current_user()->get_role_caps();
 student_expect(true, $detector->isPrivileged($identity), 'The participation declaration cannot exempt a core management capability');
@@ -182,99 +180,45 @@ wp_get_current_user()->get_role_caps();
 student_expect(true, $detector->isPrivileged($identity), 'Undeclared addon capabilities retain privileged-account protection');
 unset(wp_get_current_user()->caps['oj_addon_other_sensitive']);
 wp_get_current_user()->get_role_caps();
-student_expect(false, Capabilities::can_view_self(), 'The participation migration does not grant unrelated learner capabilities');
-student_expect(false, Capabilities::can_manage(), 'The migration never grants educator access');
-student_expect(false, isset(get_role('oj_class_manager')->capabilities[$cap]), 'Teacher-only roles are unchanged');
-student_expect(false, isset(get_role('administrator')->capabilities[$cap]), 'Administrator role capabilities are unchanged');
-student_expect(1, $GLOBALS['student_add_calls'], 'Existing learners need one role write instead of per-user writes');
-student_expect(true, Defaults::maybe_apply(), 'A completed migration is idempotent');
-student_expect(1, $GLOBALS['student_add_calls'], 'Repeated requests do not rewrite roles');
+student_expect(false, Capabilities::can_view_self(), 'Participation does not imply unrelated learner capabilities');
+student_expect(false, Capabilities::can_manage(), 'Participation never implies educator access');
+student_expect(false, Capabilities::can_manage_settings(), 'Participation never implies the operator settings capability');
 $GLOBALS['student_current'] = new Student_Defaults_Test_User(11, array('subscriber'));
-student_expect(true, Capabilities::can_participate(), 'A newly created learner inherits the same default without another migration');
+student_expect(true, Capabilities::can_participate(), 'A newly created learner inherits the role grant');
 $GLOBALS['student_current'] = new Student_Defaults_Test_User(12, array('subscriber'), array($cap => false));
 student_expect(false, Capabilities::can_participate(), 'An individual learner denial overrides role inheritance');
 $GLOBALS['student_current'] = new Student_Defaults_Test_User(13, array('oj_class_manager'));
-student_expect(false, Capabilities::can_participate(), 'A teacher without the learner role gets no new participation right');
+student_expect(false, Capabilities::can_participate(), 'A teacher without the learner role gets no participation right');
 $GLOBALS['student_current'] = new Student_Defaults_Test_User(0, array('subscriber'));
 student_expect(false, Capabilities::can_participate(), 'Guest requests cannot participate even if a role model carries a grant');
+$GLOBALS['student_current'] = new Student_Defaults_Test_User(14, array('administrator'));
+student_expect(false, Capabilities::can_manage_settings(), 'D-012: a WordPress administrator without the addon operator capability cannot change settings');
+$GLOBALS['student_current'] = new Student_Defaults_Test_User(14, array('administrator'), array(Api\AddonCapabilityKeyV1::wordpress(Capabilities::SETTINGS) => true));
+student_expect(true, Capabilities::can_manage_settings(), 'The operator settings capability opens settings');
 $GLOBALS['student_current'] = new Student_Defaults_Test_User(10, array('subscriber'));
 get_role('subscriber')->remove_cap($cap);
 wp_roles()->for_site();
 wp_get_current_user()->get_role_caps();
-student_expect(true, Defaults::maybe_apply(), 'An administrator role-level revocation does not restart migration');
-student_expect(false, Capabilities::can_participate(), 'A completed default never overrides a later matrix revocation');
-student_expect(true, Defaults::deactivate(), 'Deactivation respects an already revoked default');
-student_expect(false, get_option($option)['owned'], 'An administrative revocation relinquishes ownership');
-student_expect(true, Defaults::maybe_apply(), 'Reactivation preserves the completed administrative decision');
-student_expect(false, Capabilities::can_participate(), 'Reactivation does not restore an administratively removed grant');
+student_expect(false, Capabilities::can_participate(), 'A permission-screen revocation stops tracking and is never restored');
 
-student_reset(array('read' => true, $cap => false));
-student_expect(true, Defaults::maybe_apply(), 'A pre-existing explicit role denial is a completed policy decision');
-student_expect(false, get_role('subscriber')->capabilities[$cap], 'A role denial is not replaced with a default grant');
-student_expect(false, get_option($option)['owned'], 'A pre-existing denial is never plugin-owned');
-student_expect(0, $GLOBALS['student_add_calls'], 'Explicit role denials produce no grant write');
+// Existing grants from the former one-time default stay as they are.
 student_reset(array('read' => true, $cap => true));
-student_expect(true, Defaults::maybe_apply(), 'An existing manual grant is preserved');
-student_expect(false, get_option($option)['owned'], 'Manual role grants are not claimed by the plugin');
-student_expect(true, Defaults::deactivate(), 'Manual role grants survive deactivation');
-student_expect(true, get_role('subscriber')->capabilities[$cap], 'Deactivation does not revoke a manual grant');
+update_option($option, array('schemaVersion' => 1, 'status' => 'complete', 'owned' => true));
+Defaults::register();
+student_expect(true, get_role('subscriber')->capabilities[$cap], 'D-012: an existing learner grant is not revoked by the addon');
+student_expect(true, Capabilities::can_participate(), 'An existing learner grant keeps tracking working');
 
-student_reset();
-$GLOBALS['student_fail_add'] = $option;
-student_expect(false, Defaults::maybe_apply(), 'Migration does not grant before its ownership record is durable');
-student_expect(false, isset(get_role('subscriber')->capabilities[$cap]), 'An ownership-write failure does not mutate roles');
-student_expect(true, Defaults::maybe_apply(), 'An initial option-store failure retries safely');
-student_reset();
-$GLOBALS['student_fail_update'] = 'wp_user_roles';
-student_expect(false, Defaults::maybe_apply(), 'A void-returning role API cannot hide a durable storage failure');
-student_expect('pending', get_option($option)['status'], 'Failed grants remain pending for retry');
-student_expect(false, Capabilities::can_participate(), 'A failed role write does not authorize the current cached learner');
-student_expect(false, isset(get_role('subscriber')->capabilities[$cap]), 'Failed in-memory role changes are refreshed from storage');
-student_expect(true, Defaults::maybe_apply(), 'A durable role write succeeds on the next request');
-student_expect(true, Capabilities::can_participate(), 'Successful retry refreshes the same learner');
-student_reset();
-$GLOBALS['student_fail_update'] = $option;
-student_expect(false, Defaults::maybe_apply(), 'A failed completion marker is not reported as complete');
-student_expect('pending', get_option($option)['status'], 'Ownership survives completion-write failure');
-student_expect(true, Capabilities::can_participate(), 'A durably saved grant is usable despite a retryable marker failure');
-student_expect(true, Defaults::maybe_apply(), 'A completion marker retries without granting twice');
-student_expect(1, $GLOBALS['student_add_calls'], 'A marker retry does not write the same role again');
-student_expect(true, get_option($option)['owned'], 'A marker retry preserves ownership of the original default');
-
-student_expect(true, Defaults::deactivate(), 'An owned live default is revoked safely on deactivation');
-student_expect(false, isset(get_role('subscriber')->capabilities[$cap]), 'An inactive addon leaves no automatic participant grant behind');
-student_expect('pending', get_option($option)['status'], 'Only automatic cleanup records a reactivation restore');
-student_expect(false, Capabilities::can_participate(), 'The current learner cache reflects deactivation');
-student_expect(true, Defaults::maybe_apply(), 'Reactivation restores the role grant removed by the addon itself');
-student_expect(true, Capabilities::can_participate(), 'The reactivated learner inherits the restored default');
-$GLOBALS['student_fail_update'] = $option;
-student_expect(false, Defaults::deactivate(), 'Deactivation stops if durable restore intent cannot be saved');
-student_expect(true, get_role('subscriber')->capabilities[$cap], 'A failed deactivation marker leaves the existing role grant intact');
-$GLOBALS['student_fail_update'] = 'wp_user_roles';
-student_expect(false, Defaults::deactivate(), 'Deactivation stops when role revocation cannot be persisted');
-student_expect(true, get_role('subscriber')->capabilities[$cap], 'A failed role revocation restores the persisted current capabilities');
-student_expect(true, Defaults::maybe_apply(), 'A stopped deactivation can return to a complete active default');
-get_role('subscriber')->add_cap($cap, false);
-wp_roles()->for_site();
-student_expect(true, Defaults::deactivate(), 'A new explicit denial is preserved during deactivation');
-student_expect('complete', get_option($option)['status'], 'An explicit administrative denial never records a restoration intent');
-student_expect(false, get_option($option)['owned'], 'An explicit administrative denial clears automatic ownership');
-student_expect(true, Defaults::maybe_apply(), 'A denied grant remains completed across reactivation');
-student_expect(false, get_role('subscriber')->capabilities[$cap], 'An explicit denial survives reactivation');
-
-// Execute the real standalone uninstall entry, including its ownership rules.
+// Execute the real standalone uninstall entry, including its legacy ownership rules.
 define('WP_UNINSTALL_PLUGIN', true);
 require dirname(__DIR__) . '/uninstall.php';
-student_expect(false, get_option($option, false), 'Uninstall removes the migration record');
-student_expect(false, get_role('subscriber')->capabilities[$cap], 'Uninstall preserves an explicit role denial');
+student_expect(false, get_option($option, false), 'Uninstall removes the legacy migration record');
+student_expect(false, isset(get_role('subscriber')->capabilities[$cap]), 'Uninstall removes only the grant recorded as its own former default');
 student_reset(array('read' => true, $cap => true));
-Defaults::maybe_apply();
 require dirname(__DIR__) . '/uninstall.php';
-student_expect(true, get_role('subscriber')->capabilities[$cap], 'Uninstall preserves a pre-existing manual role grant');
-student_reset();
-Defaults::maybe_apply();
+student_expect(true, get_role('subscriber')->capabilities[$cap], 'Uninstall preserves a role grant made on the permission screen');
+student_reset(array('read' => true, $cap => false));
 require dirname(__DIR__) . '/uninstall.php';
-student_expect(false, isset(get_role('subscriber')->capabilities[$cap]), 'Uninstall removes only its own automatic role grant');
+student_expect(false, get_role('subscriber')->capabilities[$cap], 'Uninstall preserves an explicit role denial');
 student_expect(array('read' => true, 'manage_options' => true), get_role('administrator')->capabilities, 'Uninstall leaves other role capabilities unchanged');
 
-echo "Student participation defaults: {$checks} SQL-backed role checks passed\n";
+echo "Student participation permissions: {$checks} SQL-backed role checks passed\n";

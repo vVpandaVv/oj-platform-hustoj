@@ -16,44 +16,37 @@ final class Operations_Host_Page_Handler implements AddonPageHandlerV1 {
         );
         ob_start();
         ?>
-        <div class="htt-operations" data-htt-operations data-htt-host data-config="<?php echo esc_attr((string) wp_json_encode($config)); ?>">
+        <div class="htt-operations htt-workspace ojp-workspace ojp-workspace--lab" data-htt-operations data-htt-host data-config="<?php echo esc_attr((string) wp_json_encode($config)); ?>">
             <?php echo Ui::tool_header(__('수업 운영 보드', 'teaching-tools'), __('수업 순서, 활동 모드, 신호등, 타이머와 교실 소음을 한 화면에서 관리합니다.', 'teaching-tools'), false); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?>
 
-            <div class="htt-operations-topbar">
+            <div class="ojp-workspace__toolbar htt-operations-topbar">
                 <span data-field="save-status" role="status"><?php esc_html_e('이 브라우저에 자동 저장됩니다.', 'teaching-tools'); ?></span>
                 <div class="htt-operations-templates">
-                    <input type="text" maxlength="120" data-field="template-name" placeholder="<?php echo esc_attr__('수업안 이름', 'teaching-tools'); ?>" aria-label="<?php echo esc_attr__('수업안 이름', 'teaching-tools'); ?>">
-                    <select data-field="template-select" aria-label="<?php echo esc_attr__('저장된 수업안', 'teaching-tools'); ?>"><option value=""><?php esc_html_e('저장된 수업안', 'teaching-tools'); ?></option></select>
+                    <input class="ojp-input" type="text" maxlength="120" data-field="template-name" placeholder="<?php echo esc_attr__('수업안 이름', 'teaching-tools'); ?>" aria-label="<?php echo esc_attr__('수업안 이름', 'teaching-tools'); ?>">
+                    <select class="ojp-select" data-field="template-select" aria-label="<?php echo esc_attr__('저장된 수업안', 'teaching-tools'); ?>"><option value=""><?php esc_html_e('저장된 수업안', 'teaching-tools'); ?></option></select>
                     <button type="button" class="ojp-button ojp-button--plain" data-action="template-save"><?php esc_html_e('저장', 'teaching-tools'); ?></button>
                     <button type="button" class="ojp-button ojp-button--plain" data-action="template-load"><?php esc_html_e('불러오기', 'teaching-tools'); ?></button>
+                    <?php if (function_exists('has_action') && has_action('oj_assessment_share_upload_button')): ?>
+                    <?php do_action('oj_assessment_share_upload_button', 'teaching-tools-lesson'); ?>
+                    <button type="button" class="ojp-button" data-action="template-download" disabled>평가 다운로드</button>
+                    <?php endif; ?>
                     <button type="button" class="ojp-button ojp-button--danger" data-action="template-delete"><?php esc_html_e('삭제', 'teaching-tools'); ?></button>
                 </div>
                 <button type="button" class="ojp-button ojp-button--plain htt-icon-button" data-action="fullscreen" aria-label="<?php echo esc_attr__('전체화면', 'teaching-tools'); ?>" title="<?php echo esc_attr__('전체화면', 'teaching-tools'); ?>"><?php echo Ui::icon('fullscreen'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
             </div>
 
-            <div class="htt-operations-board" data-field="board">
-                <section class="htt-operations-agenda" aria-labelledby="htt-operations-agenda-title">
-                    <div class="htt-operations-section-heading">
-                        <div><p><?php esc_html_e('오늘 수업', 'teaching-tools'); ?></p><h2 id="htt-operations-agenda-title"><?php esc_html_e('수업 순서', 'teaching-tools'); ?></h2></div>
-                    </div>
-                    <form class="htt-operations-agenda-form" data-field="agenda-form">
-                        <input type="text" maxlength="80" data-field="agenda-input" placeholder="<?php echo esc_attr__('활동을 입력하세요.', 'teaching-tools'); ?>">
-                        <button type="submit" class="ojp-button ojp-button--primary htt-icon-button" aria-label="<?php echo esc_attr__('활동 추가', 'teaching-tools'); ?>" title="<?php echo esc_attr__('활동 추가', 'teaching-tools'); ?>"><?php echo Ui::icon('plus'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
-                    </form>
-                    <ol class="htt-operations-agenda-list" data-field="agenda-list"></ol>
-                </section>
-
-                <section class="htt-operations-focus" aria-labelledby="htt-operations-mode-title">
+            <div class="ojp-workspace__body htt-operations-board" data-field="board">
+                <section class="ojp-workspace__main htt-operations-focus" aria-labelledby="htt-operations-mode-title">
                     <div class="htt-operations-section-heading">
                         <div><p><?php esc_html_e('지금', 'teaching-tools'); ?></p><h2 id="htt-operations-mode-title"><?php esc_html_e('활동 모드', 'teaching-tools'); ?></h2></div>
                     </div>
                     <div class="htt-operations-mode-display" data-field="mode-display">교사 설명</div>
                     <div class="htt-operations-mode-options" data-field="mode-options">
-                        <button type="button" data-mode="explain"><?php esc_html_e('설명', 'teaching-tools'); ?></button>
-                        <button type="button" data-mode="solo"><?php esc_html_e('개별', 'teaching-tools'); ?></button>
-                        <button type="button" data-mode="pair"><?php esc_html_e('짝', 'teaching-tools'); ?></button>
-                        <button type="button" data-mode="group"><?php esc_html_e('모둠', 'teaching-tools'); ?></button>
-                        <button type="button" data-mode="wrap">정리</button>
+                        <button type="button" class="ojp-button ojp-button--plain" data-mode="explain"><?php esc_html_e('설명', 'teaching-tools'); ?></button>
+                        <button type="button" class="ojp-button ojp-button--plain" data-mode="solo"><?php esc_html_e('개별', 'teaching-tools'); ?></button>
+                        <button type="button" class="ojp-button ojp-button--plain" data-mode="pair"><?php esc_html_e('짝', 'teaching-tools'); ?></button>
+                        <button type="button" class="ojp-button ojp-button--plain" data-mode="group"><?php esc_html_e('모둠', 'teaching-tools'); ?></button>
+                        <button type="button" class="ojp-button ojp-button--plain" data-mode="wrap">정리</button>
                     </div>
 
                     <div class="htt-operations-traffic" data-field="traffic" aria-label="<?php echo esc_attr__('교실 신호등', 'teaching-tools'); ?>">
@@ -63,13 +56,24 @@ final class Operations_Host_Page_Handler implements AddonPageHandlerV1 {
                     </div>
                 </section>
 
-                <section class="htt-operations-timer" aria-labelledby="htt-operations-timer-title">
+                <section class="ojp-workspace__sidebar htt-operations-agenda" aria-labelledby="htt-operations-agenda-title">
+                    <div class="htt-operations-section-heading">
+                        <div><p><?php esc_html_e('오늘 수업', 'teaching-tools'); ?></p><h2 id="htt-operations-agenda-title"><?php esc_html_e('수업 순서', 'teaching-tools'); ?></h2></div>
+                    </div>
+                    <form class="htt-operations-agenda-form" data-field="agenda-form">
+                        <input class="ojp-input" type="text" maxlength="80" data-field="agenda-input" placeholder="<?php echo esc_attr__('활동을 입력하세요.', 'teaching-tools'); ?>">
+                        <button type="submit" class="ojp-button ojp-button--primary htt-icon-button" aria-label="<?php echo esc_attr__('활동 추가', 'teaching-tools'); ?>" title="<?php echo esc_attr__('활동 추가', 'teaching-tools'); ?>"><?php echo Ui::icon('plus'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
+                    </form>
+                    <ol class="htt-operations-agenda-list" data-field="agenda-list"></ol>
+                </section>
+
+                <section class="ojp-workspace__inspector htt-operations-timer" aria-labelledby="htt-operations-timer-title">
                     <div class="htt-operations-section-heading">
                         <div><p><?php esc_html_e('남은 시간', 'teaching-tools'); ?></p><h2 id="htt-operations-timer-title"><?php esc_html_e('활동 타이머', 'teaching-tools'); ?></h2></div>
                     </div>
                     <div class="htt-operations-clock" data-field="clock">05:00</div>
                     <div class="htt-operations-timer-controls">
-                        <label><span><?php esc_html_e('분', 'teaching-tools'); ?></span><input type="number" min="1" max="180" value="5" data-field="minutes"></label>
+                        <label><span><?php esc_html_e('분', 'teaching-tools'); ?></span><input class="ojp-input" type="number" min="1" max="180" value="5" data-field="minutes"></label>
                         <button type="button" class="ojp-button ojp-button--primary htt-icon-button" data-action="timer-start" aria-label="<?php echo esc_attr__('타이머 시작', 'teaching-tools'); ?>" title="<?php echo esc_attr__('시작', 'teaching-tools'); ?>"><?php echo Ui::icon('play'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
                         <button type="button" class="ojp-button ojp-button--plain htt-icon-button" data-action="timer-pause" aria-label="<?php echo esc_attr__('타이머 일시정지', 'teaching-tools'); ?>" title="<?php echo esc_attr__('일시정지', 'teaching-tools'); ?>"><?php echo Ui::icon('pause'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
                         <button type="button" class="ojp-button ojp-button--plain htt-icon-button" data-action="timer-reset" aria-label="<?php echo esc_attr__('타이머 초기화', 'teaching-tools'); ?>" title="<?php echo esc_attr__('초기화', 'teaching-tools'); ?>"><?php echo Ui::icon('reset'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>

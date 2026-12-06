@@ -6,11 +6,9 @@
   "title": "Group Leaderboard",
   "category": "widgets",
   "icon": "groups",
-  "description": "Shows group and in-group competition rankings.",
+  "description": "사용 중인 그룹의 게임 순위를 표시합니다.",
   "textdomain": "edu-games",
-  "style": "file:./style.css",
   "render": "file:./render.php",
-  "viewScriptModule": "file:./view.js",
   "supports": {
     "html": false
   }

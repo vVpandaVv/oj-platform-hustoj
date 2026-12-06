@@ -36,8 +36,21 @@ final class ResearchActionHandler implements ActionHandler
         try {
             $actor = $this->guard->authenticatedActor('oj_research_command', $request)->userId();
             $operation = $request->bodyString('operation');
+            if($operation==='participation.start'){
+                $participation=\CodingPanda\OjResearch\Application\Participation::current();
+                if(!$participation)throw new DomainException('평가 참여 연결을 확인하세요.',503);
+                $participation->startIndependent($actor,$request->bodyInt('study_id'),$request->bodyInt('revision'));
+                return HttpResponse::redirect('/research');
+            }
             if (str_starts_with($operation, 'pilot.') && $this->pilot !== null) {
                 return $this->pilot->handle($actor, $request);
+            }
+            if ($operation === 'assign_shared') {
+                $share = new \CodingPanda\OjResearch\Application\ResearchAssessmentShare($this->research);
+                $design = $share->design($actor,$request->bodyInt('design_id'));
+                $studyId = $this->research->assignShared($actor,$design,$request->bodyIntList('groups'),
+                    [$request->bodyInt('rater_1'),$request->bodyInt('rater_2')],$request->bodyString('consent_reference'),$request->bodyInt('design_id'));
+                return HttpResponse::redirect('/oj-console/research/'.$studyId.'?notice=saved');
             }
             $id = $request->bodyInt('study_id');
             if (
@@ -63,8 +76,8 @@ final class ResearchActionHandler implements ActionHandler
             return HttpResponse::html(
                 '<h1>연구 작업을 완료하지 못했습니다.</h1><p>'
                     . htmlspecialchars($error->getMessage(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
-                    . '</p><p><a href="/oj-console/research">연구 목록으로</a> · '
-                    . '<a href="/research">내 활동으로</a></p>',
+                . '</p><p><a class="ojp-action-link" href="/oj-console/research">연구 목록으로</a> '
+                . '<a class="ojp-action-link" href="/research">내 활동으로</a></p>',
                 409
             );
         } catch (Throwable $error) {

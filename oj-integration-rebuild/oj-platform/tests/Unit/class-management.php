@@ -243,6 +243,9 @@ $restrictedMode = new class implements \CodingPanda\OjPlatform\Modules\Submissio
 $nativeReport = new \CodingPanda\OjPlatform\Modules\Classes\Presentation\Route\ClassReportPageHandler($publicClassPages, $classAccounts, $classService, $restrictedMode, $classHtml, $nativeSpy);
 $publicReportRoute = new RouteMatch(RouteDefinition::fromArray(['name' => 'classes.submissions', 'owner_module' => 'classes', 'feature_key' => 'classes', 'path' => '/classes/{class_id}/submissions', 'area' => 'public', 'methods' => ['GET'], 'authentication' => 'authenticated', 'response_type' => 'html']), ['class_id' => '1']);
 $before = count($nativeSpy->calls);
+$previewBody = $nativeReport->handle($publicReportRoute, new HttpRequest('GET', '/classes/1/submissions'))->body();
+learningAccessAssert(str_contains($previewBody,'미리보기') && count($nativeSpy->calls) === $before, 'Non-enrolled teacher has no learner report or teacher assignment list on the public surface.');
+$classAccounts->actor = 30;
 $restrictedBody = $nativeReport->handle($publicReportRoute, new HttpRequest('GET', '/classes/1/submissions'))->body();
 learningAccessAssert(str_contains($restrictedBody, '수행 모드') && !str_contains($restrictedBody, '외부 실습 적용 및 결과') && count($nativeSpy->calls) === $before, 'Restricted native submission pages must not render or query addon links.');
 $restrictedMode->restricted = false;

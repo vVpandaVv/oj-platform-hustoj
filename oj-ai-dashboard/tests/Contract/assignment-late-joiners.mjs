@@ -6,7 +6,8 @@ const source = await readFile(new URL('../../resources/js/assignment-workbench.j
 const markup = await readFile(new URL('../../src/Platform/Assignment_Workbench_Page_Handler.php', import.meta.url), 'utf8');
 assert.match(markup, /data-action="add-targets"/);
 assert.match(markup, /<dialog[^>]+data-role="target-dialog"[^>]+aria-labelledby="oj-ai-target-title"/);
-assert.ok(markup.indexOf('data-action="add-targets"') < markup.indexOf('data-role="target-list"'));
+assert.match(markup, /<details><summary>배포 학생 명단[^\n]*data-role="target-list"[^\n]*<\/details><button[^>]*data-action="add-targets"/,
+  'Adding students must remain available even when the roster is collapsed.');
 function node(tag = '', className = '', textContent = '') {
   return {
     tag, className, textContent, dataset: {}, children: [], checked: false, disabled: false, open: false,

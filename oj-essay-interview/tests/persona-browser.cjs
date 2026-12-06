@@ -1,0 +1,166 @@
+const assert = require('node:assert/strict');
+const {spawn} = require('node:child_process');
+const path = require('node:path');
+const {chromium} = require(process.env.PLAYWRIGHT_PATH || 'playwright');
+
+async function test() {
+    const server = spawn(process.execPath, [path.join(__dirname, 'workflow-browser-server.cjs')], {
+        env: {...process.env, OJEI_PORT: '0'}, windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'],
+    });
+    let browser;
+    try {
+        const url = await new Promise((resolve, reject) => {
+            server.once('error', reject);
+            server.once('exit', code => reject(new Error('Fixture exited: ' + code)));
+            server.stdout.once('data', data => resolve(String(data).match(/http:\/\/localhost:\d+/)[0] + '/teacher'));
+        });
+        browser = await chromium.launch({headless: true, executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH});
+        const page = await browser.newPage();
+        page.setDefaultTimeout(8000);
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        const dialog = page.getByRole('dialog');
+        const panel = page.locator('.ojei-content');
+        await page.goto(url);
+        await page.getByRole('button', {name: '새 평가', exact: true}).click();
+        await dialog.getByLabel('평가 이름', {exact: false}).fill('정보윤리 구술');
+        await dialog.getByLabel('교과', {exact: true}).selectOption('custom');
+        await dialog.getByLabel('교과 이름', {exact: true}).fill('정보윤리');
+        await dialog.getByLabel('교사 말투').selectOption('formal');
+        await dialog.getByRole('button', {name: '만들기', exact: true}).click();
+        await panel.getByLabel('교과 이름').waitFor();
+        assert.equal(await panel.getByLabel('교과 이름').inputValue(), '정보윤리');
+        assert.equal(await panel.getByLabel('교사 말투').inputValue(), 'formal');
+        await panel.getByLabel('교과', {exact: true}).selectOption('정보');
+        await panel.getByLabel('교사 말투').selectOption('friendly');
+        await panel.getByRole('button', {name: '임시 저장'}).click();
+        await page.getByRole('status').getByText('저장했습니다.', {exact: true}).waitFor();
+        await page.reload();
+        assert.equal(await panel.getByLabel('교과', {exact: true}).inputValue(), '정보');
+        assert.equal(await panel.getByLabel('교사 말투').inputValue(), 'friendly');
+
+        // Old, already deployed assessments still open with valid defaults and locked controls.
+        await page.goto(url + '?assignment_id=10&step=content');
+        const tone = panel.getByLabel('교사 말투');
+        assert.equal(await tone.inputValue(), 'calm');
+        assert.ok(await tone.isDisabled());
+        await panel.getByRole('button', {name: '복제해서 고치기'}).click();
+        await page.getByRole('heading', {name: '열의 이동 구술 평가 복사본'}).waitFor();
+        await tone.selectOption('formal');
+        await panel.getByRole('button', {name: '학습 내용 확정 · 목표로'}).click();
+        await panel.getByRole('button', {name: '기준 확정 · 문답 설계로'}).click();
+        const first = panel.getByLabel('공통 질문', {exact: true}).first();
+        await first.waitFor();
+        assert.ok(!(await panel.innerText()).includes('null'));
+        const canonical = '이 상황에서 사진을 어떻게 공유하겠어요?';
+        await first.fill(canonical);
+        const follow = '공유 범위는 어떻게 정하겠어요?';
+        await panel.getByLabel('보충 질문', {exact: true}).first().fill(follow);
+        await panel.getByRole('button', {name: '학생 질문 미리보기'}).click();
+        await dialog.getByText('이 상황에서 사진을 어떻게 공유하겠습니까?', {exact: true}).waitFor();
+        await dialog.getByText('공유 범위는 어떻게 정하겠습니까?', {exact: true}).waitFor();
+        await dialog.getByRole('button', {name: '닫기', exact: true}).last().click();
+        assert.equal(await first.inputValue(), canonical);
+        const limitBox = panel.getByLabel('최대 질문 수 (2~32)');
+        await panel.getByRole('button', {name: '질문 추가'}).first().click();
+        await panel.getByLabel('공통 질문', {exact: true}).nth(1).fill('사진을 쓰기로 하면 친구에게 무엇을 말하겠어요?');
+        await limitBox.fill('2');
+        await panel.getByText(/공통 질문을 모두 물으면 후속 질문은 0회/).waitFor();
+        await limitBox.fill('32');
+        await panel.getByText(/전체 상한까지 30문항의 여유가 있습니다\. 한 목표의 평가 질문은 첫 질문을 포함해 최대 4문항입니다/).waitFor();
+        await limitBox.fill('6');
+        await panel.getByText(/공통 질문을 모두 물으면 전체 상한까지 4문항의 여유/).waitFor();
+        await panel.getByRole('button', {name: '직접 해 보기'}).click();
+        await dialog.getByText('이 상황에서 사진을 어떻게 공유하겠습니까?', {exact: true}).waitFor();
+        await dialog.getByRole('button', {name: '닫기', exact: true}).last().click();
+        await panel.getByRole('button', {name: '혼합', exact: true}).click();
+        await panel.getByRole('button', {name: '직접 해 보기'}).click();
+        await dialog.getByText('이 상황에서 사진을 어떻게 공유하겠습니까?', {exact: true}).waitFor();
+        await dialog.getByPlaceholder('학생처럼 답해 보세요.').fill('그늘을 고르겠습니다.');
+        const rehearsal = page.waitForRequest(req => req.url().endsWith('/rehearse') && req.postDataJSON().messages.length === 2);
+        await dialog.getByRole('button', {name: '보내기'}).click();
+        assert.equal((await rehearsal).postDataJSON().messages[0].text, canonical);
+        await dialog.getByText('그곳이 더 시원한 까닭을 한 단계 더 설명해 주시겠습니까?', {exact: true}).waitFor();
+        await dialog.getByRole('button', {name: '닫기', exact: true}).last().click();
+        await panel.getByRole('button', {name: '공통 질문', exact: true}).click();
+        assert.equal(await panel.getByLabel('응시 시간 제한 사용').isChecked(), false);
+        await panel.getByLabel('최대 질문 수 (2~32)').fill('32');
+        await panel.getByLabel('응시 시간 제한 사용').check();
+        await panel.getByLabel('학생 한 명의 응시 시간 (분)').fill('50');
+        await panel.getByRole('button', {name: '임시 저장'}).click();
+        await page.getByRole('status').getByText('저장했습니다.', {exact: true}).waitFor();
+        await page.reload();
+        assert.equal(await panel.getByLabel('최대 질문 수 (2~32)').inputValue(), '32');
+        assert.equal(await panel.getByLabel('학생 한 명의 응시 시간 (분)').inputValue(), '50');
+        await panel.getByRole('button', {name: '저장 후 검토'}).click();
+        const designRequest = page.waitForRequest(req => req.url().endsWith('/design') && req.method() === 'POST' && req.postDataJSON().approve);
+        await panel.getByRole('button', {name: '검토 확정 · 배포로'}).click();
+        const body = (await designRequest).postDataJSON();
+        assert.ok(body.approve);
+        assert.equal(body.durationMinutes, 50);
+        assert.equal(body.limit, 32);
+        assert.deepEqual(body.questions[0][0], {question: canonical, followUp: follow});
+        const launch = panel.getByRole('button', {name: '새 배포'});
+        let deploys = 0; const deployGroups = [];
+        page.on('request', req => { if (req.method() === 'POST' && req.url().endsWith('/deploy')) { deploys++; deployGroups.push(req.postDataJSON().targets.map(t => t.id)); } });
+        for (const [width, scheme] of [[1366,'light'],[834,'dark'],[390,'dark']]) {
+            await page.setViewportSize({width, height:840}); await page.emulateMedia({colorScheme:scheme});
+            await launch.click();
+            await dialog.getByLabel('5학년 1반').check(); await dialog.getByRole('button',{name:'다음'}).click();
+            await dialog.getByRole('button',{name:/3명에게 배포/}).waitFor();
+            const box = await dialog.boundingBox(); assert.ok(box.x >= 0 && box.x+box.width <= width+1);
+            assert.equal(await dialog.getByRole('radio').count(),0);
+            if (process.env.OJEI_REVIEW_IMAGE && width===1366) await dialog.screenshot({path:process.env.OJEI_REVIEW_IMAGE});
+            await dialog.getByRole('button',{name:'이전'}).click();
+            assert.ok(await dialog.getByLabel('5학년 1반').isChecked());
+            // Two groups: the confirm view lists each group without overflow or clipping.
+            await dialog.getByLabel('과학 동아리').check(); await dialog.getByRole('button',{name:'다음'}).click();
+            await dialog.getByRole('button',{name:'2개 그룹에 배포'}).waitFor();
+            assert.equal(await dialog.locator('.ojei-deploy-group').count(),2);
+            const fit = await dialog.evaluate(node => [...node.querySelectorAll('.ojp-side-sheet__body, .ojei-deploy-group, .ojp-side-sheet__foot')]
+                .every(n => n.scrollWidth <= n.clientWidth + 1) && node.getBoundingClientRect().right <= innerWidth + 1);
+            assert.ok(fit, 'deploy confirm view fits at ' + width);
+            const foot = await dialog.locator('.ojp-side-sheet__foot').boundingBox(); assert.ok(foot.y + foot.height <= 841, 'footer visible at ' + width);
+            if (process.env.OJEI_SHEET_IMAGES) await dialog.screenshot({path:path.join(process.env.OJEI_SHEET_IMAGES, 'deploy-' + width + '-' + scheme + '.png')});
+            await dialog.getByRole('button',{name:'이전'}).click();
+            await page.keyboard.press('Escape');
+            await page.waitForFunction(()=>document.activeElement?.textContent==='새 배포');
+            assert.equal(deploys,0);
+        }
+        await page.setViewportSize({width:1280,height:840});
+        await launch.click();await dialog.getByLabel('5학년 1반').check();await dialog.getByLabel('과학 동아리').check();
+        await dialog.getByRole('button',{name:'다음'}).click();
+        await dialog.getByRole('button',{name:'2개 그룹에 배포'}).click();
+        await dialog.waitFor({state:'hidden'});assert.equal(deploys,2);
+        assert.deepEqual(deployGroups,[['g2'],['g1']],'one request per group, in order');
+        await page.setViewportSize({width:1280,height:900});
+        await page.goto(url + '?assignment_id=11&step=grading');
+        const student = page.getByRole('button', {name: '박지우 채점 근거 확인'});
+        await student.click();
+        assert.match(await page.getByRole('checkbox', {name: '박지우 선택'}).getAttribute('title'), /점수 일괄 승인에서 건너뜁니다/);
+        const item = page.locator('.ojei-grade-side .ojei-card').filter({hasText: '수행 목표 확인과 점수 제안 대조'});
+        await item.getByText('AI 제안 5점의 근거', {exact: true}).waitFor();
+        await item.getByText('원문으로 확인한 점수 5점 · 10점 충족 여부는 교사 확인 필요', {exact: true}).waitFor();
+        await item.getByText('1번 답변 · 햇빛이 안 닿아서 땅이 덜 뜨거워요.', {exact: true}).waitFor();
+        assert.match(await item.innerText(), /다른 질문에서 학생이 설명한 내용까지 살펴보고/);
+        await item.getByText('점수 단계별 근거 보기', {exact: true}).click();
+        await item.getByText('추가 검토 전 0점 · 검토 후 5점', {exact: true}).waitFor();
+        await item.getByText('1번 답변 · 나무 그늘이요.', {exact: true}).waitFor();
+        assert.match(await item.innerText(), /다른 답변 재탐색 · 근거 확인/);
+        await item.getByText('최고점 조건 대조 · 수행을 확인하지 못함', {exact: true}).waitFor();
+        await item.getByText('2번 답변 · 공기도 덜 데워져요.', {exact: true}).waitFor();
+        assert.equal(await item.getByRole('radio', {name: '5', exact: true}).getAttribute('aria-checked'), 'true');
+        await page.getByRole('table', {name: /확인 목표별 사고 변화/}).getByRole('columnheader', {name: '후속 질문'}).waitFor();
+        assert.match(await page.getByRole('table', {name: /확인 목표별 사고 변화/}).innerText(), /햇빛을 받는 정도와 땅의 온도를 연결/);
+        const thinkingRow = page.getByRole('row').filter({hasText: '햇빛을 받는 정도와 땅의 온도를 연결'});
+        await thinkingRow.getByText('이 목표의 문답 보기', {exact: true}).click();
+        await thinkingRow.getByText('질문 2', {exact: true}).waitFor();
+        await thinkingRow.getByText('땅이 덜 뜨거우면 그 위 공기도 덜 데워져서 시원해요.', {exact: true}).waitFor();
+        assert.deepEqual(errors, []);
+        console.log('PASS persona creation, custom subject, persisted edits, legacy defaults, PHP question preview, canonical rehearsal and design approval');
+    } finally {
+        if (browser) await browser.close();
+        server.kill();
+    }
+}
+test().catch(error => { console.error(error); process.exitCode = 1; });

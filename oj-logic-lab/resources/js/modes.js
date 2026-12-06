@@ -1,5 +1,5 @@
-import { Engine } from './engine.js?v=1.0.2';
-import { signal, pinWidth } from './model.js?v=1.0.2';
+import { Engine } from './engine.js?v=1.0.4';
+import { signal, pinWidth } from './model.js?v=1.0.4';
 
 export const modeOf = project => project.settings?.mode === 'beginner' ? 'beginner' : 'advanced';
 

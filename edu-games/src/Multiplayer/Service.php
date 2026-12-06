@@ -36,6 +36,7 @@ final class Service {
             $room=$this->store->get($code);
             if($room===null&&in_array($command['type']??'',array('close','leave'),true))return array('left'=>true,'closed'=>true);
             if($room===null||Room_Rules::game($room)!==$this->game)throw new Failure('방을 찾지 못했습니다.',404);
+            $room=Vault_State::expand($room);
             Room_Policy::access($room,$actor,$command);
             $uid=(string)$actor['id'];$host=$room['host']===$actor['id']||!empty($actor['admin']);
             if(!isset($room['players'][$uid])&&!$host&&($command['type']??'')!=='join')throw new Failure('먼저 방 코드로 참가하세요.',403);
@@ -62,7 +63,7 @@ final class Service {
             }
             if(($actor['scope']??'play')!=='board'&&isset($room['players'][$uid])&&$room['players'][$uid]['seen']<=$now-3000)$room['players'][$uid]['seen']=$now;
             if($room['status']==='finished')$this->store->save_result($room['summary']);
-            if($room!==$before){$room=Room_Overview::events($before,$room,$now);$room['revision']++;$room['updatedAt']=$now;$this->store->put($room);}
+            if($room!==$before){$room=Room_Overview::events($before,$room,$now);$room['revision']++;$room['updatedAt']=$now;$this->store->put(Vault_State::compact($room));}
             if($failure)throw $failure;
             if(($command['type']??'')==='leave'&&!isset($room['players'][$uid])&&!$host)return array('left'=>true);
             return Room_Rules::view($room,$actor,$now,$watch);
@@ -71,6 +72,7 @@ final class Service {
     public function snapshots(string $code,array $sessions,int $now): array {
         return $this->store->locked($code,function()use($code,$sessions,$now){
             $room=$this->store->get($code);if(!$room||Room_Rules::game($room)!==$this->game)throw new Failure('방을 찾지 못했습니다.',404);
+            $room=Vault_State::expand($room);
             $before=$room;$views=array();
             foreach($sessions as $id=>$session){
                 try{
@@ -79,7 +81,7 @@ final class Service {
                     if(($session['actor']['scope']??'play')!=='board'&&isset($room['players'][$uid])&&$room['players'][$uid]['seen']<=$now-3000)$room['players'][$uid]['seen']=$now;
                 }catch(Failure $e){}
             }
-            if($before!==$room){$room['revision']++;$room['updatedAt']=$now;$this->store->put($room);}
+            if($before!==$room){$room['revision']++;$room['updatedAt']=$now;$this->store->put(Vault_State::compact($room));}
             foreach($sessions as $id=>$session){
                 try{$views[$id]=array('data'=>Room_Rules::view($room,$session['actor'],$now,$session['watch']));}
                 catch(Failure $e){$views[$id]=array('error'=>array('status'=>$e->status,'message'=>$e->getMessage()));}

@@ -27,6 +27,7 @@ final class ProblemJobAccessRule implements JobAccessRule
             'problems.test_data',
             'problems.change_id',
             'problems.quiz_revision_reapply',
+            'problems.quiz_draft_publish',
         ];
     }
 
@@ -69,6 +70,7 @@ final class ProblemJobAccessRule implements JobAccessRule
                 $userId,
                 $job
             ),
+            'problems.quiz_draft_publish' => $this->canPublishQuizzes($userId, $job),
             default => false,
         };
     }
@@ -137,6 +139,14 @@ final class ProblemJobAccessRule implements JobAccessRule
     ): bool {
         return $problemId !== null
             && $this->problems->canManageTestData($userId, $problemId);
+    }
+
+    private function canPublishQuizzes(int $userId, JobAccessContext $job): bool
+    {
+        $ids = $this->problemIds($job);
+        if ($job->jobType() !== 'quiz_draft_publish' || $ids === [] || ! $this->quizzes->canManageXml($userId)) { return false; }
+        foreach ($ids as $id) { if (! $this->quizzes->canManage($userId, $id)) { return false; } }
+        return true;
     }
 
     private function canReapplyQuiz(

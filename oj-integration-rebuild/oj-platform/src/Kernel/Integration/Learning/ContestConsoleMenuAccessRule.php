@@ -25,6 +25,6 @@ final class ContestConsoleMenuAccessRule implements ConsoleMenuAccessRule
 
     public function allows(int $userId, MenuDefinition $menu): bool
     {
-        return $this->contests->managedBy($userId) !== [];
+        return $this->contests->canOpenContestConsole($userId);
     }
 }

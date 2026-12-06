@@ -10,8 +10,8 @@ OJ Platform 2.4.0의 공개 API 버전은 `1.6.0`이다. 기존 V1 계약과 생
 $material = new AddonPracticeMaterialV1(
     activityKey: 'primm-activity-17',
     revision: 'content-v3',
-    contextType: 'class',
-    contextId: 'class:12',
+    contextType: 'group',
+    contextId: 'group:12',
     language: 'python',
     tests: [['input' => "2 3\n", 'expected_output' => "5\n"]]
 );
@@ -96,7 +96,7 @@ PRIMM은 생성 작업을 최초 시작 후 24시간까지만 재개하도록 �
 
 문제 이벤트는 원문과 플랫폼 정보 저장 및 필요한 게시 전환이 성공한 뒤 발행한다. 보관·복원도 `updated` 알림을 발행한다. 수업 이벤트는 문제 연결 전체 트랜잭션의 commit 후 발행한다. 아직 수업에 배정되지 않은 문제는 수업 문맥 공개 조회가 거부될 수 있으므로 자동 준비는 수업 문제 연결 이벤트를 사용해 다시 시도한다. hook의 행위자 ID만 신뢰해 다른 교사 수업의 생성을 우회해서는 안 된다.
 
-학급·그룹 전체 명단은 기존 `AddonAssignmentRosterGatewayV1::listAssignmentLearners(AddonAssignmentRosterQueryV1)`를 재사용한다. 현재 담당 권한, 문맥 리비전, 명단 리비전과 커서 범위를 검증하며 미시작 학습자를 포함한 보고서는 이 명단을 기준으로 소비 애드온의 활동 기록과 결합한다. 플랫폼 내부 수업 저장소나 사용자 테이블을 직접 읽지 않는다.
+그룹 전체 명단(이전에 만든 `class` 배정 기록의 명단 포함)은 기존 `AddonAssignmentRosterGatewayV1::listAssignmentLearners(AddonAssignmentRosterQueryV1)`를 재사용한다. 현재 담당 권한, 문맥 리비전, 명단 리비전과 커서 범위를 검증하며 미시작 학습자를 포함한 보고서는 이 명단을 기준으로 소비 애드온의 활동 기록과 결합한다. 플랫폼 내부 수업 저장소나 사용자 테이블을 직접 읽지 않는다.
 
 ## 검증 범위
 

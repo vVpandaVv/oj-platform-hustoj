@@ -38,6 +38,7 @@ namespace {
     function is_user_logged_in(): bool { return $GLOBALS['role'] !== 'denied'; }
     function get_current_user_id(): int { return 2; }
     function current_user_can(string $key): bool { return $GLOBALS['role'] === 'allowed' && $key === 'learning_materials_view'; }
+    function user_can(int $user_id, string $key): bool { return $user_id === get_current_user_id() && current_user_can($key); }
     function wp_timezone(): DateTimeZone { return new DateTimeZone('UTC'); }
     $wpdb = new class {
         public string $prefix = 'wp_';
@@ -51,7 +52,7 @@ namespace {
         public function get_col(string $sql): array { return str_contains($sql, 'material_id = 3 ') ? array('restricted') : array(); }
     };
     foreach (array('Database/Installer', 'Materials/Material', 'Materials/Material_Settings', 'Materials/Google_Link',
-        'Materials/Preview_Link', 'Addon/Runtime_Bridge', 'Support/Capabilities', 'Materials/Material_Access',
+        'Materials/Preview_Link', 'Addon/Runtime_Bridge', 'Support/Capabilities', 'Materials/Material_Sharing', 'Materials/Material_Access',
         'Materials/Material_Repository', 'Materials/Material_Storage', 'Http/Materials_Action_Controller') as $class) {
         require dirname(__DIR__, 2) . '/learning-materials/src/' . $class . '.php';
     }

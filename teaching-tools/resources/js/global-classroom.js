@@ -1,7 +1,7 @@
 (function (window, document) {
     'use strict';
 
-    var STORAGE_KEY = 'teachingTools.classroom.active.v1';
+    var STORAGE_KEY = 'teachingTools.classroom.active.v2';
     var DISMISSED_KEY = 'teachingTools.classroom.dismissed.v1';
     var DISMISSED_TTL_MS = 8 * 60 * 60 * 1000;
     var DISCOVERY_POLL_MS = 5000;
@@ -60,7 +60,6 @@
         var heartbeatTimer = null;
         var sessionTimer = null;
         var retryTimer = null;
-        var discoveryTimer = null;
         var sessionInFlight = false;
         var hostInFlight = false;
         var discoveryInFlight = false;
@@ -338,7 +337,7 @@
                 var dismissedCode = readDismissedCode();
                 sessions = sessions.filter(function (session) {
                     var candidate = String(session.joinCode || '').trim().toUpperCase();
-                    return /^[A-Z0-9]{6}$/.test(candidate) && candidate !== dismissedCode;
+                    return session.role === 'host' && /^[A-Z0-9]{6}$/.test(candidate) && candidate !== dismissedCode;
                 });
                 if (sessions.length > 1) {
                     showSessionChooser(sessions);
@@ -480,7 +479,7 @@
             root.setAttribute('data-role', role);
             root.setAttribute('data-connection', role === 'host' ? 'online' : 'waiting');
             root.innerHTML = [
-                '<button type="button" class="htt-global-classroom-trigger" data-field="trigger" aria-expanded="false" aria-controls="htt-global-classroom-panel">',
+                '<button type="button" class="ojp-button ojp-button--tinted htt-global-classroom-trigger" data-field="trigger" aria-expanded="false" aria-controls="htt-global-classroom-panel">',
                 '<span class="htt-global-classroom-dot" aria-hidden="true"></span>',
                 '<span>수업 신호</span>',
                 '<span class="htt-global-classroom-badge" data-field="badge" hidden></span>',
@@ -488,7 +487,7 @@
                 '<section class="htt-global-classroom-panel" id="htt-global-classroom-panel" data-field="panel" aria-label="수업 신호" hidden>',
                 '<header class="htt-global-classroom-head">',
                 '<div class="htt-global-classroom-title"><strong>수업 신호</strong><span data-field="session-label"></span></div>',
-                '<button type="button" class="htt-global-classroom-close" data-field="close" aria-label="수업 신호 패널 접기" title="접기">×</button>',
+                '<button type="button" class="ojp-icon-button ojp-button--plain htt-global-classroom-close" data-field="close" aria-label="수업 신호 패널 접기" title="접기">×</button>',
                 '</header>',
                 '<p class="htt-global-classroom-status" data-field="status" role="status"></p>',
                 '<section class="htt-global-classroom-section" data-field="activity-section">',
@@ -497,7 +496,7 @@
                 '<div class="htt-global-classroom-activity" data-field="activity" hidden>',
                 '<strong data-field="activity-title"></strong>',
                 '<span data-field="activity-note" hidden></span>',
-                '<a class="htt-global-classroom-link" data-field="activity-link" href="#">활동 열기</a>',
+                '<a class="ojp-button ojp-button--primary htt-global-classroom-link" data-field="activity-link" href="#">활동 열기</a>',
                 '</div>',
                 '</section>',
                 '<section class="htt-global-classroom-section" data-field="student" hidden>',
@@ -511,8 +510,8 @@
                 '<div class="htt-global-classroom-host-list" data-field="host-list"></div>',
                 '</section>',
                 '<footer class="htt-global-classroom-footer">',
-                '<a class="htt-global-classroom-link" data-field="full-link" href="#">전체 화면 열기</a>',
-                '<button type="button" class="htt-global-classroom-action htt-global-classroom-disconnect" data-field="disconnect">연결 해제</button>',
+                '<a class="ojp-action-link htt-global-classroom-link" data-field="full-link" href="#">전체 화면 열기</a>',
+                '<button type="button" class="ojp-button ojp-button--plain htt-global-classroom-action htt-global-classroom-disconnect" data-field="disconnect">연결 해제</button>',
                 '</footer>',
                 '</section>',
                 '<span class="htt-global-classroom-live" data-field="live" aria-live="polite"></span>',
@@ -949,14 +948,14 @@
             if (role === 'participant') {
                 heartbeat();
                 startRealtime();
-                pollTimer = window.setInterval(pollSession, PARTICIPANT_POLL_MS);
+                pollTimer = window.setInterval(pollSession, PARTICIPANT_POLL_MS + Math.floor(Math.random() * 1200));
                 heartbeatTimer = window.setInterval(heartbeat, PARTICIPANT_HEARTBEAT_MS);
             } else {
                 refreshHost();
                 startRealtime();
                 pollTimer = window.setInterval(refreshHost, HOST_POLL_MS);
+                sessionTimer = window.setInterval(pollSession, SESSION_CHECK_MS);
             }
-            sessionTimer = window.setInterval(pollSession, SESSION_CHECK_MS);
         }
 
         function activate(nextRecord) {
@@ -1047,10 +1046,13 @@
         var initialRecord = readRecord();
         if (initialRecord) {
             activate(initialRecord);
+        }
+        if (window.HttDiscovery && window.HttDiscovery.poll) {
+            window.HttDiscovery.poll(discoverActiveClassroom, DISCOVERY_POLL_MS);
         } else {
             discoverActiveClassroom();
+            window.setInterval(discoverActiveClassroom, DISCOVERY_POLL_MS);
         }
-        discoveryTimer = window.setInterval(discoverActiveClassroom, DISCOVERY_POLL_MS);
         leaderTimer = window.setInterval(updateLeadership, LEADER_HEARTBEAT_MS);
         window.addEventListener('beforeunload', function () {
             releaseLeadership();

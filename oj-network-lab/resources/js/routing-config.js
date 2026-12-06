@@ -7,7 +7,7 @@ export function normalizeRouting(raw, node, v) {
     node.ospf = raw.ospf ? {
         process: integer(raw.ospf.process, 1, 65535), routerId: id(raw.ospf.routerId),
         networks: unique(array(raw.ospf.networks, 32).map(r => ({prefix: net(r.prefix), area: integer(r.area, 0, 4294967295)})), r => r.prefix),
-        ports: unique(array(raw.ospf.ports || [], 10).map(p => {
+        ports: unique(array(raw.ospf.ports || [], 64).map(p => {
             if (!node.interfaces.some(f => f.name === p.dev && f.kind === 'ethernet')) throw new Error('OSPF 물리 포트가 없습니다.');
             return {dev: p.dev, cost: integer(p.cost ?? 10, 1, 65535), passive: p.passive === true};
         }), p => p.dev)

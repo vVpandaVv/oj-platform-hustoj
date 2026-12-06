@@ -7,10 +7,15 @@ $menus = [
     // 같은 일을 하는 화면은 config/console-local-nav.php에서 사이드바 한 항목으로 묶는다.
     ['dashboard', '홈', null, 'console.dashboard', 'admin_console', ['oj_access_console'], 10],
     ['classes', '수업', null, 'first_accessible_child', null, [], 20],
+    ['assessments','통합 평가',null,'first_accessible_child',null,[],25],
+    ['assessments.manual','수기 점수','assessments','console.assessments.manual.index','groups',['oj_access_console'],10],
+    ['assessments.reports','교사 평가 보고서','assessments','console.assessments.reports.index','groups',['oj_access_console'],20],
     ['problems', '문제', null, 'first_accessible_child', null, [], 30],
     ['submissions', '제출', null, 'first_accessible_child', null, [], 40],
-    ['learning_support', '학습 활동', null, 'first_accessible_child', null, [], 50],
-    ['community', '커뮤니티', null, 'console.community.index', null, [], 60],
+    ['physical_computing', '피지컬 컴퓨팅', null, 'first_accessible_child', null, [], 45],
+    ['learning_support', '에듀플레이', null, 'first_accessible_child', null, [], 50],
+    ['practice', '실습', null, 'first_accessible_child', null, [], 55],
+    ['community', '커뮤니티', null, 'first_accessible_child', null, [], 60],
     ['users', '사용자', null, 'first_accessible_child', null, [], 70, null, [], 'admin'],
     ['operations', '운영', null, 'console.settings.index', null, [], 80, null, [], 'admin'],
 
@@ -27,6 +32,7 @@ $menus = [
 
     ['problems.index', '문제', 'problems', 'console.problems.index', 'problems', ['oj_manage_problems'], 10],
     ['problems.new', '문제 추가', 'problems', 'console.problems.new', 'problems', ['oj_create_problems'], 12],
+    ['problems.categories', '카테고리', 'problems', 'console.problems.categories', 'problems', ['oj_manage_problems'], 14],
     ['problems.quiz', '퀴즈', 'problems', 'console.quizzes.index', 'quizzes', ['oj_manage_quizzes'], 20],
     ['problems.quiz_bank', '문항 은행', 'problems', 'console.quiz-bank.index', 'quizzes', ['oj_manage_quizzes'], 30],
     ['problems.books', '문제집', 'problems', 'console.problem_books.index', 'problem_books', ['oj_manage_problem_books'], 40],
@@ -59,7 +65,8 @@ $menus = [
     ['users.deleted', '삭제된 사용자', 'users', 'console.users.deleted', 'auth', ['oj_view_deleted_users'], 12],
     ['users.new', '사용자 추가', 'users', 'console.users.new', 'auth', ['oj_create_users'], 14],
     ['users.bulk_import', '사용자 일괄 등록', 'users', 'console.users.bulk_import', 'auth', ['oj_create_users'], 16],
-    ['users.roles', '역할과 권한', 'users', 'console.roles.index', 'permission', ['oj_manage_roles'], 20],
+    ['users.roles', '역할과 권한', 'users', 'console.roles.index', 'permission', ['oj_manage_roles', 'oj_manage_schools'], 20],
+    ['users.schools', '학교', 'users', 'console.users.schools', 'auth', ['oj_manage_schools'], 22],
     ['users.registration', '가입과 약관', 'users', 'console.users.registration', 'registration', ['oj_manage_registration_settings'], 30],
     ['users.agreements', '약관', 'users', 'console.agreements.index', 'registration', ['oj_manage_agreements'], 32],
 
@@ -75,7 +82,8 @@ $menus = [
     ['operations.ai_usage', 'AI 사용량', 'operations', 'console.settings.ai_usage', 'settings', ['oj_manage_settings'], 54, null, [], '연결'],
     ['operations.status', '시스템 상태', 'operations', 'console.system_status', 'settings', ['oj_view_system_status', 'oj_manage_settings', 'oj_manage_system'], 60, null, [], '시스템'],
     ['operations.system', '시스템 설정', 'operations', 'console.settings.system', 'settings', ['oj_manage_system'], 62, null, [], '시스템'],
-    ['operations.migration', '데이터 이전', 'operations', 'console.settings.migration', 'migration', ['oj_manage_migration'], 64, null, [], '시스템'],
+    ['operations.migration', '데이터 백업·복구', 'operations', 'console.settings.migration', 'migration', ['oj_manage_migration'], 64, null, [], '시스템'],
+    ['operations.changes', '변경 기록', 'operations', 'console.users.changes', 'auth', ['oj_manage_schools', 'oj_manage_settings'], 66, null, [], '시스템'],
 ];
 
 return array_map(

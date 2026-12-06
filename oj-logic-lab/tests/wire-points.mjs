@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import { emptyProject, makeNode, GRID, height, port, validateProject } from '../resources/js/model.js?v=1.0.2';
-import { routeCircuit } from '../resources/js/router.js?v=1.0.2';
-import { previewWireMove } from '../resources/js/wire-move.js?v=1.0.2';
-import { previewMove } from '../resources/js/move.js?v=1.0.2';
-import { wireEditPoints, previewAddWaypoint, previewPointMove, previewDeletePoint } from '../resources/js/wire-points.js?v=1.0.2';
-import { schematicSVG } from '../resources/js/schematic.js?v=1.0.2';
-import { Engine } from '../resources/js/engine.js?v=1.0.2';
-import { example } from '../resources/js/examples.js?v=1.0.2';
+import { WORLD, emptyProject, makeNode, GRID, height, port, validateProject } from '../resources/js/model.js?v=1.0.4';
+import { routeCircuit } from '../resources/js/router.js?v=1.0.4';
+import { previewWireMove } from '../resources/js/wire-move.js?v=1.0.4';
+import { previewMove } from '../resources/js/move.js?v=1.0.4';
+import { wireEditPoints, previewAddWaypoint, previewPointMove, previewDeletePoint } from '../resources/js/wire-points.js?v=1.0.4';
+import { schematicSVG } from '../resources/js/schematic.js?v=1.0.4';
+import { Engine } from '../resources/js/engine.js?v=1.0.4';
+import { example } from '../resources/js/examples.js?v=1.0.4';
 
 function check(project, routing = routeCircuit(project)) {
     assert.deepEqual(routing.failures, []); assert.equal(routing.routes.length, project.wires.length);
@@ -47,7 +47,7 @@ assert.deepEqual(wireEditPoints(removed.routing, 'a:Q'), [], 'straight line has 
 const corner = wireEditPoints(moved.routing, 'a:Q').find(v => !v.waypoint); assert.ok(corner);
 nextProject(withMovedPoint, previewPointMove(withMovedPoint, moved.routing, 'a:Q', corner, { x: corner.x + 24, y: corner.y + 24 }));
 nextProject(withMovedPoint, previewDeletePoint(withMovedPoint, moved.routing, 'a:Q', corner));
-for (const target of [{ x: -24, y: 240 }, { x: 120, y: 144 }, { x: 612, y: 144 }]) assert.equal(previewPointMove(withPoint, added.routing, 'a:Q', center, target), null, 'invalid point movement is rejected');
+for (const target of [{ x: WORLD.left - 24, y: 240 }, { x: 120, y: 144 }, { x: 612, y: 144 }]) assert.equal(previewPointMove(withPoint, added.routing, 'a:Q', center, target), null, 'invalid point movement is rejected');
 assert.equal(previewAddWaypoint(p, r, 'a:Q', { x: 192, y: 144 }), null, 'terminal stub is fixed');
 assert.equal(previewDeletePoint(withPoint, added.routing, 'a:Q', { x: 192, y: 144 }), null);
 const obstacle = { ...withPoint, nodes: [...p.nodes, makeNode('AND', 300, 216, 'obstacle')] };

@@ -9,6 +9,7 @@ namespace OjCodeLab\Rest\Controllers;
 
 use OjCodeLab\Datasets\Kaggle_Settings;
 use OjCodeLab\Support\Capabilities;
+use OjCodeLab\Support\Shared_Content;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -16,8 +17,8 @@ use WP_REST_Server;
 
 /**
  * Store the site-wide Kaggle credentials (Addon\Console_Settings_Page_Handler).
- * Read, save and clear all require is_super_admin() or the WordPress
- * capability for "코드 실습실 설정" (Capabilities::can_manage_settings());
+ * Read, save and clear all require the addon capability "코드 실습실 관리"
+ * (Capabilities::can_manage_settings());
  * the wp_rest nonce is checked by WordPress REST cookie auth as before.
  * GET never returns the raw key — only whether one is currently configured.
  */
@@ -49,6 +50,7 @@ final class Settings_Controller {
     }
 
     public static function save(WP_REST_Request $request): WP_REST_Response|WP_Error {
+        $before = get_option('oj_code_lab_kaggle_credentials');
         if (true === $request->get_param('clear')) {
             $result = Kaggle_Settings::clear();
         } else {
@@ -60,6 +62,10 @@ final class Settings_Controller {
             $result = Kaggle_Settings::save($username, $key);
         }
         if (is_wp_error($result)) { return $result; }
+        // D-013 site policy: one per site, edited by the operator capability;
+        // logged as sensitive (운영 › 변경 기록 shows "바뀜" without the values).
+        Shared_Content::record_site_change(get_current_user_id(), 'kaggle_credentials', 'Kaggle 연결 정보',
+            $before, get_option('oj_code_lab_kaggle_credentials'), true);
 
         return rest_ensure_response(array(
             'configured' => Kaggle_Settings::is_configured(),

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CodingPanda\OjPlatform\Modules\Problems\Infrastructure\WordPress;
 
 use CodingPanda\OjPlatform\Modules\Problems\Contract\QuizRepository;
+use CodingPanda\OjPlatform\Modules\Problems\Contract\QuizReceiptRepository;
 use CodingPanda\OjPlatform\Modules\Problems\Contract\QuizReapplyRepository;
 use CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemId;
 use CodingPanda\OjPlatform\Modules\Problems\Domain\QuizAttempt;
@@ -20,8 +21,15 @@ use DomainException;
 use JsonException;
 use RuntimeException;
 
-final class WordPressQuizRepository implements QuizRepository, QuizReapplyRepository, \CodingPanda\OjPlatform\Modules\Problems\Contract\QuizOverviewPageRepository
+final class WordPressQuizRepository implements QuizRepository, QuizReceiptRepository, QuizReapplyRepository, \CodingPanda\OjPlatform\Modules\Problems\Contract\QuizOverviewPageRepository, \CodingPanda\OjPlatform\Modules\Problems\Contract\QuizXmlRepository, \CodingPanda\OjPlatform\Modules\Problems\Contract\QuizDeletionRepository, \CodingPanda\OjPlatform\Modules\Problems\Contract\QuizPublicationRepository, \CodingPanda\OjPlatform\Modules\Problems\Contract\QuizReportSummaryRepository, \CodingPanda\OjPlatform\Modules\Problems\Contract\QuizParticipationRepository
 {
+    private ?\CodingPanda\OjPlatform\Modules\Problems\Contract\QuizParticipationLifecycle $participation = null;
+
+    public function attachParticipation(\CodingPanda\OjPlatform\Modules\Problems\Contract\QuizParticipationLifecycle $participation): void
+    {
+        $this->participation = $participation;
+    }
+
     /**
      * @var array<int, QuizRevision>
      */
@@ -47,19 +55,28 @@ final class WordPressQuizRepository implements QuizRepository, QuizReapplyReposi
         return $this->loadOverviews(max(1, min(100, $limit)), max(0, $offset));
     }
 
-    private function loadOverviews(?int $limit = null, int $offset = 0): array
+    public function publicationCandidates(int $afterProblemId, int $limit): array
     {
-        $rows = $this->database->rows(
+        try { return $this->loadOverviews(max(1, min(100, $limit)), 0, max(0, $afterProblemId)); }
+        finally { $this->clearRevisionCache(); }
+    }
+
+    private function loadOverviews(?int $limit = null, int $offset = 0, ?int $afterDraftProblemId = null): array
+    {
+        $rows = $this->database->checkedRows(
             'SELECT `problem_id`,'
                 . ' MAX(CASE WHEN `status` = %s THEN `id` ELSE NULL END) AS `draft_id`,'
                 . ' MAX(CASE WHEN `published_slot` = 1 THEN `id` ELSE NULL END) AS `published_id`'
-                . ' FROM `quiz_revisions` GROUP BY `problem_id` ORDER BY `problem_id`'
+                . ' FROM `quiz_revisions`'
+                . ($afterDraftProblemId === null ? '' : ' WHERE `problem_id` IN (SELECT d.`problem_id` FROM `quiz_revisions` d WHERE d.`status` = %s AND d.`problem_id` > %d)')
+                . ' GROUP BY `problem_id` ORDER BY `problem_id`'
                 . ($limit === null ? '' : ' LIMIT %d OFFSET %d'),
-            $limit === null ? ['draft'] : ['draft', $limit, $offset]
+            $limit === null ? ['draft'] : ($afterDraftProblemId === null
+                ? ['draft', $limit, $offset] : ['draft', 'draft', $afterDraftProblemId, $limit, $offset])
         );
         if ($rows === []) { return []; }
         $problemIds = array_map(static fn (array $row): int => (int) $row['problem_id'], $rows);
-        $attemptRows = $this->database->rows(
+        $attemptRows = $afterDraftProblemId !== null ? [] : $this->database->checkedRows(
             'SELECT `problem_id`, COUNT(*) AS `attempt_count`,'
                 . ' COALESCE(AVG(`score`), 0) AS `average_score`'
                 . ' FROM `quiz_attempt_summaries`'
@@ -80,7 +97,7 @@ final class WordPressQuizRepository implements QuizRepository, QuizReapplyReposi
             }
         }
         foreach (array_chunk(array_values(array_unique($revisionIds)), 100) as $chunk) {
-            $revisions = $this->database->rows('SELECT * FROM `quiz_revisions` WHERE `id` IN ('
+            $revisions = $this->database->checkedRows('SELECT * FROM `quiz_revisions` WHERE `id` IN ('
                 . implode(',', array_fill(0, count($chunk), '%d')) . ')', $chunk);
             $this->loadQuestionRows($chunk);
             foreach ($revisions as $revision) { $this->hydrateRevision($revision); }
@@ -181,53 +198,136 @@ final class WordPressQuizRepository implements QuizRepository, QuizReapplyReposi
         return $this->requireRevision($revisionId);
     }
 
+    public function saveImportedDraft(
+        ProblemId $problemId,
+        QuizDefinition $definition,
+        int $actorUserId,
+        \CodingPanda\OjPlatform\Modules\Problems\Domain\QuizXmlState $expected
+    ): QuizRevision {
+        $revisionId = $this->database->transaction(function () use ($problemId, $definition, $actorUserId, $expected): int {
+            $draft = $this->database->row('SELECT * FROM `quiz_revisions` WHERE `problem_id` = %d AND `revision_no` = 0 FOR UPDATE', [$problemId->value()]);
+            $published = $this->database->row('SELECT * FROM `quiz_revisions` WHERE `problem_id` = %d AND `published_slot` = 1 FOR UPDATE', [$problemId->value()]);
+            $this->clearRevisionCache();
+            $current = \CodingPanda\OjPlatform\Modules\Problems\Domain\QuizXmlState::capture(
+                $draft === null ? null : $this->hydrateRevision($draft),
+                $published === null ? null : $this->hydrateRevision($published)
+            );
+            if (! $expected->equals($current)) { throw new DomainException('다른 요청에서 퀴즈를 수정했습니다. XML을 다시 분석해 주세요.'); }
+            return $this->saveDraftInside($problemId, $definition, $actorUserId);
+        });
+        $this->clearRevisionCache();
+        return $this->requireRevision($revisionId);
+    }
+
+    public function deleteUnused(ProblemId $problemId, \CodingPanda\OjPlatform\Modules\Problems\Domain\QuizXmlState $expected, bool $draftOnly): void
+    {
+        $this->database->transaction(function () use ($problemId, $expected, $draftOnly): void {
+            // Same lock order as attempt creation: draft first, then published revisions.
+            $draft = $this->database->checkedRow('SELECT * FROM `quiz_revisions` WHERE `problem_id` = %d AND `revision_no` = 0 FOR UPDATE', [$problemId->value()]);
+            $revisions = $this->database->checkedRows('SELECT * FROM `quiz_revisions` WHERE `problem_id` = %d AND `revision_no` > 0 ORDER BY `id` FOR UPDATE', [$problemId->value()]);
+            $this->clearRevisionCache();
+            $published = null;
+            foreach ($revisions as $revision) {
+                if ((int) ($revision['published_slot'] ?? 0) === 1) { $published = $this->hydrateRevision($revision); }
+            }
+            $current = \CodingPanda\OjPlatform\Modules\Problems\Domain\QuizXmlState::capture($draft === null ? null : $this->hydrateRevision($draft), $published);
+            if (! $expected->equals($current)) { throw new DomainException('삭제 확인 이후 퀴즈가 변경되었습니다. 다시 선택해 주세요.'); }
+            $targets = $draftOnly ? ($draft === null ? [] : [$draft]) : [...($draft === null ? [] : [$draft]), ...$revisions];
+            if ($targets === []) { throw new DomainException('삭제할 퀴즈가 없습니다.'); }
+            $attempt = $this->database->checkedRow('SELECT `id` FROM `quiz_attempt_summaries` WHERE `problem_id` = %d'
+                . ($draftOnly ? ' AND `quiz_revision_id` = %d' : '') . ' LIMIT 1 FOR UPDATE',
+                $draftOnly ? [$problemId->value(), (int) $draft['id']] : [$problemId->value()]);
+            if ($attempt !== null) { throw new DomainException('응시 기록이 있는 퀴즈는 전체 삭제할 수 없습니다. 초안만 삭제하거나 비활성화해 주세요.'); }
+            foreach ($targets as $target) {
+                $id = (int) $target['id'];
+                $this->database->execute('DELETE c FROM `quiz_choices` c INNER JOIN `quiz_questions` q ON q.`id` = c.`question_id` WHERE q.`revision_id` = %d', [$id]);
+                $this->database->execute('DELETE FROM `quiz_questions` WHERE `revision_id` = %d', [$id]);
+                $this->database->delete('quiz_revisions', ['id' => $id], ['%d']);
+            }
+        });
+        $this->clearRevisionCache();
+    }
+
     public function publishDraft(
         ProblemId $problemId,
         QuizDefinition $definition,
         int $actorUserId
     ): QuizRevision {
-        $revisionId = $this->database->transaction(function () use (
+        try { $revisionId = $this->database->transaction(function () use (
             $problemId,
             $definition,
             $actorUserId
         ): int {
             $this->saveDraftInside($problemId, $definition, $actorUserId);
-            $nextRow = $this->database->row(
-                'SELECT COALESCE(MAX(`revision_no`), 0) + 1 AS `next_revision`'
-                    . ' FROM `quiz_revisions` WHERE `problem_id` = %d',
-                [$problemId->value()]
-            );
-            $nextRevision = (int) ($nextRow['next_revision'] ?? 1);
-            $now = gmdate('Y-m-d H:i:s');
-            $this->database->execute(
-                'UPDATE `quiz_revisions` SET `published_slot` = NULL, `updated_at` = %s'
-                    . ' WHERE `problem_id` = %d AND `published_slot` = 1',
-                [$now, $problemId->value()]
-            );
-            $revisionId = $this->database->insert('quiz_revisions', [
-                'problem_id' => $problemId->value(),
-                'revision_no' => $nextRevision,
-                'published_slot' => 1,
-                'status' => 'published',
-                'enabled' => $definition->isEnabled() ? 1 : 0,
-                'config' => $this->encodeConfig($definition),
-                'content_hash' => $definition->contentHash(),
-                'created_by_user_id' => $actorUserId,
-                'published_by_user_id' => $actorUserId,
-                'published_at' => $now,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
-            if ($revisionId < 1) {
-                throw new RuntimeException('게시 퀴즈 버전 번호를 만들지 못했습니다.');
-            }
-            $this->insertDefinitionRows($revisionId, $definition, $now);
-
-            return $revisionId;
-        });
-        $this->clearRevisionCache();
-
+            return $this->publishInside($problemId, $definition, $actorUserId);
+        }); } finally { $this->clearRevisionCache(); }
         return $this->requireRevision($revisionId);
+    }
+
+    public function publishStoredDraft(ProblemId $problemId, \CodingPanda\OjPlatform\Modules\Problems\Domain\QuizXmlState $expected, int $actorUserId): QuizRevision
+    {
+        try {
+            $revisionId = $this->database->transaction(function () use ($problemId, $expected, $actorUserId): int {
+                // Match the draft-before-published lock order used by saves and attempt creation.
+                $draftRow = $this->database->checkedRow('SELECT * FROM `quiz_revisions` WHERE `problem_id` = %d AND `revision_no` = 0 FOR UPDATE', [$problemId->value()]);
+                $publishedRow = $this->database->checkedRow('SELECT * FROM `quiz_revisions` WHERE `problem_id` = %d AND `published_slot` = 1 FOR UPDATE', [$problemId->value()]);
+                $this->clearRevisionCache();
+                $draft = $draftRow === null ? null : $this->hydrateRevision($draftRow);
+                $published = $publishedRow === null ? null : $this->hydrateRevision($publishedRow);
+                if (! $expected->equals(\CodingPanda\OjPlatform\Modules\Problems\Domain\QuizXmlState::capture($draft, $published))) {
+                    throw new DomainException('게시 확인 이후 퀴즈가 변경되었습니다. 다시 선택해 주세요.');
+                }
+                if ($draft === null || ! $draft->definition()->isEnabled()) {
+                    throw new DomainException('게시할 수 있는 활성 초안이 없습니다.');
+                }
+                if ($published !== null && $draft->definition()->hasSameContent($published->definition())) { return $published->id(); }
+                return $this->publishInside($problemId, $draft->definition(), $actorUserId);
+            });
+        } finally {
+            $this->clearRevisionCache();
+        }
+        return $this->requireRevision($revisionId);
+    }
+
+    private function publishInside(ProblemId $problemId, QuizDefinition $definition, int $actorUserId): int
+    {
+        if ($definition->resultPolicy() === QuizResultPolicy::AfterEnd && $definition->resultsAvailableAt() === null) {
+            throw new \DomainException('게시하기 전에 새 평가의 결과 공개 시각을 입력해 주세요.');
+        }
+        $nextRow = $this->database->checkedRow(
+            'SELECT COALESCE(MAX(`revision_no`), 0) + 1 AS `next_revision`'
+                . ' FROM `quiz_revisions` WHERE `problem_id` = %d',
+            [$problemId->value()]
+        );
+        $nextRevision = (int) ($nextRow['next_revision'] ?? 1);
+        $now = gmdate('Y-m-d H:i:s');
+        $this->database->execute(
+            'UPDATE `quiz_revisions` SET `published_slot` = NULL, `updated_at` = %s'
+                . ' WHERE `problem_id` = %d AND `published_slot` = 1',
+            [$now, $problemId->value()]
+        );
+        $revisionId = $this->database->insert('quiz_revisions', [
+            'problem_id' => $problemId->value(),
+            'revision_no' => $nextRevision,
+            'published_slot' => 1,
+            'status' => 'published',
+            'enabled' => $definition->isEnabled() ? 1 : 0,
+            'config' => $this->encodeConfig($definition),
+            'content_hash' => $definition->contentHash(),
+            'created_by_user_id' => $actorUserId,
+            'published_by_user_id' => $actorUserId,
+            'published_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        if ($revisionId < 1) {
+            throw new RuntimeException('게시 퀴즈 버전 번호를 만들지 못했습니다.');
+        }
+        $this->insertDefinitionRows($revisionId, $definition, $now);
+        $this->clearRevisionCache();
+        $this->participation?->published($actorUserId, $problemId, $revisionId, $definition);
+
+        return $revisionId;
     }
 
     public function startAttempt(
@@ -329,7 +429,9 @@ final class WordPressQuizRepository implements QuizRepository, QuizReapplyReposi
                 'graded_at' => null,
             ]);
 
-            return $this->requireAttempt($attemptId);
+            $attempt = $this->requireAttempt($attemptId);
+            $this->participation?->created($attempt);
+            return $attempt;
         });
     }
 
@@ -358,6 +460,13 @@ final class WordPressQuizRepository implements QuizRepository, QuizReapplyReposi
         );
 
         return $row === null ? null : $this->hydrateAttempt($row);
+    }
+
+    public function summaryAttempt(int $attemptId): ?QuizAttempt
+    {
+        if ($attemptId < 1) { return null; }
+        $row = $this->database->row('SELECT * FROM `quiz_attempt_summaries` WHERE `id` = %d', [$attemptId]);
+        return $row === null ? null : $this->hydrateAttempt($row, false);
     }
 
     public function attemptsForUser(ProblemId $problemId, int $userId): array
@@ -426,6 +535,29 @@ final class WordPressQuizRepository implements QuizRepository, QuizReapplyReposi
 
             return $this->requireAttempt($attemptId);
         });
+    }
+
+    // A teacher-initiated regrade is a copy of earlier answers, not another student submission.
+    private const RECEIVED = "a.status = 'graded' AND a.submitted_at IS NOT NULL AND a.attempt_kind IN ('learner','replacement')";
+
+    public function receiptCounts(array $ids): array
+    {
+        if (!$ids) { return []; }
+        $rows = $this->database->checkedRows('SELECT a.problem_id, COUNT(*) AS attempts, COUNT(DISTINCT a.user_id) AS people'
+            .' FROM quiz_attempt_summaries a JOIN quiz_revisions r ON r.id=a.quiz_revision_id AND r.problem_id=a.problem_id'
+            .' WHERE '.self::RECEIVED.' AND a.problem_id IN ('
+            .implode(',',array_fill(0,count($ids),'%d')).') GROUP BY a.problem_id',$ids);
+        $counts = array_fill_keys($ids,['attempts'=>0,'people'=>0]);
+        foreach ($rows as $r) { $counts[(int)$r['problem_id']] = ['attempts'=>(int)$r['attempts'],'people'=>(int)$r['people']]; }
+        return $counts;
+    }
+
+    public function receiptRows(ProblemId $problem, int $page): array
+    {
+        return $this->database->checkedRows('SELECT a.id,a.user_id,a.quiz_revision_id,a.submitted_at,a.attempt_kind,r.revision_no'
+            .' FROM quiz_attempt_summaries a JOIN quiz_revisions r ON r.id=a.quiz_revision_id AND r.problem_id=a.problem_id'
+            .' WHERE a.problem_id=%d AND '.self::RECEIVED.' ORDER BY a.submitted_at DESC,a.id DESC LIMIT %d OFFSET %d',
+            [$problem->value(),self::PAGE_SIZE,(max(1,$page)-1)*self::PAGE_SIZE]);
     }
 
     public function statistics(
@@ -562,7 +694,9 @@ final class WordPressQuizRepository implements QuizRepository, QuizReapplyReposi
                 'graded_at' => null,
             ]);
 
-            return $this->requireAttempt($attemptId);
+            $attempt = $this->requireAttempt($attemptId);
+            $this->participation?->created($attempt);
+            return $attempt;
         });
     }
 
@@ -840,7 +974,8 @@ final class WordPressQuizRepository implements QuizRepository, QuizReapplyReposi
             (bool) ($config['public_statistics'] ?? false),
             (bool) ($config['protect_published'] ?? true),
             (int) ($row['enabled'] ?? 0) === 1,
-            $questions
+            $questions,
+            ($row['status'] ?? '') === 'draft'
         );
         $revision = new QuizRevision(
             $revisionId,
@@ -863,11 +998,14 @@ final class WordPressQuizRepository implements QuizRepository, QuizReapplyReposi
     /**
      * @param array<string, mixed> $row
      */
-    private function hydrateAttempt(array $row): QuizAttempt
+    private function hydrateAttempt(array $row, bool $includeSource = true): QuizAttempt
     {
         $attemptId = (int) ($row['id'] ?? 0);
         $itemRows = $this->database->rows(
-            'SELECT `id`, `question_id`, `choice_id`, `answer_text`,'
+            'SELECT `id`, `question_id`, '
+                . ($includeSource ? '`choice_id`, `answer_text`,'
+                    : "(`choice_id` IS NOT NULL OR COALESCE(`answer_text`, '') REGEXP '[^[:space:]]'"
+                        . ' OR EXISTS (SELECT 1 FROM `quiz_attempt_item_choices` c WHERE c.`attempt_item_id` = `quiz_attempt_items`.`id`)) AS `answered`,')
                 . ' `is_correct`, `points_awarded`'
                 . ' FROM `quiz_attempt_items` WHERE `attempt_id` = %d'
                 . ' ORDER BY `id`',
@@ -878,7 +1016,7 @@ final class WordPressQuizRepository implements QuizRepository, QuizReapplyReposi
             $itemRows
         );
         $selectedByItem = [];
-        if ($itemIds !== []) {
+        if ($includeSource && $itemIds !== []) {
             $choiceRows = $this->database->rows(
                 'SELECT `attempt_item_id`, `choice_id`'
                     . ' FROM `quiz_attempt_item_choices`'
@@ -898,7 +1036,8 @@ final class WordPressQuizRepository implements QuizRepository, QuizReapplyReposi
                 $this->nullableString($item['answer_text'] ?? null),
                 (int) ($item['is_correct'] ?? 0) === 1,
                 (float) ($item['points_awarded'] ?? 0),
-                $selectedByItem[(int) ($item['id'] ?? 0)] ?? []
+                $selectedByItem[(int) ($item['id'] ?? 0)] ?? [],
+                $includeSource ? null : (bool)($item['answered'] ?? false)
             ),
             $itemRows
         );

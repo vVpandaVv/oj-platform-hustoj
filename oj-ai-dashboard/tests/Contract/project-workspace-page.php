@@ -51,12 +51,37 @@ foreach ( array( 'criteria', 'author', 'review', 'assignment', 'assessment', 're
 	);
 	$body     = $response->body() ?? '';
 	$check( 200 === ( $response->status() ), 'Stage failed: ' . $stage );
+	$check( 'standard' === $response->layout(), 'Project must start at standard width: ' . $stage );
 	$check( 1 === ( substr_count( $body, ' data-oj-ai-workflow ' ) ), 'Multiple tracks: ' . $stage );
 	$check( ! str_contains( $body, 'data-workspace-navigation' ), 'Global work menus must not duplicate project steps: ' . $stage );
 	$check( str_contains( $body, 'data-project-worksheet="' . $worksheetId . '"' ), 'Selected worksheet not resolved' );
 	$check( ( 'assessment' === $stage ) === ( str_contains( $body, 'data-score-not-submitted="0"' ) && str_contains( $body, 'data-score-long-absence="6"' ) ), 'Latest project exception scores not scoped to grading' );
-	if ( in_array( $stage, array( 'author', 'review' ), true ) ) {
-		$check( str_contains( $body, 'id="oj-ai-worksheet-authoring-app"' ), 'Real editor is missing' );
+	if ( 'review' === $stage ) {
+		$check( str_contains( $body, 'data-review-list="1"' ) && ! str_contains( $body, 'id="oj-ai-worksheet-authoring-app"' ), 'Review stage must list worksheets before loading an editor' );
+		$detail = $handler->handle(
+			$request(
+				array(
+					'project_id'   => $projectId,
+					'stage'        => 'review',
+					'worksheet_id' => $worksheetId,
+					'review_view'  => 'result',
+				)
+			)
+		);
+		$check( 'standard' === $detail->layout() && str_contains( $detail->body(), 'id="oj-ai-worksheet-authoring-app"' ), 'Scoped worksheet review editor is missing' );
+	}
+	if ( 'author' === $stage ) {
+		$check( str_contains( $body, 'data-author-list="1"' ) && ! str_contains( $body, 'id="oj-ai-worksheet-authoring-app"' ), 'Design must start at worksheet selection' );
+		$detail = $handler->handle(
+			$request(
+				array(
+					'project_id'   => $projectId,
+					'stage'        => 'author',
+					'worksheet_id' => $worksheetId,
+				)
+			)
+		);
+		$check( str_contains( $detail->body(), 'id="oj-ai-worksheet-authoring-app"' ) && str_contains( $detail->body(), 'data-role="basis-dialog"' ), 'Selected worksheet must open its real editor and criteria dialog' );
 	}
 	if ( in_array( $stage, array( 'assessment', 'report', 'release' ), true ) ) {
 		$check( str_contains( $body, 'id="oj-ai-submission-review-app"' ), 'Submission stage missing' );
@@ -109,4 +134,12 @@ $check(
 	)->status() ),
 	'Unknown stage must be denied'
 );
-echo "Project workspace page contract passed: one owner, seven real stages, actor/worksheet isolation, malformed parameters.\n";
+foreach ( array(
+	array( null, '평가 정보를 확인할 수 없습니다.' ),
+	array( new Project_Page_Test_Repository( array(), read_failure: new RuntimeException( 'Private storage detail' ) ), '평가 정보를 불러오지 못했습니다.' ),
+) as list( $store, $public_message ) ) {
+	$response = ( new Assessment_Project_Page_Handler( $policy, $store ) )->handle( $request( array( 'project_id' => $projectId ) ) );
+	$check( 'unavailable' === $response->kind() && 503 === $response->status() && 'addon_runtime_unavailable' === $response->code(), 'Storage failure must return a supported 503 response' );
+	$check( $public_message === $response->message() && null === $response->body(), 'Storage details must stay out of the response' );
+}
+echo "Project workspace page contract passed: seven stages, actor/worksheet isolation, malformed parameters and both storage failure responses.\n";

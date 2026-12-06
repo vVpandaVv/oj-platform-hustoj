@@ -50,7 +50,8 @@ final class AddonAiTaskRuntimeGateway implements AddonAiTaskGatewayV1
         private readonly AiProviderSettingsService $providerSettings,
         private readonly AddonCorrelationIdFactory $correlations,
         private readonly ?\CodingPanda\OjPlatform\Shared\Ai\ActorAiAccessPolicy $actorAiAccess = null,
-        private readonly ?\CodingPanda\OjPlatform\Modules\Settings\Contract\AddonAiRequestLedger $requestLedger = null
+        private readonly ?\CodingPanda\OjPlatform\Modules\Settings\Contract\AddonAiRequestLedger $requestLedger = null,
+        private readonly ?\Closure $participationGuard = null
     ) {
     }
 
@@ -155,6 +156,7 @@ final class AddonAiTaskRuntimeGateway implements AddonAiTaskGatewayV1
 
         $requiresSubmissionSource = $definition->sourceKind() === 'platform_submission';
         try {
+            if($this->participationGuard!==null){($this->participationGuard)($request);}
             $this->actorAiAccess?->assertAiAccess($request->actorUserId());
             $assignment = $this->aiTaskRouter->snapshot($taskKey, $requiresSubmissionSource);
         } catch (DomainException $error) {
@@ -163,7 +165,12 @@ final class AddonAiTaskRuntimeGateway implements AddonAiTaskGatewayV1
             return $this->unroutableResult($taskKey, $correlationId, 'AI 작업 경로를 확인할 수 없습니다.');
         }
 
-        $internalRequest = new AiTaskRequest($taskKey, $request->contractVersion(), $request->input());
+        try {
+            $internalRequest = new AiTaskRequest($taskKey, $request->contractVersion(), $request->input(), $request->images());
+        } catch (\InvalidArgumentException $error) {
+            return $this->failedResult($taskKey, $correlationId, self::safeMessage($error->getMessage()), false);
+        }
+        $imageHash = hash('sha256', implode('|', array_map(static fn (array $image): string => $image['mime'] . ':' . hash('sha256', $image['data']), $request->images())));
 
         try {
             $invoke = function () use ($assignment, $internalRequest): array {
@@ -172,8 +179,9 @@ final class AddonAiTaskRuntimeGateway implements AddonAiTaskGatewayV1
                     'fingerprint'=>$response->profileFingerprint()];
             };
             $wire=$this->requestLedger!==null ? $this->requestLedger->execute($this->addonId,$request->actorUserId(),$request->idempotencyKey(),
-                hash('sha256',json_encode([$taskKey,$request->contractVersion(),$request->input(),$assignment->profileFingerprint(),$assignment->routingRevision()],JSON_THROW_ON_ERROR)),$invoke) : $invoke();
+                hash('sha256',json_encode([$taskKey,$request->contractVersion(),$request->input(),$imageHash,$assignment->profileFingerprint(),$assignment->routingRevision()],JSON_THROW_ON_ERROR)),$invoke) : $invoke();
             $this->actorAiAccess?->assertAiAccess($request->actorUserId());
+            if($this->participationGuard!==null){($this->participationGuard)($request);}
         } catch (\CodingPanda\OjPlatform\Modules\Settings\Contract\AiRequestPending $error) {
             return $this->failedResult($taskKey,$correlationId,self::safeMessage($error->getMessage()),true,'addon_ai_request_pending');
         } catch (\CodingPanda\OjPlatform\Modules\Settings\Contract\AiRequestOutcomeUncertain $error) {

@@ -25,33 +25,76 @@ use Throwable;
  * silently becoming public, since we can no longer verify membership.
  */
 final class Material_Access {
-    /** @param list<string> $group_ids */
-    public function can_view(int $viewer_user_id, array $group_ids): bool {
+    private ?Material_Sharing $sharing = null;
+
+    /** @var array<string, bool> */
+    private array $membership = array();
+
+    public function __construct(?Material_Sharing $sharing = null) {
+        $this->sharing = $sharing;
+    }
+
+    /**
+     * With a material on a platform with the school gateway (D-013), the
+     * sharing scope applies too: creators and co-editors always see it; a
+     * material without groups is visible within its scope; a group-restricted
+     * material is visible to members of an assigned group, and to manage-cap
+     * holders only within its scope. See Material_Sharing for legacy rules.
+     *
+     * @param list<string> $group_ids
+     */
+    public function can_view(int $viewer_user_id, array $group_ids, ?Material $material = null): bool {
+        if (null !== $material) {
+            $sharing = $this->sharing ??= new Material_Sharing();
+            if ($sharing->available()) {
+                $manager = $this->is_manager($viewer_user_id);
+                if ($viewer_user_id > 0 && $sharing->can_edit($viewer_user_id, $material, $manager)) {
+                    return true;
+                }
+                if (array() === $group_ids) {
+                    return $sharing->in_scope($viewer_user_id, $material, $group_ids);
+                }
+                if ($manager && $sharing->in_scope($viewer_user_id, $material, $group_ids)) {
+                    return true;
+                }
+
+                return $this->is_member($viewer_user_id, $group_ids);
+            }
+        }
         if (array() === $group_ids) {
             return true;
         }
-        if (Capabilities::can_manage()) {
+        if ($this->is_manager($viewer_user_id)) {
             return true;
         }
 
+        return $this->is_member($viewer_user_id, $group_ids);
+    }
+
+    private function is_manager(int $viewer_user_id): bool {
+        return $viewer_user_id > 0
+            && class_exists(\CodingPanda\OjPlatform\AddonApi\V1\AddonCapabilityKeyV1::class)
+            && user_can($viewer_user_id,\CodingPanda\OjPlatform\AddonApi\V1\AddonCapabilityKeyV1::wordpress(Capabilities::MANAGE));
+    }
+
+    /** @param list<string> $group_ids */
+    private function is_member(int $viewer_user_id, array $group_ids): bool {
         $gateway = Runtime_Bridge::context_gateway();
         if (null === $gateway) {
             return false;
         }
 
         foreach ($group_ids as $group_id) {
+            $key = $viewer_user_id . '|' . $group_id;
             try {
-                $decision = $gateway->authorize(new AddonContextAccessRequestV1(
+                if ($this->membership[$key] ??= $gateway->authorize(new AddonContextAccessRequestV1(
                     $viewer_user_id,
                     'group',
                     $group_id,
                     'participate'
-                ));
+                ))->isAllowed()) return true;
             } catch (Throwable $error) {
                 continue;
-            }
-            if ($decision->isAllowed()) {
-                return true;
             }
         }
 

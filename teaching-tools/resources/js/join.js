@@ -7,9 +7,8 @@
     var QUICKBOARD_POLL_INTERVAL_MS = 5000;
     var CLASSROOM_HEARTBEAT_INTERVAL_MS = 10000;
     var CLASSROOM_DISCOVERY_INTERVAL_MS = 5000;
-    var CLASSROOM_SESSION_STORAGE_KEY = 'teachingTools.classroom.active.v1';
+    var CLASSROOM_SESSION_STORAGE_KEY = 'teachingTools.classroom.active.v2';
     var CLASSROOM_DISMISSED_STORAGE_KEY = 'teachingTools.classroom.dismissed.v1';
-    var CLASSROOM_DISMISSED_TTL_MS = 8 * 60 * 60 * 1000;
 
     function initialize() {
         var root = document.querySelector('[data-htt-join]');
@@ -93,7 +92,6 @@
         var participationNotice = root.querySelector('[data-field="participation-notice"]');
         var participationTitle = root.querySelector('[data-field="participation-title"]');
         var participationEpoch = 0;
-        var autoJoinPaused = false;
         var activeRequests = new Set();
         var expandedPlaceholder = null;
 
@@ -113,6 +111,7 @@
         var realtimeConnection = null;
         var realtimeOpen = false;
         var realtimeWhiteboardState = null;
+        var chatBoardId = 0;
         var realtimePreview = null;
         var lastWhiteboardMessageAt = 0;
         var whiteboardRevision = 0;
@@ -128,7 +127,6 @@
         var classroomSignal = '';
         var classroomSignalSending = false;
         var classroomHeartbeatHandle = null;
-        var classroomDiscoveryHandle = null;
         var classroomDiscoveryInFlight = false;
 
         if (config.prefillCode) {
@@ -167,18 +165,7 @@
             }
         }
 
-        function isClassroomDismissed(code) {
-            try {
-                var dismissed = JSON.parse(window.localStorage.getItem(CLASSROOM_DISMISSED_STORAGE_KEY) || '{}');
-                return Number(dismissed.studentId || 0) === Number(config.currentStudentId || 0)
-                    && Date.now() - Number(dismissed.dismissedAt || 0) <= CLASSROOM_DISMISSED_TTL_MS
-                    && String(dismissed.code || '').toUpperCase() === String(code || '').toUpperCase();
-            } catch (error) {
-                return false;
-            }
-        }
-
-        function request(path, method, body) {
+        function request(path, method, body, extraHeaders) {
             var abort = new AbortController();
             activeRequests.add(abort);
             var timeout = window.setTimeout(function () { abort.abort(); }, 10000);
@@ -186,7 +173,7 @@
                 method: method,
                 headers: Object.assign(
                     { 'X-WP-Nonce': config.nonce },
-                    body ? { 'Content-Type': 'application/json' } : {}
+                    body ? { 'Content-Type': 'application/json' } : {}, extraHeaders || {}
                 ),
                 body: body ? JSON.stringify(body) : undefined,
                 credentials: 'same-origin',
@@ -989,8 +976,29 @@
             classroomHeartbeatHandle = window.setInterval(heartbeatClassroom, CLASSROOM_HEARTBEAT_INTERVAL_MS);
         }
 
+        function clearChatBoard() {
+            chatBoardId = 0;
+            if (root.hasAttribute('data-ojp-chat-context') && window.OJP && window.OJP.chatContext) { window.OJP.chatContext.disconnect(root); }
+        }
+        let participationSignalKey='';
         function renderState(data) {
+            if(data.assessmentParticipation){
+                const p=data.assessmentParticipation.participation,key=JSON.stringify([p?.id,p?.status,data.assessmentParticipation.managed]);
+                if(participationSignalKey!==key){participationSignalKey=key;document.dispatchEvent(new Event('ojp:participation:changed'));}
+            }
             activeToolType = data.toolType || '';
+            var boardId = Number(data.sessionId);
+            if (activeToolType !== 'whiteboard' || data.status !== 'active' || !joinCode || !(boardId > 0)) { clearChatBoard(); }
+            else if (window.OJP && window.OJP.chatContext && chatBoardId !== boardId) {
+                chatBoardId = boardId;
+                window.OJP.chatContext.connect(root,{provider_key:'addon.teaching_tools.chat',page_key:'addon.teaching_tools.join',resource_type:'workspace',resource_id:String(boardId)},function(){
+                    if(activeToolType!=='whiteboard'||chatBoardId!==boardId||!joinCode)throw new Error('현재 연결된 공유 판서를 확인하세요.');
+                    var board=realtimeWhiteboardState, page=board&&board.pages&&board.pages[board.currentPage||0];
+                    var text=page&&(page.elements||[]).filter(function(item){return item.type==='text'&&typeof item.text==='string';}).map(function(item){return item.text;}).join('\n');
+                    if(!text)throw new Error('현재 판서에는 읽을 수 있는 텍스트 도형이 없습니다. 손글씨와 배경 이미지는 읽지 않습니다.');
+                    return {text:text};
+                });
+            }
             root.classList.toggle('is-whiteboard-active', activeToolType === 'whiteboard');
             root.classList.toggle('is-quickboard-active', activeToolType === 'quickboard');
             root.classList.toggle('is-classroom-active', activeToolType === 'classroom');
@@ -1122,6 +1130,7 @@
                 if (error && [400, 401, 403, 404, 410].indexOf(Number(error.status || 0)) >= 0) {
                     forgetClassroomSession();
                     joinCode = null;
+                    clearChatBoard();
                     if (realtimeConnection) { realtimeConnection.stop(); realtimeConnection = null; }
                     if (classroomHeartbeatHandle !== null) { window.clearInterval(classroomHeartbeatHandle); classroomHeartbeatHandle = null; }
                     form.hidden = false;
@@ -1315,8 +1324,6 @@
             var leavingCode = joinCode;
             var classroom = activeToolType === 'classroom';
             participationEpoch += 1;
-            autoJoinPaused = true;
-            if (window.HttActivityNavigation) { window.HttActivityNavigation.dismiss(leavingCode, config.currentStudentId); }
             if (classroom) {
                 forgetClassroomSession();
                 try {
@@ -1324,6 +1331,7 @@
                 } catch (error) {}
             }
             joinCode = null;
+            clearChatBoard();
             stopPollTimer();
             if (realtimeConnection) { realtimeConnection.stop(); realtimeConnection = null; }
             if (classroomHeartbeatHandle !== null) { window.clearInterval(classroomHeartbeatHandle); classroomHeartbeatHandle = null; }
@@ -1358,6 +1366,7 @@
         leaveButton.addEventListener('click', leaveSession);
 
         function openJoinedSession(code, data) {
+            clearChatBoard();
             stopPollTimer();
             if (whiteboardPaintFrame !== null) { window.cancelAnimationFrame(whiteboardPaintFrame); whiteboardPaintFrame = null; }
             pendingWhiteboardPaint = null;
@@ -1383,7 +1392,6 @@
             joinCode = code;
             participationNotice.hidden = true;
             participationTitle.textContent = '수업 참여 중 · ' + code;
-            if (window.HttActivityNavigation) { window.HttActivityNavigation.mark(code, config.currentStudentId); }
             form.hidden = true;
             view.hidden = false;
             renderState(data);
@@ -1406,9 +1414,7 @@
             }
             classroomDiscoveryInFlight = true;
             request('/sessions/assigned', 'GET').then(function (data) {
-                var items = (data.items || []).filter(function (item) {
-                    return /^[A-Z0-9]{6}$/.test(item.joinCode || '');
-                });
+                var items = window.HttActivityNavigation.choices(data.items);
                 var signature = JSON.stringify(items);
                 if (assignedEl && signature !== assignedSignature) {
                     assignedSignature = signature;
@@ -1418,19 +1424,10 @@
                         var button = document.createElement('button');
                         button.type = 'button';
                         button.className = 'ojp-button ojp-button--plain';
-                        button.textContent = item.label + (item.contextLabel ? ' · ' + item.contextLabel : '');
+                        button.textContent = window.HttActivityNavigation.label(item) + ' · 활동 열기';
                         button.addEventListener('click', function () { joinAssigned(item.joinCode); });
                         assignedEl.appendChild(button);
                     });
-                }
-                if (autoJoinPaused) { return; }
-                var navigation = window.HttActivityNavigation;
-                var eligible = items.filter(function (item) { return !navigation || !navigation.isDismissed(item.joinCode, config.currentStudentId); });
-                var automatic = navigation && navigation.next(items, joinCode, config.currentStudentId);
-                var selected = automatic || eligible.find(function (item) { return item.joinCode === config.prefillCode; });
-                if (!selected) { selected = eligible.find(function (item) { return item.toolType !== 'classroom'; }) || eligible[0]; }
-                if (selected && (automatic || !joinCode || activeToolType === 'classroom' && selected.toolType !== 'classroom') && !isClassroomDismissed(selected.joinCode)) {
-                    return joinAssigned(selected.joinCode, true);
                 }
             }).catch(function () {
                 // Keep the normal code-entry form available when discovery fails.
@@ -1439,17 +1436,16 @@
             });
         }
 
-        function joinAssigned(code, automatic) {
+        function joinAssigned(code) {
             if (joinInFlight || code === joinCode) { return Promise.resolve(); }
-            if (automatic && window.HttActivityNavigation && window.HttActivityNavigation.isDismissed(code, config.currentStudentId)) { return Promise.resolve(); }
             var requestedEpoch = participationEpoch;
             joinInFlight = true;
-            return request('/sessions/' + code + '/join', 'POST').then(function (data) {
+            const prepare = document.querySelector('[data-htt-participation-assets]') ? request('/sessions/'+code+'/participation','GET').then(async info=>{
+                if(info.managed&&info.needsPrepare){if(!window.OJP?.participation?.preflight)throw new Error('평가 참여 규칙을 불러오지 못했습니다. 페이지를 새로 고치세요.');return window.OJP.participation.preflight(info.scope);}
+                return {fullscreenSupported:Boolean(document.fullscreenEnabled),fullscreenReady:Boolean(document.fullscreenElement)};
+            }) : Promise.resolve({fullscreenSupported:Boolean(document.fullscreenEnabled),fullscreenReady:Boolean(document.fullscreenElement)});
+            return prepare.then(options=>{if(requestedEpoch!==participationEpoch)throw new Error('다른 활동을 선택했습니다.');return request('/sessions/' + code + '/join', 'POST', {confirmJoin:true,participation:options});}).then(function (data) {
                 if (requestedEpoch !== participationEpoch) { return; }
-                if (!automatic) {
-                    autoJoinPaused = false;
-                    if (window.HttActivityNavigation) { window.HttActivityNavigation.resume(code, config.currentStudentId); }
-                }
                 errorEl.hidden = true;
                 openJoinedSession(code, data);
             }).catch(function (error) {
@@ -1480,7 +1476,7 @@
             var code = (codeInput.value || '').trim().toUpperCase();
             errorEl.hidden = true;
 
-            if (code.length !== 6) {
+            if (!/^[A-Z0-9]{6}$/.test(code)) {
                 errorEl.textContent = '6자리 참여 코드를 입력해 주세요.';
                 errorEl.hidden = false;
                 return;
@@ -1490,9 +1486,25 @@
         });
         codeInput.addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); joinButton.click(); } });
 
-        discoverAssignedClassroom();
-        classroomDiscoveryHandle = window.setInterval(discoverAssignedClassroom, CLASSROOM_DISCOVERY_INTERVAL_MS);
-        if (/^[A-Z0-9]{6}$/.test(config.prefillCode || '')) { joinAssigned(config.prefillCode, true); }
+        // Only the shell's confirmed POST issues this short-lived, actor-bound handoff.
+        var handoff = /^#htt-open=([a-f0-9]{32})$/.exec(window.location.hash);
+        if (handoff && /^[A-Z0-9]{6}$/.test(config.prefillCode)) {
+            window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+            joinInFlight = true;
+            var code = config.prefillCode;
+            request('/sessions/' + code, 'GET', null, {'X-Teaching-Tools-Open':handoff[1]}).then(function (data) {
+                openJoinedSession(code, data);
+            }).catch(function (error) {
+                errorEl.textContent = error.message;
+                errorEl.hidden = false;
+            }).finally(function () { joinInFlight = false; });
+        }
+        if (window.HttDiscovery && window.HttDiscovery.poll) {
+            window.HttDiscovery.poll(discoverAssignedClassroom, CLASSROOM_DISCOVERY_INTERVAL_MS);
+        } else {
+            discoverAssignedClassroom();
+            window.setInterval(discoverAssignedClassroom, CLASSROOM_DISCOVERY_INTERVAL_MS);
+        }
     }
     if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initialize); }
     else { initialize(); }

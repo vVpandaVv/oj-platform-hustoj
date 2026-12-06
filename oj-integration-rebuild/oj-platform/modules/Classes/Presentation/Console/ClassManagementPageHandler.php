@@ -14,6 +14,9 @@ use CodingPanda\OjPlatform\Modules\AdminConsole\Contract\ConsoleResponder;
 use CodingPanda\OjPlatform\Modules\Auth\Contract\CurrentAccountProvider;
 use CodingPanda\OjPlatform\Modules\Classes\Domain\ClassProblem;
 use CodingPanda\OjPlatform\Modules\Classes\Application\ClassService;
+use CodingPanda\OjPlatform\Modules\Classes\Application\ClassWorkspace;
+use CodingPanda\OjPlatform\Modules\Classes\Presentation\ClassWorkspaceView;
+use CodingPanda\OjPlatform\Modules\Classes\Presentation\ClassBlockEditor;
 use CodingPanda\OjPlatform\Modules\Classes\Application\ClassSaveCommand;
 use CodingPanda\OjPlatform\Modules\Classes\Domain\LearningClass;
 use CodingPanda\OjPlatform\Modules\Classes\Presentation\ClassHtml;
@@ -34,7 +37,10 @@ final class ClassManagementPageHandler implements RouteHandler
         private readonly ClassHtml $html,
         private readonly ChoiceProvider $groupChoices,
         private readonly PaginationView $pagination,
-        private readonly ?\CodingPanda\OjPlatform\Modules\PublicUi\Contract\NativeLearningCatalog $nativeLearning = null
+        private readonly ?\CodingPanda\OjPlatform\Modules\PublicUi\Contract\NativeLearningCatalog $nativeLearning = null,
+        private readonly ?ClassWorkspace $workspace = null,
+        private readonly ?\Closure $blockAssetUrl = null,
+        private readonly ?\Closure $assessmentCounts = null
     ) {
     }
 
@@ -58,12 +64,17 @@ final class ClassManagementPageHandler implements RouteHandler
             $pageCount = max(1, (int) ceil(count($allClasses) / self::PAGE_SIZE));
             $page = min($page, $pageCount);
             $classes = array_slice($allClasses, ($page - 1) * self::PAGE_SIZE, self::PAGE_SIZE);
+            $assessed = array_filter($classes,static fn(LearningClass $class): bool =>
+                !$class->isDeleted() && $class->hasProblemAssessment());
+            $assigned = $assessed && $this->assessmentCounts
+                ? ($this->assessmentCounts)(array_values(array_map(static fn(LearningClass $c): int => $c->id(),$assessed))) : [];
             $title = $deleted ? '보관된 수업' : '수업 관리';
             $addButton = ! $deleted && $this->classes->canCreate($userId)
                 ? '<a class="ojp-button ojp-button--primary"'
                     . ' href="/oj-console/classes/new">수업 추가</a>'
                 : '';
-            $content = '<header class="ojp-page-header"><div>'
+            $content = \CodingPanda\OjPlatform\Shared\AssessmentShareButtons::upload('oj-class')
+                . '<header class="ojp-page-header"><div>'
                 . '<p class="ojp-eyebrow">학습 공간</p><h1>' . $title . '</h1>'
                 . '<p>수업 문제, 참여자와 학습 현황을 한 곳에서 관리합니다.</p>'
                 . '</div><div class="ojp-command-group">'
@@ -72,7 +83,8 @@ final class ClassManagementPageHandler implements RouteHandler
                     $classes,
                     true,
                     ! $deleted && $this->classes->canCreate($userId),
-                    fn (LearningClass $class): bool => $this->classes->canArchive($userId, $class)
+                    fn (LearningClass $class): bool => $this->classes->canArchive($userId, $class),
+                    $assigned
                 )
                 . $this->pagination->links($page, $pageCount, $basePath);
 
@@ -123,6 +135,35 @@ final class ClassManagementPageHandler implements RouteHandler
             );
         }
 
+        if ($routeName === 'console.classes.edit' && $class !== null && !$class->isDeleted()
+            && $this->workspace !== null && $request->queryString('class_picker') === '1') {
+            $materials = $this->workspace->materials($class,$userId,true);
+            $provider = $request->queryString('provider');
+            $parent = $provider === 'readcontents-library' && array_key_exists('browse_parent', $request->query())
+                ? $request->queryString('browse_parent', '!') : null;
+            $result = $materials->pickerPage($provider, (int) $request->queryString('page','1'),
+                $request->queryString('scan') === 'backward', $parent);
+            if ($result['choices']) {
+                $ids = $this->classes->workspaceGroupIds($class,$userId,true);
+                $groups = $ids ? $this->groupChoices->choicesFor($userId,$ids) : [];
+                $result['choices'] = array_map(static fn ($r) => ClassBlockEditor::choice($r,$groups), $result['choices']);
+            }
+            $result['more'] = $result['next_page'] !== null;
+            $status = match ($result['status']) { 'denied' => 403, 'unavailable' => 503, default => 200 };
+            return new HttpResponse($status,['Content-Type'=>'application/json; charset=UTF-8','Cache-Control'=>'private, no-store',
+                'X-Content-Type-Options'=>'nosniff'],json_encode($result,JSON_THROW_ON_ERROR));
+        }
+        // Keep old bookmarks usable until their layout has been edited in the new form.
+        if ($routeName === 'console.classes.edit' && $class !== null && ! $class->isDeleted()
+            && $this->workspace !== null && $request->queryString('workspace') === '1' && !array_column($class->workspaceSections(),'type')) {
+            $problems = $this->classes->classProblems($classId);
+            $groups = $this->classes->workspaceGroupIds($class, $userId, true);
+            $content = (new ClassWorkspaceView($this->html))->editor($class, $this->workspace->materials($class, $userId, true),
+                $problems, $request, $this->actionUrls->actionUrl(), $this->security->hiddenFields('oj_class_save'),
+                $this->classes->workspaceProblemTitles($classId, $userId, array_map(static fn ($p) => $p->problemId(), $problems)),
+                $groups === [] ? [] : $this->groupChoices->choicesFor($userId, $groups));
+            return $this->pages->respond('수업 자료 구성', $content, 'classes.index', $request);
+        }
         $copy = null;
         if ($routeName === 'console.classes.new' && (int) $request->queryString('copy_from', '0') > 0) {
             try {
@@ -139,24 +180,17 @@ final class ClassManagementPageHandler implements RouteHandler
             }
         }
         $title = $copy !== null ? '수업 복사' : ($class === null ? '수업 추가' : '수업 수정');
-        $content = '<header class="ojp-page-header"><div><p class="ojp-eyebrow">'
-            . '학습 공간</p><h1>' . $title
-            . '</h1><p>기본 정보와 담당자, 연결 그룹, 문제를 한 번에 저장합니다.</p>'
-            . '</div>'
-            . ($class !== null
-                ? '<div class="ojp-command-group">'
-                    . ($this->classes->canCreate($userId) ? $this->html->copyLink($classId) : '')
-                    . ($this->classes->canArchive($userId, $class) ? $this->html->lifecycleLink($class) : '')
-                    . '</div>'
-                : '')
-            . '</header>'
-            . ($class === null ? '' : $this->html->tabs($classId, 'edit', true))
+        $content = ($class === null ? '<header class="ojp-workbar"><h1>'.$title.'</h1></header>'
+            : \CodingPanda\OjPlatform\Ui\View\WorkbenchBar::item($class->name(), '/oj-console/classes', '수업 목록', '수업 설정',
+                $this->html->tabs($classId, 'edit', true), '', '<div class="ojp-command-group">'
+                . ($this->classes->canCreate($userId) ? $this->html->copyLink($classId) : '')
+                . ($this->classes->canArchive($userId, $class) ? $this->html->lifecycleLink($class) : '') . '</div>'))
             . ($copy === null ? '' : '<div class="ojp-notice ojp-notice--info">'
                 . '<strong>새 수업으로 저장됩니다.</strong>'
                 . '<p>문제 구성과 연결 가능한 그룹을 가져왔습니다. 참여자·학습 기록·공동 강사·비밀번호·기간은 복사하지 않습니다. '
                 . '새 수업 주소를 입력하고 공개 범위와 운영 여부를 확인해 주세요.</p></div>')
-            . ($class === null ? '' : ($this->nativeLearning?->classAssignments($request, $classId, true) ?? ''))
-            . $this->form($class, $userId, $copy);
+            . $this->form($class, $userId, $copy)
+            . ($class === null ? '' : ($this->nativeLearning?->classAssignments($request, $classId, true) ?? ''));
 
         return $this->pages->respond(
             $title,
@@ -182,10 +216,24 @@ final class ClassManagementPageHandler implements RouteHandler
             ? $this->classes->classProblems($classId)
             : array_values($copy?->problemConfigurations() ?? []);
 
+        $blockEditor = '';
+        if ($this->workspace && !$class?->isDeleted()) {
+            $materials = $class ? $this->workspace->materials($class,$userId,true) : null;
+            $titles = $class ? $this->classes->workspaceProblemTitles($classId,$userId,array_map(static fn($p)=>$p->problemId(),$problems)) : [];
+            $blockEditor = ClassBlockEditor::render($class,$materials,$titles,
+                $groupIds && $this->groupChoices->isAvailable() ? $this->groupChoices->choicesFor($userId,$groupIds) : [],
+                $this->blockAssetUrl);
+            if ($materials && !$materials->providers) {
+                $blockEditor .= (new ClassWorkspaceView($this->html))->pickerNotice($materials->pickerPage('', 1),
+                    '/oj-console/classes/' . $classId . '/edit');
+            }
+        }
         return '<form class="ojp-form" method="post" action="'
             . $this->html->escape($this->actionUrls->actionUrl()) . '">'
             . $this->security->hiddenFields('oj_class_save')
             . '<input type="hidden" name="class_id" value="' . $classId . '">'
+            . '<input type="hidden" name="class_editor_form" value="1">'
+            . '<details'.($class === null ? ' open' : '').'><summary>기본 정보 · 연결 그룹</summary>'
             . ($canChangeSettings
                 ? ''
                 : '<div class="ojp-notice ojp-notice--info"><strong>'
@@ -196,6 +244,7 @@ final class ClassManagementPageHandler implements RouteHandler
             . '<div class="ojp-form-grid">'
             . $this->input('name', '수업 이름', $values?->name() ?? '', true)
             . $this->input('slug', '수업 주소', $values?->slug() ?? '', true)
+            . ($class === null ? $this->schoolField($userId) : '')
             . '<label class="ojp-field"><span class="ojp-label">공개 범위</span>'
             . '<select class="ojp-select" name="visibility">'
             . $this->option('public', '공개', $values?->visibility() ?? 'private')
@@ -235,10 +284,13 @@ final class ClassManagementPageHandler implements RouteHandler
             )
             . ($canChangeSettings ? '' : '</fieldset>')
             . $this->groupSelection($userId, $groupIds)
-            . $this->problemConfigurationEditor($problems)
             . '<label class="ojp-check"><input type="checkbox" name="enabled" value="1"'
             . (($values?->isEnabled() ?? true) ? ' checked' : '')
-            . '> 수업 운영</label>'
+            . '> 수업 운영</label></details>'
+            . $blockEditor
+            . '<details data-class-problem-settings><summary>수업 문제 설정 · '.count($problems).'문제</summary>'
+            . $this->problemConfigurationEditor($problems).'</details>'
+            . '<input type="hidden" name="class_form_complete" value="1">'
             . '<div class="ojp-command-group"><button class="ojp-button ojp-button--primary"'
             . ' type="submit">' . ($copy === null ? '수업 저장' : '복사본 저장') . '</button></div></form>';
     }
@@ -275,10 +327,10 @@ final class ClassManagementPageHandler implements RouteHandler
                 . ($problem->isVisible() ? ' checked' : '')
                 . '><span><strong>공개</strong><small>체크 해제 시 학습자에게 숨깁니다.</small></span></label>'
                 . '<label class="ojp-field"><span class="ojp-label">공개 시작</span>'
-                . '<input class="ojp-input" type="datetime-local" name="problem_available_from['
+                . '<input class="ojp-input" type="datetime-local" step="1" name="problem_available_from['
                 . $problemId . ']" value="' . $this->html->escape($from) . '"></label>'
                 . '<label class="ojp-field"><span class="ojp-label">공개 종료</span>'
-                . '<input class="ojp-input" type="datetime-local" name="problem_available_until['
+                . '<input class="ojp-input" type="datetime-local" step="1" name="problem_available_until['
                 . $problemId . ']" value="' . $this->html->escape($until) . '"></label>'
                 . '<label class="ojp-check ojp-check--danger"><input type="checkbox" name="problem_remove['
                 . $problemId . ']" value="1"><span><strong>제외</strong>'
@@ -304,8 +356,27 @@ final class ClassManagementPageHandler implements RouteHandler
     {
         return $value === null || $value === ''
             ? ''
-            : str_replace(' ', 'T', substr($value, 0, 16));
+            : str_replace(' ', 'T', $value);
     }
+    /** D-013: a teacher in several schools picks the new class's school. */
+    private function schoolField(int $userId): string
+    {
+        $choices = $this->classes->schoolChoicesFor($userId);
+        if ($choices === []) {
+            return '';
+        }
+        $selected = $this->classes->homeSchoolKey($userId);
+        $html = '<label class="ojp-field"><span class="ojp-label">학교</span>'
+            . '<select class="ojp-select" name="school_key">';
+        foreach ($choices as $key => $label) {
+            $html .= '<option value="' . (int) $key . '"'
+                . ((int) $key === $selected ? ' selected' : '') . '>'
+                . $this->html->escape($label) . '</option>';
+        }
+
+        return $html . '</select></label>';
+    }
+
     private function input(
         string $name,
         string $label,
@@ -314,12 +385,12 @@ final class ClassManagementPageHandler implements RouteHandler
         string $type = 'text'
     ): string {
         $formatted = $type === 'datetime-local' && $value !== ''
-            ? str_replace(' ', 'T', substr($value, 0, 16))
+            ? str_replace(' ', 'T', $value)
             : $value;
 
         return '<label class="ojp-field"><span class="ojp-label">' . $label
             . '</span><input class="ojp-input" type="' . $type . '" name="'
-            . $name . '" value="' . $this->html->escape($formatted) . '"'
+            . $name . '" value="' . $this->html->escape($formatted) . '"'.($type === 'datetime-local' ? ' step="1"' : '')
             . ($required ? ' required' : '') . '></label>';
     }
 

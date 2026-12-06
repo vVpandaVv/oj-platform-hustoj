@@ -138,6 +138,7 @@ function Write-ContentSnapshot($Registry, $Plan) {
 }
 
 function Set-ContentEntries($Set, $Plan) {
+    $Set | Add-Member -NotePropertyName contentStatus -NotePropertyValue 'ready' -Force
     foreach ($entry in $Set.plugins) {
         $files = @($Plan.Files | Where-Object { $_.PluginId -eq $entry.id })
         $entry | Add-Member -NotePropertyName contentFiles -NotePropertyValue @($files | ForEach-Object { $_.Target }) -Force

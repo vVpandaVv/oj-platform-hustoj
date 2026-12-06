@@ -244,14 +244,7 @@ final class WordPress_Student_Assignment_Repository implements Student_Assignmen
 		$assignment['response_schema']  = null;
 		if ( $this->may_read_document( $assignment['state'], $assignment['availability'] ) ) {
 			$publication_hash = (string) ( $row['publication_hash'] ?? '' );
-			$this->assert_hash( $publication_hash );
-			if (
-				! hash_equals( $publication_hash, (string) ( $row['stored_content_hash'] ?? '' ) )
-				|| ! hash_equals( $publication_hash, (string) ( $row['stored_publication_hash'] ?? '' ) )
-			) {
-				// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Propagates an exception object; presentation boundaries map stable errors and escape displayed text.
-				throw Assignment_Failure::because( Assignment_Failure::STORED_DATA_INVALID );
-			}
+			$this->assert_publication_binding( $publication_hash, (string) ( $row['stored_content_hash'] ?? '' ), (string) ( $row['stored_publication_hash'] ?? '' ) );
 			$student_document = $this->profile( $row, 'student_document', 'oj_ai.student_document', '1.0.0' );
 			$response_schema  = $this->profile( $row, 'response_schema', 'oj_ai.student_response_schema', '1.0.0' );
 			if ( ! hash_equals( (string) $student_document['source_hash'], (string) $response_schema['source_hash'] ) ) {
@@ -623,6 +616,48 @@ final class WordPress_Student_Assignment_Repository implements Student_Assignmen
 	}
 
 	/**
+	 * Return only labels from the public response schema readable by the learner.
+	 *
+	 * @param array  $row Joined assignment, schedule and publication fields.
+	 * @param string $now_utc UTC time for the document availability check.
+	 * @return string[] Non-blank response labels in schema order.
+	 * @throws Assignment_Failure If the publication binding or response schema is invalid.
+	 */
+	public function published_response_labels( array $row, string $now_utc ): array {
+		$state = $row['assignment_state'];
+		if ( ! $this->may_read_document( $state, $this->availability( $state, $row, $now_utc ) ) ) {
+			return array();
+		}
+		$this->assert_publication_binding( $row['publication_hash'], (string) $row['content_hash'] );
+		$profile = $this->profile( $row, 'response_schema', 'oj_ai.student_response_schema', '1.0.0' );
+		$labels  = array();
+		foreach ( $profile['payload']['items'] ?? $profile['payload']['responses'] ?? array() as $item ) {
+			$label = $item['label'] ?? $item['title'] ?? '';
+			if ( is_string( $label ) && '' !== trim( $label ) ) {
+				$labels[] = $label;
+			}
+		}
+		return $labels;
+	}
+
+	/**
+	 * Verify the assignment's pinned hash against its joined publication evidence.
+	 *
+	 * @param string $expected Pinned publication hash.
+	 * @param string ...$stored Hashes read from the publication.
+	 * @throws Assignment_Failure If a hash is malformed or the publication does not match.
+	 */
+	private function assert_publication_binding( string $expected, string ...$stored ): void {
+		$this->assert_hash( $expected );
+		foreach ( $stored as $hash ) {
+			if ( ! hash_equals( $expected, $hash ) ) {
+				// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Propagates an exception object; presentation boundaries map stable errors and escape displayed text.
+				throw Assignment_Failure::because( Assignment_Failure::STORED_DATA_INVALID );
+			}
+		}
+	}
+
+	/**
 	 * Profile.
 	 *
 	 * @param array<string,mixed> $row Row.
@@ -820,17 +855,24 @@ final class WordPress_Student_Assignment_Repository implements Student_Assignmen
 		if ( null !== $previous ) {
 			$this->assert_hash( (string) $previous );
 		}
-		$submission    = $result->submission();
-		$after         = hash( 'sha256', $this->canonical->encode( $submission ) );
-		$metadata_json = $this->canonical->encode(
-			array(
-				'assignment_id'             => $record['assignment_public_id'],
-				'command_id'                => $record['command_id'],
-				'expected_publication_hash' => $record['expected_publication_hash'],
-				'expected_schedule_hash'    => $record['expected_schedule_hash'],
-				'expected_schedule_version' => $record['expected_schedule_version'],
-			)
+		$submission = $result->submission();
+		$after      = hash( 'sha256', $this->canonical->encode( $submission ) );
+		$metadata   = array(
+			'assignment_id'             => $record['assignment_public_id'],
+			'command_id'                => $record['command_id'],
+			'expected_publication_hash' => $record['expected_publication_hash'],
+			'expected_schedule_hash'    => $record['expected_schedule_hash'],
+			'expected_schedule_version' => $record['expected_schedule_version'],
 		);
+		if ( isset( $record['participation_reservation_id'] ) ) {
+			$metadata['participation'] = array(
+				'version'       => 1,
+				'assignment'    => $record['assignment_public_id'],
+				'generation'    => $submission['id'] . ':initial',
+				'reservationId' => $record['participation_reservation_id'],
+			);
+		}
+		$metadata_json = $this->canonical->encode( $metadata );
 		$metadata_hash = hash( 'sha256', $metadata_json );
 		$event_hash    = hash(
 			'sha256',
@@ -967,25 +1009,35 @@ final class WordPress_Student_Assignment_Repository implements Student_Assignmen
 	 * @throws \Throwable Propagates validation or dependency failures.
 	 */
 	private function assert_start_record( array $record ): void {
+		$optional = array();
+		if ( array_key_exists( 'participation_reservation_id', $record ) ) {
+			if ( ! is_string( $record['participation_reservation_id'] ) || ! preg_match( '/^[A-Za-z0-9_-]{8,64}$/D', $record['participation_reservation_id'] ) ) {
+				throw new InvalidArgumentException( 'Native participation preparation is invalid.' );
+			}
+			$optional[] = 'participation_reservation_id';
+		}
 		$this->exact_keys(
 			$record,
-			array(
-				'actor_user_id',
-				'assignment_public_id',
-				'submission_public_id',
-				'audit_public_id',
-				'outbox_public_id',
-				'command_id',
-				'correlation_id',
-				'idempotency_storage_key',
-				'request_digest',
-				'occurred_at_utc',
-				'expected_state',
-				'expected_lock_version',
-				'expected_schedule_version',
-				'expected_schedule_hash',
-				'expected_publication_hash',
-				'authorized_context_revision',
+			array_merge(
+				array(
+					'actor_user_id',
+					'assignment_public_id',
+					'submission_public_id',
+					'audit_public_id',
+					'outbox_public_id',
+					'command_id',
+					'correlation_id',
+					'idempotency_storage_key',
+					'request_digest',
+					'occurred_at_utc',
+					'expected_state',
+					'expected_lock_version',
+					'expected_schedule_version',
+					'expected_schedule_hash',
+					'expected_publication_hash',
+					'authorized_context_revision',
+				),
+				$optional
 			)
 		);
 		$this->actor( $record['actor_user_id'] );

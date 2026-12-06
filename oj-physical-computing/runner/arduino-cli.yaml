@@ -1,0 +1,8 @@
+directories:
+  data: /opt/arduino/data
+  downloads: /opt/arduino/downloads
+  user: /opt/arduino/user
+build_cache:
+  path: /tmp/arduino-cache
+metrics:
+  enabled: false

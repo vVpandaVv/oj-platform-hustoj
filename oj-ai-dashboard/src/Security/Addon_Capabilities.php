@@ -103,7 +103,7 @@ final class Addon_Capabilities {
 			array(
 				'key'      => self::MANAGE_POLICIES,
 				'label'    => '활동지 평가 설정',
-				'audience' => 'educator',
+				'audience' => 'operator',
 			),
 			array(
 				'key'      => self::MANAGE_MIGRATIONS,

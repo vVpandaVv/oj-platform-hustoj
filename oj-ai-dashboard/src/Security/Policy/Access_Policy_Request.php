@@ -28,8 +28,6 @@ final class Access_Policy_Request {
 	public const SURFACE_JOB      = 'job';
 	public const SURFACE_ARTIFACT = 'artifact';
 
-	public const CORE_DELETE_PLUGINS = 'delete_plugins';
-
 	/**
 	 * Authenticated actor from the access context.
 	 *
@@ -106,7 +104,7 @@ final class Access_Policy_Request {
 	 * @param Object_Scope|null  $object Object.
 	 * @param bool               $request_integrity_verified Request integrity verified.
 	 * @param string             $correlation_id Request correlation identifier for diagnostics.
-	 * @param array<int,string>  $required_core_capabilities Explicit frozen WordPress core capabilities.
+	 * @param array<int,string>  $required_core_capabilities Must stay empty: add-on access uses only granted add-on capabilities (D-012).
 	 */
 	public function __construct(
 		int $actor_user_id,
@@ -268,14 +266,12 @@ final class Access_Policy_Request {
 			throw new InvalidArgumentException( 'Required core capabilities must be a list.' );
 		}
 
-		$normalized = array();
-		foreach ( $capabilities as $capability ) {
-			if ( self::CORE_DELETE_PLUGINS !== $capability ) {
-				throw new InvalidArgumentException( 'Access policy requires an unfrozen core capability.' );
-			}
-			$normalized[ $capability ] = true;
+		// D-012: WordPress core capabilities never open add-on work; the
+		// operator capability granted on the add-on permission screen does.
+		if ( array() !== $capabilities ) {
+			throw new InvalidArgumentException( 'Access policy no longer accepts WordPress core capabilities.' );
 		}
 
-		return array_keys( $normalized );
+		return array();
 	}
 }

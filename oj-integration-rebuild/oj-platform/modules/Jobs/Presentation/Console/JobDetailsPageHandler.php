@@ -335,6 +335,7 @@ final class JobDetailsPageHandler implements RouteHandler
             'problem_testcase_apply' => '테스트데이터 적용',
             'problem_spj_compile' => '특수 채점기 컴파일',
             'problem_number_change' => '문제 번호 변경',
+            'quiz_draft_publish' => '퀴즈 전체 초안 게시',
             default => $jobType,
         };
     }

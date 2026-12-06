@@ -1,6 +1,13 @@
 (function (window, document) {
   'use strict';
 
+  // UI controls inherit the host components; the Plate document engine stays unchanged.
+  function createControl(tag) {
+    const control = document.createElement(tag);
+    control.className = {button: 'ojp-button', select: 'ojp-select', textarea: 'ojp-textarea'}[tag];
+    return control;
+  }
+
   const RESPONSE_KINDS = [
     'short_text',
     'long_text',
@@ -1609,7 +1616,7 @@
       row.dataset.goalIndex = String(index);
       const heading = document.createElement('div');
       const title = document.createElement('strong');
-      const remove = document.createElement('button');
+      const remove = createControl('button');
       title.textContent = `목표 ${index + 1}`;
       remove.type = 'button';
       remove.dataset.action = 'remove-learning-goal';
@@ -1620,7 +1627,7 @@
 
       const textField = document.createElement('label');
       const textLabel = document.createElement('span');
-      const textarea = document.createElement('textarea');
+      const textarea = createControl('textarea');
       textLabel.textContent = '목표 문장';
       textarea.rows = 3;
       textarea.maxLength = learningGoalCharacterLimit;
@@ -1632,7 +1639,7 @@
 
       const targetField = document.createElement('label');
       const targetLabel = document.createElement('span');
-      const targetSelect = document.createElement('select');
+      const targetSelect = createControl('select');
       targetLabel.textContent = '적용 대상';
       targetSelect.dataset.field = 'learning-goal-target';
       targetSelect.dataset.goalIndex = String(index);
@@ -1746,7 +1753,7 @@
       title.textContent = standardTitle(standard);
       meta.textContent = String(standard.grade_label || standard.curriculum_title || '');
       text.append(title, meta);
-      const add = document.createElement('button');
+      const add = createControl('button');
       add.type = 'button';
       add.dataset.action = 'add-achievement-link';
       add.dataset.standardId = String(standard.standard_public_id || '');
@@ -1803,7 +1810,7 @@
       const heading = document.createElement('div');
       const title = document.createElement('strong');
       title.textContent = standardTitle(standard);
-      const remove = document.createElement('button');
+      const remove = createControl('button');
       remove.type = 'button';
       remove.dataset.action = 'remove-achievement-link';
       remove.dataset.linkIndex = String(index);
@@ -1813,7 +1820,7 @@
 
       const targetField = document.createElement('label');
       const targetLabel = document.createElement('span');
-      const targetSelect = document.createElement('select');
+      const targetSelect = createControl('select');
       targetLabel.textContent = '적용 대상';
       targetSelect.dataset.field = 'achievement-target';
       targetSelect.dataset.linkIndex = String(index);
@@ -1840,7 +1847,7 @@
 
       const alignmentField = document.createElement('label');
       const alignmentLabel = document.createElement('span');
-      const alignmentSelect = document.createElement('select');
+      const alignmentSelect = createControl('select');
       alignmentLabel.textContent = '연결 수준';
       alignmentSelect.dataset.field = 'achievement-alignment';
       alignmentSelect.dataset.linkIndex = String(index);
@@ -1910,7 +1917,7 @@
 
       const targetField = document.createElement('label');
       const targetLabel = document.createElement('span');
-      const targetSelect = document.createElement('select');
+      const targetSelect = createControl('select');
       targetField.className = 'oj-ai-workbench__assessment-target';
       targetLabel.textContent = '적용 대상';
       targetSelect.dataset.field = 'assessment-target';
@@ -1970,6 +1977,8 @@
     if (!current) return;
     const unapplied = !state.assessmentProject;
     const changed = unapplied || (current.current_revision_id && current.current_revision_id !== current.revision_id);
+    const basisButton = root.querySelector('[data-action="open-basis"]');
+    if (basisButton) basisButton.textContent = changed ? '기준 변경 확인' : '적용 기준';
     const published = Boolean(latest?.worksheets?.find(item => item.worksheet_id === state.worksheetId)?.publication_id);
     let text = unapplied ? '기존 활동지 기준 유지 · 프로젝트 기준 적용 전' : `이 활동지 적용 기준 ${current.revision_no}차`;
     if (changed) text += latest ? ` · 평가의 최신 기준 ${latest.revision_no}차${latest.state === 'confirmed' ? ' 확정' : ' 초안'}` : ' · 최신 기준 확인 필요';
@@ -2039,7 +2048,11 @@
     handle.setAttribute('aria-controls', outline.id);
     handle.title = '문항 목록 너비 조절';
     workspace.insertBefore(handle, canvas);
-    const maximum = () => Math.max(minimum, Math.min(480, workspace.clientWidth - 428));
+    const maximum = () => {
+      const inspector = workspace.querySelector('.oj-ai-workbench__inspector');
+      const inspectorWidth = inspector && getComputedStyle(inspector).display !== 'none' ? inspector.getBoundingClientRect().width : 0;
+      return Math.max(minimum, Math.min(480, workspace.clientWidth - 428 - inspectorWidth));
+    };
     const visible = () => handle.getClientRects().length > 0;
     const applyWidth = (width, persist = false) => {
       const max = maximum();
@@ -2064,6 +2077,7 @@
       applyWidth(commit ? previous.value : preferredWidth, commit);
     };
     refreshOutlineResize = () => {
+      syncAuthorPanelState();
       const active = visible();
       handle.tabIndex = active ? 0 : -1;
       if (!active) finishDrag(false);
@@ -2112,14 +2126,25 @@
     refreshOutlineResize();
   }
 
-  function setAuthorPanel(name, restoreFocus = false) {
+  function syncAuthorPanelState() {
+    const wide = root.clientWidth >= 1100;
+    root.querySelectorAll('[data-action="toggle-outline"], [data-action="toggle-inspector"]').forEach((button) => {
+      const name = button.dataset.action.replace('toggle-', '');
+      const open = wide ? root.dataset[name + 'Open'] !== 'false' : root.dataset.compactPanel === name;
+      button.setAttribute('aria-expanded', String(open));
+    });
+    return wide;
+  }
+
+  function setAuthorPanel(name, restoreFocus = false, closedPanel = '') {
     const previous = root.dataset.compactPanel || '';
     root.dataset.compactPanel = ['outline', 'inspector'].includes(name) ? name : '';
-    root.querySelectorAll('[data-action="toggle-outline"], [data-action="toggle-inspector"]').forEach((button) => {
-      button.setAttribute('aria-expanded', String(button.dataset.action === 'toggle-' + root.dataset.compactPanel));
-    });
+    if (name === 'outline' || name === 'inspector') root.dataset[name + 'Open'] = 'true';
+    else if (closedPanel) root.dataset[closedPanel + 'Open'] = 'false';
+    else if (!restoreFocus) { root.dataset.outlineOpen = 'true'; root.dataset.inspectorOpen = 'true'; }
+    syncAuthorPanelState();
     refreshOutlineResize();
-    if (restoreFocus && previous) root.querySelector(`[data-action="toggle-${previous}"]`)?.focus();
+    if (restoreFocus && (closedPanel || previous)) root.querySelector(`[data-action="toggle-${closedPanel || previous}"]`)?.focus({ preventScroll: true });
   }
 
   function activateInspectorTab(name) {
@@ -2545,8 +2570,30 @@
     }
   }
 
-  const requestedWorkflowStage = ['criteria', 'author', 'review'].includes(new URLSearchParams(window.location.search).get('stage'))
-    ? new URLSearchParams(window.location.search).get('stage') : '';
+  const entryQuery = new URLSearchParams(window.location.search);
+  const requestedWorkflowStage = ['criteria', 'author', 'review'].includes(entryQuery.get('stage')) ? entryQuery.get('stage') : '';
+  let reviewEntry = requestedWorkflowStage === 'review' && PUBLIC_ID_PATTERN.test(entryQuery.get('project_id') || '')
+    && entryQuery.get('worksheet_id') === state.worksheetId
+    ? (entryQuery.get('review_view') || (entryQuery.get('review_action') === 'start' ? 'run' : '')) : '';
+
+  function consumeReviewEntry(canStart) {
+    if (!['run', 'result'].includes(reviewEntry)) return;
+    const panel = root.querySelector('#oj-ai-worksheet-evaluation-app');
+    const start = reviewEntry === 'run' && canStart === true;
+    if (start && panel && !window.OJAIWorksheetEvaluationWorkbench && document.readyState !== 'complete') {
+      window.addEventListener('load', () => consumeReviewEntry(canStart), { once: true });
+      return;
+    }
+    reviewEntry = '';
+    const url = new URL(window.location.href);
+    url.searchParams.delete('review_action');
+    if (url.searchParams.get('review_view') === 'run') url.searchParams.set('review_view', 'worksheet');
+    window.history.replaceState(window.history.state, '', url.href);
+    if (root.dataset.workflowStage !== 'review' || root.closest('[hidden]') || hasPendingChanges()) return;
+    // Open the existing scoped consent dialog; navigation never enqueues a command.
+    if (start) panel?.querySelector('[data-action="new-evaluation"]')?.click();
+    else root.querySelector('[data-role="current-check"]:not([hidden]) h3')?.focus();
+  }
 
   function initialWorkflowStage() {
     return requestedWorkflowStage === 'review' ? 'review' : 'author';
@@ -2683,12 +2730,12 @@
       name.textContent = String(asset.original_name || '첨부 파일');
       name.title = name.textContent;
       const actions = document.createElement('div');
-      const insertButton = document.createElement('button');
+      const insertButton = createControl('button');
       insertButton.type = 'button';
       insertButton.dataset.action = 'insert-asset';
       insertButton.dataset.assetId = String(asset.id || '');
       insertButton.textContent = '넣기';
-      const discardButton = document.createElement('button');
+      const discardButton = createControl('button');
       discardButton.type = 'button';
       discardButton.dataset.action = 'discard-asset';
       discardButton.dataset.assetId = String(asset.id || '');
@@ -2897,7 +2944,7 @@
       if (!PUBLIC_ID_PATTERN.test(worksheetId)) {
         throw new ApiError(503, {});
       }
-      window.location.assign(await worksheetDestination(worksheetId));
+      window.location.assign(await worksheetDestination(worksheetId, { adoptCommand: commandToken('adopt-project') }));
     } catch (error) {
       button.textContent = originalLabel;
       setActionBusy(false);
@@ -2909,12 +2956,12 @@
     return state.editUrlTemplate.replace('{worksheet_id}', encodeURIComponent(worksheetId));
   }
 
-  async function worksheetDestination(worksheetId, preserveScope = false) {
+  async function worksheetDestination(worksheetId, { preserveScope = false, adoptCommand = null } = {}) {
     const route = `/worksheets/${encodeURIComponent(worksheetId)}/assessment-project`;
     let envelope = await apiRequest(route);
     if (envelope.data.project === null) {
-      const commandId = commandToken('adopt-project');
-      envelope = await apiRequest(route, {method:'POST',idempotencyKey:commandId,body:{command_id:commandId,expected:{},payload:{}}});
+      if (!adoptCommand) return null;
+      envelope = await apiRequest(route, {method:'POST',idempotencyKey:adoptCommand,body:{command_id:adoptCommand,expected:{},payload:{}}});
     }
     const project = envelope.data.project;
     if (!isObject(project) || !PUBLIC_ID_PATTERN.test(String(project.project_id || ''))) {
@@ -2940,22 +2987,28 @@
     if (retry) retry.hidden = false;
   }
 
-  async function enterEditor() {
+  let entryAdoptCommand = null;
+  async function enterEditor(adopt = false) {
     if (state.entryBusy) return;
     state.entryBusy = true;
     const retry = entryStatus?.querySelector('[data-worksheet-entry-retry]');
     if (retry) retry.hidden = true;
+    const connect = entryStatus?.querySelector('[data-worksheet-entry-connect]');
+    if (connect) connect.hidden = true;
     const message = entryStatus?.querySelector('[data-worksheet-entry-message]');
     if (message) message.textContent = '활동지를 불러오는 중입니다.';
     try {
       // Resolve old bookmarks before binding the editor's unsaved-change guard.
       if (entryContent && !state.editorBound && !document.getElementById('oj-ai-projects')) {
-        const destination = await worksheetDestination(state.worksheetId, true);
+        if (adopt) entryAdoptCommand ??= commandToken('adopt-project');
+        const destination = await worksheetDestination(state.worksheetId, { preserveScope: true, adoptCommand: adopt ? entryAdoptCommand : null });
         if (destination) {
           window.location.replace(destination);
           return;
         }
-        throw new WorkbenchError('평가 연결을 확인할 수 없습니다.', 'project_invalid');
+        if (message) message.textContent = '이 활동지는 아직 평가 프로젝트에 연결되지 않았습니다.';
+        if (connect) connect.hidden = false;
+        return;
       }
       if (state.editorBound) await loadEditor(true);
       else {
@@ -3142,6 +3195,7 @@
         key,
         responseKey,
         kind,
+        nodes: node.children,
         label: outlineText(heading) || String(firstResponse.label || `문항 ${items.length + 1}`),
       });
     };
@@ -3196,7 +3250,7 @@
     } else {
       items.forEach((item, index) => {
         const row = document.createElement('li');
-        const button = document.createElement('button');
+        const button = createControl('button');
         const number = document.createElement('span');
         const text = document.createElement('span');
         const label = document.createElement('strong');
@@ -3228,7 +3282,55 @@
 
   function renderDocumentOutline(documentValue) {
     const nodes = Array.isArray(documentValue?.nodes) ? documentValue.nodes : [];
-    renderQuestionOutline(collectQuestionOutlineItems(nodes));
+    const items = collectQuestionOutlineItems(nodes);
+    renderQuestionOutline(items);
+    const rows = root.querySelector('[data-role="review-questions"]');
+    if (!rows) return;
+    rows.replaceChildren();
+    root.querySelector('[data-role="no-review-questions"]').hidden = items.length !== 0;
+    items.forEach((item,index)=>{
+      const tr=rows.insertRow();tr.insertCell().textContent=String(index+1);
+      const th=document.createElement('th');th.scope='row';const button=createControl('button');
+      button.type='button';button.textContent=item.label;button.setAttribute('aria-haspopup','dialog');
+      button.addEventListener('click',()=>openReviewQuestion(item,button));th.append(button);tr.append(th);tr.insertCell().textContent=item.kind;
+    });
+  }
+
+  async function openReviewQuestion(item, trigger) {
+    if (!state.loaded || hasPendingChanges()) { setNotice('문제 보기 전에 저장해 주세요.', true, 'error'); return; }
+    const dialog = root.querySelector('[data-role="question-dialog"]');
+    if (!dialog || dialog.open) return;
+    const body = dialog.querySelector('[data-role="question-content"]');
+    const revision = state.currentRevisionId;
+    const urls = new Set();
+    let closed = false;
+    const current = () => !closed && dialog.open && revision === state.currentRevisionId;
+    dialog.querySelector('h2').textContent = item.label;
+    body.textContent = '문제를 불러오는 중입니다.';
+    dialog.showModal();
+    dialog.addEventListener('close', () => {
+      closed = true;
+      body.replaceChildren();
+      releaseUrlSet(urls);
+      if (trigger.isConnected) trigger.focus({ preventScroll: true });
+    }, { once: true });
+    try {
+      const reply = await apiRequest(previewRequestPath(revision, 'student'));
+      if (!current()) return;
+      const projected = collectQuestionOutlineItems(projectionDocument(reply.data.preview, 'student').nodes);
+      const match = projected.find(q => q.key === item.key) || projected.find(q => q.responseKey === item.responseKey);
+      if (!match) throw Error('해당 버전의 문제를 찾을 수 없습니다.');
+      const content = document.createDocumentFragment();
+      for (const child of match.nodes) {
+        if (!current()) return;
+        content.append(await previewNode(child, revision, urls));
+      }
+      if (current()) body.replaceChildren(content);
+    } catch (error) {
+      if (current()) body.textContent = error.message || '문제를 열 수 없습니다.';
+    } finally {
+      if (!current()) releaseUrlSet(urls);
+    }
   }
 
   function renderPlateQuestionOutline(schemaValue) {
@@ -3286,7 +3388,7 @@
         if(distributionUrl && /^[0-9A-HJKMNP-TV-Z]{26}$/.test(String(item.id || ''))){
           const target = new URL(distributionUrl,location.href);
           target.searchParams.set('worksheet_id',item.id);
-          const distributionLink = document.createElement('a');distributionLink.href=target.href;distributionLink.textContent='배포·제출 보기';
+          const distributionLink = document.createElement('a');distributionLink.className='ojp-action-link';distributionLink.href=target.href;distributionLink.textContent='배포·제출 보기';
           distributionLink.setAttribute('aria-label',`${String(item.title || '활동지')} 배포·제출 보기`);
           distributionCell.replaceChildren(distributionLink);
         }
@@ -3302,7 +3404,7 @@
         updatedCell.textContent = formatUpdatedAt(item.updated_at_utc);
         const reuseCell = document.createElement('td');
         if (state.canManage) {
-          const copy = document.createElement('button');
+          const copy = createControl('button');
           copy.type = 'button'; copy.textContent = '복사'; copy.dataset.action = 'copy-worksheet'; copy.dataset.worksheetId = String(item.id || '');
           copy.setAttribute('aria-label', `${String(item.title || '활동지')} 복사`); reuseCell.append(copy);
         }
@@ -3681,7 +3783,7 @@
     if (kind === 'short_text') {
       fieldset.appendChild(previewInput('text'));
     } else if (kind === 'long_text') {
-      const textarea = document.createElement('textarea');
+      const textarea = createControl('textarea');
       textarea.disabled = true;
       fieldset.appendChild(textarea);
     } else if (kind === 'single_choice' || kind === 'multiple_choice') {
@@ -3760,7 +3862,7 @@
     return fieldset;
   }
 
-  async function mediaPreview(node, type) {
+  async function mediaPreview(node, type, revision, urls) {
     const assetId = String(node.asset_id || '');
     if (!PUBLIC_ID_PATTERN.test(assetId)) {
       throw new WorkbenchError('첨부 파일을 표시할 수 없습니다.', 'preview_asset_invalid');
@@ -3768,8 +3870,8 @@
     const url = await fetchAssetPreviewUrl(
       assetId,
       'revision',
-      state.currentRevisionId,
-      state.projectionPreviewUrls
+      revision,
+      urls
     );
     if (type === 'img' || type === 'oj_ai_drawing') {
       const image = document.createElement('img');
@@ -3800,7 +3902,7 @@
     return link;
   }
 
-  async function previewNode(node) {
+  async function previewNode(node, revision = state.currentRevisionId, urls = state.projectionPreviewUrls) {
     if (!isObject(node)) {
       throw new WorkbenchError('미리보기 내용을 읽을 수 없습니다.', 'preview_node_invalid');
     }
@@ -3812,7 +3914,7 @@
       return responsePreview(node);
     }
     if (['img', 'audio', 'video', 'file', 'oj_ai_drawing'].includes(type)) {
-      return mediaPreview(node, type);
+      return mediaPreview(node, type, revision, urls);
     }
     if (type === 'hr') {
       return document.createElement('hr');
@@ -3890,7 +3992,7 @@
     }
     const children = Array.isArray(node.children) ? node.children : [];
     for (const child of children) {
-      element.appendChild(await previewNode(child));
+      element.appendChild(await previewNode(child, revision, urls));
     }
     return element;
   }
@@ -3929,7 +4031,7 @@
       throw new WorkbenchError('미리보기 내용을 읽을 수 없습니다.', 'preview_document_invalid');
     }
     const article = document.createElement('article');
-    article.className = 'oj-ai-workbench__preview-document';
+    article.className = 'oj-ai-workbench__preview-document ojp-prose';
     for (const node of documentValue.nodes) {
       article.appendChild(await previewNode(node));
     }
@@ -3957,12 +4059,14 @@
 
   function closePreview() {
     const shell = root.querySelector('[data-role="preview-shell"]');
+    const wasOpen = shell && !shell.hidden;
     if (shell) {
+      if (shell instanceof HTMLDialogElement && shell.open) shell.close();
       shell.hidden = true;
     }
     document.body.classList.remove('oj-ai-preview-open');
     releaseProjectionPreviewUrls();
-    root.querySelector('[data-action="preview-open"]')?.focus();
+    if (wasOpen) root.querySelector('[data-action="preview-open"]')?.focus({ preventScroll: true });
   }
 
   async function openPreview(kind) {
@@ -3983,6 +4087,7 @@
     releaseProjectionPreviewUrls();
     setPreviewMode(kind);
     shell.hidden = false;
+    if (shell instanceof HTMLDialogElement && !shell.open) shell.showModal();
     document.body.classList.add('oj-ai-preview-open');
     content.replaceChildren();
     status.textContent = '불러오는 중';
@@ -4001,36 +4106,40 @@
     }
   }
 
+  let qualityRequest = 0;
   async function loadWorksheetQualitySummary() {
     const quality = root.querySelector('[data-role="quality-status"]');
     if (!quality || !PUBLIC_ID_PATTERN.test(state.worksheetId)) {
       return;
     }
-    quality.textContent = 'AI 점검 상태 확인 중';
+    const panel = root.querySelector('[data-role="current-check"]');
+    if (panel && !root.querySelector('#oj-ai-worksheet-evaluation-app')) return;
+    const output = panel?.querySelector('[data-role="current-check-summary"]');
+    const revision = state.currentRevisionId;
+    const seq = ++qualityRequest;
+    function report(message) {
+      if (seq !== qualityRequest || revision !== state.currentRevisionId) return;
+      quality.textContent = message;
+      if (output) output.textContent = message;
+    }
+    if (panel) panel.hidden = false;
+    report('현재 버전의 AI 점검 상태를 확인하는 중입니다.');
     try {
-      const query = new URLSearchParams({ worksheet_id: state.worksheetId, limit: '1' });
+      const query = new URLSearchParams({ worksheet_id: state.worksheetId, revision_id: revision, view: 'latest', limit: '1' });
       const envelope = await apiRequest(`/worksheet-evaluations?${query.toString()}`);
-      const evaluation = Array.isArray(envelope.data?.items) ? envelope.data.items[0] : null;
+      if (!Array.isArray(envelope.data?.items)) throw new Error();
+      const evaluation = envelope.data.items[0];
       if (!evaluation) {
-        quality.textContent = '아직 AI 점검 전';
-        return;
+        report('현재 버전의 AI 점검 기록이 없습니다.');
+        return seq === qualityRequest && revision === state.currentRevisionId;
       }
-      const findingCount = Math.max(0, Number(evaluation.status?.finding_count || 0));
-      if (evaluation.is_stale === true) {
-        quality.textContent = '새 버전 점검 필요';
-      } else if (evaluation.state === 'reviewed') {
-        quality.textContent = `점검 완료 · 지적 ${findingCount}개`;
-      } else if (evaluation.state === 'review_required') {
-        quality.textContent = `검토 필요 · 지적 ${findingCount}개`;
-      } else if (['requested', 'queued', 'running'].includes(evaluation.state)) {
-        quality.textContent = 'AI 점검 진행 중';
-      } else if (evaluation.state === 'failed') {
-        quality.textContent = '점검 실패 · 다시 확인';
-      } else {
-        quality.textContent = '평가 화면에서 확인하세요.';
-      }
+      if (evaluation.worksheet?.id !== state.worksheetId || evaluation.revision?.id !== revision || evaluation.is_stale !== false) throw new Error();
+      const labels = { reviewed: '점검 완료', review_required: '검토 필요', requested: '점검 요청됨', queued: '점검 대기', running: '점검 진행 중', failed: '점검 실패', cancelled: '점검 취소' };
+      const count = evaluation.status?.finding_count;
+      const findings = ['reviewed', 'review_required'].includes(evaluation.state) && Number.isInteger(count) ? ` · 지적 ${count}개` : '';
+      report((labels[evaluation.state] || '점검 상태 확인 필요') + findings);
     } catch (_error) {
-      quality.textContent = '평가 화면에서 확인하세요.';
+      report('현재 버전의 AI 점검 상태를 확인하지 못했습니다.');
     }
   }
 
@@ -4076,7 +4185,6 @@
       qualityLink.href = window.OJAIWorkflow?.url('review') || qualityLink.href;
     }
     if (state.workflowEnabled) setWorkflowStage(previousStage || initialWorkflowStage());
-    void loadWorksheetQualitySummary();
     const plateRoot = document.getElementById('ws-plate-template-builder-root');
     if (plateRoot) {
       plateRoot.setAttribute('aria-busy', 'false');
@@ -4109,6 +4217,7 @@
       if (entryWasHidden && state.workflowEnabled) {
         document.dispatchEvent(new CustomEvent('ojai:workflow-stage', { detail: { stage: root.dataset.workflowStage } }));
       }
+      void loadWorksheetQualitySummary().then(consumeReviewEntry);
       return true;
     } catch (error) {
       setSaveStatus('불러오기 실패', 'error');
@@ -4348,12 +4457,12 @@
     worksheet.id = 'oj-ai-publish-worksheet';
     worksheet.textContent = root.querySelector('#ws-template-title')?.value || '활동지';
     const footer = document.createElement('footer');
-    const cancel = document.createElement('button');
+    const cancel = createControl('button');
     cancel.type = 'submit';
     cancel.value = 'cancel';
     cancel.textContent = '취소';
     cancel.autofocus = true;
-    const confirm = document.createElement('button');
+    const confirm = createControl('button');
     confirm.type = 'submit';
     confirm.value = 'publish';
     confirm.className = 'oj-ai-workbench__primary';
@@ -4513,7 +4622,7 @@
         });
         const id = result.data.worksheet?.id;
         if (!PUBLIC_ID_PATTERN.test(String(id || ''))) throw new WorkbenchError('복사한 활동지를 확인할 수 없습니다.', 'duplicate_invalid');
-        window.location.assign(await worksheetDestination(id));
+        window.location.assign(await worksheetDestination(id, { adoptCommand: commandToken('adopt-project') }));
       } catch (error) { setNotice(error.message || '복사하지 못했습니다.', true); button.disabled = false; }
     });
     root.querySelector('[data-field="search"]')?.addEventListener('input', renderWorksheetList);
@@ -4523,14 +4632,23 @@
 
   function bindEditor() {
     bindOutlineResize();
+    const basisDialog = root.querySelector('[data-role="basis-dialog"]');
+    const basisTrigger = root.querySelector('[data-action="open-basis"]');
+    basisTrigger?.addEventListener('click', () => {
+      basisDialog.querySelector('[data-role="basis-save-status"]').textContent = root.querySelector('[data-role="save-status"]').textContent;
+      basisDialog.showModal();
+    });
+    basisDialog?.querySelector('[data-action="close-basis"]').addEventListener('click', () => basisDialog.close());
     document.addEventListener('ojai:worksheet-review-completed', (event) => {
       if (!state.loaded || event.detail?.worksheet_id !== state.worksheetId
         || event.detail?.revision_id !== state.currentRevisionId) return;
       state.pendingReviewRevisionId = state.currentRevisionId;
       hideValidation();
+      void loadWorksheetQualitySummary();
       refreshCompletedReview();
     });
     root.querySelectorAll('[data-action="workflow-criteria"]').forEach(button => button.addEventListener('click', () => {
+      button.closest('dialog[open]')?.close();
       if (state.workspaceProject && window.OJAIWorkflow) {
         const href = window.OJAIWorkflow.url('criteria');
         if (document.dispatchEvent(new CustomEvent('ojai:before-navigation', { cancelable: true, detail: { href } }))) window.location.assign(href);
@@ -4539,6 +4657,8 @@
     root.querySelector('[data-action="workflow-author"]')?.addEventListener('click', () => setWorkflowStage('author'));
     root.querySelector('[data-action="workflow-review"]')?.addEventListener('click', () => setWorkflowStage('review'));
     root.querySelector('[data-action="review-validate"]')?.addEventListener('click', event => validateCurrentRevision(event.currentTarget, false));
+    root.querySelector('[data-action="refresh-current-check"]')?.addEventListener('click', loadWorksheetQualitySummary);
+    root.querySelector('[data-role="new-evaluation-dialog"]')?.addEventListener('close', loadWorksheetQualitySummary);
     document.addEventListener('ojai:before-navigation', event => {
       if (hasPendingChanges() || state.actionBusy || state.criteriaRefreshBusy) { event.preventDefault(); setNotice(state.criteriaRefreshBusy ? '평가 기준을 적용하고 있습니다. 잠시 기다려 주세요.' : '변경 내용을 저장한 뒤 이동해 주세요.', true); }
     });
@@ -4547,13 +4667,18 @@
     }));
     root.querySelectorAll('[data-action="toggle-outline"], [data-action="toggle-inspector"]').forEach(button => button.addEventListener('click', () => {
       const name = button.dataset.action.replace('toggle-', '');
-      setAuthorPanel(root.dataset.compactPanel === name ? '' : name);
+      const open = syncAuthorPanelState() ? root.dataset[name + 'Open'] !== 'false' : root.dataset.compactPanel === name;
+      setAuthorPanel(open ? '' : name, false, open ? name : '');
     }));
-    root.querySelectorAll('[data-action="close-author-panel"]').forEach(button => button.addEventListener('click', () => setAuthorPanel('', true)));
+    root.querySelectorAll('[data-action="close-author-panel"]').forEach(button => button.addEventListener('click', () => {
+      const name = button.closest('.oj-ai-workbench__outline') ? 'outline' : 'inspector';
+      setAuthorPanel('', true, name);
+    }));
     root.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && root.dataset.workflowStage === 'author' && event.target instanceof Element
         && event.target.closest('.oj-ai-workbench__outline, .oj-ai-workbench__outline-resizer, .oj-ai-workbench__inspector')) {
-        event.preventDefault(); setAuthorPanel('', true);
+        const name = event.target.closest('.oj-ai-workbench__outline, .oj-ai-workbench__outline-resizer') ? 'outline' : 'inspector';
+        event.preventDefault(); setAuthorPanel('', true, name);
       }
     });
     root.querySelectorAll('[data-workflow-review], [data-role="quality-link"]').forEach((link) => link.addEventListener('click', (event) => {
@@ -4869,7 +4994,10 @@
       }
     });
     root.querySelector('[data-action="save"]')?.addEventListener('click', () => saveEditor());
-    root.querySelector('[data-action="refresh-project-criteria"]')?.addEventListener('click', () => refreshProjectCriteria());
+    root.querySelector('[data-action="refresh-project-criteria"]')?.addEventListener('click', event => {
+      event.currentTarget.closest('dialog[open]')?.close();
+      refreshProjectCriteria();
+    });
     root.querySelector('[data-action="validate"]')?.addEventListener('click', (event) => {
       validateCurrentRevision(event.currentTarget);
     });
@@ -4907,8 +5035,12 @@
     });
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && !root.querySelector('[data-role="preview-shell"]')?.hidden) {
+        event.preventDefault();
         closePreview();
       }
+    });
+    root.querySelector('[data-role="preview-shell"]')?.addEventListener('cancel', (event) => {
+      event.preventDefault(); closePreview();
     });
     root.querySelector('[data-action="asset-upload"]')?.addEventListener('click', () => {
       root.querySelector('[data-field="asset-file"]')?.click();
@@ -4974,7 +5106,8 @@
   }
 
   if (state.view === 'edit') {
-    entryStatus?.querySelector('[data-worksheet-entry-retry]')?.addEventListener('click', enterEditor);
+    entryStatus?.querySelector('[data-worksheet-entry-retry]')?.addEventListener('click', () => enterEditor());
+    entryStatus?.querySelector('[data-worksheet-entry-connect]')?.addEventListener('click', () => enterEditor(true));
     void enterEditor();
   } else {
     bindList();

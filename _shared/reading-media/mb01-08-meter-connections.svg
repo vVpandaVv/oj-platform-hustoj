@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="790" viewBox="0 0 1000 790">
+<rect width="1000" height="790" fill="white"/><style>text{font-family:'Malgun Gothic',Arial,sans-serif;font-size:29px;fill:#17232a}.t{font-size:36px;font-weight:700}.s{font-size:24px}.w{fill:none;stroke:#263842;stroke-width:4}.b{fill:none;stroke:#007b9e;stroke-width:5}.r{fill:none;stroke:#c34c4c;stroke-width:5}</style>
+<text x="40" y="55" class="t">전압은 두 점 사이, 전류는 같은 가지</text>
+<text x="40" y="97" class="s">이상 3V 전원과 1kΩ 저항의 제공 회로. 계측기 입력 특성은 이상화했다.</text>
+<text x="45" y="168">전압 V: 병렬</text>
+<path d="M350 165H560V195 M540 195H580V280H540Z M560 280V325H350V265 M325 245H375 M336 265H364 M350 245V165" class="w"/>
+<path d="M560 180H750V211 M560 300H750V269" class="b"/>
+<circle cx="750" cy="240" r="30" stroke="#007b9e" stroke-width="4" fill="white"/><text x="739" y="251">V</text>
+<circle cx="560" cy="180" r="6" fill="#007b9e"/><circle cx="560" cy="300" r="6" fill="#007b9e"/>
+<text x="305" y="225" class="s">3V</text><text x="603" y="247" class="s">1kΩ</text>
+<text x="45" y="365" class="s">저항 양단에 측정선 연결 → 예상 3V</text>
+<path d="M40 400H960" stroke="#cdd7dc" stroke-width="2"/>
+<text x="45" y="465">전류 A: 직렬</text>
+<path d="M350 480H430 M490 480H600V520 M580 520H620V600H580Z M600 600V665H350V585 M325 565H375 M336 585H364 M350 565V480" class="w"/>
+<circle cx="460" cy="480" r="30" stroke="#c34c4c" stroke-width="4" fill="white"/><text x="449" y="492">A</text>
+<path d="M510 480H565" class="r"/><path d="M555 470L570 480L555 490" class="r"/>
+<text x="305" y="545" class="s">3V</text><text x="645" y="570" class="s">1kΩ</text>
+<text x="45" y="715" class="s">가지를 끊어 전류계 삽입 → 예상 3mA. 전원 양단에 전류계 병렬 연결 금지.</text>
+<text x="45" y="757" class="s">실물 배선 변경·저항·연속성 검사는 전원 OFF. 단자·모드·범위는 계측기 설명서 확인.</text>
+</svg>

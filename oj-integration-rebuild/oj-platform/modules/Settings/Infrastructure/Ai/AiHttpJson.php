@@ -62,7 +62,7 @@ final class AiHttpJson
             : $this->headers($profile);
 
         $this->usage?->sending($headers['X-OJ-Request-Id']);
-        return $this->decode($this->transport->request(
+        $response = $this->transport->request(
             'POST',
             $this->url($profile->baseUrl(), $path),
             $headers,
@@ -70,7 +70,59 @@ final class AiHttpJson
             3,
             $profile->timeoutSeconds(),
             $profile->resolvedIps()
-        ), true, $path === '/api/chat' && ($body['truncate'] ?? null) === false);
+        );
+        if (($body['stream'] ?? false) === true && $path === '/api/chat') {
+            $response = $this->assembleOllamaStream($response);
+        }
+        return $this->decode($response, true, $path === '/api/chat' && ($body['truncate'] ?? null) === false);
+    }
+
+    public function postEvents(AiProviderProfile $profile, string $path, array $body, bool $sse, callable $receive, bool $gemini = false): void
+    {
+        if (! $this->transport instanceof \CodingPanda\OjPlatform\Modules\Settings\Contract\StreamingAiHttpTransport) {
+            throw new AiProviderException('transport_unavailable', '이 HTTP 전송기는 실시간 AI 수신을 지원하지 않습니다.', false);
+        }
+        $headers = $gemini ? $this->geminiHeaders($profile) : $this->headers($profile);
+        $headers['Accept'] = $sse ? 'text/event-stream' : 'application/x-ndjson';
+        $this->usage?->sending($headers['X-OJ-Request-Id']);
+        $metadata = [];
+        $decoder = new AiEventStreamDecoder($sse, static function (array $event) use ($receive, &$metadata): void {
+            if (isset($event['usage']) || isset($event['usageMetadata']) || ($event['done'] ?? false) === true) { $metadata = $event; }
+            if (isset($event['error'])) { throw new AiProviderException('provider_unavailable', 'AI 서버가 실시간 응답을 중단했습니다.', true); }
+            $receive($event);
+        });
+        $response = $this->transport->requestStream('POST', $this->url($profile->baseUrl(), $path), $headers,
+            json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            3, $profile->timeoutSeconds(), $profile->resolvedIps(), [$decoder, 'push']);
+        if ($response->statusCode() < 200 || $response->statusCode() >= 300) {
+            $this->decode($response, true, $path === '/api/chat' && ($body['truncate'] ?? null) === false);
+        }
+        try { $decoder->finish(); }
+        finally { $this->usage?->received($response->statusCode(), $metadata); }
+    }
+
+    private function assembleOllamaStream(AiHttpResponse $response): AiHttpResponse
+    {
+        if ($response->statusCode() !== 200) { return $response; }
+        $content = '';
+        $final = null;
+        foreach (preg_split('/\r?\n/', trim($response->body())) ?: [] as $line) {
+            if (trim($line) === '') { continue; }
+            try { $value = json_decode($line, true, 64, JSON_THROW_ON_ERROR); }
+            catch (JsonException) { throw new AiProviderException('invalid_response', 'Ollama 스트리밍 JSON이 올바르지 않습니다.', false); }
+            if (! is_array($value) || isset($value['error']) || $final !== null) {
+                throw new AiProviderException('invalid_response', 'Ollama 스트리밍 응답이 올바르지 않습니다.', false);
+            }
+            $delta = $value['message']['content'] ?? '';
+            if (! is_string($delta) || strlen($content) + strlen($delta) > 2097152) {
+                throw new AiProviderException('invalid_response', 'Ollama 스트리밍 응답 한도를 초과했습니다.', false);
+            }
+            $content .= $delta;
+            if (($value['done'] ?? null) === true) { $final = $value; }
+        }
+        if ($final === null) { throw new AiProviderException('invalid_response', 'Ollama 스트리밍 응답이 완료되지 않았습니다.', false); }
+        $final['message'] = ['role' => 'assistant', 'content' => $content];
+        return new AiHttpResponse($response->statusCode(), $response->headers(), json_encode($final, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), $response->latencyMs());
     }
 
     /**
@@ -152,9 +204,10 @@ final class AiHttpJson
         if ($recordUsage) { $this->usage?->received($status, is_array($decoded) ? $decoded : []); }
         if ($status < 200 || $status >= 300) {
             $providerError = is_array($decoded) ? ($decoded['error'] ?? null) : null;
+            if (is_array($providerError)) { $providerError = $providerError['message'] ?? null; }
             if ($wholeContextRequired && in_array($status, [400, 413, 500], true)
                 && is_string($providerError)
-                && preg_match('/(?:input|prompt).{0,120}(?:exceed|too long).{0,120}context|context.{0,120}(?:length|size).{0,120}exceed/is', $providerError) === 1) {
+                && preg_match('/(?:input|prompt).{0,160}(?:exceed|too long|longer than).{0,160}context|context.{0,160}(?:length|size).{0,160}exceed/is', $providerError) === 1) {
                 throw new AiProviderException(
                     'context_too_small',
                     'Ollama 문맥 한도 초과. 본문을 자르지 않고 중단했습니다. AI 작업 배정의 문맥 토큰(num_ctx)을 확인하세요.',
@@ -193,7 +246,7 @@ final class AiHttpJson
         return match (true) {
             $status === 400 => new AiProviderException(
                 'invalid_request',
-                'AI Provider가 요청을 거부했습니다.',
+                'AI Provider가 요청을 거부했습니다(HTTP 400). 현재 모델의 문맥 길이와 요청 옵션을 확인해 주세요.',
                 false
             ),
             in_array($status, [401, 403], true) => new AiProviderException(

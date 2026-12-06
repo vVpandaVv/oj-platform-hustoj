@@ -22,11 +22,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class Addon_Integration {
 	public const ADDON_ID        = 'oj-ai-dashboard';
 	public const ADDON_NAMESPACE = 'oj_ai_dashboard';
-	public const PLATFORM_RANGE  = '>=2.0.0-dev.33 <3.0.0';
-	public const ADDON_API_RANGE = '>=1.1.0 <2.0.0';
-	public const MIN_PLATFORM    = '2.0.0-dev.33';
+	public const PLATFORM_RANGE  = '>=2.18.0 <3.0.0';
+	public const ADDON_API_RANGE = '>=1.17.0 <2.0.0';
+	public const MIN_PLATFORM    = '2.18.0';
 	public const MAX_PLATFORM    = '3.0.0';
-	public const MIN_ADDON_API   = '1.1.0';
+	public const MIN_ADDON_API   = '1.17.0';
 	public const MAX_ADDON_API   = '2.0.0';
 
 	/** Addon API 1.1 public interfaces. */

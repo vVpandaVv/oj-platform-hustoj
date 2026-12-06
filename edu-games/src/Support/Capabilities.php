@@ -13,6 +13,8 @@ use CodingPanda\OjPlatform\AddonApi\V1\AddonCapabilityKeyV1;
 final class Capabilities {
     public const PLAY = 'edu_games_play';
     public const MANAGE = 'edu_games_manage';
+    /** Operator (관리) level: realtime settings, record deletion, all teachers' data. */
+    public const ADMIN = 'edu_games_admin';
 
     public static function can_play(): bool {
         return is_user_logged_in()
@@ -25,14 +27,17 @@ final class Capabilities {
             && current_user_can(AddonCapabilityKeyV1::wordpress(self::MANAGE));
     }
 
+    public static function can_admin(): bool {
+        return class_exists(AddonCapabilityKeyV1::class)
+            && current_user_can(AddonCapabilityKeyV1::wordpress(self::ADMIN));
+    }
+
     /**
-     * Who may preview a closed/hidden game (bypassing Game_Visibility).
-     * Accepts either the addon-declared manage capability (the intended,
-     * explicitly-assigned path) or WordPress's own manage_options, so a
-     * site administrator always retains preview access even before an
-     * operator has assigned the addon capability to any role.
+     * Who may preview a closed/hidden game (bypassing Game_Visibility):
+     * holders of the addon manage capability granted on the addon
+     * permission screen (D-012).
      */
     public static function can_preview_closed(): bool {
-        return self::can_manage() || current_user_can('manage_options');
+        return self::can_manage();
     }
 }

@@ -54,6 +54,7 @@ final class Installer {
             created_at datetime NOT NULL,
             updated_at datetime NOT NULL,
             PRIMARY KEY  (id),
+            KEY catalog_order (is_pinned,created_at,id),
             KEY uploaded_by (uploaded_by_user_id)
         ) {$charset_collate};";
 

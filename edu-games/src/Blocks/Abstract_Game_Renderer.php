@@ -17,6 +17,7 @@ abstract class Abstract_Game_Renderer {
         return array_merge(
             array(
                 'gameId' => $game_id,
+                'help' => \EduGames\Games\Help_Catalog::get($game_id),
                 'hubUrl' => home_url('/oj-addons/edu-games/games'),
                 'rules' => $rules,
                 'restUrl' => esc_url_raw(rest_url('edu-games/v1')),
@@ -32,7 +33,7 @@ abstract class Abstract_Game_Renderer {
     protected static function wrapper_attributes(bool $is_block, string $block_class): string {
         Rank_Pager_Renderer::assets();
         Game_Shell_Renderer::assets();
-        $class = 'platform-page edu-game ' . $block_class;
+        $class = 'ojp-app platform-page edu-game ' . $block_class;
 
         if ($is_block) {
             return get_block_wrapper_attributes(array('class' => $class));

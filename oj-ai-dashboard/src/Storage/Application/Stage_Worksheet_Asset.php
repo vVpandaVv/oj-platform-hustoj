@@ -125,6 +125,9 @@ final class Stage_Worksheet_Asset {
 
 		try {
 			$file_created = $this->files->put_quarantined( $metadata['tmp_name'], $storage_key, $metadata['sha256'] );
+			if ( $file_created && function_exists( 'do_action' ) ) {
+				do_action( 'oj_assessment_share_on_rollback', fn() => $this->files->delete( $storage_key ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- The platform's assessment-share rollback handler listens on this exact hook.
+			}
 			$this->assets->insert_quarantined(
 				array(
 					'public_id'           => $asset_id,

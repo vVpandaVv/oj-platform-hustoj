@@ -138,9 +138,14 @@ final class AiProviderProbeService
             );
             $messages = $this->prompts->messages($request);
             $schema = AiStructuredOutput::fromInput($request->input());
-            $generate = fn (): array => $client instanceof StructuredAiProviderClient
+            if ($taskType === 'learning_chat' && ! $client instanceof \CodingPanda\OjPlatform\Modules\Settings\Contract\TextAiProviderClient) {
+                throw new \DomainException('이 AI 연결은 텍스트 채팅을 지원하지 않습니다.');
+            }
+            $generate = fn (): array => $taskType === 'learning_chat'
+                ? $client->generateText($probeTested, $messages, self::PROBE_MAX_OUTPUT_TOKENS)
+                : ($client instanceof StructuredAiProviderClient
                 ? $client->generateStructured($probeTested, $messages, self::PROBE_MAX_OUTPUT_TOKENS, $schema, [])
-                : $client->generate($probeTested, $messages, self::PROBE_MAX_OUTPUT_TOKENS);
+                : $client->generate($probeTested, $messages, self::PROBE_MAX_OUTPUT_TOKENS));
             $output = $this->usage !== null ? $this->usage->withTask($taskType, true, $generate) : $generate();
             $this->prompts->assertProbeOutput($taskType, $output);
         }

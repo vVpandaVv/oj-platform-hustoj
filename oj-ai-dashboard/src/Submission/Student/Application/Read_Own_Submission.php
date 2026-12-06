@@ -34,16 +34,18 @@ final class Read_Own_Submission {
 	/**
 	 * Initialize own submission dependencies and state.
 	 *
-	 * @param Student_Assignment_Repository_Port_Interface $submissions Submissions.
-	 * @param Learning_Context_Query_Port_Interface        $contexts Contexts.
-	 * @param callable|null                                $clock Clock.
-	 * @param Finalize_Expired_Own_Submission|null         $deadline Optional deadline recovery.
+	 * @param Student_Assignment_Repository_Port_Interface                                        $submissions Submissions.
+	 * @param Learning_Context_Query_Port_Interface                                               $contexts Contexts.
+	 * @param callable|null                                                                       $clock Clock.
+	 * @param Finalize_Expired_Own_Submission|null                                                $deadline Optional deadline recovery.
+	 * @param \OJAI\Dashboard\Submission\Student\Port\Participation_Lifecycle_Port_Interface|null $participation Optional native participation lifecycle.
 	 */
 	public function __construct(
 		private Student_Assignment_Repository_Port_Interface $submissions,
 		private Learning_Context_Query_Port_Interface $contexts,
 		?callable $clock = null,
-		private ?Finalize_Expired_Own_Submission $deadline = null
+		private ?Finalize_Expired_Own_Submission $deadline = null,
+		private ?\OJAI\Dashboard\Submission\Student\Port\Participation_Lifecycle_Port_Interface $participation = null
 	) {
 		$this->clock = null === $clock ? static fn (): string => gmdate( 'Y-m-d H:i:s' ) : Closure::fromCallable( $clock );
 	}
@@ -89,6 +91,7 @@ final class Read_Own_Submission {
 			throw Assignment_Failure::because( Assignment_Failure::NOT_FOUND );
 		}
 
+		$this->participation?->synchronize( $actor_user_id, $snapshot['assignment_id'] );
 		return $result;
 	}
 

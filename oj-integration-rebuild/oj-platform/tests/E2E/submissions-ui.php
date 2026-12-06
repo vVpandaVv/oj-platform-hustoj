@@ -36,6 +36,24 @@ function submissionUiAssert(bool $condition, string $message): void
     }
 }
 
+function submissionListHasHeader(string $html, ?string $column, string $label): bool
+{
+    $document = new DOMDocument();
+    $previous = libxml_use_internal_errors(true);
+    $loaded = $document->loadHTML('<?xml encoding="UTF-8">' . $html);
+    libxml_clear_errors();
+    libxml_use_internal_errors($previous);
+    if (! $loaded) {
+        return false;
+    }
+    $xpath = new DOMXPath($document);
+    $columnMatch = $column === null
+        ? ''
+        : 'contains(concat(" ", normalize-space(@class), " "), " ojp-cell-submission-'
+            . $column . ' ") and ';
+    return $xpath->query('//th[' . $columnMatch . 'normalize-space(.)="' . $label . '"]')->length > 0;
+}
+
 final class SubmissionUiHooks implements HookRegistrar
 {
     public function addAction(
@@ -137,9 +155,9 @@ $fullList = $submissionHtml->table(
 );
 submissionUiAssert(
     str_contains($fullList, 'href="/submissions/701"')
-        && str_contains($fullList, '<th>언어</th>')
-        && str_contains($fullList, '<th>시간</th>')
-        && str_contains($fullList, '<th>메모리</th>'),
+        && submissionListHasHeader($fullList, 'language', '언어')
+        && submissionListHasHeader($fullList, 'time', '시간')
+        && submissionListHasHeader($fullList, 'memory', '메모리'),
     '일반 모드 제출 목록은 상세 링크와 허용된 성능 정보를 표시해야 합니다.'
 );
 $resultOnlyList = $submissionHtml->table(
@@ -152,9 +170,9 @@ $resultOnlyList = $submissionHtml->table(
 );
 submissionUiAssert(
     ! str_contains($resultOnlyList, 'href="/submissions/701"')
-        && ! str_contains($resultOnlyList, '<th>언어</th>')
-        && ! str_contains($resultOnlyList, '<th>시간</th>')
-        && ! str_contains($resultOnlyList, '<th>메모리</th>')
+        && ! submissionListHasHeader($resultOnlyList, null, '언어')
+        && ! submissionListHasHeader($resultOnlyList, null, '시간')
+        && ! submissionListHasHeader($resultOnlyList, null, '메모리')
         && str_contains($resultOnlyList, '문제 1000'),
     '수행 모드 제출 목록은 문제·제출 시각·채점 결과만 표시해야 합니다.'
 );

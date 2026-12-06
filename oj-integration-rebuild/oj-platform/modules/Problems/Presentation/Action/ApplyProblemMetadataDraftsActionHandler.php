@@ -108,7 +108,7 @@ final class ApplyProblemMetadataDraftsActionHandler implements ActionHandler
         foreach ($failed as $problemId => $reason) {
             $editPath = '/oj-console/problems/' . (int) $problemId . '/edit';
             $reviewPath = $editPath . '?metadata_draft=' . rawurlencode($references[$problemId]);
-            $rows .= '<tr><th scope="row"><a href="' . $this->escape($editPath) . '">'
+            $rows .= '<tr><th scope="row"><a class="ojp-table-title" href="' . $this->escape($editPath) . '">'
                 . (int) $problemId . '</a></th><td><span class="ojp-status-badge ojp-status-badge--danger">'
                 . '승인 실패</span></td><td>' . $this->escape($reason) . '</td><td>'
                 . '<a class="ojp-button ojp-button--small" href="' . $this->escape($reviewPath)

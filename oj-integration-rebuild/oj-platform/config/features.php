@@ -29,6 +29,8 @@ return [
     ['key' => 'learning_dashboard', 'label' => '학습 현황', 'required' => false, 'default_enabled' => true, 'dependencies' => ['auth', 'problems', 'submissions']],
     ['key' => 'contests', 'label' => '대회와 평가', 'required' => false, 'default_enabled' => true, 'dependencies' => ['problems', 'submissions']],
     ['key' => 'classes', 'label' => '수업', 'required' => false, 'default_enabled' => true, 'dependencies' => ['problems', 'submissions', 'auth']],
+    ['key'=>'assessment_participation','label'=>'평가 참여 정책','required'=>false,'default_enabled'=>true,'dependencies'=>['auth','platform_db']],
+    ['key'=>'assessment_workflow','label'=>'공통 평가 흐름','required'=>false,'default_enabled'=>true,'dependencies'=>['auth','platform_db']],
     ['key' => 'groups', 'label' => '그룹', 'required' => false, 'default_enabled' => true, 'dependencies' => ['auth']],
     ['key' => 'board', 'label' => '게시판', 'required' => false, 'default_enabled' => true, 'dependencies' => ['auth']],
     ['key' => 'notices', 'label' => '공지', 'required' => false, 'default_enabled' => true, 'dependencies' => ['permission']],

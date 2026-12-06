@@ -24,6 +24,7 @@ final class Assignment_Failure extends RuntimeException {
 	public const ROSTER_INVALID                                = 'assignment_roster_invalid';
 	public const ROSTER_TOO_LARGE                              = 'assignment_roster_too_large';
 	public const ROSTER_EMPTY                                  = 'assignment_roster_empty';
+	public const GROUP_REQUIRED                                = 'assignment_group_required';
 	public const DISPLAY_UNAVAILABLE                           = 'assignment_display_unavailable';
 	public const PUBLICATION_CONFLICT                          = 'assignment_publication_conflict';
 	public const TARGET_OVERLAP                                = 'assignment_target_overlap';
@@ -31,6 +32,7 @@ final class Assignment_Failure extends RuntimeException {
 	public const IDEMPOTENCY_CONFLICT                          = 'assignment_idempotency_conflict';
 	public const NOT_FOUND                                     = 'assignment_not_found';
 	public const STATE_CONFLICT                                = 'assignment_state_conflict';
+	public const PARTICIPATION_CONFIGURATION_REQUIRED          = 'assignment_participation_configuration_required';
 	public const SUBMISSION_REVISION_CONFLICT                  = 'submission_revision_conflict';
 	public const SUBMISSION_VALIDATION_FAILED                  = 'submission_validation_failed';
 	public const ATTACHMENT_NOT_READY                          = 'attachment_not_ready';
@@ -107,6 +109,7 @@ final class Assignment_Failure extends RuntimeException {
 			self::ROSTER_INVALID,
 			self::ROSTER_TOO_LARGE,
 			self::ROSTER_EMPTY,
+			self::GROUP_REQUIRED,
 			self::DISPLAY_UNAVAILABLE,
 			self::PUBLICATION_CONFLICT,
 			self::TARGET_OVERLAP,
@@ -114,6 +117,7 @@ final class Assignment_Failure extends RuntimeException {
 			self::IDEMPOTENCY_CONFLICT,
 			self::NOT_FOUND,
 			self::STATE_CONFLICT,
+			self::PARTICIPATION_CONFIGURATION_REQUIRED,
 			self::SUBMISSION_REVISION_CONFLICT,
 			self::SUBMISSION_VALIDATION_FAILED,
 			self::ATTACHMENT_NOT_READY,

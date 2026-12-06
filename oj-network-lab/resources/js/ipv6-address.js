@@ -25,3 +25,5 @@ export const isLinkLocal = a => contains6('fe80::/10', a);
 export function addresses6(f) { return f.ipv6?.length ? [...f.ipv6.map(a => cidr6(a).address), linkLocal(f)] : []; }
 export function multicastMAC(a) { const n = number(a); return '33:33:' + [24, 16, 8, 0].map(s => ((n >> BigInt(s)) & 255n).toString(16).padStart(2, '0')).join(':'); }
 export function solicitedNode(a) { return fromNumber(number('ff02::1:ff00:0') | (number(a) & 0xffffffn)); }
+
+export function addressInPrefix(prefix,iid){const c=cidr6(prefix),host=BigInt(128-c.bits),mask=(1n<<host)-1n;return fromNumber(number(c.network)|(number(ipv6('::'+iid))&mask));}

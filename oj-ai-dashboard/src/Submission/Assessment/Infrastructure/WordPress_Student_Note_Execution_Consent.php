@@ -46,7 +46,7 @@ final class WordPress_Student_Note_Execution_Consent implements Student_Note_Exe
 	 */
 	public function allows( Student_Note_Work_Item $item ): bool {
 		try {
-			return Submission_External_Ai_Consent_Record::from_array( ( $this->loader )(), $this->canonical )->matches_routing( $item->planned_routing() );
+			return Submission_External_Ai_Consent_Record::from_array( ( $this->loader )( $item ), $this->canonical )->matches_routing( $item->planned_routing() );
 		} catch ( Throwable ) {
 			return false;
 		}

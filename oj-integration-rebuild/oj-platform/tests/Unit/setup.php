@@ -445,7 +445,7 @@ setupAssert($readinessBlocked, '필수 실행 환경이 없으면 설치 쓰기�
 setupSame([], $connection->statements, '실행 환경 차단 상태에서 DDL을 실행하면 안 됩니다.');
 $readiness->currentBlockers = [];
 $result = $coordinator->run();
-setupSame(12, count($result->createdTables()), '첫 두 파동에서 Jobs·Auth 테이블 12개를 만들어야 합니다.');
+setupSame(20, count($result->createdTables()), '첫 두 파동에서 Jobs·Auth 테이블 20개를 만들어야 합니다.');
 $createdOrder = $result->createdTables();
 $jobsParentPosition = array_search('background_jobs', $createdOrder, true);
 foreach (['background_job_events', 'background_job_items', 'background_job_steps'] as $dependentTable) {
@@ -457,8 +457,8 @@ foreach (['background_job_events', 'background_job_items', 'background_job_steps
         'Jobs 부모 테이블은 외래 키를 가진 하위 테이블보다 먼저 생성되어야 합니다.'
     );
 }
-setupSame(38, count($result->pendingTables()), 'AI 사용량과 요청 원장을 포함한 후속 스키마 38개는 대기해야 합니다.');
-setupSame(12, count($connection->statements), '실제 실행한 DDL은 Jobs·Auth 12개여야 합니다.');
+setupSame(58, count($result->pendingTables()), '기존 후속 스키마 47개와 참여 스키마 11개는 대기해야 합니다.');
+setupSame(20, count($connection->statements), '실제 실행한 DDL은 Jobs·Auth 20개여야 합니다.');
 setupSame(17, count($roleSynchronizer->synchronized), 'WordPress 역할 17개를 동기화해야 합니다.');
 $expectedAdministratorCapabilities = array_keys($capabilities->all());
 sort($expectedAdministratorCapabilities);
@@ -473,7 +473,7 @@ setupSame('waiting_for_modules', $result->snapshot()->status(), '기능 스키�
 
 $second = $coordinator->run();
 setupSame([], $second->createdTables(), '같은 계획 재개에서 Jobs 테이블을 다시 만들면 안 됩니다.');
-setupSame(12, count($connection->statements), '재개가 DDL을 중복 실행하면 안 됩니다.');
+setupSame(20, count($connection->statements), '재개가 DDL을 중복 실행하면 안 됩니다.');
 
 $completionBlocked = false;
 try {
@@ -492,6 +492,8 @@ foreach ([
     'ai-feedback-schema',
     'messaging-schema',
     'settings-schema',
+    'assessment-workflow-schema',
+    'assessment-participation-schema',
 ] as $schemaConfig) {
     foreach ($loader->load($schemaConfig) as $definition) {
         $schemas->register(SchemaTableDefinition::fromArray($definition));
@@ -792,8 +794,8 @@ setupSame([], $legacyStore->values, '기존 설치 감지는 설정을 쓰지 �
 setupSame([], $legacyConnection->statements, '기존 설치 감지는 DDL을 실행하지 않아야 합니다.');
 
 $legacyResult = $legacyCoordinator->run();
-setupSame(12, count($legacyResult->createdTables()), '이전 기반은 Jobs·Auth 테이블 12개만 만들어야 합니다.');
-setupSame(38, count($legacyResult->pendingTables()), '이전 단계에서는 나머지 플랫폼 테이블 38개를 대기시켜야 합니다.');
+setupSame(20, count($legacyResult->createdTables()), '이전 기반은 Jobs·Auth 테이블 20개만 만들어야 합니다.');
+setupSame(58, count($legacyResult->pendingTables()), '이전 단계에서는 기존 47개와 참여 11개 플랫폼 테이블을 대기시켜야 합니다.');
 setupSame('migration_ready', $legacyResult->snapshot()->status(), '이전 관리 화면 실행 준비 상태를 기록해야 합니다.');
 setupAssert($legacyResult->snapshot()->allowsRuntime(), '이전 준비 상태는 제한 런타임을 허용해야 합니다.');
 setupAssert($legacyResult->snapshot()->isMigrationRuntime(), '이전 준비 상태는 제한 런타임으로 구분해야 합니다.');
@@ -807,7 +809,7 @@ try {
     $repeatMigrationBlocked = true;
 }
 setupAssert($repeatMigrationBlocked, '이전 준비가 끝난 뒤 설치 실행을 반복하면 안 됩니다.');
-setupSame(12, count($legacyConnection->statements), '이전 준비 실행이 DDL을 중복하면 안 됩니다.');
+setupSame(20, count($legacyConnection->statements), '이전 준비 실행이 DDL을 중복하면 안 됩니다.');
 
 $migrationState = $legacySettings->read('migration', []);
 $legacySettings->save('migration', ['status' => 'completed'], $migrationState->revision());

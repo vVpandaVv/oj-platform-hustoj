@@ -9,6 +9,12 @@ use CodingPanda\OjPlatform\AddonApi\V1\AddonPageResponseV1;
 
 final class Console_Hub_Page_Handler implements AddonPageHandlerV1 {
     public function handle(AddonPageRequestV1 $request): AddonPageResponseV1 {
+        if (array_key_exists('workspace', $request->query())) {
+            $session = Workspace_Provider::destination($request->query()['workspace'], true);
+            if (!$session) return Ui::page('교실 도구', '<p>열 수 없는 활동입니다.</p>');
+            return Ui::page($session['title'], '<header class="ojp-page-header ojp-workbar" data-ojp-workbar>' . Ui::back()
+                . '<h1>' . esc_html($session['title']) . '</h1><span>참여 코드: <strong>' . esc_html($session['code']) . '</strong></span></header>');
+        }
         $tools = array(
             array(
                 'icon' => 'timer',
@@ -22,7 +28,7 @@ final class Console_Hub_Page_Handler implements AddonPageHandlerV1 {
                 'icon' => 'seating',
                 'tone' => 'blue',
                 'title' => __('자리배치', 'teaching-tools'),
-                'description' => __('학급 명단으로 자리를 무작위 배치합니다.', 'teaching-tools'),
+                'description' => __('그룹 명단으로 자리를 무작위 배치합니다.', 'teaching-tools'),
                 'url' => home_url('/oj-console/addons/teaching-tools/seating'),
                 'ready' => true,
             ),
@@ -102,15 +108,10 @@ final class Console_Hub_Page_Handler implements AddonPageHandlerV1 {
 
         ob_start();
         ?>
-        <div class="htt-console-hub" data-htt-host>
-            <header class="ojp-page-header">
-                <div>
-                    <p class="ojp-eyebrow"><?php esc_html_e('수업', 'teaching-tools'); ?></p>
-                    <h1><?php esc_html_e('교실 도구', 'teaching-tools'); ?></h1>
-                    <p><?php esc_html_e('수업 중 바로 쓰는 도구 모음입니다. 쓸 도구를 고르세요.', 'teaching-tools'); ?></p>
-                </div>
-            </header>
-            <ul class="htt-app-grid" role="list">
+        <div class="htt-console-hub htt-workspace ojp-workspace ojp-workspace--list" data-htt-host>
+            <header class="ojp-workspace__header" data-ojp-workbar><div class="ojp-workspace__identity"><h1>교실 도구</h1><p class="htt-tool-description">수업에 필요한 도구를 골라 바로 시작하세요.</p></div></header>
+            <section class="ojp-workspace__toolbar htt-hub-search" aria-label="도구 검색"><label>도구 찾기<input class="ojp-input" type="search" data-htt-tool-search></label><output aria-live="polite" data-htt-tool-count><?php echo count($tools); ?>개</output></section>
+            <ul class="ojp-workspace__body htt-app-grid" role="list">
                 <?php foreach ($tools as $tool) : ?>
                     <li>
                         <?php if ($tool['ready']) : ?>
@@ -119,9 +120,9 @@ final class Console_Hub_Page_Handler implements AddonPageHandlerV1 {
                             <div class="htt-app-tile is-closed">
                         <?php endif; ?>
                                 <span class="htt-app-tile__icon htt-tone--<?php echo esc_attr((string) $tool['tone']); ?>" aria-hidden="true"><?php echo Ui::icon((string) $tool['icon'], 30); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
-                                <span class="htt-app-tile__name"><?php echo esc_html((string) $tool['title']); ?></span>
+                                <span class="htt-app-tile__body"><span class="htt-app-tile__name"><?php echo esc_html((string) $tool['title']); ?></span>
                                 <span class="htt-app-tile__description"><?php echo esc_html((string) $tool['description']); ?></span>
-                                <?php if (! $tool['ready']) : ?>
+                                </span><?php if (! $tool['ready']) : ?>
                                     <span class="ojp-status-badge ojp-status-badge--neutral"><?php esc_html_e('준비 중', 'teaching-tools'); ?></span>
                                 <?php endif; ?>
                         <?php if ($tool['ready']) : ?>

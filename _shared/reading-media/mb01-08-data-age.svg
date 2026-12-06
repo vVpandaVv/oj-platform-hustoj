@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="690" viewBox="0 0 1000 690">
+<rect width="1000" height="690" fill="white"/><style>text{font-family:'Malgun Gothic',Arial,sans-serif;font-size:29px;fill:#17232a}.t{font-size:36px;font-weight:700}.s{font-size:24px}</style>
+<text x="40" y="55" class="t">실패한 읽기는 마지막 성공 시각을 바꾸지 않는다</text>
+<text x="40" y="98" class="s">제공 자료: 100ms 성공 · 200/300ms 실패 · 400ms 성공 · 허용 나이 150ms</text>
+<path d="M200 170V525H870 M200 410H850 M200 300H850 M200 190H850" stroke="#d6e0e4" stroke-width="2" fill="none"/>
+<path d="M200 355H850" stroke="#c34c4c" stroke-width="3" stroke-dasharray="9 7"/>
+<text x="40" y="348" class="s">한계 150ms</text>
+<path d="M200 520L800 190V520H850" stroke="#007b9e" stroke-width="6" fill="none"/>
+<g fill="#26775f"><circle cx="200" cy="520" r="9"/><circle cx="800" cy="520" r="9"/></g>
+<path d="M389 399L411 421 M389 421L411 399 M589 289L611 311 M589 311L611 289" stroke="#c34c4c" stroke-width="5"/>
+<text x="120" y="528">0</text><text x="100" y="418">100</text><text x="100" y="308">200</text><text x="100" y="198">300</text><text x="40" y="154" class="s">자료 나이(ms)</text>
+<text x="170" y="571">100</text><text x="370" y="571">200</text><text x="570" y="571">300</text><text x="770" y="571">400ms</text>
+<text x="375" y="386" class="s">실패</text><text x="579" y="275" class="s">실패·오래됨</text>
+<text x="40" y="630" class="s">200ms: 나이 100ms · 300ms: 나이 200ms · 400ms의 새 유효값에서만 나이 0</text>
+<text x="40" y="673" class="s">시도 시각과 성공 시각은 다르다. 실제 실행 기록이 아니라 제공 자료의 시간 모형이다.</text>
+</svg>

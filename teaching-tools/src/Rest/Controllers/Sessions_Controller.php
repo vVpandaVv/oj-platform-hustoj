@@ -15,6 +15,7 @@ final class Sessions_Controller {
     private const CODE_PATTERN = '(?P<code>[A-Za-z0-9]{6})';
 
     public static function register_routes(): void {
+        register_rest_route('teaching-tools/v1','/sessions/'.self::CODE_PATTERN.'/participation',['methods'=>'GET','callback'=>[__CLASS__,'participation_info'],'permission_callback'=>[Capabilities::class,'can_join']]);
         register_rest_route('teaching-tools/v1', '/sessions/assigned', array(
             'methods' => WP_REST_Server::READABLE,
             'callback' => array(__CLASS__, 'assigned_sessions'),
@@ -109,6 +110,15 @@ final class Sessions_Controller {
             $context_type = sanitize_key((string) ($context['type'] ?? ''));
             $context_id = sanitize_text_field((string) ($context['id'] ?? ''));
             $revision = sanitize_text_field((string) ($context['revision'] ?? ''));
+            // New sessions target groups only; a 수업 is a bundle of problems.
+            // Sessions created earlier against a class keep working unchanged.
+            if ('group' !== $context_type) {
+                return new WP_Error(
+                    'teaching_tools_group_required',
+                    __('배정 대상은 그룹만 선택할 수 있습니다. 그룹을 선택해 주세요.', 'teaching-tools'),
+                    array('status' => 400)
+                );
+            }
             $authorized_students = Roster_Controller::students_for_context(
                 $context_type,
                 $context_id,
@@ -121,7 +131,7 @@ final class Sessions_Controller {
             if ([] === $authorized_students) {
                 return new WP_Error(
                     'teaching_tools_empty_context',
-                    __('선택한 학급 또는 그룹에 참여할 학생이 없습니다.', 'teaching-tools'),
+                    __('선택한 그룹에 참여할 학생이 없습니다.', 'teaching-tools'),
                     array('status' => 400)
                 );
             }
@@ -141,7 +151,7 @@ final class Sessions_Controller {
                     'id' => $context_id,
                     'label' => $label,
                     'memberCount' => count($students),
-                    'autoOpen' => true === ($params['autoOpen'] ?? false),
+                    'highlight' => true === ($params['highlight'] ?? $params['autoOpen'] ?? false),
                 );
             }
             if ('timeattack' === $tool_type) {
@@ -180,6 +190,8 @@ final class Sessions_Controller {
             }
         }
 
+        try{\TeachingTools\Sessions\Participation::mark($params,$tool_type,$mode,$context_type,$state);}
+        catch(\DomainException $error){return \TeachingTools\Sessions\Participation::failure($error);}
         $initial_participants = array_map(
             static fn (array $student): array => array(
                 'id' => (int) $student['id'],
@@ -201,7 +213,8 @@ final class Sessions_Controller {
             $state,
             $context_type,
             $context_id,
-            $initial_participants
+            $initial_participants,
+            is_string($params['designRef'] ?? null) ? $params['designRef'] : ''
         );
         if (null === $session) {
             return new WP_Error(
@@ -211,11 +224,22 @@ final class Sessions_Controller {
             );
         }
 
-        return rest_ensure_response(self::present($session, true, get_current_user_id(), 'owner'));
+        try{\TeachingTools\Sessions\Participation::freeze($session);}
+        catch(\DomainException $error){return \TeachingTools\Sessions\Participation::failure($error);}
+        return rest_ensure_response(self::present_safe($session, true, get_current_user_id(), 'owner'));
     }
 
     public static function assigned_sessions() {
         return rest_ensure_response(array('items' => self::assigned_items()));
+    }
+    public static function participation_info(WP_REST_Request $request){
+        $actor=get_current_user_id();$guard=Session_Code_Guard::check($actor,(string)$request['code']);if($guard!==true)return $guard;
+        $session=Tool_Session_Repository::find_active_by_code((string)$request['code']);
+        if(!$session||(!Tool_Session_Repository::on_roster((int)$session['id'],$actor)&&!Tool_Session_Repository::is_participant((int)$session['id'],$actor))){Session_Code_Guard::record_failed_attempt($actor,(string)$request['code']);return self::not_found_error();}
+        if(!\TeachingTools\Sessions\Participation::required($session))return ['managed'=>false];
+        try{$scope=\TeachingTools\Sessions\Participation::scope((int)$session['id']);\TeachingTools\Sessions\Participation::authorize($actor,$scope+['student'=>$actor],'policy.read');
+            return ['managed'=>true,'scope'=>$scope,'needsPrepare'=>!Tool_Session_Repository::is_participant((int)$session['id'],$actor)];
+        }catch(\DomainException $error){return \TeachingTools\Sessions\Participation::failure($error);}
     }
 
     /** @return list<array<string, mixed>> */
@@ -239,7 +263,8 @@ final class Sessions_Controller {
                 'toolType' => (string) $session['tool_type'],
                 'label' => $labels[$session['tool_type']] ?? __('수업 활동', 'teaching-tools'),
                 'contextLabel' => sanitize_text_field((string) ($state['audience']['label'] ?? $state['context']['label'] ?? '')),
-                'autoOpen' => true === ($state['audience']['autoOpen'] ?? false),
+                'highlight' => true === ($state['audience']['highlight'] ?? $state['audience']['autoOpen'] ?? false),
+                'autoOpen' => false,
             );
         }, Tool_Session_Repository::assigned_sessions(get_current_user_id()));
 
@@ -265,7 +290,16 @@ final class Sessions_Controller {
             return self::not_found_error();
         }
 
-        return rest_ensure_response(self::present($session, $is_host, $user_id, $host_role ?? 'participant'));
+        $token = $request->get_header('X-Teaching-Tools-Open');
+        if (null !== $token) {
+            $key = self::handoff_key($user_id, (int) $session['id'], $token);
+            if (!preg_match('/^[a-f0-9]{32}$/D', $token) || !Tool_Session_Repository::is_participant((int) $session['id'], $user_id)
+                || !get_transient($key) || !delete_transient($key)) {
+                return new WP_Error('teaching_tools_handoff_expired', __('연결을 복원하지 못했습니다. 활동을 다시 열어 주세요.', 'teaching-tools'), ['status'=>409]);
+            }
+            return rest_ensure_response(self::present_safe($session, false, $user_id, 'participant'));
+        }
+        return rest_ensure_response(self::present_safe($session, $is_host, $user_id, $host_role ?? 'participant'));
     }
 
     public static function update_state(WP_REST_Request $request) {
@@ -288,9 +322,9 @@ final class Sessions_Controller {
 
         // Clients update tool state, not the server-verified audience snapshot.
         $previous = json_decode((string) ($session['state'] ?? '{}'), true);
-        foreach (array('context', 'audience') as $key) {
+        foreach (array('context', 'audience', 'participationPolicyVersion', 'participationRequiredResources') as $key) {
             unset($state[$key]);
-            if (is_array($previous[$key] ?? null)) {
+            if (is_array($previous[$key] ?? null) || ($key==='participationPolicyVersion'&&($previous[$key]??null)===1)) {
                 $state[$key] = $previous[$key];
             }
         }
@@ -304,10 +338,13 @@ final class Sessions_Controller {
         }
         $updated = Tool_Session_Repository::find((int) $session['id']);
 
-        return rest_ensure_response(self::present((array) $updated, true, $user_id, (string) $host_role));
+        return rest_ensure_response(self::present_safe((array) $updated, true, $user_id, (string) $host_role));
     }
 
     public static function join_session(WP_REST_Request $request) {
+        if (true !== ($request->get_json_params()['confirmJoin'] ?? false)) {
+            return new WP_Error('teaching_tools_join_confirmation', __('참여 화면에서 활동 열기를 선택하세요.', 'teaching-tools'), array('status'=>409));
+        }
         $user_id = get_current_user_id();
         $guard = Session_Code_Guard::check($user_id, (string) $request['code']);
         if (true !== $guard) {
@@ -323,23 +360,34 @@ final class Sessions_Controller {
 
         $is_targeted_classroom = '' !== (string) ($session['context_type'] ?? '')
             && '' !== (string) ($session['context_id'] ?? '');
-        if ($is_targeted_classroom && ! Tool_Session_Repository::is_participant((int) $session['id'], $user_id)) {
+        if ($is_targeted_classroom && ! Tool_Session_Repository::on_roster((int) $session['id'], $user_id)) {
             Session_Code_Guard::record_failed_attempt($user_id, (string) $request['code']);
 
             return self::not_found_error();
         }
 
         $identity = wp_get_current_user();
+        try{$prepared=\TeachingTools\Sessions\Participation::prepare($session,is_array($request->get_json_params())?$request->get_json_params():[]);}
+        catch(\DomainException $error){return \TeachingTools\Sessions\Participation::failure($error);}
         $existing = Tool_Session_Repository::participant_data((int) $session['id'], $user_id);
-        if (! Tool_Session_Repository::add_participant(
+        $token = null;
+        if (true === ($request->get_json_params()['handoff'] ?? false)) {
+            $token = bin2hex(random_bytes(16));
+            $key = self::handoff_key($user_id, (int) $session['id'], $token);
+            if (!set_transient($key, 1, 90)) {
+                return new WP_Error('teaching_tools_handoff_unavailable', __('활동을 열지 못했습니다. 다시 시도해 주세요.', 'teaching-tools'), ['status'=>503]);
+            }
+        }
+        if (! Tool_Session_Repository::accept_invitation(
             (int) $session['id'],
             $user_id,
             array(
                 'lastSeenAt' => time(),
                 'displayName' => sanitize_text_field((string) ($existing['displayName'] ?? $identity->display_name)),
                 'managementName' => sanitize_text_field((string) ($existing['managementName'] ?? get_user_meta($user_id, 'nickname', true))),
-            )
+            ), $is_targeted_classroom, ($prepared['managed'] ?? false) ? $prepared['reservationId'] : null
         )) {
+            if ($token !== null) { delete_transient($key); }
             return new WP_Error(
                 'teaching_tools_join_failed',
                 __('수업에 참여하지 못했습니다. 다시 시도해 주세요.', 'teaching-tools'),
@@ -347,7 +395,16 @@ final class Sessions_Controller {
             );
         }
 
-        return rest_ensure_response(self::present($session, false, $user_id, 'participant'));
+        try{\TeachingTools\Sessions\Participation::bind($session,$prepared);}
+        catch(\DomainException $error){if($token!==null)delete_transient($key);return \TeachingTools\Sessions\Participation::failure($error);}
+        if ($token !== null) {
+            return rest_ensure_response(['joinCode'=>$session['join_code'], 'openToken'=>$token]);
+        }
+        return rest_ensure_response(self::present_safe($session, false, $user_id, 'participant'));
+    }
+
+    private static function handoff_key(int $user, int $session, string $token): string {
+        return 'htt_open_' . hash('sha256', $user . ':' . $session . ':' . $token);
     }
 
     public static function end_session(WP_REST_Request $request) {
@@ -387,6 +444,10 @@ final class Sessions_Controller {
     }
 
     /** @param array<string, mixed> $session */
+    private static function present_safe(array $session,bool $owner,int $user=0,string $role='participant'):array|WP_Error {
+        try{return self::present($session,$owner,$user,$role);}
+        catch(\DomainException $error){return \TeachingTools\Sessions\Participation::failure($error);}
+    }
     private static function present(array $session, bool $include_owner_fields, int $user_id = 0, string $role = 'participant'): array {
         $state = json_decode((string) ($session['state'] ?? '{}'), true);
         $state = is_array($state) ? $state : array();
@@ -601,6 +662,7 @@ final class Sessions_Controller {
         }
 
         $presented = array(
+            'sessionId' => (int) $session['id'],
             'joinCode' => (string) $session['join_code'],
             'toolType' => (string) $session['tool_type'],
             'mode' => (string) $session['mode'],
@@ -613,6 +675,10 @@ final class Sessions_Controller {
         if ($include_owner_fields) {
             $presented['hostRole'] = $role;
             $presented['participantCount'] = Tool_Session_Repository::count_participants((int) $session['id']);
+        }
+        if(\TeachingTools\Sessions\Participation::required($session)){
+            $presented['participationScope']=\TeachingTools\Sessions\Participation::scope((int)$session['id']);
+            if(!$include_owner_fields)$presented['assessmentParticipation']=\TeachingTools\Sessions\Participation::bind($session);
         }
 
         return $presented;

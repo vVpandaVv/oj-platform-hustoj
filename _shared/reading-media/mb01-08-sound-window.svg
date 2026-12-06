@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="630" viewBox="0 0 1000 630">
+<rect width="1000" height="630" fill="white"/><style>text{font-family:'Malgun Gothic',Arial,sans-serif;font-size:29px;fill:#17232a}.t{font-size:36px;font-weight:700}.s{font-size:24px}</style>
+<text x="40" y="55" class="t">소리 파형과 구간의 수준값은 다르다</text><text x="40" y="98" class="s">아래 파형은 정규화한 설명 모형. 실제 마이크의 전압·표본·API 출력이 아니다.</text>
+<rect x="420" y="170" width="180" height="300" fill="#e1f1eb"/>
+<path d="M150 170V475H910 M150 320H910" stroke="#c6d5dc" stroke-width="3" fill="none"/>
+<path d="M150 320C180 160 210 160 240 320S300 480 330 320S390 160 420 320S480 480 510 320S570 160 600 320S660 480 690 320S750 160 780 320S840 480 870 320" stroke="#007b9e" stroke-width="5" fill="none"/>
+<text x="40" y="159" class="s">정규화 진폭</text><text x="80" y="329">0</text><text x="840" y="517" class="s">시간 →</text>
+<path d="M420 492V515H600V492" stroke="#26775f" stroke-width="4" fill="none"/>
+<text x="360" y="555" class="s">여러 표본을 포함한 한 구간</text>
+<text x="40" y="603" class="s">soundLevel은 0~255 요약값을 준다. 이 그림만으로 API 수치나 dB를 환산할 수 없다.</text>
+</svg>

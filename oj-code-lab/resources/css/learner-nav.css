@@ -1,0 +1,82 @@
+/*
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ * Additional permission: see PLATFORM-LINKING-EXCEPTION.txt.
+ */
+.ocl-learner-bar{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:24px}
+.ocl-learner-tabs{display:flex;gap:24px;align-items:center;border-bottom:1px solid var(--ojp-color-line)}
+.ocl-learner-tab{display:flex;align-items:center;min-height:44px;padding:8px 0;color:var(--ojp-color-muted);font-size:14px;text-decoration:none;border-bottom:2px solid transparent}
+.ocl-learner-tab[aria-current=page]{border-color:var(--ojp-color-primary);color:var(--ojp-color-primary);font-weight:600}
+.ocl-learner-tab:focus-visible{outline:2px solid var(--ojp-color-primary);outline-offset:2px}
+/* Help dialog (native dialog: focus trap and Escape; focus returns to 도움말). */
+.ocl-help-dialog {
+    width: min(640px, calc(100vw - 32px));
+    max-height: calc(100vh - 48px);
+    padding: 0;
+    border: 1px solid var(--ojp-color-line);
+    border-radius: var(--ojp-radius-lg);
+    background: var(--ojp-color-elevated, var(--ojp-color-surface));
+    color: var(--ojp-color-ink);
+    box-shadow: var(--ojp-shadow-3, var(--ojp-shadow-1));
+}
+
+.ocl-help-dialog[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+.ocl-help-dialog::backdrop {
+    background: var(--ojp-color-scrim);
+}
+
+.ocl-help-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ojp-space-2);
+    padding: var(--ojp-space-3) var(--ojp-space-4);
+    border-bottom: 1px solid var(--ojp-color-separator);
+}
+
+.ocl-help-header h2 {
+    margin: 0;
+    font-size: var(--ojp-text-headline);
+}
+
+.ocl-help-body {
+    overflow: auto;
+    padding: var(--ojp-space-3) var(--ojp-space-4) var(--ojp-space-4);
+    font-size: var(--ojp-text-subhead);
+}
+
+.ocl-help-body h3 {
+    margin: var(--ojp-space-3) 0 var(--ojp-space-1);
+    font-size: var(--ojp-text-callout);
+}
+
+.ocl-help-body h3:first-child {
+    margin-top: 0;
+}
+
+.ocl-help-body p,
+.ocl-help-body ul {
+    margin: 0 0 var(--ojp-space-2);
+}
+
+.ocl-help-body ul {
+    padding-left: var(--ojp-space-4);
+}
+
+.ocl-help-body kbd {
+    padding: 0 var(--ojp-space-1);
+    border: 1px solid var(--ojp-color-line);
+    border-radius: var(--ojp-radius-xs, 4px);
+    font-family: var(--ojp-font-mono);
+    font-size: var(--ojp-text-footnote);
+}
+
+@media (max-width: 760px) {
+    .ocl-help-dialog {
+        width: calc(100vw - 16px);
+        max-height: calc(100vh - 16px);
+    }
+}

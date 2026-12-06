@@ -31,6 +31,12 @@ if (($GLOBALS['oj_platform_test_actions']['admin_notices'] ?? []) !== []) {
 
 ojPlatformTestRunActions('plugins_loaded');
 
+$siteInfo = ojPlatformTestApplyFilters('debug_information', ['existing'=>true]);
+if (($siteInfo['oj-platform-setup']['fields']['mode']['value'] ?? '') !== '신규 설치 (fresh_install)'
+    || ($siteInfo['existing'] ?? null) !== true) {
+    throw new RuntimeException('사이트 건강 정보에 실제 설치 모드가 표시되지 않았습니다.');
+}
+
 if (ojPlatformTestActions('login_init') !== []) {
     throw new RuntimeException('설치 전에는 WordPress 로그인을 차단하면 안 됩니다.');
 }
@@ -85,6 +91,7 @@ if (
     exit(1);
 }
 $expectedHooks = [
+    'oj_platform_enqueue_ui',
     'plugins_loaded',
     'admin_menu',
     'admin_notices',

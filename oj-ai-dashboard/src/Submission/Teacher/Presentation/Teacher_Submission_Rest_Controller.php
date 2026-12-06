@@ -314,7 +314,7 @@ final class Teacher_Submission_Rest_Controller {
 	 */
 	public function permissions_index( object $request ) {
 		try {
-			$query         = $this->context_query( $request, true );
+			$query         = $this->context_query( $request, true, true );
 			$assignment_id = $this->path_id( $request, 'assignment_id' );
 		} catch ( Throwable ) {
 			return $this->problem( 422, $this->correlations->create() );
@@ -382,7 +382,7 @@ final class Teacher_Submission_Rest_Controller {
 		}
 		$correlation_id = $grant->authorization()->correlation_id();
 		try {
-			$query  = $this->context_query( $request, true );
+			$query  = $this->context_query( $request, true, true );
 			$result = $this->submissions->list_assignment(
 				$this->path_id( $request, 'assignment_id' ),
 				$query['context_type'],
@@ -391,7 +391,14 @@ final class Teacher_Submission_Rest_Controller {
 				$query['cursor'],
 				$query['limit']
 			);
-			if ( null !== $this->learner_labels ) {
+			if ( $query['receipts'] ) {
+				$result['items']      = array_map( Submission_Receipt_View::roster_row( ... ), $result['items'] );
+				$result['assignment'] = array(
+					'id'             => $result['assignment']['id'],
+					'title'          => $result['assignment']['title'],
+					'publication_id' => $result['assignment']['source']['worksheet_publication_id'],
+				);
+			} elseif ( null !== $this->learner_labels ) {
 				$result['items'] = array_map( $this->learner_labels->present( ... ), $result['items'] );
 			}
 		} catch ( InvalidArgumentException ) {
@@ -430,14 +437,16 @@ final class Teacher_Submission_Rest_Controller {
 		}
 		$correlation_id = $grant->authorization()->correlation_id();
 		try {
-			$query  = $this->context_query( $request, false );
+			$query  = $this->context_query( $request, false, true );
 			$result = $this->submissions->detail(
 				$this->path_id( $request, 'submission_id' ),
 				$query['context_type'],
 				$query['context_id'],
 				$query['context_revision']
 			);
-			if ( null !== $this->learner_labels ) {
+			if ( $query['receipts'] ) {
+				$result['submission'] = Submission_Receipt_View::detail( $result['submission'] );
+			} elseif ( null !== $this->learner_labels ) {
 				$result['submission'] = $this->learner_labels->present( $result['submission'] );
 			}
 		} catch ( InvalidArgumentException ) {
@@ -527,7 +536,7 @@ final class Teacher_Submission_Rest_Controller {
 	 */
 	private function submission_permission( object $request, string $action_key, string $object_action, bool $paged ) {
 		try {
-			$query         = $this->context_query( $request, $paged );
+			$query         = $this->context_query( $request, $paged, self::ACTION_VIEW === $action_key );
 			$submission_id = $this->path_id( $request, 'submission_id' );
 		} catch ( Throwable ) {
 			return $this->problem( 422, $this->correlations->create() );
@@ -644,10 +653,11 @@ final class Teacher_Submission_Rest_Controller {
 	 *
 	 * @param object $request Request.
 	 * @param bool   $paged Paged.
-	 * @return array{context_type:string,context_id:string,context_revision:string,cursor:string,limit:int}
+	 * @param bool   $allow_receipts Whether the receipt projection is accepted.
+	 * @return array{context_type:string,context_id:string,context_revision:string,cursor:string,limit:int,receipts:bool}
 	 * @throws \Throwable Propagates validation or dependency failures.
 	 */
-	private function context_query( object $request, bool $paged ): array {
+	private function context_query( object $request, bool $paged, bool $allow_receipts = false ): array {
 		if ( ! method_exists( $request, 'get_query_params' ) ) {
 			throw new InvalidArgumentException( 'Teacher submission query is unavailable.' );
 		}
@@ -658,6 +668,12 @@ final class Teacher_Submission_Rest_Controller {
 		$allowed = $paged
 			? array( 'context_id', 'context_revision', 'context_type', 'cursor', 'limit' )
 			: array( 'context_id', 'context_revision', 'context_type' );
+		if ( $allow_receipts && array_key_exists( 'projection', $params ) ) {
+			if ( 'receipt' !== $params['projection'] ) {
+				throw new InvalidArgumentException( 'Unknown submission projection.' );
+			}
+			$allowed[] = 'projection';
+		}
 		$this->allowed_keys( $params, $allowed, array( 'context_id', 'context_revision', 'context_type' ) );
 		$type     = $params['context_type'] ?? null;
 		$id       = $params['context_id'] ?? null;
@@ -676,6 +692,7 @@ final class Teacher_Submission_Rest_Controller {
 			'context_revision' => $revision,
 			'cursor'           => $cursor,
 			'limit'            => $limit,
+			'receipts'         => $allow_receipts && isset( $params['projection'] ),
 		);
 	}
 

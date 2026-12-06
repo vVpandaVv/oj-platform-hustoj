@@ -1,0 +1,252 @@
+{
+  "kind": "judge0",
+  "wp": "7.1",
+  "db": "11.4.10-MariaDB",
+  "results": [
+    {
+      "role": "teacher",
+      "path": "/oj-console/groups/1/ranking",
+      "width": 320,
+      "heading": "작업줄 그룹",
+      "back": "/school/oj-console/groups",
+      "view": "순위",
+      "document": 320,
+      "viewport": 320,
+      "barHeight": 48
+    },
+    {
+      "role": "teacher",
+      "path": "/oj-console/groups/1/ranking",
+      "width": 390,
+      "heading": "작업줄 그룹",
+      "back": "/school/oj-console/groups",
+      "view": "순위",
+      "document": 390,
+      "viewport": 390,
+      "barHeight": 48
+    },
+    {
+      "role": "teacher",
+      "path": "/oj-console/groups/1/ranking",
+      "width": 768,
+      "heading": "작업줄 그룹",
+      "back": "/school/oj-console/groups",
+      "view": "순위",
+      "document": 768,
+      "viewport": 768,
+      "barHeight": 48
+    },
+    {
+      "role": "teacher",
+      "path": "/oj-console/groups/1/ranking",
+      "width": 1440,
+      "heading": "작업줄 그룹",
+      "back": "/school/oj-console/groups",
+      "view": "순위",
+      "document": 1440,
+      "viewport": 1440,
+      "barHeight": 48
+    },
+    {
+      "role": "teacher",
+      "path": "/oj-console/groups/1/ranking",
+      "width": 720,
+      "heading": "작업줄 그룹",
+      "back": "/school/oj-console/groups",
+      "view": "순위",
+      "document": 720,
+      "viewport": 720,
+      "barHeight": 48
+    },
+    {
+      "role": "teacher",
+      "path": "/oj-console/classes/1/edit",
+      "width": 320,
+      "heading": "작업줄 수업",
+      "back": "/school/oj-console/classes",
+      "view": "수업 설정",
+      "document": 320,
+      "viewport": 320,
+      "barHeight": 89
+    },
+    {
+      "role": "teacher",
+      "path": "/oj-console/classes/1/edit",
+      "width": 390,
+      "heading": "작업줄 수업",
+      "back": "/school/oj-console/classes",
+      "view": "수업 설정",
+      "document": 390,
+      "viewport": 390,
+      "barHeight": 89
+    },
+    {
+      "role": "teacher",
+      "path": "/oj-console/classes/1/edit",
+      "width": 768,
+      "heading": "작업줄 수업",
+      "back": "/school/oj-console/classes",
+      "view": "수업 설정",
+      "document": 768,
+      "viewport": 768,
+      "barHeight": 48
+    },
+    {
+      "role": "teacher",
+      "path": "/oj-console/classes/1/edit",
+      "width": 1440,
+      "heading": "작업줄 수업",
+      "back": "/school/oj-console/classes",
+      "view": "수업 설정",
+      "document": 1440,
+      "viewport": 1440,
+      "barHeight": 48
+    },
+    {
+      "role": "teacher",
+      "path": "/oj-console/classes/1/edit",
+      "width": 720,
+      "heading": "작업줄 수업",
+      "back": "/school/oj-console/classes",
+      "view": "수업 설정",
+      "document": 720,
+      "viewport": 720,
+      "barHeight": 48
+    },
+    {
+      "role": "teacher",
+      "path": "/board",
+      "status": 200
+    },
+    {
+      "role": "outside",
+      "path": "/oj-console/groups/1/ranking",
+      "status": 403
+    },
+    {
+      "role": "outside",
+      "path": "/classes/1",
+      "status": 403
+    },
+    {
+      "role": "student",
+      "path": "/oj-console/groups/1/ranking",
+      "status": 403
+    },
+    {
+      "role": "student",
+      "path": "/classes/1",
+      "width": 320,
+      "heading": "작업줄 수업",
+      "back": "/school/classes",
+      "view": "수업 문제",
+      "document": 320,
+      "viewport": 320,
+      "barHeight": 48
+    },
+    {
+      "role": "student",
+      "path": "/classes/1",
+      "width": 390,
+      "heading": "작업줄 수업",
+      "back": "/school/classes",
+      "view": "수업 문제",
+      "document": 390,
+      "viewport": 390,
+      "barHeight": 48
+    },
+    {
+      "role": "student",
+      "path": "/classes/1",
+      "width": 768,
+      "heading": "작업줄 수업",
+      "back": "/school/classes",
+      "view": "수업 문제",
+      "document": 768,
+      "viewport": 768,
+      "barHeight": 48
+    },
+    {
+      "role": "student",
+      "path": "/classes/1",
+      "width": 1440,
+      "heading": "작업줄 수업",
+      "back": "/school/classes",
+      "view": "수업 문제",
+      "document": 1440,
+      "viewport": 1440,
+      "barHeight": 48
+    },
+    {
+      "role": "student",
+      "path": "/classes/1",
+      "width": 720,
+      "heading": "작업줄 수업",
+      "back": "/school/classes",
+      "view": "수업 문제",
+      "document": 720,
+      "viewport": 720,
+      "barHeight": 48
+    },
+    {
+      "role": "student",
+      "path": "/classes/1/submissions",
+      "width": 320,
+      "heading": "작업줄 수업",
+      "back": "/school/classes",
+      "view": "내 제출",
+      "document": 320,
+      "viewport": 320,
+      "barHeight": 48
+    },
+    {
+      "role": "student",
+      "path": "/classes/1/submissions",
+      "width": 390,
+      "heading": "작업줄 수업",
+      "back": "/school/classes",
+      "view": "내 제출",
+      "document": 390,
+      "viewport": 390,
+      "barHeight": 48
+    },
+    {
+      "role": "student",
+      "path": "/classes/1/submissions",
+      "width": 768,
+      "heading": "작업줄 수업",
+      "back": "/school/classes",
+      "view": "내 제출",
+      "document": 768,
+      "viewport": 768,
+      "barHeight": 48
+    },
+    {
+      "role": "student",
+      "path": "/classes/1/submissions",
+      "width": 1440,
+      "heading": "작업줄 수업",
+      "back": "/school/classes",
+      "view": "내 제출",
+      "document": 1440,
+      "viewport": 1440,
+      "barHeight": 48
+    },
+    {
+      "role": "student",
+      "path": "/classes/1/submissions",
+      "width": 720,
+      "heading": "작업줄 수업",
+      "back": "/school/classes",
+      "view": "내 제출",
+      "document": 720,
+      "viewport": 720,
+      "barHeight": 48
+    },
+    {
+      "role": "student",
+      "path": "/board",
+      "status": 200
+    }
+  ]
+}

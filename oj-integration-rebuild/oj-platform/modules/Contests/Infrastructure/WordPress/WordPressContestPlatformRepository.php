@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CodingPanda\OjPlatform\Modules\Contests\Infrastructure\WordPress;
 
+use CodingPanda\OjPlatform\Modules\Contests\Application\ContestGroupSchoolLookup;
 use CodingPanda\OjPlatform\Modules\Contests\Application\ContestPlatformRepository;
 use CodingPanda\OjPlatform\Modules\Contests\Application\ContestSaveCommand;
 use CodingPanda\OjPlatform\Modules\Contests\Domain\ContestIpChangeRequest;
@@ -11,7 +12,7 @@ use CodingPanda\OjPlatform\Modules\Contests\Domain\ContestSettings;
 use CodingPanda\OjPlatform\Modules\PlatformDb\Contract\ApplicationDatabase;
 use Throwable;
 
-final class WordPressContestPlatformRepository implements ContestPlatformRepository, \CodingPanda\OjPlatform\Modules\Contests\Contract\ContestSettingsBatchRepository, \CodingPanda\OjPlatform\Modules\Contests\Contract\ContestParticipantTransition
+final class WordPressContestPlatformRepository implements ContestPlatformRepository, ContestGroupSchoolLookup, \CodingPanda\OjPlatform\Modules\Contests\Contract\ContestSettingsBatchRepository, \CodingPanda\OjPlatform\Modules\Contests\Contract\ContestParticipantTransition
 {
     public function __construct(private readonly ApplicationDatabase $database)
     {
@@ -37,6 +38,16 @@ final class WordPressContestPlatformRepository implements ContestPlatformReposit
             }
         }
         return $found;
+    }
+
+    public function groupSchoolId(int $groupId): ?int
+    {
+        $value = $this->database->value(
+            'SELECT school_id FROM learning_groups WHERE id = %d LIMIT 1',
+            [$groupId]
+        );
+
+        return $value === null || (int) $value < 1 ? null : (int) $value;
     }
 
     public function problemScores(int $contestId): array
@@ -85,6 +96,8 @@ final class WordPressContestPlatformRepository implements ContestPlatformReposit
             ];
             if ($this->settings($contestId) === null) {
                 $data['contest_id'] = $contestId;
+                // D-013: the school is fixed when the contest is created.
+                $data['school_id'] = $command->storedSchoolId();
                 $data['created_at'] = $now;
                 $this->database->insert('contest_settings', $data);
             } else {

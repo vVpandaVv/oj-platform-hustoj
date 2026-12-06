@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D-014 역할과 권한 설계</title>
+<style>
+:root{--ink:#1d1d1f;--ink2:#3a3a3c;--muted:#6e6e73;--line:#e3e3e8;--bg:#f5f5f7;--surface:#fff;--accent:#087d78;--accent-bg:#e7f3f2;--warn-bg:#fff1dc;--warn:#8a4b00;--danger:#b3261e;--info-bg:#e3f0ff;--info:#0b4f9c}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ink:#f5f5f7;--ink2:#d1d1d6;--muted:#a1a1a6;--line:#38383a;--bg:#000;--surface:#1c1c1e;--accent:#3cc4bb;--accent-bg:#10302e;--warn-bg:#3a2a10;--warn:#ffc46b;--info-bg:#10253f;--info:#8cc3ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,"Noto Sans KR",system-ui,sans-serif;line-height:1.6}
+main{max-width:1180px;margin:0 auto;padding:48px 16px 80px;display:flex;flex-direction:column;gap:28px}
+h1{font-size:34px;line-height:1.25;margin:0}
+h2{font-size:22px;margin:0 0 14px}
+h3{font-size:16px;margin:18px 0 8px}
+p{margin:0 0 10px}
+.eyebrow{color:var(--accent);font-weight:700;font-size:13px;margin:0 0 6px}
+.lead{color:var(--ink2);font-size:16px;max-width:860px}
+.card{background:var(--surface);border-radius:16px;padding:28px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:820px){.grid2,.grid4{grid-template-columns:1fr}}
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:var(--muted);font-size:12px;font-weight:600;padding:9px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.t-site{background:var(--info-bg);color:var(--info)}
+.t-school{background:var(--accent-bg);color:var(--accent)}
+.t-teacher{background:var(--warn-bg);color:var(--warn)}
+.t-learn{background:var(--bg);color:var(--ink2);border:1px solid var(--line)}
+.layer{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--surface)}
+.layer b{display:block;margin-bottom:4px}
+.layer small{color:var(--muted);display:block}
+.arrow{color:var(--muted);text-align:center;font-size:13px;padding:4px 0}
+ul{margin:0;padding-left:20px}
+li{margin:4px 0}
+.decision{border-left:0;background:var(--warn-bg);border-radius:12px;padding:14px 16px}
+.decision b{color:var(--warn)}
+/* mockup frame */
+.shot{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg)}
+.shot-cap{font-size:12px;color:var(--muted);padding:8px 12px;border-bottom:1px solid var(--line);background:var(--surface)}
+.shot-body{padding:18px}
+.m-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.m-head h4{margin:0;font-size:22px}
+.m-eyebrow{font-size:12px;font-weight:700;color:var(--accent);margin:0}
+.m-back{font-size:13px;font-weight:600;color:var(--accent)}
+.seg{display:inline-flex;gap:2px;padding:2px;border-radius:9px;background:rgba(118,118,128,.12);margin-bottom:14px}
+.seg span{padding:4px 12px;border-radius:7px;font-size:13px}
+.seg .on{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:600}
+.btn{display:inline-block;padding:6px 14px;border-radius:999px;font-size:13px;font-weight:600;background:rgba(118,118,128,.12);color:var(--ink)}
+.btn.primary{background:var(--accent);color:#fff}
+.panel{background:var(--surface);border-radius:12px;padding:14px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.row:last-child{border-bottom:0}
+.switch{width:34px;height:20px;border-radius:999px;background:var(--accent);display:inline-block;position:relative;flex:0 0 auto}
+.switch::after{content:"";position:absolute;right:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff}
+.switch.off{background:#c7c7cc}.switch.off::after{right:auto;left:2px}
+.note{font-size:12px;color:var(--muted)}
+.bell{display:flex;flex-direction:column;gap:8px}
+.bell .item{background:var(--surface);border-radius:10px;padding:10px 12px;font-size:13px}
+.bell .item b{font-size:13px}
+.sheet{max-width:460px;margin:0 auto;background:var(--surface);border-radius:16px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+</head>
+<body>
+<main>
+
+<header>
+  <p class="eyebrow">OJ Platform · 설계 D-013 · 2026-11-25 · 확정 (2026-11-25 승인)</p>
+  <h1>한 사이트, 여러 학교</h1>
+  <p class="lead">한 WordPress 사이트를 여러 학교가 함께 쓰도록 "학교" 층을 추가합니다. 사이트 전체에 걸리던 관리 권한을 <b>사이트 운영</b>과 <b>학교 관리</b>로 나누고, 학교 공통 기본값은 교사가 자기 버전으로 분기할 수 있게 합니다. 공유 자료는 만든 교사와 그가 지정한 사람만 고칩니다.</p>
+</header>
+
+<section class="card">
+.chk{display:inline-block;width:15px;height:15px;border-radius:4px;border:1.5px solid #c7c7cc;vertical-align:-2px;margin-right:6px;background:var(--surface)}
+.chk.on{background:var(--accent);border-color:var(--accent);position:relative}
+.chk.on::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.sel{display:inline-block;padding:3px 10px;border-radius:8px;border:1px solid var(--line);font-size:13px;background:var(--surface);min-width:76px}
+.lock{font-size:12px;color:var(--muted)}
+.diff-add{color:var(--accent);font-weight:600}
+.diff-del{color:var(--danger);font-weight:600}
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.steps span{font-size:12px;padding:3px 10px;border-radius:999px;background:rgba(118,118,128,.12);color:var(--muted)}
+.steps .on{background:var(--accent);color:#fff;font-weight:600}
+.grp{font-size:12px;font-weight:700;color:var(--muted);margin:12px 0 4px}
+.flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:10px;align-items:stretch}
+.flow .to{align-self:center;color:var(--muted);font-size:20px}
+@media (max-width:820px){.flow{grid-template-columns:1fr}.flow .to{transform:rotate(90deg);text-align:center}}
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <p class="eyebrow">OJ Platform · 설계 D-014 · 2026-11-25 · 확정 (2026-11-25 승인)</p>
+  <h1>역할은 직무, 권한은 기능</h1>
+  <p class="lead">지금은 OJ 업무 역할(예: 제출 관리자)이 애드온 권한까지 함께 받는 유일한 자리라서, AI 활동지만 맡길 사람에게도 OJ 관리 권한이 따라갑니다. <b>권한 → 역할 → 사람</b> 세 층으로 나눠, 운영자가 필요한 권한만 담은 역할을 직접 만들고 학교 소속이 그 범위를 좁히게 합니다.</p>
+</header>
+
+<section class="card">
+  <h2>지금 생기는 문제</h2>
+  <div class="grid2">
+    <div class="layer"><b>역할이 두 가지 뜻을 가짐</b><small>"OJ 제출 관리자"에 AI 활동지 권한을 붙이면, 이 역할은 더 이상 제출 관리만 뜻하지 않습니다.</small></div>
+    <div class="layer"><b>불필요한 권한이 따라감</b><small>AI 활동지 담당자에게 애드온 권한을 주려면 OJ 업무 역할 하나를 줘야 하고, 그 역할의 재채점·삭제 권한도 같이 받습니다.</small></div>
+    <div class="layer"><b>교사 역할이 없음</b><small>역할을 새로 만들 수 없어 교사는 업무 역할 여러 개를 겹쳐 받아야 합니다.</small></div>
+    <div class="layer"><b>학교 관리자 지정만으로는 애드온 화면이 비어 있음</b><small>학교 관리자 지정은 콘솔과 자기 학교 사용자 관리만 엽니다.</small></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>세 층 구조</h2>
+  <div class="flow">
+    <div class="layer"><b>권한</b><small>가장 작은 기능 단위. OJ 기능 하나(재채점, 수업 만들기…) 또는 애드온 하나의 단계(참여·운영·관리). 플랫폼과 애드온이 정의하며 운영자가 바꾸지 않습니다.</small></div>
+    <div class="to">→</div>
+    <div class="layer"><b>역할</b><small>직무 이름을 붙인 권한 묶음. <b>사이트 운영자가 만들고 고칩니다.</b> 추천 견본으로 시작할 수 있습니다. 기본 OJ 업무 역할 17개는 원래 뜻으로 잠급니다.</small></div>
+    <div class="to">→</div>
+    <div class="layer"><b>사람</b><small>역할 여러 개 + 학교 소속. 실제 권한 = 가진 역할의 합. 학교 소속이 <b>어느 학교에 대해서인지</b>를 정합니다.</small></div>
+  </div>
+  <p class="note" style="margin-top:12px">사람에게 권한을 하나씩 직접 주는 방식은 두지 않습니다. 예외가 필요하면 그 직무 이름으로 역할을 만듭니다.</p>
+</section>
+
+<section class="card">
+  <h2>권한마다 적용 범위가 정해져 있음</h2>
+  <p>역할 편집 화면에서 각 권한 옆에 범위를 표시해, 사이트 전체에 영향을 주는 권한을 고를 때 알 수 있게 합니다.</p>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>권한 묶음</th><th>범위 (현재)</th><th>이번 설계에서</th></tr></thead>
+    <tbody>
+      <tr><td>사용자 관리·가입 승인</td><td><span class="tag t-school">자기 학교</span></td><td>유지</td></tr>
+      <tr><td>수업·그룹·대회 운영</td><td><span class="tag t-school">자기 학교</span></td><td>유지</td></tr>
+      <tr><td>문제·테스트데이터·문제집·퀴즈</td><td><span class="tag t-school">자기 학교</span> + 사이트 공개 문제 보기</td><td>유지</td></tr>
+      <tr><td>제출 보기·재채점·삭제</td><td><span class="tag t-site">사이트 전체</span></td><td><b>자기 학교로 제한</b>(학교 밖 제출은 사이트 운영자만)</td></tr>
+      <tr><td>역할 배정</td><td><span class="tag t-school">자기 학교 사용자</span></td><td>유지</td></tr>
+      <tr><td>역할 만들기·고치기</td><td><span class="tag t-site">사이트 전체</span> (역할 관리자)</td><td><b>사이트 운영자만</b></td></tr>
+      <tr><td>사이트 설정·메일·가입 정책·AI 피드백·공지·게시판·쪽지</td><td><span class="tag t-site">사이트 전체</span></td><td>유지 (설정이 사이트에 하나뿐)</td></tr>
+      <tr><td>애드온 참여·운영 단계</td><td><span class="tag t-school">자기 학교</span> (학교 범위를 적용한 애드온)</td><td>유지</td></tr>
+      <tr><td>애드온 관리 단계</td><td><span class="tag t-site">사이트 전체</span></td><td>유지 — 사이트 운영자용 역할에만 권장</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="card">
+  <h2>화면 1. 역할과 권한</h2>
+  <div class="shot"><div class="shot-cap">/oj-console/roles</div><div class="shot-body">
+    <div class="m-head"><div><p class="m-eyebrow">사용자</p><h4>역할과 권한</h4></div><span class="btn primary">새 역할</span></div>
+    <div class="seg"><span class="on">운영 역할 5</span><span>기본 업무 역할 17</span><span>추천 견본 4</span></div>
+    <div class="panel">
+      <div class="row"><div><b>교사</b><div class="note">수업·그룹·대회 운영, 문제 출제, 수업용 애드온 운영 · 학교 범위</div></div><div class="note">권한 31 · 18명</div></div>
+      <div class="row"><div><b>학교 운영 담당</b><div class="note">교사 + 학교 사용자·가입 승인·학교 기본값 · 학교 범위</div></div><div class="note">권한 38 · 2명</div></div>
+      <div class="row"><div><b>AI 활동지 담당</b><div class="note">AI 활동지 운영 하나</div></div><div class="note">권한 1 · 1명</div></div>
+      <div class="row"><div><b>학생</b> <span class="lock">학습자(subscriber)</span><div class="note">수업용 애드온 참여</div></div><div class="note">권한 12 · 640명</div></div>
+      <div class="row"><div><b>사이트 운영자</b> <span class="lock">관리자(administrator)</span><div class="note">전체 설정, 학교 관리, 애드온 관리 단계</div></div><div class="note">전체 · 1명</div></div>
+    </div>
+    <p class="note" style="margin-top:10px">기본 업무 역할 탭: "OJ 제출 관리자" 등 17개를 원래 뜻 그대로 보여 주며 🔒 잠금. 권한을 붙이거나 뗄 수 없고, 사람에게 배정만 합니다.</p>
+  </div></div>
+</section>
+
+<section class="card">
+  <h2>화면 2. 역할 만들기·고치기</h2>
+  <div class="shot"><div class="shot-cap">/oj-console/roles/edit?role=ai-worksheet</div><div class="shot-body">
+    <div class="m-head"><div><span class="m-back">‹ 역할과 권한</span><h4>AI 활동지 담당</h4></div><span class="btn primary">저장</span></div>
+    <div class="grid2">
+      <div class="panel">
+        <div class="grp">이름·설명</div>
+        <div class="row"><span>이름</span><span class="sel">AI 활동지 담당</span></div>
+        <div class="row"><span>설명</span><span class="note">AI 활동지 문항을 만들고 결과를 봅니다</span></div>
+        <div class="grp">OJ 기능</div>
+        <div class="row"><span><span class="chk"></span>수업 만들기·관리</span><span class="tag t-school">학교</span></div>
+        <div class="row"><span><span class="chk"></span>문제 만들기·수정</span><span class="tag t-school">학교</span></div>
+        <div class="row"><span><span class="chk"></span>제출 재채점·삭제</span><span class="tag t-school">학교</span></div>
+        <div class="row"><span><span class="chk"></span>사이트 설정</span><span class="tag t-site">사이트 전체</span></div>
+        <p class="note">펼쳐서 세부 권한을 고릅니다. 콘솔 접근은 운영·관리 단계가 하나라도 있으면 자동으로 포함됩니다.</p>
+      </div>
+      <div class="panel">
+        <div class="grp">애드온</div>
+        <div class="row"><span>AI 활동지</span><span><span class="sel">운영</span></span></div>
+        <div class="row"><span>교육 게임</span><span><span class="sel">없음</span></span></div>
+        <div class="row"><span>코드 실습실</span><span><span class="sel">없음</span></span></div>
+        <div class="row"><span>읽기자료</span><span><span class="sel">없음</span></span></div>
+        <p class="note">단계: 없음 · 참여(학생 화면) · 운영(교사 화면, 학교 범위) · 관리(설정과 사이트 전체 작업 <span class="tag t-site">사이트 전체</span>)</p>
+        <div class="grp">이 역할을 가진 사람</div>
+        <div class="row"><span>1명 · 김OO (OO고)</span><span class="m-back">사람 배정</span></div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<section class="card">
+  <h2>화면 3. 사용자 상세 — 실제 권한</h2>
+  <div class="shot"><div class="shot-cap">/oj-console/users/view?id=42 › 권한</div><div class="shot-body">
+    <div class="m-head"><div><span class="m-back">‹ 사용자 목록</span><h4>박OO</h4></div><span class="btn">역할 바꾸기</span></div>
+    <div class="row" style="border:0"><span>역할: <b>교사</b>, <b>AI 활동지 담당</b> · 학교: OO고(학교 관리자), △△중(교사)</span></div>
+    <div class="panel tbl-wrap"><table>
+      <thead><tr><th>권한</th><th>어디서 왔나</th><th>범위</th></tr></thead>
+      <tbody>
+        <tr><td>수업 만들기·관리</td><td>교사</td><td><span class="tag t-school">OO고 · △△중</span></td></tr>
+        <tr><td>AI 활동지 운영</td><td>교사, AI 활동지 담당</td><td><span class="tag t-school">OO고 · △△중</span></td></tr>
+        <tr><td>사용자 관리·가입 승인</td><td>학교 관리자 지정</td><td><span class="tag t-school">OO고</span></td></tr>
+        <tr><td>학교 기본값 저장</td><td>학교 관리자 지정</td><td><span class="tag t-school">OO고</span></td></tr>
+      </tbody>
+    </table></div>
+    <p class="note" style="margin-top:8px">같은 권한이 여러 역할에서 오면 모두 표시합니다. 역할을 하나 빼도 권한이 남는 이유를 바로 알 수 있습니다.</p>
+  </div></div>
+</section>
+
+<section class="card">
+  <h2>화면 4. 한 번에 정리해 옮기기 (나중에, 운영자가 시작)</h2>
+  <p>여러 학교 운영을 시작할 때 운영자가 직접 엽니다. 업그레이드가 자동으로 바꾸지 않습니다. 이전용 역할("제출 관리자-애드온" 같은)은 만들지 않습니다.</p>
+  <div class="shot"><div class="shot-cap">/oj-console/roles/migrate</div><div class="shot-body">
+    <div class="steps"><span>1 추천 역할 확인</span><span class="on">2 사람별 미리보기</span><span>3 확인 필요</span><span>4 적용</span></div>
+    <div class="panel tbl-wrap"><table>
+      <thead><tr><th>사람</th><th>지금</th><th>추천</th><th>바뀌는 권한</th><th></th></tr></thead>
+      <tbody>
+        <tr><td>이OO</td><td>수업 관리자, 그룹 관리자, 문제 관리자 + 애드온 운영 6</td><td><b>교사</b></td><td><span class="diff-del">− 문제 삭제·번호 변경</span></td><td><span class="sel">교사</span></td></tr>
+        <tr><td>최OO</td><td>제출 관리자 + AI 활동지 운영</td><td><b>AI 활동지 담당</b> + 제출 관리자</td><td>없음</td><td><span class="sel">추천대로</span></td></tr>
+        <tr><td>정OO</td><td>사용자 관리자 + 애드온 운영 8 · OO고 학교 관리자</td><td><b>학교 운영 담당</b></td><td><span class="diff-add">+ 문제 만들기</span></td><td><span class="sel">학교 운영 담당</span></td></tr>
+      </tbody>
+    </table></div>
+    <p class="note" style="margin-top:8px">추천 역할로 바꿀 때 잃는 권한은 빨간색, 새로 생기는 권한은 초록색입니다. 추천에 맞지 않는 권한은 3단계 "확인 필요" 목록으로 넘어가며, 기본 업무 역할을 더 줄지 뺄지 사람마다 고릅니다. 적용 전에는 아무것도 바뀌지 않고, 적용 내역은 변경 기록에 남습니다.</p>
+  </div></div>
+</section>
+
+<section class="card">
+  <h2>추천 역할 견본</h2>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>견본</th><th>담는 권한</th><th>빼는 권한</th><th>범위</th></tr></thead>
+    <tbody>
+      <tr><td><b>교사</b></td><td>콘솔, 수업·그룹·대회 만들기·운영, 문제·문제집·퀴즈 만들기·수정, 테스트데이터, 담당 수업 제출 보기, 수업용 애드온 운영</td><td>문제 삭제·번호 변경, 전체 제출 관리·재채점, 사이트 설정, 애드온 관리</td><td><span class="tag t-school">학교</span></td></tr>
+      <tr><td><b>학교 운영 담당</b></td><td>교사 + 자기 학교 제출 재채점, 학교 사용자 관리·가입 승인(학교 관리자 지정에서 옴), 학교 기본값</td><td>사이트 설정, 역할 만들기, 애드온 관리</td><td><span class="tag t-school">학교</span></td></tr>
+      <tr><td><b>학생</b> (학습자)</td><td>수업용 애드온 참여</td><td>콘솔</td><td><span class="tag t-learn">한 학교</span></td></tr>
+      <tr><td><b>사이트 운영자</b> (관리자)</td><td>전체 + 학교 관리 + 역할 만들기 + 애드온 관리</td><td>—</td><td><span class="tag t-site">사이트</span></td></tr>
+    </tbody>
+  </table></div>
+  <p class="note" style="margin-top:8px">학교 화면에서 교사·학교 관리자를 배정할 때 "교사 / 학교 운영 담당 역할도 부여" 칸을 기본 체크로 보여 줍니다. 운영자가 직접 하는 지정이므로 자동 부여가 아닙니다.</p>
+</section>
+
+<section class="card">
+  <h2>확정한 결정 (2026-11-25)</h2>
+  <div class="decision"><b>결정 1.</b> 교사 견본에 문제 출제(만들기·수정, 테스트데이터)를 넣습니다. 문제 삭제·번호 변경은 넣지 않습니다.</div>
+  <div class="decision" style="margin-top:8px"><b>결정 2.</b> 제출 재채점·삭제를 자기 학교 범위로 바꿉니다. 제출의 학교는 문제·수업·대회의 학교로 판단하고, 학교 밖 제출은 사이트 운영자만 다룹니다.</div>
+  <div class="decision" style="margin-top:8px"><b>결정 3.</b> 역할 만들기·고치기는 사이트 운영자만 합니다. "OJ 역할 관리자"는 자기 학교 사용자에게 역할을 배정만 합니다.</div>
+  <div class="decision" style="margin-top:8px"><b>결정 4.</b> 학생은 WordPress 학습자(subscriber)를 그대로 "학생" 역할로 씁니다. 기존 계정은 바뀌지 않습니다.</div>
+  <p class="note" style="margin-top:10px">지금은 최고관리자 한 명이 기본 학교에서 운영하므로 정리해 옮기기는 급하지 않습니다. 여러 학교 운영을 시작할 때 운영자가 직접 실행합니다.</p>
+</section>
+
+<section class="card">
+  <h2>구현 상태 (2026-11-26)</h2>
+  <ul>
+    <li><b>1단계 · OJ Platform 2.7.0:</b> 화면 1·2(운영 역할 만들기·고치기, 추천 견본), 기본 업무 역할 잠금, 결정 1·3·4.</li>
+    <li><b>2단계 · OJ Platform 2.8.0:</b> 화면 3은 <code>/oj-console/users/{번호}/permissions</code>(사용자 상세의 <b>권한</b> 버튼)로 구현했습니다. 학교 화면의 "역할도 함께 부여" 칸과 결정 2(제출의 학교 = 대회 → 수업 → 문제의 학교, 학교 밖 제출은 사이트 운영자만)를 적용했습니다.</li>
+    <li><b>3단계 · OJ Platform 2.9.0:</b> 화면 4는 <code>/oj-console/roles/migrate</code>(사이트 운영자만, 역할과 권한의 운영 역할 탭과 남은 애드온 권한 안내에서 엶)로 구현했습니다. 네 단계의 선택은 운영자 본인의 임시 계획(6시간)에만 저장하고, 적용할 때 모두 다시 계산해 미리보기 뒤에 바뀐 사람이 있으면 적용하지 않고 다시 확인을 요구합니다. 적용하면 사람마다 변경 기록 한 줄과 요약 한 줄을 남기고, 기본 업무 역할의 애드온 권한을 정리합니다. 이전용 역할은 만들지 않습니다.</li>
+    <li><b>참고:</b> 학교 운영 담당 견본은 2.8.0부터 자기 학교 제출 조회·재채점을 담습니다(삭제 제외). 2.7.0에서 이미 만든 역할은 자동으로 바뀌지 않습니다.</li>
+  </ul>
+</section>
+
+<section class="card">
+  <h2>하지 않는 것</h2>
+  <ul>
+    <li>사람에게 권한을 하나씩 직접 주기</li>
+    <li>"제출 관리자-애드온(이전)" 같은 이전용 역할 만들기</li>
+    <li>업그레이드 때 역할·권한을 자동으로 바꾸기 — 정리해 옮기기는 운영자가 시작하고 미리보기 후 적용</li>
+    <li>기본 업무 역할 17개의 뜻 바꾸기</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

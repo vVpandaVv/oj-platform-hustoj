@@ -63,6 +63,7 @@ final class Ui {
      * mode. Older platforms get the plain light html() response.
      */
     public static function page(string $title, string $body, string $layout = 'standard', bool $dark = true): AddonPageResponseV1 {
+        $body.=\TeachingTools\Sessions\Participation::assetsHtml();
         if (method_exists(AddonPageResponseV1::class, 'page')) {
             return AddonPageResponseV1::page($title, $body, $layout, $dark);
         }
@@ -86,35 +87,38 @@ final class Ui {
      * of description, and the "사용법" button the tool scripts listen for.
      */
     public static function tool_header(string $title, string $description, bool $audience = true): string {
-        return '<header class="ojp-page-header htt-page-header"><div>'
-            . '<p class="ojp-eyebrow">' . esc_html__('교실 도구', 'teaching-tools') . '</p>'
-            . '<h1>' . esc_html($title) . '</h1>'
-            . '<p>' . esc_html($description) . '</p>'
-            . '</div><div class="ojp-heading-actions">'
-            . '<button type="button" class="ojp-button ojp-button--plain" data-action="show-usage">' . esc_html__('사용법', 'teaching-tools') . '</button>'
-            . '</div></header>'
-            . ($audience ? self::audience_control() : '');
+        return '<header class="ojp-workspace__header htt-page-header" data-ojp-workbar>'
+            . '<div class="ojp-workspace__identity">' . self::back()
+            . '<div><h1>' . esc_html($title) . '</h1><p class="htt-tool-description">' . esc_html($description) . '</p></div></div>'
+            . '<div class="ojp-workspace__actions"><button type="button" class="ojp-button ojp-button--plain" data-action="show-usage">'
+            . esc_html__('사용법', 'teaching-tools') . '</button></div></header>'
+            . ($audience ? '<section class="ojp-workspace__toolbar htt-audience-toolbar" aria-label="학생 연결">' . self::audience_control() . '</section>' : '');
+    }
+
+    public static function back(): string {
+        return '<a class="ojp-workbar-back" data-ojp-return href="' . esc_url(home_url('/oj-console/addons/teaching-tools')) . '">'
+            . self::icon('chevron-left') . esc_html__('교실 도구', 'teaching-tools') . '</a>';
     }
 
     private static function audience_control(): string {
         return '<div class="htt-audience" data-htt-audience>'
             . '<label><span>' . esc_html__('학생 연결', 'teaching-tools') . '</span>'
-            . '<select data-field="audience-mode"><option value="code">'
+            . '<select class="ojp-select" data-field="audience-mode"><option value="code">'
             . esc_html__('참여 코드', 'teaching-tools') . '</option><option value="context">'
-            . esc_html__('학급·그룹 자동 연결', 'teaching-tools') . '</option></select></label>'
+            . esc_html__('그룹에 배정', 'teaching-tools') . '</option></select></label>'
             . '<label data-field="audience-target" hidden><span>'
-            . esc_html__('자동 연결 대상', 'teaching-tools') . '</span>'
-            . '<select data-field="audience-context"><option value="">'
-            . esc_html__('학급·그룹 선택', 'teaching-tools') . '</option></select></label>'
-            . '<div data-field="audience-open-option" hidden>' . self::auto_open_control() . '</div>'
+            . esc_html__('배정 대상', 'teaching-tools') . '</span>'
+            . '<select class="ojp-select" data-field="audience-context"><option value="">'
+            . esc_html__('그룹 선택', 'teaching-tools') . '</option></select></label>'
+            . '<div data-field="audience-open-option" hidden>' . self::highlight_control() . '</div>'
             . '<button type="button" class="ojp-button ojp-button--plain" data-action="audience-refresh" hidden>'
             . esc_html__('목록 새로고침', 'teaching-tools') . '</button>'
             . '<span data-field="audience-status" role="status"></span></div>';
     }
 
-    public static function auto_open_control(): string {
-        return '<label class="htt-auto-open-choice"><input type="checkbox" data-field="audience-auto-open">'
-            . '<span>' . esc_html__('활동 시작 시 학생 화면 자동 열기', 'teaching-tools') . '</span></label>';
+    public static function highlight_control(): string {
+        return '<label class="htt-auto-open-choice"><input type="checkbox" data-field="audience-highlight">'
+            . '<span>' . esc_html__('배정 목록에 추천 표시', 'teaching-tools') . '</span></label>';
     }
 
     /**

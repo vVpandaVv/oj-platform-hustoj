@@ -1,6 +1,14 @@
 import { spawnSync } from 'node:child_process';
 
 const checks = [
+  { command: process.execPath, args: ['scripts/check-editor-css-boundary.mjs'] },
+  { command: process.execPath, args: ['scripts/e2e-editor-css-boundary.mjs'] },
+  { command: process.env.OJAI_PHP || 'php', args: ['tests/integration/assessment-workflow-source.php'] },
+  { command: process.env.OJAI_PHP || 'php', args: ['tests/integration/assessment-participants.php'] },
+  { command: process.execPath, args: ['scripts/e2e-native-assessment-documents.mjs'] },
+  { command: process.execPath, args: ['scripts/e2e-native-review-toolbar.mjs'] },
+  { command: process.execPath, args: ['scripts/e2e-assessment-participants.mjs'] },
+  { command: process.env.OJAI_PHP || 'php', args: ['tests/Contract/learning-chat-context.php'] },
   { command: process.env.OJAI_PHP || 'php', args: ['tests/Contract/submission-evaluation-roster.php'] },
   { command: process.execPath, args: ['scripts/e2e-roster-recovery.mjs'] },
   { command: process.env.OJAI_PHP || 'php', args: ['tests/Contract/submission-rubric-preview.php'] },
@@ -22,6 +30,7 @@ const checks = [
   { command: process.execPath, args: ['scripts/e2e-worksheet-teacher-approval.mjs'] },
   { command: process.env.OJAI_PHP || 'php', args: ['-d', 'extension=pdo_sqlite', 'tests/Contract/worksheet-project-migration.php'] },
   { command: process.env.OJAI_PHP || 'php', args: ['tests/Contract/page-color-scheme.php'] },
+  { command: process.env.OJAI_PHP || 'php', args: ['tests/Contract/site-change-log.php'] },
   { command: process.execPath, args: ['scripts/e2e-color-scheme.mjs'] },
   { command: process.execPath, args: ['scripts/e2e-worksheet-library-entry.mjs'] },
   { command: process.execPath, args: ['scripts/e2e-criteria-first-workflow.mjs'] },
@@ -46,9 +55,13 @@ const checks = [
   { command: process.execPath, args: ['tests/Contract/submission-bulk-grading.mjs'] },
   { command: process.execPath, args: ['tests/Contract/submission-bulk-review-report.mjs'] },
   { command: process.execPath, args: ['tests/Contract/submission-bulk-release.mjs'] },
+  { command: process.execPath, args: ['tests/Contract/submission-bulk-feedback-approval.mjs'] },
+  { command: process.execPath, args: ['tests/Contract/submission-bulk-note-approval.mjs'] },
+  { command: process.execPath, args: ['tests/Contract/submission-release-special-note.mjs'] },
   { command: process.execPath, args: ['scripts/e2e-bulk-review-report.mjs'] },
   { command: process.execPath, args: ['tests/Contract/submission-assigned-contexts.mjs'] },
   { command: process.execPath, args: ['tests/Contract/submission-score-download.mjs'] },
+  { command: process.execPath, args: ['scripts/e2e-score-download.mjs'] },
   { command: process.env.OJAI_PHP || 'php', args: ['tests/Contract/submission-score-download.php'] },
   { command: process.env.OJAI_PHP || 'php', args: ['tests/Contract/submission-bulk-review-report.php'] },
   { command: process.env.OJAI_PHP || 'php', args: ['-d', 'extension=pdo_sqlite', 'tests/Contract/submission-bulk-grading.php'] },
@@ -100,6 +113,8 @@ const checks = [
   { command: process.env.OJAI_PHP || 'php', args: ['-d', 'extension=pdo_sqlite', 'tests/Contract/assessment-projects.php'] },
   { command: process.env.OJAI_PHP || 'php', args: ['tests/Contract/workspace-navigation.php'] },
   { command: process.execPath, args: ['scripts/e2e-assessment-projects.mjs'] },
+  { command: process.execPath, args: ['scripts/e2e-pinned-deployment.mjs'] },
+  { command: process.execPath, args: ['scripts/e2e-individual-worksheet-review.mjs'] },
   { command: process.execPath, args: ['scripts/e2e-project-spacing.mjs'] },
   { command: process.execPath, args: ['scripts/e2e-workflow-selection.mjs'] },
   { command: process.env.OJAI_PHP || 'php', args: ['tests/Contract/private-storage-web-boundary.php'] },
@@ -662,7 +677,7 @@ const checks = [
   },
   {
     command: 'powershell',
-    args: ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'scripts/check-boundary-final-package-g6-imp-05.ps1', '-SkipConstituentChecks', '-SkipProductionPackage'],
+    args: ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'scripts/check-boundary-final-package-g6-imp-05.ps1', '-SkipConstituentChecks', '-ValidateOnly'],
   },
 ];
 
@@ -739,4 +754,4 @@ console.log('G6-IMP-01 business scenarios passed.');
 console.log('G6-IMP-02 security, privacy, and accessibility passed.');
 console.log('G6-IMP-03 performance and resilience passed.');
 console.log('G6-IMP-04 upgrade and rollback passed.');
-console.log('G6-IMP-05 S01-S04 prepackage checks passed; S05 requires clean source.');
+console.log('G6-IMP-05 S01-S05 validation passed; clean source verified without creating a ZIP.');

@@ -88,7 +88,7 @@ final class Activation_Preflight {
 		}
 
 		if ( ! Addon_Integration::version_in_range( $platform_version, Addon_Integration::MIN_PLATFORM, Addon_Integration::MAX_PLATFORM ) ) {
-			return self::problem( 'addon_platform_incompatible', 'OJ Platform 2.0.0-dev.33 이상 3.0.0 미만이 필요합니다.' );
+			return self::problem( 'addon_platform_incompatible', 'OJ Platform 2.18.0 이상 3.0.0 미만이 필요합니다.' );
 		}
 
 		if ( '' === $addon_api_version ) {
@@ -96,7 +96,7 @@ final class Activation_Preflight {
 		}
 
 		if ( ! Addon_Integration::version_in_range( $addon_api_version, Addon_Integration::MIN_ADDON_API, Addon_Integration::MAX_ADDON_API ) ) {
-			return self::problem( 'addon_api_incompatible', 'OJ Platform Addon API 1.1 이상 2.0 미만이 필요합니다.' );
+			return self::problem( 'addon_api_incompatible', 'OJ Platform Addon API 1.17 이상 2.0 미만이 필요합니다.' );
 		}
 
 		if ( ! $api_available ) {

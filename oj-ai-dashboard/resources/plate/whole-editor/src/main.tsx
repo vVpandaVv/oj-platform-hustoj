@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { ExcalidrawResponse } from './components/ExcalidrawResponse';
 import { PlateReadonlyViewer, PlateTemplateEditor, StudentPlateEditor } from './components/PlateTemplateEditor';
 import { TooltipProvider } from './registry/ui/tooltip';
+import { observeEditorPortals, scopeEditorElement } from './lib/editor-scope';
 import './styles.css';
 
 type BuilderDom = {
@@ -24,17 +25,21 @@ function getBuilderDom(): BuilderDom {
   const templateRootElement = document.getElementById('ws-plate-template-builder-root');
   const explicitStudentRootElement = document.getElementById('ws-plate-student-editor-root');
   const readonlyViewerRootElement = document.getElementById('ws-plate-readonly-viewer-root');
+  const drawingRootElements = Array.from(document.querySelectorAll<HTMLElement>('[data-ws-excalidraw-response-root]'));
+  if (templateRootElement || explicitStudentRootElement || readonlyViewerRootElement || drawingRootElements.length) observeEditorPortals();
+  if (templateRootElement) scopeEditorElement(document.getElementById('ws-response-inspector-root'));
   const studentRootElement = explicitStudentRootElement
     || (templateRootElement?.getAttribute('data-student-editor') === '1' ? templateRootElement : null);
   const rootElement = templateRootElement?.getAttribute('data-student-editor') === '1' ? null : templateRootElement;
 
   [templateRootElement, explicitStudentRootElement, readonlyViewerRootElement].forEach((element) => {
     element?.classList.add('hws-plate-template-builder-root');
+    scopeEditorElement(element);
   });
 
   return {
     builderField: document.getElementById('ws-builder-schema') as HTMLTextAreaElement | null,
-    drawingRootElements: Array.from(document.querySelectorAll<HTMLElement>('[data-ws-excalidraw-response-root]')),
+    drawingRootElements,
     readonlyResponsesField: document.getElementById('ws-plate-preview-responses') as HTMLTextAreaElement | null,
     readonlyValueField: document.getElementById('ws-plate-readonly-value') as HTMLTextAreaElement | null,
     readonlyViewerRootElement,
@@ -213,6 +218,7 @@ function bootstrapPlateBuilder() {
     }
 
     drawingRootElements.forEach((drawingRootElement) => {
+      scopeEditorElement(drawingRootElement);
       const fieldId = drawingRootElement.getAttribute('data-ws-field-id') || '';
       const field = fieldId ? document.getElementById(fieldId) as HTMLInputElement | null : null;
       if (!field || drawingRootElement.dataset.hwsMounted === '1') {

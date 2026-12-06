@@ -71,6 +71,10 @@ final class Local_Private_File_Store implements Private_File_Store_Port_Interfac
 			throw Worksheet_Asset_Failure::storage_unavailable();
 		}
 
+		if ( function_exists( 'do_action' ) ) {
+			do_action( 'oj_assessment_share_plan_file', $temporary, $sha256, true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Register the temporary file with the platform's assessment-share journal.
+			do_action( 'oj_assessment_share_plan_file', $destination, $sha256 ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Register the destination with the same platform-owned journal.
+		}
 		$input  = fopen( $source_path, 'rb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Owned local/private storage requires native streams and filesystem semantics, not WordPress FTP transport.
 		$output = fopen( $temporary, 'xb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Owned local/private storage requires native streams and filesystem semantics, not WordPress FTP transport.
 		if ( false === $input || false === $output ) {
@@ -80,7 +84,9 @@ final class Local_Private_File_Store implements Private_File_Store_Port_Interfac
 			if ( is_resource( $output ) ) {
 				fclose( $output ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Owned local/private storage requires native streams and filesystem semantics, not WordPress FTP transport.
 			}
-			$this->remove_partial( $temporary );
+			if ( false !== $output ) {
+				$this->remove_partial( $temporary );
+			}
 			throw Worksheet_Asset_Failure::storage_unavailable();
 		}
 

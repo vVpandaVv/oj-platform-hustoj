@@ -54,27 +54,28 @@ if ( ! function_exists( 'add_action' ) ) {
 			'priority'      => (int) $priority,
 			'accepted_args' => (int) $acceptedArgs,
 		);
-		if ( ! function_exists( 'add_filter' ) ) {
-			/**
-			 * Add filter.
-			 *
-			 * @param mixed $hook Hook.
-			 * @param mixed $callback Callback.
-			 * @param mixed $priority Priority.
-			 * @param mixed $acceptedArgs Accepted args.
-			 * @return bool
-			 */
-			function add_filter( $hook, $callback, $priority = 10, $acceptedArgs = 1 ): bool {
-				$GLOBALS['ojai_g1_filters'][] = array(
-					'hook'          => (string) $hook,
-					'callback'      => $callback,
-					'priority'      => (int) $priority,
-					'accepted_args' => (int) $acceptedArgs,
-				);
 
-				return true;
-			}
-		}
+		return true;
+	}
+}
+
+if ( ! function_exists( 'add_filter' ) ) {
+	/**
+	 * Add filter.
+	 *
+	 * @param mixed $hook Hook.
+	 * @param mixed $callback Callback.
+	 * @param mixed $priority Priority.
+	 * @param mixed $acceptedArgs Accepted args.
+	 * @return bool
+	 */
+	function add_filter( $hook, $callback, $priority = 10, $acceptedArgs = 1 ): bool {
+		$GLOBALS['ojai_g1_filters'][] = array(
+			'hook'          => (string) $hook,
+			'callback'      => $callback,
+			'priority'      => (int) $priority,
+			'accepted_args' => (int) $acceptedArgs,
+		);
 
 		return true;
 	}

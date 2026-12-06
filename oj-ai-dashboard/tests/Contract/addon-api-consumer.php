@@ -170,7 +170,7 @@ final class G1RegistrationGateway implements AddonRegistrationGatewayV1 {
 	 * @return string
 	 */
 	public function apiVersion(): string {
-		return '1.1.0';
+		return '1.17.0';
 	}
 
 	/**
@@ -411,7 +411,7 @@ final class G1SchemaReadiness implements Schema_Runtime_Readiness_Port_Interface
 	 *
 	 * @param Schema_Runtime_Readiness_Result $result Result.
 	 */
-	public function __construct( private readonly Schema_Runtime_Readiness_Result $result ) {
+	public function __construct( public Schema_Runtime_Readiness_Result $result ) {
 	}
 
 	/**
@@ -527,24 +527,30 @@ g1_assert( is_callable( $gateway->onReady ), 'The Manifest must include one onRe
 $manifest = $gateway->manifest;
 g1_same( 'oj_ai_dashboard', $manifest->namespace(), 'Manifest namespace drifted.' );
 g1_same( OJ_AI_DASHBOARD_VERSION, $manifest->version(), 'Manifest version drifted.' );
-g1_same( '>=2.0.0-dev.33 <3.0.0', $manifest->requiresPlatform(), 'Platform range drifted.' );
-g1_same( '>=1.1.0 <2.0.0', $manifest->requiresAddonApi(), 'Addon API range drifted.' );
+g1_same( '>=2.18.0 <3.0.0', $manifest->requiresPlatform(), 'Platform range drifted.' );
+g1_same( '>=1.17.0 <2.0.0', $manifest->requiresAddonApi(), 'Addon API range drifted.' );
 g1_same( 'OJAI-A-DS-02', $manifest->supportReference(), 'Support reference drifted.' );
+$workspaceCounts = array();
+if ( method_exists( AddonManifestBuilder::class, 'registerLearningWorkspace' ) ) {
+	$workspaceCounts['learning_workspace'] = 1;
+	g1_same( 'AI 활동지', $manifest->learningWorkspace()['label'], 'Worksheet workspace label drifted.' );
+	g1_assert( is_callable( $manifest->learningWorkspace()['query'] ), 'The workspace query must be callable.' );
+}
 g1_same(
 	array(
 		'capability'   => 15,
 		'console_page' => 9,
-		'public_page'  => 3,
+		'public_page'  => 5,
 		'console_menu' => 1,
 		'public_menu'  => 1,
 		'asset_bundle' => 9,
 		'ai_task'      => 4,
-	),
+	) + $workspaceCounts,
 	array_diff_key( $manifest->contributionCounts(), array( 'console_local_nav' => true ) ),
 	'Manifest contribution counts drifted.'
 );
 // API-AUD-2026-10-13-R165: the platform reports console_local_nav only when used; the Runtime bridge expects the same map.
-$g1ExpectedRuntimeCounts = Addon_Manifest::contribution_counts( array_key_exists( 'console_local_nav', $manifest->contributionCounts() ) );
+$g1ExpectedRuntimeCounts = Addon_Manifest::contribution_counts( array_key_exists( 'console_local_nav', $manifest->contributionCounts() ) ) + $workspaceCounts;
 if ( array_key_exists( 'console_local_nav', $manifest->contributionCounts() ) ) {
 	$g1ExpectedRuntimeCounts['console_local_nav'] = Addon_Manifest::local_nav_count();
 }
@@ -612,14 +618,16 @@ foreach ( $manifest->consolePages() as $page ) {
 g1_same( $expectedConsoleRoutes, $actualConsoleRoutes, 'Console Page catalog drifted.' );
 
 $expectedPublicRoutes = array(
-	Addon_Manifest::PUBLIC_WORKSHEETS => '/oj-addons/oj-ai-dashboard/worksheets',
-	Addon_Manifest::PUBLIC_ASSIGNMENT => '/oj-addons/oj-ai-dashboard/assignments/{assignment_id}',
-	Addon_Manifest::PUBLIC_RESULT     => '/oj-addons/oj-ai-dashboard/results/{release_id}',
+	Addon_Manifest::PUBLIC_WORKSHEETS      => '/oj-addons/oj-ai-dashboard/worksheets',
+	Addon_Manifest::PUBLIC_ASSIGNMENT      => '/oj-addons/oj-ai-dashboard/assignments/{assignment_id}',
+	Addon_Manifest::PUBLIC_CLASS_PREVIEW   => '/oj-addons/oj-ai-dashboard/assignment-previews/{group_id}/{assignment_id}',
+	Addon_Manifest::PUBLIC_WORKFLOW_RESULT => '/oj-addons/oj-ai-dashboard/assignment-results/{assignment_id}',
+	Addon_Manifest::PUBLIC_RESULT          => '/oj-addons/oj-ai-dashboard/results/{release_id}',
 );
 $actualPublicRoutes   = array();
 foreach ( $manifest->publicPages() as $page ) {
 	$actualPublicRoutes[ $page->key() ] = $page->path();
-	g1_same( Addon_Capabilities::PARTICIPATE, $page->capability(), 'Public route capability drifted.' );
+	g1_same( Addon_Manifest::PUBLIC_CLASS_PREVIEW === $page->key() ? Addon_Capabilities::VIEW_REPORTS : Addon_Capabilities::PARTICIPATE, $page->capability(), 'Public route capability drifted.' );
 }
 g1_same( $expectedPublicRoutes, $actualPublicRoutes, 'Public Page catalog drifted.' );
 
@@ -667,10 +675,10 @@ g1_same(
 	array(
 		'key'      => Addon_Capabilities::MANAGE_POLICIES,
 		'label'    => '활동지 평가 설정',
-		'audience' => 'educator',
+		'audience' => 'operator',
 	),
 	$capabilityDefinitions[ Addon_Capabilities::MANAGE_POLICIES ],
-	'The settings capability must be grantable to teachers.'
+	'D-012: the settings capability belongs to the 관리 (operator) level.'
 );
 if ( method_exists( $manifest, 'consoleLocalNav' ) ) {
 	$actualLocalNav = array();
@@ -680,13 +688,9 @@ if ( method_exists( $manifest, 'consoleLocalNav' ) ) {
 	}
 	g1_same(
 		array(
-			Addon_Manifest::CONSOLE_PROJECTS    => '평가 프로젝트',
-			Addon_Manifest::CONSOLE_WORKSHEETS  => '활동지 보관함',
-			Addon_Manifest::CONSOLE_ASSIGNMENTS => '배포·제출',
-			Addon_Manifest::CONSOLE_ASSESSMENTS => '평가',
-			Addon_Manifest::CONSOLE_CRITERIA    => '평가 기준',
-			Addon_Manifest::CONSOLE_REPORTS     => '보고서',
-			Addon_Manifest::CONSOLE_SETTINGS    => '설정',
+			Addon_Manifest::CONSOLE_PROJECTS   => '평가 목록',
+			Addon_Manifest::CONSOLE_WORKSHEETS => '활동지 보관함',
+			Addon_Manifest::CONSOLE_SETTINGS   => '설정',
 		),
 		$actualLocalNav,
 		'Local navigation sections drifted.'
@@ -712,7 +716,7 @@ foreach ( $manifest->assetBundles() as $bundle ) {
 g1_same( array( Addon_Manifest::ASSET_PROJECT_EDITOR, Addon_Manifest::ASSET_LEARNER_LABELS, Addon_Manifest::ASSET_SUBMISSION_DOCUMENT, Addon_Manifest::ASSET_CONSOLE ), $manifest->consolePages()[0]->assetBundles(), 'Project workspace must load Plate and shared helpers before its controllers.' );
 g1_same( array( 'resources/js/learner-labels.js' ), $assetBundles[ Addon_Manifest::ASSET_LEARNER_LABELS ]->scripts(), 'Learner labels must have a separate bundle within the provider asset limit.' );
 g1_same( array( 'resources/css/submission-document.css' ), $assetBundles[ Addon_Manifest::ASSET_SUBMISSION_DOCUMENT ]->styles(), 'Document styles must have a separate bundle within the provider asset limit.' );
-g1_same( array( 'resources/js/submission-document.js' ), $assetBundles[ Addon_Manifest::ASSET_SUBMISSION_DOCUMENT ]->scripts(), 'Document helper must accompany its styles.' );
+g1_same( array( 'resources/js/submission-document.js', 'resources/js/native-assessment-documents.js' ), $assetBundles[ Addon_Manifest::ASSET_SUBMISSION_DOCUMENT ]->scripts(), 'Document helper must accompany its styles.' );
 foreach ( $manifest->consolePages() as $page ) {
 	$page_assets = $page->assetBundles();
 	if ( in_array( Addon_Manifest::ASSET_CONSOLE, $page_assets, true ) ) {
@@ -739,6 +743,7 @@ g1_same(
 g1_same(
 	array(
 		'resources/js/worksheet-workflow.js',
+		'resources/js/submission-studio.js',
 		'resources/js/assessment-projects.js',
 		'resources/js/assignment-workbench.js',
 		'resources/js/worksheet-authoring-workbench.js',
@@ -749,6 +754,11 @@ g1_same(
 	$assetBundles[ Addon_Manifest::ASSET_CONSOLE ]->scripts(),
 	'Console workbench scripts drifted.'
 );
+foreach ( $manifest->publicPages() as $public_page ) {
+	foreach ( $public_page->assetBundles() as $asset_key ) {
+		g1_assert( ! in_array( 'resources/js/submission-studio.js', $assetBundles[ $asset_key ]->scripts(), true ), 'The teacher receipt controller must not load on a public page.' );
+	}
+}
 g1_same(
 	array(
 		'resources/css/admin-shell.css',
@@ -882,10 +892,10 @@ g1_same( 'unavailable', $firstConsoleHandler->handle( $notReadyRequest )->kind()
 $snapshot       = new AddonRuntimeSnapshotV1(
 	'oj-ai-dashboard',
 	OJ_AI_DASHBOARD_VERSION,
-	'>=2.0.0-dev.33 <3.0.0',
-	'2.0.0-dev.33',
-	'>=1.1.0 <2.0.0',
-	'1.1.0',
+	'>=2.18.0 <3.0.0',
+	'2.18.0',
+	'>=1.17.0 <2.0.0',
+	'1.17.0',
 	'accepted',
 	'',
 	str_repeat( 'a', 64 ),
@@ -953,14 +963,30 @@ try {
 g1_same( true, $blockedDuplicateRejected, 'A failed callback must not retry during the same boot.' );
 g1_same( 1, $blockedSchemaReadiness->calls, 'A failed callback retry must not touch the database again.' );
 
+$lazyBridge = new Addon_Runtime_Bridge();
+$liveSchema = new G1SchemaReadiness( $schemaReadiness->result );
+( new Addon_Runtime_Readiness_Gate( $lazyBridge, $liveSchema, static fn () => null ) )->connect( $runtimeContext );
+g1_same( 0, $liveSchema->calls, 'Idle registration must not run the physical catalog scan.' );
+g1_same( null, $lazyBridge->snapshot(), 'Registration must not expose a verified runtime snapshot.' );
+g1_same( true, $lazyBridge->is_ready(), 'First protected use must validate the live schema.' );
+g1_same( 1, $liveSchema->calls, 'One physical check at first use.' );
+$liveSchema->result = $blockedSchemaReadiness->result;
+g1_same( false, $lazyBridge->ready_for_write(), 'A previous successful read must not authorize a write after drift.' );
+g1_same( 2, $liveSchema->calls, 'Protected writes recheck a previously used runtime.' );
+g1_same( null, $lazyBridge->contexts(), 'Drift must revoke access to context gateways.' );
+g1_same( null, $lazyBridge->ai_tasks(), 'Drift must revoke access to AI gateways.' );
+$lazyBridge = new Addon_Runtime_Bridge();
+( new Addon_Runtime_Readiness_Gate( $lazyBridge, $liveSchema, static fn () => null ) )->connect( $runtimeContext );
+g1_same( false, $lazyBridge->ready_for_write(), 'First use as a mutation cannot bypass physical drift.' );
+
 $extensions     = array( 'dom', 'fileinfo', 'intl', 'mbstring', 'mysqli', 'openssl', 'xmlwriter', 'zip' );
 $validPreflight = Activation_Preflight::inspect(
 	array(
 		'wordpress_version'      => '6.6',
 		'php_version'            => '8.1.0',
 		'is_multisite'           => false,
-		'platform_version'       => '2.0.0-dev.33',
-		'addon_api_version'      => '1.1.0',
+		'platform_version'       => '2.18.0',
+		'addon_api_version'      => '1.17.0',
 		'api_contract_available' => true,
 		'extensions'             => $extensions,
 		'private_storage_ready'  => true,
@@ -972,8 +998,8 @@ $missingIntlPreflight = Activation_Preflight::inspect(
 		'wordpress_version'      => '6.6',
 		'php_version'            => '8.1.0',
 		'is_multisite'           => false,
-		'platform_version'       => '2.0.0-dev.33',
-		'addon_api_version'      => '1.1.0',
+		'platform_version'       => '2.18.0',
+		'addon_api_version'      => '1.17.0',
 		'api_contract_available' => true,
 		'extensions'             => array_values( array_diff( $extensions, array( 'intl' ) ) ),
 		'private_storage_ready'  => true,
@@ -985,8 +1011,8 @@ $missingMbstringPreflight = Activation_Preflight::inspect(
 		'wordpress_version'      => '6.6',
 		'php_version'            => '8.1.0',
 		'is_multisite'           => false,
-		'platform_version'       => '2.0.0-dev.33',
-		'addon_api_version'      => '1.1.0',
+		'platform_version'       => '2.18.0',
+		'addon_api_version'      => '1.17.0',
 		'api_contract_available' => true,
 		'extensions'             => array_values( array_diff( $extensions, array( 'mbstring' ) ) ),
 		'private_storage_ready'  => true,
@@ -998,7 +1024,7 @@ $invalidPreflight = Activation_Preflight::inspect(
 		'wordpress_version'      => '6.6',
 		'php_version'            => '8.1.0',
 		'is_multisite'           => false,
-		'platform_version'       => '2.0.0-dev.33',
+		'platform_version'       => '2.18.0',
 		'addon_api_version'      => '1.0.0',
 		'api_contract_available' => true,
 		'extensions'             => $extensions,

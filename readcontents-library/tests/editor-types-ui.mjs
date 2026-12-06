@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const workspace = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const source = path.join(workspace, '_notes/readcontents-server-import-2026-09-12/editor-source');
-const output = path.join(workspace, '_notes/tmp/readcontents-types-2026-10-18');
+const output = process.env.RCIS_TEST_OUTPUT || path.join(workspace, '_notes/tmp/readcontents-types-2026-10-18');
 const web = path.join(output, 'web');
 const require = createRequire(path.join(source, 'package.json'));
 const { chromium, expect } = require('@playwright/test');
@@ -27,9 +27,10 @@ const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/') {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.end(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${css}<style>body{margin:0;background:white}main{max-width:1000px;margin:auto;padding:12px;min-width:0}output{display:block;overflow-wrap:anywhere}</style></head><body><main class="rcis-editor-root" id="test-root"></main><div id="contents-editor-overlay-root"></div><script type="module" src="/regression.js"></script></body></html>`);
+    res.end(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/platform.css">${css}<style>body{margin:0;background:white}main{max-width:1000px;margin:auto;padding:12px;min-width:0}output{display:block;overflow-wrap:anywhere}</style></head><body><div id="contents-editor-admin-root" class="ojp-app rcis-editor-root"><main id="test-root"></main></div><div id="contents-editor-overlay-root" class="ojp-app"></div><script type="module" src="/regression.js"></script></body></html>`);
     return;
   }
+  if (url.pathname === '/platform.css') { res.setHeader('Content-Type', 'text/css'); fs.createReadStream(path.join(workspace, 'oj-integration-rebuild/oj-platform/resources/ui/css/oj-ui-system.css')).pipe(res); return; }
   const file = path.resolve(web, url.pathname.slice(1));
   if (!file.startsWith(web + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404).end(); return; }
   res.setHeader('Content-Type', { '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' }[path.extname(file)] ?? 'application/octet-stream');

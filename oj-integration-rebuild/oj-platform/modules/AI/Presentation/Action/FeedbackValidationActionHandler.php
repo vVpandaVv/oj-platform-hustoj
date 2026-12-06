@@ -32,7 +32,7 @@ final class FeedbackValidationActionHandler implements ActionHandler
             return HttpResponse::redirect('/oj-console/submissions/ai-guides/'.$key.'/preview#validation');
         } catch(Throwable $error) {
             $this->errors->report($error);
-            return HttpResponse::html('<p>검증을 실행하지 못했습니다. 권한·AI 연결·지침을 확인해 주세요.</p><a href="/oj-console/submissions/ai-guides">지침 목록</a>',400);
+            return HttpResponse::html('<p>검증을 실행하지 못했습니다. 권한·AI 연결·지침을 확인해 주세요.</p><a class="ojp-action-link" href="/oj-console/submissions/ai-guides">지침 목록</a>',400);
         }
     }
 }

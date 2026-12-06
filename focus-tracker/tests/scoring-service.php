@@ -39,6 +39,10 @@ namespace FocusTracker\Support {
         public static function get(string $key): int { return self::$window; }
         public static function aggregate_cutoff(?int $now_ms = null): ?\DateTimeImmutable { return null; }
     }
+    // D-013: the activity owner's teaching defaults; here the same window.
+    final class School_Defaults {
+        public static function for_activity(array $activity): array { return array('activity_window_seconds' => Settings::$window); }
+    }
 }
 namespace FocusTracker\Privacy {
     final class Privacy_Guard {

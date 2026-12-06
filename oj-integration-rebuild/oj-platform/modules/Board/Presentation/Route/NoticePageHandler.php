@@ -63,15 +63,15 @@ final class NoticePageHandler implements RouteHandler
         $new = $this->access->canManageNotice($userId)
             ? '<a class="ojp-button ojp-button--primary" href="/notices/new">공지 작성</a>'
             : '';
-        $content = '<header class="ojp-page-header"><div><p class="ojp-eyebrow">커뮤니티</p>'
+        $content = '<section data-ojp-community-list="notices"><header class="ojp-page-header"><div><p class="ojp-eyebrow">커뮤니티</p>'
             . '<h1>공지</h1><p>현재 게시 중인 안내를 확인하세요.</p></div>'
-            . '<div class="ojp-command-group">'
+            . '<div class="ojp-heading-actions">'
             . ($this->features->boardEnabled()
                 ? '<a class="ojp-button" href="/board">게시판</a>'
                 : '')
             . $new . '</div></header>'
             . '<form class="ojp-filter-bar" method="get" action="/notices">'
-            . '<input class="ojp-input" type="search" name="search" placeholder="공지 검색" value="'
+            . '<input class="ojp-input" type="search" name="search" aria-label="공지 검색" placeholder="공지 검색" value="'
             . $this->html->escape($keyword) . '">'
             . '<button class="ojp-button" type="submit">검색</button></form>'
             . '<section class="ojp-section">'
@@ -81,7 +81,7 @@ final class NoticePageHandler implements RouteHandler
                 '현재 게시 중인 공지가 없습니다.'
             )
             . $this->html->pagination($listing, '/notices', ['search' => $keyword])
-            . '</section>';
+            . '</section></section>';
 
         return $this->pages->authenticated('공지', $content, $request);
     }

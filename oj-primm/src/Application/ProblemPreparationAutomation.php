@@ -36,25 +36,15 @@ final class ProblemPreparationAutomation
         }
         return $jobs;
     }
-    /** A class assignment retries only that class; it never broadens problem visibility. */
+    /**
+     * A class (수업) is a bundle of problems, not a cohort. Since 1.2.0 PRIMM
+     * activities are deployed to groups only, so saving a class's problem
+     * list never deploys activities by itself; groups with automatic
+     * preparation are handled by handle() when a problem is saved.
+     */
     public function handleAssignment(array $event): array
     {
-        if (! is_int($event['class_id'] ?? null) || $event['class_id'] < 1 || ! is_int($event['actor_user_id'] ?? null)
-            || $event['actor_user_id'] !== $this->platform->actorId() || ! is_array($event['problem_ids'] ?? null)
-            || ! array_is_list($event['problem_ids']) || count($event['problem_ids']) > 1000) { return []; }
-        foreach ($event['problem_ids'] as $problemId) { if (! is_int($problemId) || $problemId < 1) { return []; } }
-        $this->platform->assertRole('teach'); $contextId = 'class:' . $event['class_id'];
-        $settings = $this->settings->get('class', $contextId);
-        if (! $settings['auto_prepare']) { return []; }
-        $jobs = [];
-        foreach (array_unique($event['problem_ids']) as $problemId) {
-            try {
-                $jobs[] = $this->generation->start(['context_type' => 'class', 'context_id' => $contextId, 'target_problem_id' => $problemId,
-                    'request_key' => 'class-save:' . $event['class_id'] . ':' . $problemId . ':' . hash('sha256', (string) ($event['changed_at'] ?? 'current'))]);
-                self::log('auto_prepare_enqueued');
-            } catch (\Throwable $error) { self::log($error instanceof \OjPrimm\Generation\GenerationFailure ? $error->failureCode : 'auto_prepare_context_unavailable'); }
-        }
-        return $jobs;
+        return [];
     }
     private static function log(string $code): void
     {

@@ -100,13 +100,16 @@ Assert-Markers 'src\Operations\Purge\Infrastructure\WordPress_Purge_Approval_Rep
 Assert-Markers 'src\Operations\Purge\Presentation\Purge_Approval_Rest_Controller.php' @(
     '/purge-jobs/commands/approve'
     'Addon_Capabilities::MANAGE_MIGRATIONS'
-    'Access_Policy_Request::CORE_DELETE_PLUGINS'
     "'business_mutation_count'"
     "'file_mutation_count'"
     "'platform_write_count'"
 ) 'C72 REST contract'
+# D-012: purge approval needs only the granted manage_migrations operator capability.
+if ((Get-Content -LiteralPath (Join-Path $root 'src\Operations\Purge\Presentation\Purge_Approval_Rest_Controller.php') -Raw -Encoding UTF8).Contains('CORE_DELETE_PLUGINS')) {
+    throw 'G5-IMP-08-S03 C72 must not require a WordPress core capability (D-012).'
+}
 Assert-Markers 'tests\Contract\purge-approval-g5-imp-08-s03.php' @(
-    'C72 delete_plugins AND gate drifted.'
+    'C72 must not require a WordPress core capability (D-012).'
     'C72 accepted a nonzero legal hold.'
     'C72 left a partial job after audit failure.'
     'zero deletion are frozen'

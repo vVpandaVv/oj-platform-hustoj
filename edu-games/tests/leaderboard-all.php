@@ -21,8 +21,8 @@ final class Ranking_DB {
     }
 }
 final class Ranking_Request extends WP_REST_Request {
-    public function __construct(private array $params=array()){parent::__construct('character-code');}
-    public function get_param($name){return $this->params[$name]??($name==='game'?'character-code':null);}
+    public function __construct(private array $params=array()){parent::__construct('binary-conversion');}
+    public function get_param($name){return $this->params[$name]??($name==='game'?'binary-conversion':null);}
     public function offsetGet(mixed $offset): mixed {return $this->params[$offset]??parent::offsetGet($offset);}
 }
 $db=new Ranking_DB();$GLOBALS['wpdb']=$db;
@@ -33,20 +33,14 @@ rank_check(!preg_match('/LIMIT %d\s*$/',$db->last[0])&&$db->last[1]===array('cha
 rank_check(str_contains($db->last[0],'scores.id = (')&&str_contains($db->last[0],'LIMIT 1'),'canonical one-best-attempt subquery retained');
 rank_check(count(Ranking::for_game('character-code',20))===20,'explicit legacy limit remains supported');
 rank_check(count(Ranking::for_game('character-code',120))===120,'no hidden fifty-participant cap');
-rank_check(count(Ranking::for_game_among_users('character-code',range(1,60)))===60,'all sixty team members');
-rank_check(count(Ranking::for_game_among_users('character-code',array(2,2,-3,0,180)))===2,'team IDs remain scoped and deduplicated');
-rank_check(Ranking::for_game_among_users('character-code',array())===array(),'empty team has no ranking');
-rank_check(count(Groups::leaderboard(1,'character-code'))===60,'team ranking default includes all');
-$teams=Groups::standings('character-code');
-rank_check(count($teams)===60&&$teams[59]['rank']===60,'all teams, not first twenty/fifty');
-rank_check($teams[0]['memberCount']===60&&$teams[0]['totalScore']===58170&&$teams[0]['averageScore']===969.5,'team average includes members below fiftieth');
-rank_check(count(Groups::standings('character-code',5))===5,'explicit team limit compatibility');
+rank_check(count(Ranking::for_game_among_users('character-code',range(1,60)))===60,'all sixty scoped participants');
+rank_check(count(Ranking::for_game_among_users('character-code',array(2,2,-3,0,180)))===2,'participant IDs remain scoped and deduplicated');
+rank_check(Ranking::for_game_among_users('character-code',array())===array(),'empty participant scope has no ranking');
+// Private addon teams were intentionally replaced by active platform groups.
+// The separate real-SQL platform-group suite below the npm entry verifies that contract.
 foreach(array(new Ranking_Request(),new Ranking_Request(array('limit'=>'0'))) as $req)rank_check(count(API::get_game_leaderboard($req)['leaderboard'])===180,'REST default/zero includes all participants');
 rank_check(count(API::get_game_leaderboard(new Ranking_Request(array('limit'=>20)))['leaderboard'])===20,'REST explicit limit compatibility');
-rank_check(count(API::get_team_standings(new Ranking_Request())['standings'])===60,'REST all team standings');
-rank_check(count(API::get_team_leaderboard(new Ranking_Request(array('team_id'=>1)))['leaderboard'])===60,'REST all members');
-rank_check(API::can_read_team_leaderboard(new Ranking_Request(array('team_id'=>1))),'own team permission retained');
-rank_check(!API::can_read_team_leaderboard(new Ranking_Request(array('team_id'=>999))),'unrelated team stays private');
+rank_check(is_wp_error(API::get_game_leaderboard(new Ranking_Request(array('game'=>'character-code')))),'retired public game remains unavailable');
 $GLOBALS['caps']=array();rank_check(!API::can_read_leaderboard(),'anonymous capability denied');unset($GLOBALS['caps']);
 foreach(array('Strategy_Controller','Warehouse_Controller','Learning_Controller') as $file){
     $text=file_get_contents(EDU_GAMES_PATH.'src/Rest/Controllers/'.$file.'.php');

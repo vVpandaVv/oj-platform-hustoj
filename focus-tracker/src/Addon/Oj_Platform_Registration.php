@@ -15,6 +15,7 @@ use CodingPanda\OjPlatform\AddonApi\V1\AddonPublicMenuDefinitionV1;
 use CodingPanda\OjPlatform\AddonApi\V1\AddonPublicPageDefinitionV1;
 use CodingPanda\OjPlatform\AddonApi\V1\AddonRegistrationGatewayV1;
 use CodingPanda\OjPlatform\AddonApi\V1\AddonRuntimeContextV1;
+use CodingPanda\OjPlatform\AddonApi\V1\AddonSchoolRuntimeContextV1;
 use CodingPanda\OjPlatform\AddonApi\V1\AddonSiteAssetDefinitionV1;
 use CodingPanda\OjPlatform\AddonApi\V1\AddonPrivacyDataDefinitionV1;
 use FocusTracker\Support\Capabilities;
@@ -37,21 +38,23 @@ final class Oj_Platform_Registration {
     }
 
     public static function manifest(AddonManifestBuilderV1 $addon): void {
+        if(method_exists($addon,'registerAssessmentWorkflowSource')){$addon->registerAssessmentWorkflowSource([Workflow_Source::class,'load']);}
+        if(method_exists($addon,'registerParticipationSource'))$addon->registerParticipationSource([Assessment_Participation::class,'authorize']);
         $addon->manifest(
             namespace: 'focus_tracker',
             version: FOCUS_TRACKER_VERSION,
             pluginFile: FOCUS_TRACKER_FILE,
-            requiresPlatform: '>=2.3.22 <3.0.0',
-            requiresAddonApi: '^1.4',
-            diagnosticLabel: '집중도 평가 애드온',
+            requiresPlatform: '>=2.18.0 <3.0.0',
+            requiresAddonApi: '^1.17',
+            diagnosticLabel: '집중도 관찰 애드온',
             supportReference: 'focus-tracker/addon-api-v1'
         );
 
-        $addon->capability(new AddonCapabilityDefinitionV1(Capabilities::VIEW, '집중도 평가 결과 열람', 'educator'));
-        $addon->capability(new AddonCapabilityDefinitionV1(Capabilities::MANAGE, '집중도 평가 활동 관리', 'educator'));
+        $addon->capability(new AddonCapabilityDefinitionV1(Capabilities::VIEW, '집중도 관찰 결과 열람', 'educator'));
+        $addon->capability(new AddonCapabilityDefinitionV1(Capabilities::MANAGE, '집중도 관찰 활동 관리', 'educator'));
         $addon->capability(new AddonCapabilityDefinitionV1(Capabilities::PARTICIPATE, '집중도 추적 대상', 'learner'));
         $addon->capability(new AddonCapabilityDefinitionV1(Capabilities::VIEW_SELF, '본인 집중도 요약 열람', 'learner'));
-        $addon->capability(new AddonCapabilityDefinitionV1(Capabilities::SETTINGS, '집중도 평가 설정', 'educator'));
+        $addon->capability(new AddonCapabilityDefinitionV1(Capabilities::SETTINGS, '집중도 관찰 설정', 'operator'));
 
         self::register_console($addon);
         self::register_self_view($addon);
@@ -70,7 +73,7 @@ final class Oj_Platform_Registration {
         $addon->assetBundle(new AddonAssetBundleDefinitionV1(
             'addon.focus_tracker.tracker_assets',
             'focus-tracker-tracker',
-            array('resources/css/checks.css', 'resources/css/activity-status.css'),
+            array('resources/css/checks.css', 'resources/css/activity-status.css', 'resources/css/notice.css'),
             array('resources/js/activity-gate.js', 'resources/js/tracker.js', 'resources/js/checks.js'),
             array(),
             FOCUS_TRACKER_VERSION
@@ -94,8 +97,8 @@ final class Oj_Platform_Registration {
         $addon->assetBundle(new AddonAssetBundleDefinitionV1(
             'addon.focus_tracker.console_assets',
             'focus-tracker-console',
-            array('resources/css/console.css', 'resources/css/statistics.css'),
-            array('resources/js/dashboard.js', 'resources/js/statistics.js'),
+            array('resources/css/workspace.css', 'resources/css/statistics.css'),
+            array('resources/js/observation-report.js', 'resources/js/teacher-journal.js', 'resources/js/assessment-workspace.js', 'resources/js/observation-workspace.js', 'resources/js/dashboard.js', 'resources/js/statistics.js'),
             array(),
             FOCUS_TRACKER_VERSION
         ));
@@ -112,7 +115,7 @@ final class Oj_Platform_Registration {
             'addon.focus_tracker.dashboard_menu',
             // The platform collects immutable manifest metadata before init.
             // Page handlers translate their content after WordPress initializes.
-            '집중도 평가',
+            '집중도 관찰',
             'classes',
             'addon.focus_tracker.dashboard',
             Capabilities::VIEW,
@@ -120,11 +123,11 @@ final class Oj_Platform_Registration {
         ));
 
         // Site settings. The page checks the settings capability itself as
-        // well (Capabilities::can_manage_settings, site administrators pass).
+        // well (Capabilities::can_manage_settings, operator capability only).
         $addon->assetBundle(new AddonAssetBundleDefinitionV1(
             'addon.focus_tracker.settings_assets',
             'focus-tracker-settings',
-            array('resources/css/console.css'),
+            array('resources/css/workspace.css'),
             array(),
             array(),
             FOCUS_TRACKER_VERSION
@@ -140,7 +143,7 @@ final class Oj_Platform_Registration {
 
         if ($addon instanceof AddonConsoleLocalNavBuilderV1) {
             // OJ Platform 2.1+ (Addon API 1.3): 설정 is the last segment of
-            // the one "집중도 평가" menu.
+            // the one "집중도 관찰" menu.
             $addon->consoleLocalNav(new AddonConsoleLocalNavItemV1(
                 'addon.focus_tracker.nav-activities',
                 '활동',
@@ -148,6 +151,24 @@ final class Oj_Platform_Registration {
                 'addon.focus_tracker.dashboard',
                 10
             ));
+            if (interface_exists(AddonSchoolRuntimeContextV1::class)) {
+                // D-013 (Addon API 1.14): school default / teacher version of
+                // the teaching defaults, for teachers who manage activities.
+                $addon->consolePage(new AddonConsolePageDefinitionV1(
+                    'addon.focus_tracker.defaults',
+                    Console_Defaults_Page_Handler::PATH,
+                    new Console_Defaults_Page_Handler(),
+                    Capabilities::MANAGE,
+                    array('addon.focus_tracker.settings_assets')
+                ));
+                $addon->consoleLocalNav(new AddonConsoleLocalNavItemV1(
+                    'addon.focus_tracker.nav-defaults',
+                    '기본값',
+                    'addon.focus_tracker.dashboard_menu',
+                    'addon.focus_tracker.defaults',
+                    80
+                ));
+            }
             $addon->consoleLocalNav(new AddonConsoleLocalNavItemV1(
                 'addon.focus_tracker.nav-settings',
                 '설정',
@@ -160,7 +181,7 @@ final class Oj_Platform_Registration {
             // separate menu under the same anchor.
             $addon->consoleMenu(new AddonConsoleMenuDefinitionV1(
                 'addon.focus_tracker.settings_menu',
-                '집중도 평가 설정',
+                '집중도 관찰 설정',
                 'classes',
                 'addon.focus_tracker.settings',
                 Capabilities::SETTINGS,
@@ -173,7 +194,7 @@ final class Oj_Platform_Registration {
         $addon->assetBundle(new AddonAssetBundleDefinitionV1(
             'addon.focus_tracker.self_view_assets',
             'focus-tracker-self-view',
-            array('resources/css/public.css', 'resources/css/statistics.css'),
+            array('resources/css/workspace.css', 'resources/css/statistics.css'),
             array('resources/js/self-view.js', 'resources/js/statistics.js'),
             array(),
             FOCUS_TRACKER_VERSION
@@ -186,6 +207,10 @@ final class Oj_Platform_Registration {
             Capabilities::VIEW_SELF,
             array('addon.focus_tracker.self_view_assets')
         ));
+        if (method_exists($addon, 'registerLearningWorkspace') && class_exists(\CodingPanda\OjPlatform\AddonApi\V1\AddonPracticeWorkspaceV1::class)) {
+            $addon->registerLearningWorkspace('내 집중도 요약', \CodingPanda\OjPlatform\AddonApi\V1\AddonPracticeWorkspaceV1::page(
+                '내 집중도 요약', '/oj-addons/focus-tracker/me', '자기 확인'), false);
+        }
 
         $addon->publicMenu(new AddonPublicMenuDefinitionV1(
             'addon.focus_tracker.me_menu',

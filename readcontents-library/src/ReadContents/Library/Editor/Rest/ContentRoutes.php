@@ -16,6 +16,7 @@ use CodingPanda\OjPlatform\AddonApi\V1\AddonCapabilityKeyV1;
 use ReadContents\Library\Addon\AddonRoutes;
 use ReadContents\Library\Editor\Content\ContentNodeType;
 use ReadContents\Library\Editor\Content\ContentStatus;
+use ReadContents\Library\Editor\Content\TopicSharing;
 use ReadContents\Library\Editor\ImportExport\ContentPackageService;
 use ReadContents\Library\Editor\ImportExport\ServerPackageImporter;
 use ReadContents\Library\Editor\Migration\ContentReimportService;
@@ -33,9 +34,12 @@ final class ContentRoutes
 
     private readonly ContentAccessPolicy $accessPolicy;
 
-    public function __construct(private readonly ContentRepository $repository)
+    private readonly TopicSharing $sharing;
+
+    public function __construct(private readonly ContentRepository $repository, ?TopicSharing $sharing = null)
     {
         $this->accessPolicy = new ContentAccessPolicy(fn (string $id): ?ContentNode => $this->repository->getNode($id));
+        $this->sharing = $sharing ?? new TopicSharing(fn (string $id): ?ContentNode => $this->repository->getNode($id));
     }
 
     public function register(): void
@@ -259,18 +263,60 @@ final class ContentRoutes
 
     public function canReadContent(): bool
     {
-        return true;
+        return current_user_can(AddonCapabilityKeyV1::wordpress(AddonRoutes::CAPABILITY_VIEW))
+            || $this->canViewPrivateContent();
     }
 
     public function canImportServerPackages(): bool
     {
-        return current_user_can('manage_options') && current_user_can('upload_files')
-            && $this->canManageContent() && $this->canPublishContent();
+        return $this->canManageContent() && $this->canPublishContent();
     }
 
     private function serverImporter(): ServerPackageImporter
     {
-        return new ServerPackageImporter(new ContentPackageService($this->repository));
+        return new ServerPackageImporter($this->packageService());
+    }
+
+    /** Package import/export bound to the D-013 topic rules (guard existing topics, register new ones). */
+    private function packageService(): ContentPackageService
+    {
+        return new ContentPackageService(
+            $this->repository,
+            fn (ContentNode $topic) => $this->assertCanEditNode($topic),
+            fn (ContentNode $topic) => $this->sharing->register($this->currentUserId(), $topic)
+        );
+    }
+
+    private function currentUserId(): int
+    {
+        return function_exists('get_current_user_id') ? (int) get_current_user_id() : 0;
+    }
+
+    /**
+     * D-013: only the topic's creator and co-editors change it (any node in it).
+     * Older platforms: no extra check.
+     */
+    private function assertCanEditNode(?ContentNode $node): void
+    {
+        if (! $node || $this->sharing->canEdit($this->currentUserId(), $node)) {
+            return;
+        }
+
+        throw new ContentPermissionException(
+            __('이 읽기자료를 고칠 권한이 없습니다. 만든 교사와 공동 편집자만 고칠 수 있습니다.', 'readcontents-library')
+        );
+    }
+
+    /** Drafts and the full tree: editors of this topic only. */
+    private function canSeePrivateNode(?ContentNode $node): bool
+    {
+        return $node && $this->canViewPrivateContent() && $this->sharing->canEdit($this->currentUserId(), $node);
+    }
+
+    /** Published content within the topic's sharing scope. */
+    private function canReadPublishedNode(?ContentNode $node): bool
+    {
+        return $node && $this->accessPolicy->isPubliclyReadable($node) && $this->sharing->canRead($this->currentUserId(), $node);
     }
 
     public function serverPackages(WP_REST_Request $request): WP_REST_Response|WP_Error
@@ -331,17 +377,17 @@ final class ContentRoutes
                     $filters['status'] = ContentStatus::PUBLISHED->value;
                 }
 
-                $topics = $this->repository->listNodes($filters);
+                $topics = [];
+                foreach ($this->repository->catalogNodes($filters) as $topic) {
+                    if ($this->canSeePrivateNode($topic) || $this->canReadPublishedNode($topic)) $topics[] = $topic;
+                }
 
                 if ($request->get_param('includeTree')) {
-                    return array_map(
-                        function (ContentNode $topic): array {
-                            $tree = $this->repository->buildTopicTree($topic->id);
-
-                            return $this->canViewPrivateContent() ? $tree : $this->publishedTree($tree);
-                        },
-                        $topics
-                    );
+                    $trees = $this->repository->buildTopicTrees($topics);
+                    foreach ($topics as $i => $topic) {
+                        if (!$this->canSeePrivateNode($topic)) $trees[$i] = $this->publishedTree($trees[$i]);
+                    }
+                    return $trees;
                 }
 
                 return $this->repository->nodesToArray($topics);
@@ -357,8 +403,10 @@ final class ContentRoutes
                 $payload['type'] = ContentNodeType::TOPIC->value;
                 $payload['parentId'] = null;
                 $this->assertPublishPermission($this->accessPolicy->creationRequiresPublish($payload['status'] ?? null));
+                $topic = $this->repository->createNode($payload);
+                $this->sharing->register($this->currentUserId(), $topic);
 
-                return $this->repository->createNode($payload)->toArray();
+                return $topic->toArray();
             },
             201
         );
@@ -373,7 +421,7 @@ final class ContentRoutes
 
                 $tree = $this->repository->buildTopicTree((string) $request['id']);
 
-                return $this->canViewPrivateContent() ? $tree : $this->publishedTree($tree);
+                return $this->canSeePrivateNode($topic) ? $tree : $this->publishedTree($tree);
             }
         );
     }
@@ -381,14 +429,22 @@ final class ContentRoutes
     public function exportTopicPackage(WP_REST_Request $request): WP_REST_Response|WP_Error
     {
         return $this->respond(
-            fn (): array => (new ContentPackageService($this->repository))->exportTopic((string) $request['id'])
+            function () use ($request): array {
+                $this->assertCanEditNode($this->repository->getNode((string) $request['id']));
+
+                return $this->packageService()->exportTopic((string) $request['id']);
+            }
         );
     }
 
     public function exportNodePackage(WP_REST_Request $request): WP_REST_Response|WP_Error
     {
         return $this->respond(
-            fn (): array => (new ContentPackageService($this->repository))->exportNode((string) $request['id'])
+            function () use ($request): array {
+                $this->assertCanEditNode($this->repository->getNode((string) $request['id']));
+
+                return $this->packageService()->exportNode((string) $request['id']);
+            }
         );
     }
 
@@ -420,7 +476,7 @@ final class ContentRoutes
             function () use ($request): array {
                 ['package' => $package, 'options' => $options] = $this->packagePayloadAndOptions($request);
 
-                return (new ContentPackageService($this->repository))->importTopicPackage($package, $options);
+                return $this->packageService()->importTopicPackage($package, $options);
             },
             201
         );
@@ -432,7 +488,7 @@ final class ContentRoutes
             function () use ($request): array {
                 $package = $this->uploadedPackageFile($request);
 
-                return (new ContentPackageService($this->repository))->importZipPackage(
+                return $this->packageService()->importZipPackage(
                     (string) $package['tmp_name'],
                     $this->zipImportOptions($request)
                 );
@@ -462,16 +518,11 @@ final class ContentRoutes
                 }
 
                 $filters['includeArchived'] = $this->canViewPrivateContent() && $request->get_param('includeArchived');
-                $nodes = $this->repository->listNodes($filters);
-
-                if (! $this->canViewPrivateContent()) {
-                    $nodes = array_values(array_filter(
-                        $nodes,
-                        fn (ContentNode $node): bool => $this->accessPolicy->isPubliclyReadable($node)
-                    ));
+                $nodes = [];
+                foreach ($this->repository->catalogNodes($filters) as $node) {
+                    if ($this->canSeePrivateNode($node) || $this->canReadPublishedNode($node)) $nodes[] = $node->toArray();
                 }
-
-                return $this->repository->nodesToArray($nodes);
+                return $nodes;
             }
         );
     }
@@ -482,8 +533,16 @@ final class ContentRoutes
             function () use ($request): array {
                 $payload = $this->payload($request);
                 $this->assertPublishPermission($this->accessPolicy->creationRequiresPublish($payload['status'] ?? null));
+                $parent_id = $payload['parentId'] ?? null;
+                if (is_scalar($parent_id) && '' !== (string) $parent_id) {
+                    $this->assertCanEditNode($this->repository->getNode((string) $parent_id));
+                }
+                $node = $this->repository->createNode($payload);
+                if (ContentNodeType::TOPIC === $node->type) {
+                    $this->sharing->register($this->currentUserId(), $node);
+                }
 
-                return $this->repository->createNode($payload)->toArray();
+                return $node->toArray();
             },
             201
         );
@@ -509,6 +568,11 @@ final class ContentRoutes
                 $payload = $this->payload($request);
 
                 if ($node) {
+                    $this->assertCanEditNode($node);
+                    $next_parent = $payload['parentId'] ?? null;
+                    if (is_scalar($next_parent) && '' !== (string) $next_parent && (string) $next_parent !== (string) $node->parentId) {
+                        $this->assertCanEditNode($this->repository->getNode((string) $next_parent));
+                    }
                     $this->assertPublishPermission($this->accessPolicy->statusChangeRequiresPublish($node, $payload['status'] ?? null));
                 }
 
@@ -558,6 +622,7 @@ final class ContentRoutes
                         throw new InvalidArgumentException(__('Content node was not found.', 'readcontents-library'));
                     }
 
+                    $this->assertCanEditNode($node);
                     $nodes[] = $node;
                 }
 
@@ -590,6 +655,7 @@ final class ContentRoutes
         return $this->respond(
             function () use ($request): array {
                 $node = $this->repository->getNode((string) $request['id']);
+                $this->assertCanEditNode($node);
                 $this->assertPublishPermission($this->accessPolicy->removalRequiresPublish($node));
 
                 $result = $this->repository->archiveNode((string) $request['id'])->toArray();
@@ -604,9 +670,13 @@ final class ContentRoutes
         return $this->respond(
             function () use ($request): array {
                 $node = $this->repository->getNode((string) $request['id']);
+                $this->assertCanEditNode($node);
                 $this->assertPublishPermission($this->accessPolicy->removalRequiresPublish($node));
 
                 $result = $this->repository->deleteNode((string) $request['id']);
+                if ($node && ContentNodeType::TOPIC === $node->type) {
+                    $this->sharing->forget($node->id);
+                }
                 $this->auditNodeAction('deleted', $result['node'], $result['deleted']);
                 return $result;
             }
@@ -617,6 +687,7 @@ final class ContentRoutes
     {
         return $this->respond(
             function () use ($request): array {
+                $this->assertCanEditNode($this->repository->getNode((string) $request['id']));
                 $result = $this->repository->restoreNode((string) $request['id'])->toArray();
                 $this->auditNodeAction('restored', $result);
                 return $result;
@@ -648,14 +719,22 @@ final class ContentRoutes
     public function saveLessonDocument(WP_REST_Request $request): WP_REST_Response|WP_Error
     {
         return $this->respond(
-            fn (): array => $this->repository->saveLessonDocument((string) $request['id'], $this->payload($request))->toArray()
+            function () use ($request): array {
+                $this->assertCanEditNode($this->repository->getNode((string) $request['id']));
+
+                return $this->repository->saveLessonDocument((string) $request['id'], $this->payload($request))->toArray();
+            }
         );
     }
 
     public function reimportLessonFromJson(WP_REST_Request $request): WP_REST_Response|WP_Error
     {
         return $this->respond(
-            fn (): array => (new ContentReimportService($this->repository))->reimportLesson((string) $request['id'])
+            function () use ($request): array {
+                $this->assertCanEditNode($this->repository->getNode((string) $request['id']));
+
+                return (new ContentReimportService($this->repository))->reimportLesson((string) $request['id']);
+            }
         );
     }
 
@@ -871,7 +950,7 @@ final class ContentRoutes
             throw new InvalidArgumentException(__('Content node was not found.', 'readcontents-library'));
         }
 
-        if (! $this->canViewPrivateContent() && ! $this->accessPolicy->isPubliclyReadable($node)) {
+        if (! $this->canSeePrivateNode($node) && ! $this->canReadPublishedNode($node)) {
             throw new InvalidArgumentException(__('Content node is not public.', 'readcontents-library'));
         }
     }

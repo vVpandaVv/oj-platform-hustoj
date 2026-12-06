@@ -41,7 +41,7 @@ final class QuizNewPageHandler implements RouteHandler
         }
         $content = '<header class="ojp-page-header"><div><p class="ojp-eyebrow">'
             . '퀴즈</p><h1>퀴즈 추가</h1><p>먼저 연결할 문제를 고른 뒤 초안을 작성합니다.</p>'
-            . '</div></header>'
+            . '</div>'.\CodingPanda\OjPlatform\Ui\View\AssessmentShell::button($userId).'</header>'
             . $this->problemSelector($problems, $selectedId, $keyword)
             . ($selected instanceof JudgeProblem
                 ? $this->form->render(

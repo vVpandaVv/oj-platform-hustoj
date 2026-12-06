@@ -23,7 +23,17 @@ $readerCanView = $readerLoggedIn = $readerPlatformActive = true;
 $readerSlugQueries = [];
 #[AllowDynamicProperties]
 class WP_Post { public function __construct(array $values) { foreach ($values as $key => $value) $this->$key = $value; } }
-class WP_Query { public array $posts; public function __construct(array $args) { $this->posts = get_posts($args); } }
+class WP_Query {
+    public array $posts = [];
+    public function __construct(array $args = []) { if ($args) $this->query($args); }
+    public function query(array $args): array {
+        $where = '';
+        foreach ($GLOBALS['readerWhere'] ?? [] as $fn) $where = $fn($where, $this);
+        if (preg_match('/\.ID > (\d+)/', $where, $m)) $args['afterID'] = (int)$m[1];
+        if (isset($GLOBALS['readerQueries'])) $GLOBALS['readerQueries'][] = $args;
+        return $this->posts = get_posts($args);
+    }
+}
 function __($text, ...$unused) { return $text; }
 function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 function esc_html($text) { return esc_attr($text); }
@@ -34,7 +44,10 @@ function add_query_arg($key, $value, $url) { return $url . (str_contains($url, '
 function sanitize_title($text) { return strtolower(trim(strip_tags((string) $text))); }
 function sanitize_text_field($text) { return trim(strip_tags((string) $text)); }
 function absint($value) { return abs((int) $value); }
-function user_can($user, $capability) { return $capability === 'oj_addon_readcontents_library_view' ? $GLOBALS['readerCanView'] : $GLOBALS['readerCanEdit']; }
+function user_can($user, $capability) {
+    if (array_key_exists($capability, $GLOBALS['readerExtraCapabilities'] ?? [])) return $GLOBALS['readerExtraCapabilities'][$capability];
+    return $capability === 'oj_addon_readcontents_library_view' ? $GLOBALS['readerCanView'] : $GLOBALS['readerCanEdit'];
+}
 function current_user_can($capability) { return user_can(7, $capability); }
 function did_action($name) { return $name === 'oj_platform_register_addons' && $GLOBALS['readerPlatformActive'] ? 1 : 0; }
 function is_user_logged_in() { return $GLOBALS['readerLoggedIn']; }
@@ -54,7 +67,7 @@ function update_post_meta($id, $key, $value) { $GLOBALS['readerMeta'][(int) $id]
 function is_wp_error($value) { return false; }
 function wp_insert_post($values, ...$unused) {
     $id = ++$GLOBALS['readerSequence'];
-    $GLOBALS['readerPosts'][$id] = new WP_Post(['ID' => $id] + wp_unslash($values));
+    $GLOBALS['readerPosts'][$id] = new WP_Post(['ID' => $id] + wp_unslash($values) + ['post_password' => '']);
     return $id;
 }
 function get_posts($args) {
@@ -63,8 +76,13 @@ function get_posts($args) {
         $GLOBALS['readerSlugQueries'][$slug] = 1 + ($GLOBALS['readerSlugQueries'][$slug] ?? 0);
     }
     $posts = array_filter($GLOBALS['readerPosts'], static function ($post) use ($args) {
+        if ($post->ID <= ($args['afterID'] ?? 0)) return false;
+        if (isset($args['post__in']) && !in_array($post->ID, $args['post__in'], true)) return false;
+        if (isset($args['post_parent__in']) && !in_array($post->post_parent, $args['post_parent__in'], true)) return false;
         foreach (['post_type', 'post_parent'] as $key) if (isset($args[$key]) && $post->$key !== $args[$key]) return false;
         if (isset($args['name']) && $post->post_name !== $args['name']) return false;
+        if (($args['has_password'] ?? null) === false && $post->post_password !== '') return false;
+        if (isset($args['meta_key']) && get_post_meta($post->ID, $args['meta_key']) !== $args['meta_value']) return false;
         if (isset($args['post_status']) && !in_array($post->post_status, (array) $args['post_status'], true)) return false;
         foreach ($args['meta_query'] ?? [] as $filter) {
             if (!is_array($filter)) continue;
@@ -74,7 +92,9 @@ function get_posts($args) {
         return true;
     });
     usort($posts, static fn ($a, $b) => ($a->menu_order <=> $b->menu_order) ?: ($a->ID <=> $b->ID));
-    return isset($args['posts_per_page']) && $args['posts_per_page'] > -1 ? array_slice($posts, 0, $args['posts_per_page']) : $posts;
+    if (($args['orderby'] ?? '') === 'ID') usort($posts, static fn ($a,$b) => $a->ID <=> $b->ID);
+    if (isset($args['posts_per_page']) && $args['posts_per_page'] > -1) $posts = array_slice($posts, $args['offset'] ?? 0, $args['posts_per_page']);
+    return ($args['fields'] ?? '') === 'ids' ? array_column($posts, 'ID') : $posts;
 }
 function readerCheck(bool $condition, string $message): void { if (!$condition) throw new RuntimeException($message); }
 function wp_update_post($values, ...$unused) {

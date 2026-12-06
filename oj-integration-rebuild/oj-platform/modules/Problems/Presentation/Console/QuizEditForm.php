@@ -44,13 +44,14 @@ final class QuizEditForm
             $questionHtml .= $this->question($question, $index, true);
         }
 
-        return '<form class="ojp-stack" method="post" action="'
+        return '<form class="ojp-stack ojp-quiz-authoring" method="post" action="'
             . $this->html->escape($this->actionUrls->actionUrl())
-            . '" data-oj-quiz-editor>'
+            . '" data-oj-quiz-editor data-ojp-native-form>'
             . $this->security->hiddenFields($actionKey)
             . '<input type="hidden" name="problem_id" value="'
             . $problem->id()->value() . '">'
-            . '<section class="ojp-form-section"><div class="ojp-section-heading">'
+            . '<nav class="ojp-quiz-authoring__nav" aria-label="퀴즈 작성 구역"><a class="ojp-action-link" href="#ojp-quiz-settings">기본 설정</a><a class="ojp-action-link" href="#ojp-quiz-items">문항 작성</a><a class="ojp-action-link" href="#ojp-quiz-save">저장·게시</a><span data-ojp-form-status role="status"></span></nav>'
+            . '<section class="ojp-form-section" id="ojp-quiz-settings"><div class="ojp-section-heading">'
             . '<div><h2>기본 설정</h2><p>문제 ' . $problem->id()->value()
             . ' · ' . $this->html->escape($problem->title()) . '</p></div>'
             . ($draft === null
@@ -111,7 +112,7 @@ final class QuizEditForm
                 $definition?->protectPublished() ?? true,
                 $canRegradeCompleted
             )
-            . '<section class="ojp-form-section"><div class="ojp-section-heading">'
+            . '<section class="ojp-form-section" id="ojp-quiz-items"><div class="ojp-section-heading">'
             . '<div><h2>문항</h2><p>선택형 문항은 선택지 2~8개가 필요하며,'
             . ' 단답형 문항은 정답을 1개 이상 등록해야 합니다.</p></div>'
             . '<button class="ojp-button" type="button" data-oj-quiz-add-question>'
@@ -119,7 +120,7 @@ final class QuizEditForm
             . $this->bankImportPicker($bankItems)
             . '<div class="ojp-quiz-questions" data-oj-quiz-questions>'
             . $questionHtml . '</div></section>'
-            . '<div class="ojp-sticky-actions"><a class="ojp-button" href="'
+            . '<div class="ojp-sticky-actions" id="ojp-quiz-save"><a class="ojp-button" href="'
             . ($draft === null
                 ? '/oj-console/quizzes'
                 : '/quizzes/' . $problem->id()->value())
@@ -153,7 +154,7 @@ final class QuizEditForm
         if ($bankItems === []) {
             return '<div class="ojp-notice ojp-notice--info"><strong>문항 은행이 비어 있습니다.</strong>'
                 . '<p>문항 은행에 문항을 등록하면 이 화면에서 바로 가져와 쓸 수 있습니다. '
-                . '<a href="/oj-console/quiz-bank/new">문항 은행에 문항 추가</a></p></div>';
+                . '<a class="ojp-action-link" href="/oj-console/quiz-bank/new">문항 은행에 문항 추가</a></p></div>';
         }
         $options = '<option value="">문항을 선택하세요</option>';
         foreach ($bankItems as $item) {

@@ -2,9 +2,20 @@
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { editorCssBoundary } from './scope-editor-css.mjs';
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), editorCssBoundary(), {
+    name: 'worksheet-runtime-license-notices',
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'dash.all.min.js.LICENSE.txt',
+        source: readFileSync(resolve(__dirname, 'licenses/dash.all.min.js.LICENSE.txt')),
+      });
+    },
+  }],
   resolve: {
     alias: {
       '@': resolve(__dirname, 'src')

@@ -6,6 +6,7 @@ import { missingPhpFragments } from '../../scripts/php-source-fragments.mjs';
 
 const source = readFileSync(new URL('../../resources/js/external-ai-consent-settings.js', import.meta.url), 'utf8');
 const styles = readFileSync(new URL('../../resources/css/external-ai-consent-settings.css', import.meta.url), 'utf8');
+const hostStyles = readFileSync(new URL('../../../oj-integration-rebuild/oj-platform/resources/ui/css/oj-ui-system.css', import.meta.url), 'utf8');
 const page = readFileSync(new URL('../../src/Platform/External_Ai_Consent_Settings_Page_Handler.php', import.meta.url), 'utf8');
 const manifest = readFileSync(new URL('../../src/Platform/Addon_Manifest.php', import.meta.url), 'utf8');
 const evaluation = readFileSync(new URL('../../resources/js/worksheet-evaluation-workbench.js', import.meta.url), 'utf8');
@@ -96,14 +97,15 @@ for (const marker of [
   '.oj-ai-consent-settings',
   '.oj-ai-consent-settings__content',
   '.oj-ai-consent-settings__actions',
-  '@media (max-width: 700px)',
-  'grid-template-columns: repeat(2, minmax(0, 1fr))',
+  '@media (max-width: 480px)',
+  'grid-template-columns: minmax(0,1fr)',
+  'flex-wrap: wrap',
   'overflow-wrap: anywhere',
-  ':focus-visible',
 ]) {
   assert.ok(styles.includes(marker), `The consent settings stylesheet is missing ${marker}.`);
 }
 assert.equal(styles.includes('linear-gradient'), false, 'The operational settings Page must not use decorative gradients.');
+assert.ok(hostStyles.includes('.ojp-app :focus-visible') && /outline:\s*2px solid var\(--ojp-color-focus\)/.test(hostStyles), 'Consent controls must inherit the visible shared keyboard focus ring.');
 
 for (const marker of [
   'External_Ai_Consent_Settings_Page_Handler',

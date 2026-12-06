@@ -6,9 +6,13 @@ namespace CodingPanda\OjPlatform\Modules\Groups\Application;
 
 use CodingPanda\OjPlatform\Modules\Auth\Contract\AuthorizedPasswordResetter;
 use CodingPanda\OjPlatform\Modules\Auth\Contract\LearnerAccountProvisioner;
+use CodingPanda\OjPlatform\Modules\Auth\Contract\SchoolScope;
 use CodingPanda\OjPlatform\Modules\Auth\Contract\UserIdentity;
 use CodingPanda\OjPlatform\Modules\Auth\Contract\WordPressUserGateway;
 use CodingPanda\OjPlatform\Modules\Groups\Contract\GroupContextAccess;
+use CodingPanda\OjPlatform\Modules\Groups\Contract\GroupHomeRepository;
+use CodingPanda\OjPlatform\Modules\Groups\Contract\GroupSchoolLookup;
+use CodingPanda\OjPlatform\Modules\Groups\Contract\GroupSchoolScopedRepository;
 use CodingPanda\OjPlatform\Modules\Groups\Contract\GroupSubmissionAccess;
 use CodingPanda\OjPlatform\Modules\Groups\Domain\GroupReport;
 use CodingPanda\OjPlatform\Modules\Groups\Domain\LearningGroup;
@@ -27,12 +31,14 @@ final class GroupService implements
     GroupSubmissionAccess,
     GroupContextAccess,
     ChoiceProvider,
-    GroupMembershipProvider
+    GroupMembershipProvider,
+    GroupSchoolLookup
 {
     private const VISIBILITIES = ['public', 'code', 'private'];
     private const APPROVAL_MODES = ['manual', 'automatic'];
     private const EVALUATION_MODES = ['normal', 'performance'];
     private const BLOCKLY_PROFILES = ['intro', 'standard', 'extended'];
+    private const MANAGE_CAPABILITY = 'oj_manage_groups';
     private readonly SiteDateBoundaryConverter $dateBoundaries;
 
     public function __construct(
@@ -42,7 +48,10 @@ final class GroupService implements
         private readonly LearnerAccountProvisioner $accounts,
         private readonly AuthorizedPasswordResetter $passwords,
         private readonly SubmissionProjectionProvider $submissions,
-        Clock $clock = new SystemClock()
+        Clock $clock = new SystemClock(),
+        private readonly ?SchoolScope $schools = null,
+        /** @var (\Closure(): array<int, string>)|null school key => name */
+        private readonly ?\Closure $schoolNames = null
     ) {
         $this->dateBoundaries = new SiteDateBoundaryConverter($clock);
     }
@@ -50,15 +59,40 @@ final class GroupService implements
     /** @return list<LearningGroup> */
     public function visibleFor(int $userId): array
     {
-        return $this->groups->visibleFor($userId);
+        if ($this->schools === null) {
+            return $this->groups->visibleFor($userId);
+        }
+        // D-013: public and code groups are open only to people of the same school.
+        if ($this->groups instanceof GroupSchoolScopedRepository) {
+            return $this->groups->visibleInSchools($userId, $this->schools->schoolKeysOf($userId));
+        }
+
+        return array_values(array_filter(
+            $this->groups->visibleFor($userId),
+            fn (LearningGroup $group): bool => ! in_array($group->visibility(), ['public', 'code'], true)
+                || $this->inViewerSchools($userId, $group)
+                || $this->isDirectlyRelated($group, $userId)
+        ));
     }
 
     public function homeFor(int $userId, int $limit, bool $managed): array
     {
-        return $this->groups instanceof \CodingPanda\OjPlatform\Modules\Groups\Contract\GroupHomeRepository
-            ? $this->groups->homeFor($userId, $managed, $this->isGlobalManager($userId), $limit)
-            : array_slice(array_values(array_filter($managed ? $this->managedBy($userId) : $this->visibleFor($userId),
-                static fn (LearningGroup $group): bool => !$group->isDeleted() && $group->isEnabled())), 0, $limit);
+        $managerKeys = $managed ? $this->managerSchoolKeys($userId) : [];
+        if ($this->schools === null || ($managed && ($managerKeys === null || $managerKeys === []))) {
+            if ($this->groups instanceof GroupHomeRepository) {
+                return $this->groups->homeFor($userId, $managed, $managed && $managerKeys === null, $limit);
+            }
+        } elseif ($this->groups instanceof GroupSchoolScopedRepository) {
+            return $this->groups->homeInSchools(
+                $userId,
+                $managed,
+                $managed ? $managerKeys : $this->schools->schoolKeysOf($userId),
+                $limit
+            );
+        }
+
+        return array_slice(array_values(array_filter($managed ? $this->managedBy($userId) : $this->visibleFor($userId),
+            static fn (LearningGroup $group): bool => !$group->isDeleted() && $group->isEnabled())), 0, $limit);
     }
 
     /** @return list<LearningGroup> */
@@ -82,7 +116,62 @@ final class GroupService implements
     /** @return list<LearningGroup> */
     public function managedBy(int $userId): array
     {
-        return $this->groups->managedBy($userId, $this->isGlobalManager($userId));
+        $keys = $this->managerSchoolKeys($userId);
+        if ($keys === null || $keys === []) {
+            return $this->groups->managedBy($userId, $keys === null);
+        }
+        // D-013: school-wide managers see every group of their schools plus their own groups elsewhere.
+        if ($this->groups instanceof GroupSchoolScopedRepository) {
+            return $this->groups->managedInSchools($userId, $keys);
+        }
+
+        return array_values(array_filter(
+            $this->groups->managedBy($userId, true),
+            fn (LearningGroup $group): bool => in_array($this->schoolKeyOf($group), $keys, true)
+                || $group->ownerUserId() === $userId
+                || $this->groups->isActiveManager($group->id(), $userId)
+        ));
+    }
+
+    /** D-013: may the person manage every group of at least one school (or of the whole site)? */
+    public function managesWholeSchool(int $userId): bool
+    {
+        return $this->managerSchoolKeys($userId) !== [];
+    }
+
+    /**
+     * D-013: schools a new group may be placed in, shown only when there is a choice.
+     *
+     * @return array<int, string> school key => name; empty when the person has one school
+     */
+    public function schoolChoicesFor(int $userId): array
+    {
+        if ($this->schools === null) {
+            return [];
+        }
+        $keys = $this->schools->schoolKeysOf($userId);
+        if (count($keys) < 2) {
+            return [];
+        }
+        $names = $this->schoolNames === null ? [] : ($this->schoolNames)();
+        $choices = [];
+        foreach ($keys as $key) {
+            $choices[$key] = (string) ($names[$key] ?? ($key === SchoolScope::DEFAULT_SCHOOL ? '기본 학교' : '학교 #' . $key));
+        }
+
+        return $choices;
+    }
+
+    public function homeSchoolKey(int $userId): int
+    {
+        return $this->schools?->homeSchoolKey($userId) ?? SchoolScope::DEFAULT_SCHOOL;
+    }
+
+    public function schoolKeyOfGroup(int $groupId): ?int
+    {
+        $group = $groupId > 0 ? $this->groups->find($groupId) : null;
+
+        return $group === null ? null : $this->schoolKeyOf($group);
     }
 
     public function isAvailable(): bool
@@ -93,8 +182,8 @@ final class GroupService implements
     public function choicesFor(int $userId, array $includedIds = []): array
     {
         $groups = array_merge(
-            $this->groups->visibleFor($userId),
-            $this->groups->managedBy($userId, $this->isGlobalManager($userId))
+            $this->visibleFor($userId),
+            $this->managedBy($userId)
         );
         foreach ($includedIds as $groupId) {
             $group = $this->groups->find((int) $groupId);
@@ -131,6 +220,11 @@ final class GroupService implements
         }
 
         return array_values(array_unique($active));
+    }
+
+    public function learnerDatesThroughGroupLinks(array $linkedAt): array
+    {
+        return method_exists($this->groups, 'learnerDatesThroughGroupLinks') ? $this->groups->learnerDatesThroughGroupLinks($linkedAt) : [];
     }
 
     public function activeUserIdsForGroups(array $groupIds): array
@@ -179,7 +273,10 @@ final class GroupService implements
             $group->isDeleted()
             || ! $group->isEnabled()
             || (
-                ! in_array($group->visibility(), ['public', 'code'], true)
+                (
+                    ! in_array($group->visibility(), ['public', 'code'], true)
+                    || ! $this->inViewerSchools($userId, $group)
+                )
                 && ! $this->isMemberOrStaff($group, $userId)
             )
         ) {
@@ -234,6 +331,11 @@ final class GroupService implements
             $this->findManaged($command->groupId(), $actorUserId);
         } elseif (! $this->permissions->can($actorUserId, 'oj_create_groups')) {
             throw new DomainException('그룹을 만들 권한이 없습니다.');
+        } else {
+            // D-013: a new group belongs to one of the creator's schools; editing never moves it.
+            $command = $command->withStoredSchoolId(
+                $this->newGroupSchool($actorUserId, $command->schoolKey())
+            );
         }
         $joinCodeHash = $command->joinCode() === null
             ? null
@@ -265,6 +367,9 @@ final class GroupService implements
                 throw new DomainException('본인의 그룹 참여 상태만 변경할 수 있습니다.');
             }
             if ($operation === 'join') {
+                if (! $this->inViewerSchools($actorUserId, $group)) {
+                    throw new DomainException('다른 학교의 그룹에는 참여할 수 없습니다.');
+                }
                 if (
                     ! in_array($group->visibility(), ['public', 'code'], true)
                     || ! $group->acceptsJoinCode($joinCode)
@@ -312,13 +417,20 @@ final class GroupService implements
             throw new DomainException('대상 사용자를 찾을 수 없습니다.');
         }
         if (
-            ! $this->isGlobalManager($actorUserId)
+            ! $this->managesSchoolOf($actorUserId, $group)
             && $group->ownerUserId() !== $actorUserId
         ) {
             throw new DomainException('그룹 운영자를 지정할 권한이 없습니다.');
         }
         if ($targetUserId === $group->ownerUserId()) {
             throw new DomainException('그룹 소유자의 운영 권한은 변경할 수 없습니다.');
+        }
+        if (
+            $enabled
+            && $this->schools !== null
+            && ! $this->schools->belongsTo($targetUserId, $this->schoolKeyOf($group))
+        ) {
+            throw new DomainException('다른 학교 사용자는 그룹 운영자로 지정할 수 없습니다.');
         }
         $this->groups->setManager(
             $groupId,
@@ -375,6 +487,13 @@ final class GroupService implements
                 $displayName
             );
             $created = true;
+            // D-013: accounts made for a group belong to the group's school.
+            $this->schools?->placeNewAccount(
+                $identity->userId(),
+                $this->schoolKeyOf($group),
+                false,
+                $actorUserId
+            );
         }
         $this->groups->setMembershipStatus(
             $groupId,
@@ -519,7 +638,8 @@ final class GroupService implements
 
     public function restrictsOwnSubmissionDetails(int $userId): bool
     {
-        if ($this->isGlobalManager($userId)) {
+        $managerKeys = $this->managerSchoolKeys($userId);
+        if ($managerKeys === null) {
             return false;
         }
         $performanceGroupIds =
@@ -531,7 +651,11 @@ final class GroupService implements
             $this->groups->managedGroupIdsForUser($userId)
         );
         foreach ($performanceGroupIds as $groupId) {
-            if (! isset($managed[$groupId])) {
+            if (isset($managed[$groupId])) {
+                continue;
+            }
+            $group = $managerKeys === [] ? null : $this->groups->find($groupId);
+            if ($group === null || ! in_array($this->schoolKeyOf($group), $managerKeys, true)) {
                 return true;
             }
         }
@@ -543,12 +667,21 @@ final class GroupService implements
         int $actorUserId,
         string $targetUserLogin
     ): bool {
-        if ($this->isGlobalManager($actorUserId)) {
+        $managerKeys = $this->managerSchoolKeys($actorUserId);
+        if ($managerKeys === null) {
             return true;
         }
         $target = $this->users->findByLogin($targetUserLogin);
         if ($target === null) {
             return false;
+        }
+        // D-013: school-wide managers see the submissions of people in their schools.
+        if (
+            $managerKeys !== []
+            && $this->schools !== null
+            && array_intersect($managerKeys, $this->schools->schoolKeysOf($target->userId())) !== []
+        ) {
+            return true;
         }
         $managed = array_flip(
             $this->groups->managedGroupIdsForUser($actorUserId)
@@ -569,12 +702,12 @@ final class GroupService implements
 
     public function canArchive(int $userId, LearningGroup $group): bool
     {
-        return $this->isGlobalManager($userId)
+        return $this->managesSchoolOf($userId, $group)
             || $group->ownerUserId() === $userId;
     }
     public function canManage(int $userId, LearningGroup $group): bool
     {
-        return $this->isGlobalManager($userId)
+        return $this->managesSchoolOf($userId, $group)
             || $group->ownerUserId() === $userId
             || $this->groups->isActiveManager($group->id(), $userId);
     }
@@ -600,7 +733,7 @@ final class GroupService implements
     /** @return 'global_manager'|'owner'|'manager'|'none' */
     public function relationOf(int $userId, LearningGroup $group): string
     {
-        if ($this->isGlobalManager($userId)) {
+        if ($this->managesSchoolOf($userId, $group)) {
             return 'global_manager';
         }
         if ($group->ownerUserId() === $userId) {
@@ -619,10 +752,73 @@ final class GroupService implements
             || $this->groups->isActiveMember($group->id(), $userId);
     }
 
-    private function isGlobalManager(int $userId): bool
+    /**
+     * D-013: school keys where the person manages every group; null means
+     * every school (site operators). Holders of oj_manage_groups manage their
+     * own schools, school admins the schools they administer. Without a school
+     * scope the site has one school and the old site-wide rule applies.
+     *
+     * @return list<int>|null
+     */
+    private function managerSchoolKeys(int $userId): ?array
     {
-        return $this->permissions->isSuperAdmin($userId)
-            || $this->permissions->can($userId, 'oj_manage_groups');
+        if ($this->schools === null) {
+            return $this->permissions->isSuperAdmin($userId)
+                || $this->permissions->can($userId, self::MANAGE_CAPABILITY)
+                ? null
+                : [];
+        }
+        if ($userId < 1) {
+            return [];
+        }
+        if ($this->schools->isSiteOperator($userId)) {
+            return null;
+        }
+        $keys = $this->schools->adminSchoolKeysOf($userId);
+        if ($this->permissions->can($userId, self::MANAGE_CAPABILITY)) {
+            $keys = array_merge($keys, $this->schools->schoolKeysOf($userId));
+        }
+
+        return array_values(array_unique($keys));
+    }
+
+    private function managesSchoolOf(int $userId, LearningGroup $group): bool
+    {
+        $keys = $this->managerSchoolKeys($userId);
+
+        return $keys === null || in_array($this->schoolKeyOf($group), $keys, true);
+    }
+
+    private function schoolKeyOf(LearningGroup $group): int
+    {
+        return $this->schools?->keyOf($group->schoolId()) ?? SchoolScope::DEFAULT_SCHOOL;
+    }
+
+    /** Public and code groups are open only to people of the group's school. */
+    private function inViewerSchools(int $userId, LearningGroup $group): bool
+    {
+        return $this->schools === null
+            || $this->schools->belongsTo($userId, $this->schoolKeyOf($group));
+    }
+
+    private function isDirectlyRelated(LearningGroup $group, int $userId): bool
+    {
+        return $group->ownerUserId() === $userId
+            || $this->groups->isActiveManager($group->id(), $userId)
+            || $this->groups->isActiveMember($group->id(), $userId);
+    }
+
+    private function newGroupSchool(int $actorUserId, ?int $requestedKey): ?int
+    {
+        if ($this->schools === null) {
+            return null;
+        }
+        $key = $requestedKey ?? $this->schools->homeSchoolKey($actorUserId);
+        if (! in_array($key, $this->schools->schoolKeysOf($actorUserId), true)) {
+            throw new DomainException('소속 학교에만 그룹을 만들 수 있습니다.');
+        }
+
+        return $this->schools->storedIdOf($key);
     }
 
     private function requireGroup(int $groupId): LearningGroup

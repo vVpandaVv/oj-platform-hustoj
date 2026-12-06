@@ -30,9 +30,9 @@ final class Console_Settings_Page_Handler implements AddonPageHandlerV1 {
         ob_start();
         ?>
         <div class="ocl-console ocl-console-settings" data-ocl-settings data-config="<?php echo esc_attr((string) wp_json_encode($config)); ?>">
-            <header class="ojp-page-header">
+            <header class="ojp-workspace__header">
                 <div>
-                    <p class="ojp-eyebrow"><?php esc_html_e('학습 활동', 'oj-code-lab'); ?></p>
+                    <p class="ojp-eyebrow"><?php esc_html_e('코드 실습실', 'oj-code-lab'); ?></p>
                     <h1><?php esc_html_e('설정', 'oj-code-lab'); ?></h1>
                     <p><?php esc_html_e('추천 데이터를 Kaggle에서 찾을 때 쓰는 계정을 연결합니다. 이 정보는 학생 브라우저에 전달하지 않으며, 검색과 다운로드는 항상 이 서버를 거칩니다.', 'oj-code-lab'); ?></p>
                 </div>
@@ -40,7 +40,7 @@ final class Console_Settings_Page_Handler implements AddonPageHandlerV1 {
 
             <div class="ocl-messages" data-field="messages" aria-live="polite"></div>
 
-            <section class="ocl-panel">
+            <section class="ocl-panel ojp-workspace__section">
                 <h2><?php esc_html_e('Kaggle 연동', 'oj-code-lab'); ?></h2>
                 <p class="ocl-status-line" data-field="status"></p>
                 <p class="ocl-description"><?php esc_html_e('연동 후 검색이나 가져오기를 요청하면 사용자 이름, API 키, 검색어, 데이터 식별자를 사이트 서버에서 Kaggle로 보냅니다.', 'oj-code-lab'); ?> <a href="https://www.kaggle.com/terms" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Kaggle 이용약관', 'oj-code-lab'); ?></a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer"><?php esc_html_e('개인정보 안내', 'oj-code-lab'); ?></a></p>

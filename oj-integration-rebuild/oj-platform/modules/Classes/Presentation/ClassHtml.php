@@ -52,26 +52,30 @@ final class ClassHtml
     }
 
     /** @param list<LearningClass> $classes */
-    public function classTable(array $classes, bool $admin, bool $canCopy = false, ?callable $canArchive = null): string
+    public function classTable(array $classes, bool $admin, bool $canCopy = false, ?callable $canArchive = null, array $assigned = []): string
     {
         $canCopy = $admin && $canCopy;
         $showActions = $admin && ($canCopy || $canArchive !== null);
         $rows = '';
         foreach ($classes as $class) {
             $path = $admin
-                ? '/oj-console/classes/' . $class->id() . '/edit'
+                ? '/oj-console/classes/' . $class->id() . ($class->hasProblemAssessment() && !$class->isDeleted()
+                    ? '/progress?assessment=overview' : '/edit')
                 : '/classes/' . $class->id();
             $status = $class->isDeleted()
                 ? '보관'
                 : ($class->isEnabled() ? '운영' : '중지');
             $rows .= '<tr><td>' . $class->id() . '</td><td><a class="ojp-row-link" href="'
-                . $path . '">' . $this->escape($class->name()) . '</a></td>'
+                . $path . '">' . $this->escape($class->name()) . '</a>'
+                . ($admin && isset($assigned[$class->id()]) ? ' <a class="ojp-action-link" href="/oj-console/classes/'.$class->id()
+                    .'/progress?assessment=receipts">배정 '.(int)$assigned[$class->id()].'명</a>' : '').'</td>'
                 . '<td>' . $this->visibilityLabel($class->visibility()) . '</td>'
                 . '<td>' . $this->escape($class->startsAt() ?? '상시') . '</td>'
                 . '<td>' . $this->escape($class->endsAt() ?? '제한 없음') . '</td>'
                 . '<td><span class="ojp-status-badge">'
                 . $status . '</span></td>'
                 . ($showActions ? '<td><div class="ojp-command-group">'
+                    . \CodingPanda\OjPlatform\Shared\AssessmentShareButtons::download('oj-class', $class->id())
                     . ($canCopy ? $this->copyLink($class->id()) : '')
                     . ($canArchive !== null && $canArchive($class) ? $this->lifecycleLink($class) : '')
                     . '</div></td>' : '')
@@ -95,7 +99,7 @@ final class ClassHtml
             . ($class->isDeleted() ? '복원' : '보관') . '</a>';
     }
 
-    public function tabs(int $classId, string $current, bool $admin): string
+    public function tabs(int $classId, string $current, bool $admin, bool $activities = false, bool $hasProblems = true): string
     {
         $base = $admin
             ? '/oj-console/classes/' . $classId
@@ -108,15 +112,16 @@ final class ClassHtml
                 'progress' => [$base . '/progress', '학습 현황'],
             ]
             : [
-                'show' => [$base, '수업 문제'],
+                'show' => [$base, $activities ? '수업 활동' : '수업 문제'],
+                ...($activities && $hasProblems ? ['problems' => [$base . '?type=problems', '수업 문제']] : []),
                 'submissions' => [$base . '/submissions', '내 제출'],
                 'progress' => [$base . '/progress', '학습 현황'],
             ];
-        $html = '<nav class="ojp-tabs" aria-label="수업 메뉴">';
+        $html = '<nav class="ojp-tabs" data-ojp-item-nav aria-label="수업 메뉴">';
         foreach ($items as $key => [$path, $label]) {
             $html .= '<a class="ojp-tab'
                 . ($key === $current ? ' is-active' : '')
-                . '" href="' . $path . '">' . $label . '</a>';
+                . '"' . ($key === $current ? ' aria-current="page"' : '') . ' href="' . $path . '">' . $label . '</a>';
         }
 
         return $html . '</nav>';
@@ -185,7 +190,7 @@ final class ClassHtml
                     . $this->escape($firstName) . ' · '
                     . $this->escape($this->date($first->submittedAt())) . '</span>';
             }
-            $head .= '<th scope="col"><a href="'
+            $head .= '<th scope="col"><a class="ojp-table-title" href="'
                 . $this->escape($navigation->detailUrl($problem->problemId())) . '">'
                 . $problem->problemId() . '</a>' . $firstLabel . '</th>';
         }
@@ -277,7 +282,7 @@ final class ClassHtml
                     . ' name="submission_ids[]" value="' . $id
                     . '" aria-label="제출 ' . $id . ' 선택"></td>'
                 : '') . '<td>' . $submissionCell . '</td><td>'
-                . $this->escape($submission->userLogin()) . '</td><td><a href="/problems/'
+                . $this->escape($submission->userLogin()) . '</td><td><a class="ojp-table-title" href="/problems/'
                 . $submission->problemId() . '?class_id=' . $classId . '">'
                 . $submission->problemId()
                 . '</a></td><td>' . $this->resultLabel($submission->resultCode())

@@ -323,6 +323,7 @@ final class SubmissionProjectionService implements SubmissionProjectionProvider
         array $summaries
     ): array {
         $projections = [];
+        $this->visibility->prepare($actorUserId, $summaries);
         foreach ($summaries as $summary) {
             $access = $this->visibility->decide(
                 $actorUserId,
@@ -355,7 +356,8 @@ final class SubmissionProjectionService implements SubmissionProjectionProvider
             $summary->passRate(),
             $summary->contestId(),
             $result->label(),
-            $result->isProcessing()
+            $result->isProcessing(),
+            $summary->classId()
         );
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CodingPanda\OjPlatform\Modules\Problems\Application;
 
 use CodingPanda\OjPlatform\Modules\Problems\Contract\QuizRepository;
+use CodingPanda\OjPlatform\Modules\Problems\Contract\QuizReceiptRepository;
 use CodingPanda\OjPlatform\Modules\Problems\Contract\ProblemAccessContext;
 use CodingPanda\OjPlatform\Modules\Problems\Domain\JudgeProblem;
 use CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemId;
@@ -20,6 +21,18 @@ use DomainException;
 
 final class QuizService
 {
+    private ?\CodingPanda\OjPlatform\Modules\Problems\Contract\QuizParticipationLifecycle $participation = null;
+
+    public function attachParticipation(\CodingPanda\OjPlatform\Modules\Problems\Contract\QuizParticipationLifecycle $participation): void
+    {
+        $this->participation = $participation;
+    }
+
+    public function participationConfiguration(int $actor, ProblemId $problem, string $view, ?ProblemAccessContext $context = null): ?array
+    {
+        return $this->participation?->configuration($actor, $problem, $view, $context);
+    }
+
     public function __construct(
         private readonly QuizRepository $quizzes,
         private readonly ProblemCatalogService $catalog,
@@ -79,7 +92,77 @@ final class QuizService
         $rows = $this->quizzes instanceof \CodingPanda\OjPlatform\Modules\Problems\Contract\QuizOverviewPageRepository
             ? $this->quizzes->overviewPage(51, $offset) : array_slice($this->quizzes->overviews(), $offset, 51);
         $slice = array_slice($rows, 0, 50);
-        return ['items' => $managed ? $this->managedOverviews($userId, $slice) : $this->visibleOverviews($userId, $slice), 'has_next' => count($rows) > 50];
+        $items = $managed ? $this->managedOverviews($userId, $slice) : $this->visibleOverviews($userId, $slice);
+        if ($managed && $this->quizzes instanceof QuizReceiptRepository) {
+            $ids = array_map(static fn(array $r): int=>$r['quiz']->problemId()->value(), $items);
+            $counts = $this->quizzes->receiptCounts($ids);
+            foreach ($items as $i=>$item) { $items[$i]['receipts'] = $counts[$ids[$i]]; }
+        }
+        return ['items'=>$items, 'has_next'=>count($rows)>50];
+    }
+
+    /** All published versions, but only work actually submitted by a student. */
+    public function teacherReceipts(int $actor, ProblemId $problem, bool $list, int $page, int $selected): array
+    {
+        $context = $this->managed($actor,$problem);
+        if (!$this->quizzes instanceof QuizReceiptRepository) {
+            throw new DomainException('응시 접수를 조회할 수 없습니다.');
+        }
+        $counts = $this->quizzes->receiptCounts([$problem->value()])[$problem->value()];
+        $pages = max(1,(int)ceil($counts['attempts']/QuizReceiptRepository::PAGE_SIZE));
+        $page = max(1,min($page,$pages));
+        $rows = $list ? $this->quizzes->receiptRows($problem,$page) : [];
+        $answers = null;
+        foreach ($rows as $row) {
+            if ((int)$row['id'] !== $selected) { continue; }
+            try { $record = $this->attempt($actor,$problem,$selected); }
+            catch (DomainException) { break; }
+            $attempt = $record['attempt'];
+            if ($attempt->revisionId() !== (int)$row['quiz_revision_id'] || $attempt->userId() !== (int)$row['user_id']
+                || !in_array($attempt->attemptKind(),['learner','replacement'],true) || $attempt->status() !== 'graded') { break; }
+            $items = [];
+            foreach ($attempt->items() as $item) { $items[$item->questionId()] = $item; }
+            $answers = [];
+            foreach ($record['revision']->definition()->questions() as $question) {
+                $item = $items[$question->id()] ?? null;
+                if (!$item && !$question->isEnabled()) { continue; }
+                $choices = [];
+                if ($item) {
+                    $selectedChoices = $item->selectedChoiceIds() ?: [$item->choiceId()];
+                    foreach ($question->choices() as $choice) {
+                        if (in_array($choice->id(),$selectedChoices,true)) { $choices[] = $choice->label().' '.$choice->body(); }
+                    }
+                }
+                $answers[] = ['question'=>$question->title(),'answer'=>$question->type() === 'short_answer'
+                    ? ($item?->answerText() ?? '') : implode(', ',$choices)];
+            }
+            break;
+        }
+        return $context + compact('counts','rows','answers','page','pages');
+    }
+
+    /**
+     * D-016 printed sheets: completed learner attempts of one revision, each re-checked by the
+     * single-attempt access rule. At most 100 per request.
+     *
+     * @param list<int> $attemptIds
+     * @return list<array{attempt:\CodingPanda\OjPlatform\Modules\Problems\Domain\QuizAttempt,revision:\CodingPanda\OjPlatform\Modules\Problems\Domain\QuizRevision}>
+     */
+    public function reportAttempts(int $actor, ProblemId $problem, int $revisionId, array $attemptIds, bool $includeWork = false): array
+    {
+        $this->managed($actor, $problem);
+        $records = [];
+        foreach (array_slice(array_values(array_unique(array_map('intval', $attemptIds))), 0, 100) as $id) {
+            if ($id < 1) { continue; }
+            try { $record = $this->attemptRecord($actor, $problem, $id, null, $includeWork); }
+            catch (DomainException) { continue; }
+            $attempt = $record['attempt'];
+            if ($attempt->revisionId() !== $revisionId || $record['revision']->id() !== $revisionId
+                || !$record['revision']->problemId()->equals($problem) || $record['revision']->status() !== 'published' || $attempt->status() !== 'graded'
+                || !in_array($attempt->attemptKind(), ['learner','replacement'], true)) { continue; }
+            $records[] = ['attempt'=>$attempt, 'revision'=>$record['revision']];
+        }
+        return $records;
     }
 
     /**
@@ -190,6 +273,9 @@ final class QuizService
     ): QuizRevision {
         $this->assertManage($userId, $problemId);
 
+        if ($definition->resultPolicy() === QuizResultPolicy::AfterEnd && $definition->resultsAvailableAt() === null) {
+            throw new DomainException('게시하기 전에 새 평가의 결과 공개 시각을 입력해 주세요.');
+        }
         return $this->quizzes->publishDraft(
             $problemId,
             $definition,
@@ -201,7 +287,8 @@ final class QuizService
         int $userId,
         ProblemId $problemId,
         string $attemptKey,
-        ?ProblemAccessContext $context = null
+        ?ProblemAccessContext $context = null,
+        array $participationOptions = []
     ): QuizAttempt {
         if (preg_match('/^[a-f0-9]{64}$/', $attemptKey) !== 1) {
             throw new DomainException('퀴즈 시작 확인 키가 올바르지 않습니다.');
@@ -209,14 +296,20 @@ final class QuizService
         $visible = $this->visible($userId, $problemId, $context);
         $active = $visible['active'];
         if ($active instanceof QuizAttempt) {
+            $originalRevision=$this->quizzes->revision($active->revisionId());
+            $reservation=$originalRevision===null?null:$this->participation?->prepare($userId,$originalRevision,$active->attemptKey(),$context,$participationOptions);
+            $this->participation?->begun($userId,$active,$reservation,$context);
             return $active;
         }
-
-        return $this->quizzes->startAttempt(
-            $visible['revision'],
-            $userId,
-            $attemptKey
-        );
+        $reservation = $this->participation?->prepare($userId, $visible['revision'], $attemptKey, $context, $participationOptions);
+        try {
+            $attempt = $this->quizzes->startAttempt($visible['revision'], $userId, $attemptKey);
+        } catch (\Throwable $error) {
+            $this->participation?->failed($userId, $reservation);
+            throw $error;
+        }
+        $this->participation?->begun($userId, $attempt, $reservation, $context);
+        return $attempt;
     }
 
     /**
@@ -228,9 +321,21 @@ final class QuizService
         ?int $attemptId = null,
         ?ProblemAccessContext $context = null
     ): array {
+        $record = $this->attemptRecord($userId,$problemId,$attemptId,$context,true);
+        if ($record['attempt']->userId() === $userId && $record['attempt']->status() === 'in_progress') {
+            $this->participation?->resume($userId, $record['attempt'], $context);
+        }
+        return $record;
+    }
+
+    private function attemptRecord(int $userId, ProblemId $problemId, ?int $attemptId, ?ProblemAccessContext $context, bool $includeSource): array
+    {
+        if (!$includeSource && !$this->quizzes instanceof \CodingPanda\OjPlatform\Modules\Problems\Contract\QuizReportSummaryRepository) {
+            throw new DomainException('원문 없는 퀴즈 요약을 조회할 수 없습니다.');
+        }
         $attempt = $attemptId === null
             ? $this->quizzes->activeAttempt($problemId, $userId)
-            : $this->quizzes->attempt($attemptId);
+            : ($includeSource ? $this->quizzes->attempt($attemptId) : $this->quizzes->summaryAttempt($attemptId));
         if (
             $attempt === null
             || ! $attempt->problemId()->equals($problemId)
@@ -270,20 +375,23 @@ final class QuizService
             throw new DomainException('본인의 퀴즈만 제출할 수 있습니다.');
         }
         if ($attempt->status() === 'graded') {
+            $this->participation?->finished($userId, $attempt, $context);
             return $attempt;
         }
         if ($attempt->status() !== 'in_progress') {
             throw new DomainException('현재 제출할 수 없는 퀴즈 응시입니다.');
         }
+        $this->participation?->resume($userId, $attempt, $context);
         $result = $this->grader->grade($attemptContext['revision'], $answers);
-
-        return $this->quizzes->finalizeAttempt(
+        $finished = $this->quizzes->finalizeAttempt(
             $attempt->id(),
             $userId,
             $result->items(),
             $result->score(),
             $result->maxScore()
         );
+        $this->participation?->finished($userId, $finished, $context);
+        return $finished;
     }
 
     /**

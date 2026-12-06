@@ -179,4 +179,21 @@ final class JudgeProblem
     {
         return $this->credits;
     }
+
+    /** D-013: the platform-side publish state overrides the judge's defunct flag for scoped problems. */
+    public function withVisibility(ProblemVisibility $visibility): self
+    {
+        if ($visibility === $this->visibility) {
+            return $this;
+        }
+
+        return new self(
+            $this->id, $this->title, $this->description, $this->input, $this->output,
+            $this->sampleInput, $this->sampleOutput, $this->hint, $this->source,
+            $this->timeLimitSeconds, $this->memoryLimitMegabytes, $this->specialJudge,
+            $visibility, $this->accepted, $this->submitted, $this->forbiddenCode,
+            $this->prefixCode, $this->starterCode, $this->suffixCode, $this->languageMask,
+            $this->credits
+        );
+    }
 }

@@ -62,6 +62,8 @@ final class Release_Submission_Result_Command {
 	 * @param Canonical_Json $canonical Canonical JSON encoder used for stable digests.
 	 * @param string|null    $reason_code Reason code.
 	 * @param string|null    $reason_note Reason note.
+	 * @param string         $special_note_visibility Special note visibility (D-017).
+	 * @param string|null    $expected_student_note_revision_id Expected approved student-note revision id.
 	 * @throws \Throwable Propagates validation or dependency failures.
 	 */
 	public function __construct(
@@ -87,7 +89,9 @@ final class Release_Submission_Result_Command {
 		private string $actor_relation,
 		Canonical_Json $canonical,
 		private ?string $reason_code = null,
-		private ?string $reason_note = null
+		private ?string $reason_note = null,
+		private string $special_note_visibility = 'hidden',
+		private ?string $expected_student_note_revision_id = null
 	) {
 		if ( $actor_user_id < 1 ) {
 			throw new InvalidArgumentException( 'ReleaseSubmissionResult actor is invalid.' );
@@ -116,8 +120,13 @@ final class Release_Submission_Result_Command {
 			|| 1 !== preg_match( '/^(?:0|[1-9][0-9]*)$/D', $authorized_revision )
 			|| 'reviewed' !== $authorized_state
 			|| 'context_staff' !== $actor_relation
+			|| ! in_array( $special_note_visibility, array( 'shown', 'hidden' ), true )
+			|| ( 'shown' === $special_note_visibility ) !== ( null !== $expected_student_note_revision_id )
 		) {
 			throw new InvalidArgumentException( 'ReleaseSubmissionResult command is invalid.' );
+		}
+		if ( null !== $expected_student_note_revision_id ) {
+			new Public_Id( $expected_student_note_revision_id );
 		}
 
 		$payload = array(
@@ -129,20 +138,28 @@ final class Release_Submission_Result_Command {
 			$payload['reason_code'] = $reason_code;
 			$payload['reason_note'] = $this->reason_note;
 		}
+		$expected = array(
+			'expected_current_release_hash'   => $expected_current_release_hash,
+			'expected_current_release_id'     => $expected_current_release_id,
+			'expected_feedback_revision_hash' => $expected_feedback_revision_hash,
+			'expected_feedback_revision_id'   => $expected_feedback_revision_id,
+			'expected_official_review_hash'   => $expected_official_review_hash,
+			'expected_official_review_id'     => $expected_official_review_id,
+		);
+		if ( 'shown' === $special_note_visibility ) {
+			// Digests of releases without the special note stay byte-identical to earlier versions.
+			$payload['special_note_visibility']            = 'shown';
+			$expected['expected_student_note_revision_id'] = $expected_student_note_revision_id;
+			ksort( $payload );
+			ksort( $expected );
+		}
 
 		$this->request_digest = hash(
 			'sha256',
 			$canonical->encode(
 				array(
 					'command_id' => $command_id,
-					'expected'   => array(
-						'expected_current_release_hash'   => $expected_current_release_hash,
-						'expected_current_release_id'     => $expected_current_release_id,
-						'expected_feedback_revision_hash' => $expected_feedback_revision_hash,
-						'expected_feedback_revision_id'   => $expected_feedback_revision_id,
-						'expected_official_review_hash'   => $expected_official_review_hash,
-						'expected_official_review_id'     => $expected_official_review_id,
-					),
+					'expected'   => $expected,
 					'payload'    => $payload,
 				)
 			)
@@ -196,6 +213,22 @@ final class Release_Submission_Result_Command {
 	 */
 	public function feedback_visibility(): string {
 		return $this->feedback_visibility;
+	}
+	/**
+	 * Special note visibility.
+	 *
+	 * @return string
+	 */
+	public function special_note_visibility(): string {
+		return $this->special_note_visibility;
+	}
+	/**
+	 * Expected approved student-note revision id.
+	 *
+	 * @return string|null
+	 */
+	public function expected_student_note_revision_id(): ?string {
+		return $this->expected_student_note_revision_id;
 	}
 	/**
 	 * Expected official review id.

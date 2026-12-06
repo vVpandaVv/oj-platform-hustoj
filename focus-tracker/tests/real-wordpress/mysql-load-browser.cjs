@@ -265,17 +265,17 @@ async function createActivity(stage, name, group, startMs, endMs) {
         stage.activities.push(response.data); stage.teacherActions.push({ name: 'create ' + name, activityId: response.data.id,
             status: response.status, at: Date.now(), durationMs: response.durationMs, mode: 'native REST' }); return response.data;
     }
-    const form = teacher.page.locator('[data-field="create-form"]');
-    await form.locator('[data-field="name"]').fill(name); await form.locator('[data-field="context"]').selectOption('group:' + (group.contextId || 'group:' + group.id));
+    const form = await require('../observation-steps.cjs').openDeployment(teacher.page,name);
+    await form.locator('[data-field="context"]').selectOption('group:' + (group.contextId || 'group:' + group.id));
     const local = await teacher.page.evaluate(values => values.map(ms => { const d = new Date(ms); const p = value => String(value).padStart(2, '0');
         return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); }), [startMs, endMs]);
     await form.locator('[data-field="starts-at"]').fill(local[0]); await form.locator('[data-field="ends-at"]').fill(local[1]);
     const pending = teacher.page.waitForResponse(response => response.request().method() === 'POST' && route(response.url()) === '/focus-tracker/v1/activities');
-    await form.getByRole('button', { name: '활동 만들기', exact: true }).click(); const response = await pending;
+    await require('../observation-steps.cjs').confirmDeployment(form); const response = await pending;
     assert.ok(response.ok(), 'Actual teacher activity creation failed.'); const activity = await response.json(); stage.activities.push(activity);
     await response.finished(); stage.teacherActions.push({ name: 'create ' + name, activityId: activity.id, status: response.status(),
         at: Date.now(), durationMs: response.request().timing().responseEnd });
-    await teacher.page.locator(`[data-activity-id="${activity.id}"]`).waitFor();
+    await teacher.page.locator('[data-field="scores-panel"]').waitFor();
     return activity;
 }
 async function mutation(stage, activity, body, name) {

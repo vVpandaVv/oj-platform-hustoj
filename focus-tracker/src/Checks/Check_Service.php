@@ -8,6 +8,7 @@ use FocusTracker\Addon\Runtime_Bridge;
 use FocusTracker\Database\Check_Repository;
 use FocusTracker\Database\Activity_Repository;
 use FocusTracker\Support\Clock;
+use FocusTracker\Support\School_Defaults;
 use FocusTracker\Support\Settings;
 use FocusTracker\Support\Diagnostics;
 use FocusTracker\Support\Request_Limiter;
@@ -30,7 +31,7 @@ final class Check_Service {
     }
 
     private static function process_next(int $user_id, array $input): array|WP_Error {
-        if (! Settings::get('checks_enabled')) { return array('status' => 'unavailable', 'reason' => 'disabled', 'retryAfterMs' => 300000); }
+        // Resolve the policy from active observations, including a shared design's saved rules.
         if (null === Runtime_Bridge::learning_checks()) { return array('status' => 'unavailable', 'reason' => 'unsupported', 'retryAfterMs' => 300000); }
         $problem_id = filter_var($input['problem_id'] ?? null, FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
         if (false === $problem_id) { return self::invalid('문제 번호가 올바르지 않습니다.'); }
@@ -48,6 +49,8 @@ final class Check_Service {
         $gate = Activity_Window_Gate::state($user_id, $problem_id, $type, $context_id);
         if ($gate instanceof WP_Error) { return $gate; }
         if (empty($gate['active'])) { return self::inactive($user_id, $problem_id, $gate); }
+        $policy = self::check_policy($gate);
+        if (! $policy['enabled']) { return array('status' => 'unavailable', 'reason' => 'disabled', 'retryAfterMs' => 300000); }
         $state = Check_Repository::begin_for_user($user_id);
         if (null === $state) { return self::store_failed(); }
         try {
@@ -86,7 +89,7 @@ final class Check_Service {
             }
             $day = (new \DateTimeImmutable('@' . intdiv($now, 1000)))->setTimezone(wp_timezone())->format('Y-m-d');
             $count = $state['issued_day'] === $day ? (int) $state['issued_today'] : 0;
-            $limit = max(1, min(20, (int) Settings::get('check_daily_limit')));
+            $limit = max(1, min(20, (int) $policy['limit']));
             if ($count >= $limit) { return self::commit(array('status' => 'cooldown', 'retryAfterMs' => 3600000)); }
             if ((int) $state['next_allowed_at_ms'] > $now) {
                 return self::commit(array('status' => 'cooldown', 'retryAfterMs' => (int) $state['next_allowed_at_ms'] - $now));
@@ -116,7 +119,7 @@ final class Check_Service {
                 'activity_ids_json' => wp_json_encode(self::activity_ids($gate['activityIds'] ?? array())),
                 'window_start_ms' => (int) $gate['windowStartsAtMs'], 'window_end_ms' => (int) $gate['windowEndsAtMs'],
             ));
-            $cooldown = max(60, min(3600, (int) Settings::get('check_cooldown_seconds'))) * 1000;
+            $cooldown = max(60, min(3600, (int) $policy['cooldown'])) * 1000;
             if (null === $row || ! Check_Repository::save_state($user_id, array(
                 'issued_day' => $day, 'issued_today' => $count + 1, 'next_allowed_at_ms' => $now + $cooldown,
             ))) { return self::rollback(); }
@@ -275,6 +278,23 @@ final class Check_Service {
 
     private static function gate_for_row(int $user_id, array $row): array|WP_Error {
         return Activity_Window_Gate::state($user_id, $row['problem_id'], $row['context_type'], null === $row['context_id'] ? null : (int) $row['context_id'], null, true);
+    }
+
+    /**
+     * D-013: the check settings of the activities running now (their owners'
+     * teaching defaults, see Support\School_Defaults::check_policy). Without
+     * the school gateway the site option applies unchanged.
+     *
+     * @return array{enabled: bool, cooldown: int, limit: int}
+     */
+    private static function check_policy(array $gate): array {
+        // for_activity() also resolves legacy observations through the site defaults.
+        $activities = array();
+        foreach (self::activity_ids($gate['activityIds'] ?? array()) as $id) {
+            $row = Activity_Repository::find($id);
+            if (null !== $row) { $activities[] = $row; }
+        }
+        return School_Defaults::check_policy($activities);
     }
 
     private static function activity_ids(array $ids): array {

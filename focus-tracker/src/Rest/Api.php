@@ -15,8 +15,10 @@ use FocusTracker\Rest\Controllers\Tracking_Controller;
 final class Api {
     public static function register_routes(): void {
         Events_Controller::register_routes();
+        Controllers\Workflow_Controller::register_routes();
         Activities_Controller::register_routes();
         Scores_Controller::register_routes();
+        Controllers\Teacher_Journal_Controller::register_routes();
         Contexts_Controller::register_routes();
         Me_Controller::register_routes();
         Checks_Controller::register_routes();

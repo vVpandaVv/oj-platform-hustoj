@@ -161,8 +161,8 @@
     align-items: center;
     gap: 8px;
     padding: 8px;
-    color: var(--ojp-text, #212529);
-    background: var(--ojp-surface-muted, #f1f3f5);
+    color: var(--ojp-color-ink, #212529);
+    background: var(--ojp-color-subtle, #f1f3f5);
     font-size: 13px;
 }
 .htt-whiteboard-material-error span { flex: 1; min-width: 0; overflow-wrap: anywhere; }

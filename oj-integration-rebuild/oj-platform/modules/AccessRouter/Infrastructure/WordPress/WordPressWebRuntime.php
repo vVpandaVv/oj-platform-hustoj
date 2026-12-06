@@ -19,6 +19,7 @@ use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\UploadedFile;
 
 final class WordPressWebRuntime
 {
+    public function attachParticipationGuard(callable $guard):void{$this->routes->attachParticipationGuard($guard);}
     /**
      * @param DefinitionRegistry<ActionDefinition> $actions
      */

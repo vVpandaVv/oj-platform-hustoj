@@ -20,6 +20,11 @@ final class QuizHtml
         return $this->html->escape($value);
     }
 
+    public function participationMonitor(?array $config): string
+    {
+        return $config===null?'':'<section class="ojp-content-section"><h2>평가 참여 현황</h2><div data-ojp-participation-monitor="'.$this->escape(json_encode($config,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)).'"></div></section>';
+    }
+
     public function pageLinks(string $path, int $page, bool $hasNext): string
     {
         if ($page === 1 && ! $hasNext) { return ''; }

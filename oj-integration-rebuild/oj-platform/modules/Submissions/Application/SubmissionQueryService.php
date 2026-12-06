@@ -205,6 +205,9 @@ final class SubmissionQueryService
         $page = max(1, $page);
 
         if ($this->visibility->canListAll($actorUserId)) {
+            // D-014 decision 2: limited to the actor's schools in the judge
+            // query itself, so the count and the pages stay exact.
+            $schools = $this->visibility->schoolFilter($actorUserId);
             $search = new SubmissionSearch(
                 null,
                 $problemId,
@@ -213,10 +216,11 @@ final class SubmissionQueryService
                 $valid,
                 $keyword,
                 $pageSize,
-                ($page - 1) * $pageSize
+                ($page - 1) * $pageSize,
+                schools: $schools
             );
 
-            return $this->page($search, $page, $pageSize);
+            return $this->page($search, $page, $pageSize) + ['school_limited' => $schools !== null];
         }
 
         if ($managedScope === null || $managedScope->isEmpty()) {
@@ -490,6 +494,7 @@ final class SubmissionQueryService
     public function reviewSummaries(int $actorUserId, string $actorUserLogin, array $ids): array
     {
         $rows = $this->contextualize(array_values($this->submissions->findSummaries($ids)));
+        $this->visibility->prepare($actorUserId, $rows);
         return array_values(array_filter($rows, fn (SubmissionSummary $row): bool =>
             $this->visibility->decide($actorUserId, $actorUserLogin, $row) === SubmissionAccessLevel::Full
         ));

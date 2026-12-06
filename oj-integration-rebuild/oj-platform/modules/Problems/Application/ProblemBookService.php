@@ -11,15 +11,66 @@ use CodingPanda\OjPlatform\Modules\Problems\Domain\PersonalProblemBookItem;
 use CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemBook;
 use CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemBookVisibility;
 use CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemId;
+use CodingPanda\OjPlatform\Modules\Problems\Domain\SharedMaterial;
 use DomainException;
 
+/**
+ * Public problem books.
+ *
+ * D-013 phase 5 mapping: the book's own visibility stays the publish switch
+ * (members = listed on the 문제집 page, private = kept in the console only).
+ * The content-sharing scope decides who sees the book at all: 사이트 공개
+ * everyone, 학교 내부 the book's school, 나만 the creator and co-editors.
+ * Only the creator and co-editors edit or delete it. Legacy books without a
+ * share row count as 사이트 공개 when members and 나만 when private.
+ */
 final class ProblemBookService
 {
     public function __construct(
         private readonly ProblemBookRepository $books,
         private readonly ProblemCatalogService $catalog,
-        private readonly Authorization $permissions
+        private readonly Authorization $permissions,
+        private readonly ?PlatformContentShares $shares = null
     ) {
+    }
+
+    /** The book's sharing state (derived for legacy books); null when sharing is not wired. */
+    public function shareOf(ProblemBook $book): ?SharedMaterial
+    {
+        return $this->shares?->shareOf(
+            PlatformContentShares::PROBLEM_BOOK,
+            $book->id(),
+            $book->createdByUserId(),
+            $this->legacyScope($book)
+        );
+    }
+
+    public function canEditBook(int $userId, ProblemBook $book): bool
+    {
+        $share = $this->shareOf($book);
+        if ($share === null || $this->shares === null) {
+            return $this->permissions->can($userId, 'oj_manage_problem_books');
+        }
+
+        return $this->shares->canEdit($userId, $share);
+    }
+
+    private function canViewBook(int $userId, ProblemBook $book): bool
+    {
+        $share = $this->shareOf($book);
+
+        return $share === null || $this->shares?->canView($userId, $share) === true;
+    }
+
+    /** The "공개 범위 · 편집 권한" panel; empty when sharing is not wired. */
+    public function sharingPanel(SharedMaterial $share, int $viewerUserId, string $returnPath): string
+    {
+        return $this->shares?->renderPanel($share, $viewerUserId, $returnPath) ?? '';
+    }
+
+    private function legacyScope(ProblemBook $book): string
+    {
+        return $book->visibility() === ProblemBookVisibility::Members ? SharedMaterial::SITE : SharedMaterial::PRIVATE;
     }
 
     /**
@@ -32,6 +83,9 @@ final class ProblemBookService
     {
         $public = [];
         foreach ($this->books->publicBooks() as $book) {
+            if (! $this->canViewBook($userId, $book)) {
+                continue;
+            }
             $public[] = [
                 'book' => $book,
                 'problems' => $this->visibleProblems($userId, $book->problemIds()),
@@ -52,13 +106,18 @@ final class ProblemBookService
      * @return array{
      *     books:list<ProblemBook>,
      *     selected:?ProblemBook,
-     *     problems:list<JudgeProblem>
+     *     problems:list<JudgeProblem>,
+     *     can_edit:bool,
+     *     share:?SharedMaterial
      * }
      */
     public function managedView(int $userId, ?int $selectedBookId): array
     {
         $this->assertManage($userId);
-        $books = $this->books->managedBooks();
+        $books = array_values(array_filter(
+            $this->books->managedBooks(),
+            fn (ProblemBook $book): bool => $this->canViewBook($userId, $book)
+        ));
         $selected = null;
         if ($selectedBookId !== null) {
             foreach ($books as $book) {
@@ -72,10 +131,27 @@ final class ProblemBookService
             }
         }
 
+        $canEdit = $selected === null || $this->canEditBook($userId, $selected);
+        $share = null;
+        if ($selected !== null && $this->shares !== null) {
+            $share = $this->shareOf($selected);
+            if ($share !== null && $this->shares->isCreator($userId, $share)) {
+                // The creator opens a legacy book: store its derived share so the panel can change it.
+                $share = $this->shares->ensure(
+                    PlatformContentShares::PROBLEM_BOOK,
+                    $selected->id(),
+                    $selected->createdByUserId(),
+                    $this->legacyScope($selected)
+                );
+            }
+        }
+
         return [
             'books' => $books,
             'selected' => $selected,
-            'problems' => $this->availableProblems($userId),
+            'problems' => $canEdit ? $this->availableProblems($userId) : [],
+            'can_edit' => $canEdit,
+            'share' => $share,
         ];
     }
 
@@ -94,6 +170,9 @@ final class ProblemBookService
         array $problemIdValues
     ): ProblemBook {
         $this->assertManage($userId);
+        if ($bookId !== null) {
+            $this->assertEditable($userId, $bookId);
+        }
         $problemIds = array_map(
             static fn (int $problemId): ProblemId => new ProblemId($problemId),
             array_values(array_unique($problemIdValues))
@@ -109,7 +188,7 @@ final class ProblemBookService
             }
         }
 
-        return $this->books->save(
+        $book = $this->books->save(
             $bookId,
             $parentId,
             trim($name),
@@ -120,6 +199,61 @@ final class ProblemBookService
             $problemIds,
             $userId
         );
+        if ($bookId === null) {
+            $this->shares?->register($userId, PlatformContentShares::PROBLEM_BOOK, $book->id());
+        }
+
+        return $book;
+    }
+
+    /**
+     * D-013 follow-up: "복제해서 내 자료로". A person who may view a shared
+     * book and create books gets a new, unpublished book of their own with
+     * the same problem list (the problems themselves are not copied). Problems
+     * the person may not open are left out. The copy is 학교 내부 in the
+     * person's home school.
+     *
+     * @return array{book:ProblemBook, skipped:int}
+     */
+    public function copy(int $userId, int $bookId): array
+    {
+        $this->assertManage($userId);
+        $source = $this->books->find($bookId);
+        if ($source === null || ! $this->canViewBook($userId, $source)) {
+            throw new DomainException('복제할 문제집을 찾을 수 없습니다.');
+        }
+        $visible = $this->catalog->findVisibleMany($userId, $source->problemIds());
+        $problemIds = array_values(array_filter(
+            $source->problemIds(),
+            static fn (ProblemId $problemId): bool => isset($visible[$problemId->value()])
+        ));
+        $slug = rtrim(substr($source->slug(), 0, 170), '-');
+        $book = $this->books->save(
+            null,
+            null,
+            self::copyName($source->name(), 191),
+            ($slug === '' ? 'book' : $slug) . '-copy-' . bin2hex(random_bytes(4)),
+            $source->description(),
+            ProblemBookVisibility::Private,
+            $source->sortOrder(),
+            $problemIds,
+            $userId
+        );
+        $this->shares?->register($userId, PlatformContentShares::PROBLEM_BOOK, $book->id());
+
+        return ['book' => $book, 'skipped' => count($source->problemIds()) - count($problemIds)];
+    }
+
+    /** "이름 (복사본)", shortened so the stored name stays within the column's byte limit. */
+    public static function copyName(string $name, int $maxBytes): string
+    {
+        $suffix = ' (복사본)';
+        $room = $maxBytes - strlen($suffix);
+        if (strlen($name) > $room) {
+            $name = rtrim(mb_strcut($name, 0, $room, 'UTF-8'));
+        }
+
+        return $name . $suffix;
     }
 
     public function delete(int $userId, int $bookId): void
@@ -128,7 +262,24 @@ final class ProblemBookService
         if ($this->books->find($bookId) === null) {
             throw new DomainException('삭제할 공용 문제집을 찾을 수 없습니다.');
         }
+        $this->assertEditable($userId, $bookId);
         $this->books->delete($bookId);
+        $this->shares?->forget(PlatformContentShares::PROBLEM_BOOK, $bookId);
+    }
+
+    private function assertEditable(int $userId, int $bookId): void
+    {
+        $book = $this->books->find($bookId);
+        if ($book === null) {
+            throw new DomainException('편집할 공용 문제집을 찾을 수 없습니다.');
+        }
+        if (! $this->canEditBook($userId, $book)) {
+            throw new DomainException('문제집은 만든 사람과 공동 편집자만 고칠 수 있습니다.');
+        }
+        $share = $this->shareOf($book);
+        if ($share !== null && $this->shares !== null && ! $share->isStored()) {
+            $this->shares->ensure(PlatformContentShares::PROBLEM_BOOK, $bookId, $book->createdByUserId(), $this->legacyScope($book));
+        }
     }
 
     public function addPersonal(
@@ -183,7 +334,7 @@ final class ProblemBookService
         $items = [];
         foreach ($this->catalogPages(
             fn (int $limit, int $offset): array =>
-                $this->catalog->publicPage('', $limit, $offset)
+                $this->catalog->publicPage('', $limit, $offset, null, $userId)
         ) as $problem) {
             $items[$problem->id()->value()] = $problem;
         }

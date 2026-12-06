@@ -29,6 +29,12 @@
   let nonce = root.dataset.restNonce || window.wpApiSettings?.nonce || '';
   const mode = root.dataset.mode || 'list';
   const assignmentId = root.dataset.assignmentId || '';
+  const participationConfig = JSON.parse(root.dataset.participationConfig || '{"managed":false}');
+  const prepareParticipation = async () => {
+    if (!participationConfig.managed || participationConfig.needsPrepare === false) return;
+    if (!window.OJP?.participation?.preflight) throw new Error('공통 응시 도구를 불러오지 못했습니다. 새로고침해 주세요.');
+    await window.OJP.participation.preflight(participationConfig.scope);
+  };
   let assignments = [];
   let activeFilter = 'todo';
   const assetUrls = new Set();
@@ -75,6 +81,10 @@
       Accept: 'application/json',
       'Content-Type': 'application/json',
       'X-WP-Nonce': nonce,
+      ...(participationConfig.managed ? {
+        'X-OJP-Fullscreen-Supported': String(Boolean(document.fullscreenEnabled || document.webkitFullscreenEnabled)),
+        'X-OJP-Fullscreen-Ready': String(Boolean(document.fullscreenElement || document.webkitFullscreenElement)),
+      } : {}),
       ...(options.headers || {}),
     },
   });
@@ -87,12 +97,13 @@
     }
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(body.message || '요청을 처리하지 못했습니다.');
+    if (options.method === 'POST') document.dispatchEvent(new CustomEvent('ojp:participation:changed'));
     return body;
   };
 
   const create = (tag, className = '', text = '') => {
     const node = document.createElement(tag);
-    if (className) node.className = className;
+    const primitive = {button:'ojp-button',input:'ojp-input',select:'ojp-select',textarea:'ojp-textarea',table:'ojp-table',dialog:'ojp-dialog'}[tag]; node.className = [primitive,className,/(__primary|student-primary)/.test(className) ? 'ojp-button--primary' : ''].filter(Boolean).join(' ');
     if (text) node.textContent = text;
     return node;
   };
@@ -120,7 +131,8 @@
     if (submission.current_revision_id) return '저장됨';
     return '작성 중';
   };
-  const assignmentUrl = (id) => `/oj-addons/oj-ai-dashboard/assignments/${encodeURIComponent(id)}`;
+  const publicBase=(root.dataset.publicBase||'/oj-addons/oj-ai-dashboard').replace(/\/$/,'');
+  const assignmentUrl = (id) => `${publicBase}/assignments/${encodeURIComponent(id)}`;
   const commandToken = () => {
     const value = window.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 14)}`;
     return `student-${value}`;
@@ -131,90 +143,66 @@
 
   const resultReleaseId = (item) => String(item.result?.release_id || '');
 
-  const matchesFilter = (item) => {
-    const complete = finalSubmission(item);
-    if (activeFilter === 'todo') return !complete && item.availability !== 'closed';
-    if (activeFilter === 'submitted') return complete && !resultReleaseId(item);
-    if (activeFilter === 'closed') return !complete && item.availability === 'closed' && !resultReleaseId(item);
-    return Boolean(resultReleaseId(item));
+  // D-015 S1: one state per card; 할 일 · 제출함 · 결과 · 전체 filter the shared task cards.
+  // A closed, unsubmitted activity without a result only appears under 전체.
+  const taskState = (item) => {
+    if (item.result?.url || resultReleaseId(item)) return 'result';
+    if (finalSubmission(item)) return 'submitted';
+    return item.availability === 'closed' ? 'closed' : 'todo';
   };
+  const TASK_FILTERS = [['todo', '할 일'], ['submitted', '제출함'], ['result', '결과'], ['all', '전체']];
+  const matchesFilter = (item) => activeFilter === 'all' || taskState(item) === activeFilter;
 
-  const filterCount = (filter) => {
-    const previous = activeFilter;
-    activeFilter = filter;
-    const count = assignments.filter(matchesFilter).length;
-    activeFilter = previous;
-    return count;
-  };
+  const filterCount = (filter) => assignments.filter((item) => filter === 'all' || taskState(item) === filter).length;
 
   const renderTabs = () => {
-    const tabs = create('div', 'oj-ai-student-tabs');
-    tabs.setAttribute('role', 'tablist');
-    tabs.setAttribute('aria-label', '활동지 상태');
-    [
-      ['todo', '할 일'],
-      ['submitted', '제출함'],
-      ['results', '결과'],
-      ['closed', '종료'],
-    ].forEach(([key, label]) => {
-      const button = create('button', 'oj-ai-student-tabs__button');
-      const text = create('span', '', label);
-      const count = create('span', 'oj-ai-student-tabs__count', String(filterCount(key)));
-      count.setAttribute('aria-hidden', 'true');
+    const bar = create('div', 'ojp-task-filter');
+    bar.setAttribute('role', 'group');
+    bar.setAttribute('aria-label', '활동 구분');
+    bar.dataset.ojpTaskFilters = '';
+    TASK_FILTERS.forEach(([key, label]) => {
+      const button = create('button', 'ojp-task-filter__chip', label + ' ');
+      const count = create('span', '', String(filterCount(key)));
+      count.dataset.ojpTaskCount = '';
       button.type = 'button';
+      button.dataset.ojpTaskFilter = key;
       button.dataset.filter = key;
-      button.setAttribute('role', 'tab');
-      button.setAttribute('aria-label', label);
-      button.setAttribute('aria-selected', String(key === activeFilter));
-      button.setAttribute('aria-controls', 'oj-ai-student-assignment-list');
-      button.tabIndex = key === activeFilter ? 0 : -1;
-      button.append(text, count);
-      tabs.append(button);
+      button.setAttribute('aria-pressed', String(key === activeFilter));
+      button.append(count);
+      bar.append(button);
     });
-    return tabs;
+    return bar;
   };
 
   const renderCard = (item) => {
-    const card = create('article', 'oj-ai-student-card');
-    const top = create('div', 'oj-ai-student-card__top');
-    const statusLabel = activeFilter === 'results' && resultReleaseId(item)
-      ? '결과 공개' : finalSubmission(item) ? saveLabel(item.submission) : availabilityLabel(item.availability);
-    const status = create('span', 'oj-ai-student-status oj-ai-student-status--' + String(item.availability || ''), statusLabel);
-    const context = create('span', 'oj-ai-student-card__context', item.context?.label || '수업');
-    top.append(status, context);
-
-    const title = create('h2', 'oj-ai-student-card__title');
-    const link = create('a', '', item.title || '활동지');
-    link.href = assignmentUrl(item.id);
-    title.append(link);
-
-    const details = create('dl', 'oj-ai-student-card__details');
-    const detailRows = [
-      ['마감', formatDate(item.schedule?.due_at_utc)],
-      ['상태', item.availability === 'closed' && !finalSubmission(item)
-        ? item.submission?.current_revision_id ? '저장 답안 있음 · 미제출' : '저장 답안 없음'
-        : saveLabel(item.submission)],
-    ];
-    if (item.context?.subject) detailRows.unshift(['교과', item.context.subject]);
-    if (item.context?.teacher) detailRows.push(['교사', item.context.teacher]);
-    detailRows.forEach(([term, value]) => {
-      details.append(create('dt', '', term), create('dd', '', value));
-    });
+    const state = taskState(item);
+    const card = create('li', 'oj-ai-student-task ojp-task-card');
+    card.dataset.ojpTaskState = state;
+    const statusLabel = state === 'result' ? '결과 공개'
+      : state === 'submitted' ? saveLabel(item.submission) : availabilityLabel(item.availability);
+    const tone = state === 'result' ? 'success' : state === 'submitted' ? 'info' : state === 'closed' || item.availability === 'late' ? 'warning' : 'info';
+    const status = create('span', `ojp-badge ojp-badge--${tone}`, statusLabel);
+    const title = create('h3', '', item.title || '활동지');
+    const meta = create('p', '', [item.context?.label || '그룹', item.context?.subject, '마감 ' + formatDate(item.schedule?.due_at_utc), item.context?.teacher].filter(Boolean).join(' · '));
+    const identity = create('div', 'oj-ai-student-task__identity');
+    identity.append(title, meta);
+    card.append(status, identity);
+    if (state === 'closed') card.append(create('p', '', item.submission?.current_revision_id ? '저장 답안 있음 · 미제출' : '저장 답안 없음'));
+    else if (state === 'todo' && item.submission) card.append(create('p', '', saveLabel(item.submission)));
 
     const actions = Array.isArray(item.actions) ? item.actions : [];
     const releaseId = resultReleaseId(item);
-    const actionLabel = activeFilter === 'results' && releaseId
-      ? '결과 확인'
-      : actions.includes('assignment.continue')
-        ? '작성 계속'
-        : actions.includes('assignment.start') ? '활동지 열기'
-          : item.availability === 'closed' && !finalSubmission(item) && item.submission ? '저장 답안 보기'
-            : item.submission ? '제출 보기' : '활동지 열기';
-    const action = create('a', 'oj-ai-student-primary', actionLabel);
-    action.href = activeFilter === 'results' && releaseId
-      ? '/oj-addons/oj-ai-dashboard/results/' + encodeURIComponent(releaseId)
+    const actionLabel = state === 'result' ? '내 결과 보기'
+      : actions.includes('assignment.continue') ? '이어서 하기'
+        : actions.includes('assignment.start') ? '시작하기' : '열기';
+    const foot = create('div', 'ojp-task-card__foot');
+    const action = create('a', 'ojp-button ojp-button--plain', actionLabel);
+    action.href = state === 'result'
+      ? (item.result?.url || publicBase + '/results/' + encodeURIComponent(releaseId))
       : assignmentUrl(item.id);
-    card.append(top, title, details, action);
+    action.setAttribute('aria-label', `${item.title || '활동지'} ${actionLabel}`);
+    foot.append(action);
+    card.append(foot);
     return card;
   };
 
@@ -222,14 +210,17 @@
     const visible = assignments.filter(matchesFilter);
     const fragment = document.createDocumentFragment();
     fragment.append(renderTabs());
-    const summary = create('p', 'oj-ai-student-summary', String(visible.length) + '개');
-    summary.setAttribute('aria-live', 'polite');
-    fragment.append(summary);
-    const grid = create('div', 'oj-ai-student-grid');
-    grid.id = 'oj-ai-student-assignment-list';
-    if (visible.length) visible.forEach((item) => grid.append(renderCard(item)));
-    else grid.append(create('p', 'oj-ai-student-empty', activeFilter === 'results' ? '공개된 결과가 없습니다.' : '표시할 활동지가 없습니다.'));
-    fragment.append(grid);
+    const list = create('ul', 'oj-ai-student-task-list ojp-task-cards');
+    list.id = 'oj-ai-student-assignment-list';
+    list.setAttribute('aria-label', '내 활동지');
+    list.dataset.ojpTaskList = '';
+    visible.forEach((item) => list.append(renderCard(item)));
+    fragment.append(list);
+    const empty = create('p', 'ojp-task-empty', activeFilter === 'result' ? '공개된 결과가 없습니다.' : '이 구분에 해당하는 활동이 없습니다.');
+    empty.dataset.ojpTaskEmpty = '';
+    empty.setAttribute('role', 'status');
+    empty.hidden = visible.length > 0;
+    fragment.append(empty);
     root.replaceChildren(fragment);
   };
 
@@ -267,6 +258,7 @@
     const rows = Array.isArray(item.constraints.rows) ? item.constraints.rows : [];
     const columns = Array.isArray(item.constraints.columns) ? item.constraints.columns : [];
     const scroll = create('div', 'oj-ai-student-response-table-wrap');
+    scroll.dataset.internalScroll=''; scroll.setAttribute('role','region'); scroll.tabIndex=0; scroll.setAttribute('aria-label','응답 표');
     const table = create('table', 'oj-ai-student-response-table');
     const head = create('thead');
     const headRow = create('tr');
@@ -508,6 +500,7 @@
       }
       if (type === 'table') {
         const scroll = create('div', 'oj-ai-student-table-scroll');
+    scroll.dataset.internalScroll=''; scroll.setAttribute('role','region'); scroll.tabIndex=0; scroll.setAttribute('aria-label','활동지 표');
         const table = create('table');
         const widths = node.column_ratios || node.column_widths;
         if (Array.isArray(widths) && widths.length) {
@@ -601,14 +594,17 @@
     documentGeneration += 1;
     assetUrls.forEach((url) => URL.revokeObjectURL(url)); assetUrls.clear();
     const fragment = document.createDocumentFragment();
-    const back = create('a', 'oj-ai-student-back', '활동지 목록');
+    const back = create('a', 'oj-ai-student-back ojp-button ojp-button--plain', '활동지 목록');
     back.href = '/oj-addons/oj-ai-dashboard/worksheets';
-    fragment.append(back);
-
-    const header = create('div', 'oj-ai-student-detail__header');
-    const heading = create('h2', '', assignment.title || '활동지');
+    const header = create('header', 'oj-ai-student-detail__header oj-ai-taskbar ojp-workspace__header');
+    header.dataset.uiRebuild = '20261204';
+    const heading = create('h1', '', assignment.title || '활동지');
     const meta = create('p', '', (assignment.context?.label || '수업') + ' · ' + formatDate(assignment.schedule?.due_at_utc) + ' 마감');
-    header.append(heading, meta);
+    const identity = create('div', 'ojp-workspace__identity');
+    identity.append(heading, meta);
+    const actions = create('div', 'ojp-workspace__actions');
+    actions.append(back);
+    header.append(identity, actions);
     fragment.append(header);
 
     const notice = create('p', 'oj-ai-student-detail__notice oj-ai-student-detail__notice--' + String(assignment.availability || ''));
@@ -616,7 +612,7 @@
     notice.textContent = assignment.availability === 'upcoming'
       ? formatDate(assignment.schedule?.opens_at_utc) + '부터 시작할 수 있습니다.'
       : assignment.availability === 'closed' ? '작성 시간이 종료되었습니다.' : saveLabel(assignment.submission);
-    fragment.append(notice);
+    identity.append(notice);
     if ((assignment.actions || []).includes('assignment.export_pdf')) {
       const exportBar = create('div', 'oj-ai-student-export');
       exportBar.setAttribute('aria-label', '활동지 PDF');
@@ -628,14 +624,15 @@
       exportStatus.setAttribute('role', 'status');
       exportStatus.setAttribute('aria-live', 'polite');
       exportBar.append(exportButton, exportStatus);
-      fragment.append(exportBar);
+      actions.append(exportBar);
     }
 
     if (assignment.student_document?.payload?.nodes) {
       const items = responseItems(assignment);
-      const workspace = create('div', 'oj-ai-student-detail__workspace');
+      const workspace = create('div', 'oj-ai-student-detail__workspace ojp-workspace__body');
+      workspace.dataset.ojpWorkspaceKind = 'document';
       workspace.append(renderQuestionNavigation(items));
-      const documentView = create('article', 'oj-ai-student-document');
+      const documentView = create('article', 'oj-ai-student-document ojp-workspace__canvas');
       const responses = new Map(items.map((item) => [item.response_id, item]));
       const rendered = new Set();
       appendTextNodes(documentView, assignment.student_document.payload.nodes, responses, rendered);
@@ -644,16 +641,18 @@
       fragment.append(workspace);
     }
 
+    const completion = create('footer', 'ojp-workspace__footer oj-ai-student-completion');
+    fragment.append(completion);
     if ((assignment.actions || []).includes('assignment.start')) {
       const button = create('button', 'oj-ai-student-primary oj-ai-student-primary--start', '시작');
       button.type = 'button';
       button.dataset.action = 'start';
-      fragment.append(button);
+      completion.append(button);
     } else if ((assignment.actions || []).includes('assignment.continue')) {
       const button = create('button', 'oj-ai-student-primary oj-ai-student-primary--start', '작성 계속');
       button.type = 'button';
       button.dataset.action = 'continue';
-      fragment.append(button);
+      completion.append(button);
     }
     root.replaceChildren(fragment);
     root.dataset.assignment = JSON.stringify(assignment);
@@ -676,11 +675,7 @@
         cursors.add(cursor);
       } while (cursor);
       assignments = loaded;
-      const preferred = ['todo', 'submitted', 'results', 'closed'].find((filter) => {
-        activeFilter = filter;
-        return assignments.some(matchesFilter);
-      });
-      activeFilter = preferred || 'todo';
+      activeFilter = ['todo', 'submitted', 'result'].find((filter) => filterCount(filter) > 0) || 'all';
       renderList();
     } catch (error) {
       root.replaceChildren(create('p', 'oj-ai-student-error', error.message));
@@ -702,6 +697,7 @@
     button.disabled = true;
     button.textContent = '시작 중...';
     try {
+      await prepareParticipation();
       await request(`/me/assignments/${encodeURIComponent(assignment.id)}/commands/start`, {
         method: 'POST',
         headers: { 'Idempotency-Key': token },
@@ -888,7 +884,7 @@
     const target = event.target instanceof Element ? event.target.closest('button') : null;
     if (!target) return;
     if (target.dataset.filter) {
-      activeFilter = target.dataset.filter;
+      activeFilter = TASK_FILTERS.some(([key]) => key === target.dataset.filter) ? target.dataset.filter : 'all';
       renderList();
       root.querySelector(`[data-filter="${activeFilter}"]`)?.focus();
     } else if (target.dataset.action === 'jump-response') {
@@ -901,11 +897,23 @@
     } else if (target.dataset.action === 'start') {
       startSubmission(target);
     } else if (target.dataset.action === 'continue') {
-      const responseField = root.querySelector('.oj-ai-student-response-anchor');
-      if (responseField) {
-        responseField.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        responseField.focus();
-      }
+      (async () => {
+        target.disabled = true;
+        try {
+          await prepareParticipation();
+          if (participationConfig.managed) {
+            const requestId = commandToken();
+            await request(`/me/assignments/${encodeURIComponent(assignmentId)}/commands/participation-start`, {
+              method: 'POST',
+              headers: { 'Idempotency-Key': requestId },
+              body: JSON.stringify({ request_id: requestId }),
+            });
+          }
+          const responseField = root.querySelector('.oj-ai-student-response-anchor');
+          if (responseField) { responseField.scrollIntoView({behavior:'smooth',block:'center'}); responseField.focus(); }
+        } catch (error) { const message = create('p','oj-ai-student-error',error.message); message.setAttribute('role','alert'); target.before(message); }
+        finally { target.disabled = false; }
+      })();
     } else if (target.dataset.action === 'export-pdf') {
       exportWorksheetPdf(target);
     } else if (target.dataset.action === 'download-pdf') {
@@ -922,22 +930,6 @@
 
   root.addEventListener(SUBMISSION_STATUS_EVENT, (event) => {
     renderSubmissionStatus(event.detail?.submission);
-  });
-
-  root.addEventListener('keydown', (event) => {
-    const tab = event.target instanceof Element ? event.target.closest('[role="tab"][data-filter]') : null;
-    if (!tab || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-    const filters = ['todo', 'submitted', 'results', 'closed'];
-    const current = Math.max(0, filters.indexOf(tab.dataset.filter));
-    let next = current;
-    if (event.key === 'ArrowLeft') next = (current - 1 + filters.length) % filters.length;
-    if (event.key === 'ArrowRight') next = (current + 1) % filters.length;
-    if (event.key === 'Home') next = 0;
-    if (event.key === 'End') next = filters.length - 1;
-    event.preventDefault();
-    activeFilter = filters[next];
-    renderList();
-    root.querySelector(`[data-filter="${activeFilter}"]`)?.focus();
   });
 
   if (mode === 'detail' && assignmentId) loadDetail();

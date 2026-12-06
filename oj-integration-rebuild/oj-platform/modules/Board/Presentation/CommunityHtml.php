@@ -115,13 +115,13 @@ final class CommunityHtml
                 . $this->escape($context->label()) . '</option>';
         }
 
-        return '<select class="ojp-select" name="context_key">' . $options
+        return '<select class="ojp-select" name="context_key" aria-label="연결 공간">' . $options
             . '</select>';
     }
 
     public function problemSearchForm(string $actionPath): string
     {
-        return '<form class="ojp-inline-form" method="get" action="'
+        return '<form class="ojp-inline-form" data-ojp-problem-search method="get" action="'
             . $this->escape($actionPath) . '">'
             . '<input type="hidden" name="context" value="problem">'
             . '<label class="ojp-sr-only" for="board-problem-search">문제 번호로 찾기</label>'
@@ -172,7 +172,7 @@ final class CommunityHtml
             . $noticeFields
             . $this->existingAttachments($attachments)
             . $this->attachmentInputs($attachmentSlots)
-            . '<div class="ojp-command-group"><button class="ojp-button ojp-button--primary" type="submit">'
+            . '<div class="ojp-form-actions"><button class="ojp-button ojp-button--primary" type="submit">'
             . $this->escape($submitLabel) . '</button></div></form>';
     }
 
@@ -197,7 +197,7 @@ final class CommunityHtml
             . $this->escape($post->title()) . '</h1><p>'
             . $this->authorLink($post->authorUserId(), $view->authorName()) . ' · '
             . $this->escape($post->createdAt()) . '</p></div>'
-            . '<div class="ojp-command-group">' . $actions . '</div></header>'
+            . '<div class="ojp-heading-actions">' . $actions . '</div></header>'
             . '<section class="ojp-content-section">' . $body . '</section>'
             . $this->comments($view);
     }

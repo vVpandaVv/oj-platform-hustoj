@@ -190,4 +190,163 @@ return [
             ['name' => 'ix_deleted_users_user', 'columns' => ['user_id', 'deleted_at']],
         ]),
     ],
+    // D-013: several schools share one site. A user without a school_members
+    // row belongs to the default school, so existing sites need no backfill.
+    [
+        'name' => 'schools',
+        'owner_module' => 'auth',
+        'schema_version' => '1',
+        'columns' => array_merge([
+            ['name' => 'id', 'type' => 'BIGINT UNSIGNED', 'auto_increment' => true],
+            ['name' => 'name', 'type' => 'VARCHAR(200)'],
+            ['name' => 'status', 'type' => 'VARCHAR(20)', 'default' => 'active'],
+            ['name' => 'is_default', 'type' => 'TINYINT(1)', 'default' => 0],
+            ['name' => 'created_by_user_id', 'type' => 'BIGINT UNSIGNED'],
+        ], $timestamps),
+        'indexes' => array_merge($primaryId, [
+            ['name' => 'ix_schools_status', 'columns' => ['status', 'name']],
+            ['name' => 'ix_schools_default', 'columns' => ['is_default']],
+        ]),
+    ],
+    [
+        'name' => 'school_members',
+        'owner_module' => 'auth',
+        'schema_version' => '1',
+        'columns' => array_merge([
+            ['name' => 'id', 'type' => 'BIGINT UNSIGNED', 'auto_increment' => true],
+            ['name' => 'school_id', 'type' => 'BIGINT UNSIGNED'],
+            ['name' => 'user_id', 'type' => 'BIGINT UNSIGNED'],
+            ['name' => 'school_role', 'type' => 'VARCHAR(20)'],
+            ['name' => 'granted_by_user_id', 'type' => 'BIGINT UNSIGNED'],
+        ], $timestamps),
+        'indexes' => array_merge($primaryId, [
+            ['name' => 'uq_school_members_user', 'columns' => ['school_id', 'user_id'], 'unique' => true],
+            ['name' => 'ix_school_members_user', 'columns' => ['user_id', 'school_role']],
+            ['name' => 'ix_school_members_role', 'columns' => ['school_id', 'school_role']],
+        ]),
+    ],
+    // D-013 phase 3: who changed which site or school setting, and the
+    // notices other admins of the same scope receive about it.
+    [
+        'name' => 'change_log',
+        'owner_module' => 'auth',
+        'schema_version' => '1',
+        'columns' => [
+            ['name' => 'id', 'type' => 'BIGINT UNSIGNED', 'auto_increment' => true],
+            ['name' => 'scope', 'type' => 'VARCHAR(20)', 'default' => 'site'],
+            ['name' => 'school_id', 'type' => 'BIGINT UNSIGNED', 'nullable' => true, 'default' => null],
+            ['name' => 'source', 'type' => 'VARCHAR(80)', 'default' => 'platform'],
+            ['name' => 'item_key', 'type' => 'VARCHAR(120)'],
+            ['name' => 'item_label', 'type' => 'VARCHAR(200)'],
+            ['name' => 'before_value', 'type' => 'LONGTEXT', 'nullable' => true, 'default' => null],
+            ['name' => 'after_value', 'type' => 'LONGTEXT', 'nullable' => true, 'default' => null],
+            ['name' => 'is_sensitive', 'type' => 'TINYINT(1)', 'default' => 0],
+            ['name' => 'actor_user_id', 'type' => 'BIGINT UNSIGNED'],
+            ['name' => 'reverted_change_id', 'type' => 'BIGINT UNSIGNED', 'nullable' => true, 'default' => null],
+            ['name' => 'created_at', 'type' => 'DATETIME', 'default_expression' => 'CURRENT_TIMESTAMP'],
+        ],
+        'indexes' => array_merge($primaryId, [
+            ['name' => 'ix_change_log_scope', 'columns' => ['scope', 'school_id', 'id']],
+            ['name' => 'ix_change_log_item', 'columns' => ['source', 'item_key', 'id']],
+        ]),
+    ],
+    [
+        'name' => 'admin_notifications',
+        'owner_module' => 'auth',
+        'schema_version' => '1',
+        'columns' => [
+            ['name' => 'id', 'type' => 'BIGINT UNSIGNED', 'auto_increment' => true],
+            ['name' => 'recipient_user_id', 'type' => 'BIGINT UNSIGNED'],
+            ['name' => 'change_id', 'type' => 'BIGINT UNSIGNED'],
+            ['name' => 'read_at', 'type' => 'DATETIME', 'nullable' => true, 'default' => null],
+            ['name' => 'created_at', 'type' => 'DATETIME', 'default_expression' => 'CURRENT_TIMESTAMP'],
+        ],
+        'indexes' => array_merge($primaryId, [
+            ['name' => 'ix_admin_notifications_inbox', 'columns' => ['recipient_user_id', 'read_at', 'id']],
+            ['name' => 'ix_admin_notifications_change', 'columns' => ['change_id']],
+        ]),
+    ],
+    // D-013 phase 4: a school's common default for a teaching setting, and a
+    // teacher's own version forked from it (kept when they go back to the
+    // school default, so it can be restored).
+    [
+        'name' => 'school_defaults',
+        'owner_module' => 'auth',
+        'schema_version' => '1',
+        'columns' => [
+            ['name' => 'id', 'type' => 'BIGINT UNSIGNED', 'auto_increment' => true],
+            ['name' => 'owner', 'type' => 'VARCHAR(80)'],
+            ['name' => 'item_key', 'type' => 'VARCHAR(120)'],
+            ['name' => 'school_key', 'type' => 'BIGINT UNSIGNED', 'default' => 0],
+            ['name' => 'revision', 'type' => 'INT UNSIGNED', 'default' => 1],
+            ['name' => 'value', 'type' => 'LONGTEXT'],
+            ['name' => 'updated_by_user_id', 'type' => 'BIGINT UNSIGNED'],
+            ['name' => 'updated_at', 'type' => 'DATETIME', 'default_expression' => 'CURRENT_TIMESTAMP'],
+        ],
+        'indexes' => array_merge($primaryId, [
+            ['name' => 'uq_school_defaults_item', 'columns' => ['owner', 'item_key', 'school_key'], 'unique' => true],
+        ]),
+    ],
+    [
+        'name' => 'teacher_variants',
+        'owner_module' => 'auth',
+        'schema_version' => '1',
+        'columns' => [
+            ['name' => 'id', 'type' => 'BIGINT UNSIGNED', 'auto_increment' => true],
+            ['name' => 'owner', 'type' => 'VARCHAR(80)'],
+            ['name' => 'item_key', 'type' => 'VARCHAR(120)'],
+            ['name' => 'school_key', 'type' => 'BIGINT UNSIGNED', 'default' => 0],
+            ['name' => 'user_id', 'type' => 'BIGINT UNSIGNED'],
+            ['name' => 'base_revision', 'type' => 'INT UNSIGNED', 'default' => 0],
+            ['name' => 'value', 'type' => 'LONGTEXT'],
+            ['name' => 'active', 'type' => 'TINYINT(1)', 'default' => 1],
+            ['name' => 'created_at', 'type' => 'DATETIME', 'default_expression' => 'CURRENT_TIMESTAMP'],
+            ['name' => 'updated_at', 'type' => 'DATETIME', 'default_expression' => 'CURRENT_TIMESTAMP'],
+        ],
+        'indexes' => array_merge($primaryId, [
+            ['name' => 'uq_teacher_variants_item', 'columns' => ['owner', 'item_key', 'school_key', 'user_id'], 'unique' => true],
+            ['name' => 'ix_teacher_variants_active', 'columns' => ['owner', 'item_key', 'school_key', 'active']],
+        ]),
+    ],
+    // D-013 phase 5: who owns a shared material, how widely it is shared
+    // (나만 · 학교 내부 · 사이트 공개) and who else may edit it.
+    [
+        'name' => 'content_shares',
+        'owner_module' => 'auth',
+        'schema_version' => '1',
+        'columns' => [
+            ['name' => 'id', 'type' => 'BIGINT UNSIGNED', 'auto_increment' => true],
+            ['name' => 'owner', 'type' => 'VARCHAR(80)'],
+            ['name' => 'item_type', 'type' => 'VARCHAR(60)'],
+            ['name' => 'item_id', 'type' => 'BIGINT UNSIGNED'],
+            ['name' => 'school_key', 'type' => 'BIGINT UNSIGNED', 'default' => 0],
+            ['name' => 'creator_user_id', 'type' => 'BIGINT UNSIGNED'],
+            ['name' => 'share_scope', 'type' => 'VARCHAR(10)', 'default' => 'school'],
+            ['name' => 'created_at', 'type' => 'DATETIME', 'default_expression' => 'CURRENT_TIMESTAMP'],
+            ['name' => 'updated_at', 'type' => 'DATETIME', 'default_expression' => 'CURRENT_TIMESTAMP'],
+        ],
+        'indexes' => array_merge($primaryId, [
+            ['name' => 'uq_content_shares_item', 'columns' => ['owner', 'item_type', 'item_id'], 'unique' => true],
+            ['name' => 'ix_content_shares_scope', 'columns' => ['owner', 'item_type', 'share_scope', 'school_key']],
+            ['name' => 'ix_content_shares_creator', 'columns' => ['creator_user_id', 'school_key']],
+        ]),
+    ],
+    [
+        'name' => 'content_editors',
+        'owner_module' => 'auth',
+        'schema_version' => '1',
+        'columns' => [
+            ['name' => 'id', 'type' => 'BIGINT UNSIGNED', 'auto_increment' => true],
+            ['name' => 'owner', 'type' => 'VARCHAR(80)'],
+            ['name' => 'item_type', 'type' => 'VARCHAR(60)'],
+            ['name' => 'item_id', 'type' => 'BIGINT UNSIGNED'],
+            ['name' => 'user_id', 'type' => 'BIGINT UNSIGNED'],
+            ['name' => 'granted_by_user_id', 'type' => 'BIGINT UNSIGNED'],
+            ['name' => 'created_at', 'type' => 'DATETIME', 'default_expression' => 'CURRENT_TIMESTAMP'],
+        ],
+        'indexes' => array_merge($primaryId, [
+            ['name' => 'uq_content_editors_item', 'columns' => ['owner', 'item_type', 'item_id', 'user_id'], 'unique' => true],
+            ['name' => 'ix_content_editors_user', 'columns' => ['user_id', 'owner', 'item_type']],
+        ]),
+    ],
 ];

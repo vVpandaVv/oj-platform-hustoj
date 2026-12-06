@@ -51,6 +51,7 @@ ojPlatformTestRunActions('plugins_loaded');
 $actualHooks = array_keys($GLOBALS['oj_platform_test_actions']);
 sort($actualHooks);
 $expectedHooks = [
+    'oj_platform_enqueue_ui',
     'admin_menu',
     'admin_notices',
     'admin_enqueue_scripts',
@@ -72,10 +73,16 @@ $expectedHooks = [
     'admin_post_oj_save_user_settings',
     'init',
     'login_init',
+    'deleted_plugin',
     'oj_platform_jobs_tick',
     'admin_post_oj_platform_run_jobs',
     'admin_post_nopriv_oj_platform_run_jobs',
+    'admin_post_nopriv_oj_platform_run_jobs_chat',
+    'admin_post_oj_platform_run_jobs_chat',
+    'oj_platform_chat_jobs_tick',
     'plugins_loaded',
+    'set_logged_in_cookie',
+    'wp_logout',
     'template_redirect',
     'wp_ajax_oj_job_status',
 ];

@@ -21,6 +21,8 @@ return [
     ['key' => 'board', 'type' => 'optional', 'dependencies' => ['permission', 'settings', 'access_router', 'auth']],
     ['key' => 'classes', 'type' => 'optional', 'dependencies' => ['auth', 'problems', 'submissions', 'platform_db', 'judge_db']],
     ['key' => 'contests', 'type' => 'optional', 'dependencies' => ['auth', 'problems', 'submissions', 'platform_db', 'judge_db']],
+    ['key'=>'assessment_participation','type'=>'optional','dependencies'=>['auth','platform_db','settings']],
+    ['key'=>'assessment_workflow','type'=>'optional','dependencies'=>['auth','platform_db','settings','jobs']],
     ['key' => 'groups', 'type' => 'optional', 'dependencies' => ['auth', 'platform_db', 'submissions', 'judge_db', 'jobs']],
     ['key' => 'messaging', 'type' => 'optional', 'dependencies' => ['permission', 'settings', 'access_router', 'auth', 'platform_db']],
     ['key' => 'migration', 'type' => 'locked', 'dependencies' => ['platform_db', 'judge_db', 'jobs']],

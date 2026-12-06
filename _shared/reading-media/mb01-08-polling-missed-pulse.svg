@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="650" viewBox="0 0 1000 650">
+<rect width="1000" height="650" fill="white"/><style>text{font-family:'Malgun Gothic',Arial,sans-serif;font-size:29px;fill:#17232a}.t{font-size:36px;font-weight:700}.s{font-size:24px}</style>
+<text x="40" y="55" class="t">읽는 사이에 눌렸다 놓인 입력</text><text x="40" y="98" class="s">설명용 풀업 논리 · 관측은 0ms와 10ms뿐 · 누름은 3~6ms</text>
+<path d="M100 190V350H910 M100 210H900 M100 330H900" stroke="#d6e0e4" stroke-width="2" fill="none"/>
+<path d="M100 210H340V330H580V210H900" stroke="#007b9e" stroke-width="6" fill="none"/>
+<text x="45" y="218">1</text><text x="45" y="338">0</text><text x="45" y="168" class="s">입력</text>
+<path d="M100 170V490 M900 170V490" stroke="#c34c4c" stroke-width="3" stroke-dasharray="8 6"/>
+<circle cx="100" cy="210" r="10" fill="#c34c4c"/><circle cx="900" cy="210" r="10" fill="#c34c4c"/>
+<text x="87" y="390">0</text><text x="327" y="390">3</text><text x="567" y="390">6</text><text x="870" y="390">10ms</text>
+<text x="340" y="450">누름은 실제로 존재</text>
+<text x="40" y="530">남은 관측: 1, 1 → 두 기록만으로 중간의 누름을 알 수 없다</text>
+<text x="40" y="591" class="s">에지 비교식이 맞아도 관측하지 못한 변화를 복원하지는 못한다.</text>
+<text x="40" y="630" class="s">이상 논리 시간표다. 실물 전압·접점·정확한 loop 주기를 계측한 자료가 아니다.</text>
+</svg>

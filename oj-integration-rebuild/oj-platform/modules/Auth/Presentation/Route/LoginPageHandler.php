@@ -52,7 +52,7 @@ final class LoginPageHandler implements RouteHandler
     private function loginForm(string $redirectTo): string
     {
         $registerLink = $this->registrationPolicy->current()->isEnabled()
-            ? '<a href="/register">회원가입</a>'
+            ? '<a class="ojp-action-link" href="/register">회원가입</a>'
             : '';
 
         return '<section class="ojp-auth-panel">'
@@ -70,7 +70,7 @@ final class LoginPageHandler implements RouteHandler
             . '<span>로그인 상태 유지</span></label>'
             . '<button class="ojp-button ojp-button--primary" type="submit">로그인</button>'
             . '</form><footer class="ojp-auth-links">'
-            . '<a href="/login?mode=forgot">비밀번호 복구</a>'
+            . '<a class="ojp-action-link" href="/login?mode=forgot">비밀번호 복구</a>'
             . $registerLink
             . '</footer></section>';
     }
@@ -86,7 +86,7 @@ final class LoginPageHandler implements RouteHandler
             . '<input type="hidden" name="operation" value="request">'
             . $this->field('로그인 아이디', 'user_login', 'text', 'username')
             . '<button class="ojp-button ojp-button--primary" type="submit">복구 안내 받기</button>'
-            . '</form><footer class="ojp-auth-links"><a href="/login">로그인으로 돌아가기</a></footer>'
+            . '</form><footer class="ojp-auth-links"><a class="ojp-action-link" href="/login">로그인으로 돌아가기</a></footer>'
             . '</section>';
     }
 
@@ -127,7 +127,7 @@ final class LoginPageHandler implements RouteHandler
             . ' name="confirm_transition" value="1" required>'
             . '<span>변경할 수 없는 로그인 아이디와 계정 가져오기 내용을 확인했습니다.</span></label>'
             . '<button class="ojp-button ojp-button--primary" type="submit">확인 후 가져오기</button>'
-            . '</form><footer class="ojp-auth-links"><a href="/login">취소</a></footer>'
+            . '</form><footer class="ojp-auth-links"><a class="ojp-action-link" href="/login">취소</a></footer>'
             . '</section>';
     }
 

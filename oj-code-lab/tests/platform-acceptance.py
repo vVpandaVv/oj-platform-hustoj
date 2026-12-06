@@ -16,7 +16,7 @@ for key in ('wp','php','platform','plugin','db_bin','report'):setattr(a,key,geta
 PORT=33388
 with socket.socket() as probe:
  if probe.connect_ex(('127.0.0.1',PORT))==0:raise RuntimeError('Dedicated test port is already occupied; no process touched')
-tmp=(ROOT/'_notes/tmp').resolve();tmp.mkdir(parents=True,exist_ok=True)
+tmp=Path(tempfile.gettempdir()).resolve()
 work=Path(tempfile.mkdtemp(prefix='ocl-platform-acceptance-',dir=tmp)).resolve()
 if work.parent!=tmp or not work.name.startswith('ocl-platform-acceptance-'):raise RuntimeError('Unsafe test directory')
 started=datetime.now(timezone.utc).isoformat()
@@ -38,9 +38,13 @@ try:
  private_report=work/'result.json'
  env=dict(os.environ,OCL_PLATFORM_TEST_PASSWORD=password,OCL_PLATFORM_TEST_WP=str(a.wp),OCL_PLATFORM_TEST_ROOT=str(a.platform),OCL_PLATFORM_TEST_PLUGIN=str(a.plugin),OCL_PLATFORM_TEST_WORK=str(work),OCL_PLATFORM_TEST_REPORT=str(private_report))
  cmd=[a.php,'-d','extension_dir='+str(a.php.parent/'ext')]
- for ext in ('mysqli','openssl','mbstring','zip','fileinfo','curl'):cmd+=['-d','extension='+ext]
+ probe=run(cmd+['-r','echo json_encode(get_loaded_extensions());'],env=env,timeout=30)
+ if probe.returncode:raise RuntimeError('Cannot inspect PHP extensions for the private acceptance environment')
+ enabled=set(json.loads(probe.stdout))
+ for ext in ('mysqli','openssl','mbstring','zip','fileinfo','curl'):
+  if ext not in enabled:cmd+=['-d','extension='+ext]
  cmd+=['-d','memory_limit=512M',Path(__file__).with_suffix('.php')]
- result=run(cmd,env=env,timeout=180)
+ result=run(cmd,env=env,timeout=420 if env.get('OCL_REPORT_BROWSER')=='1' else 180)
  if private_report.exists():report=json.loads(private_report.read_text(encoding='utf-8'))
  if result.returncode:
   report['runner_error']=result.stderr.replace(password,'[redacted]')[-3000:]

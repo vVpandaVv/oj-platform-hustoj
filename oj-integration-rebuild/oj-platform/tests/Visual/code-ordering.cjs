@@ -6,7 +6,7 @@ const {chromium} = require('playwright');
 
 (async () => {
   const root = path.resolve(__dirname, '../..');
-  const visualOutput = path.resolve(root, '../../_notes/verification/2026-10-24/code-ordering-compact');
+  const visualOutput = process.env.OJ_ORDERING_TEST_OUTPUT || path.resolve(root, '../../_notes/verification/2026-10-24/code-ordering-compact');
   fs.mkdirSync(visualOutput, {recursive:true});
   const fixture = JSON.parse(execFileSync(process.env.PHP_BINARY || 'D:/php/php.exe', ['tests/Support/render-code-ordering.php'], {cwd:root, encoding:'utf8'}));
   const teacher = '<form id="teacher"><input type="radio" name="code_entry_mode" value="full_code"><input type="radio" name="code_entry_mode" value="code_completion"><input type="radio" name="code_entry_mode" value="code_ordering" checked><fieldset><input type="checkbox" name="enabled_language_ids[]" value="0" checked><input type="checkbox" name="enabled_language_ids[]" value="1"><input type="checkbox" name="enabled_language_ids[]" value="3"><input type="checkbox" name="enabled_language_ids[]" value="6" checked></fieldset><div data-ojp-code-ordering><select name="ordering_language_key"><option value="python">Python</option><option value="c">C</option><option value="cpp">C++</option><option value="java">Java</option></select><textarea name="ordering_source">x = 1\nprint(x)</textarea></div><div data-ojp-code-completion><input name="completion_language_key" value="python"><textarea name="starter_code">{{OJ_BLANK:a}}</textarea><button type="button" data-ojp-add-blank>빈칸</button><div data-ojp-blank-list></div><input type="hidden" data-ojp-completion-schema name="code_completion_schema" value="{&quot;language_key&quot;:&quot;python&quot;,&quot;blanks&quot;:[{&quot;id&quot;:&quot;a&quot;,&quot;label&quot;:&quot;빈칸&quot;,&quot;kind&quot;:&quot;inline&quot;,&quot;max_bytes&quot;:10}]}"></div></form>';
@@ -118,8 +118,9 @@ const {chromium} = require('playwright');
     assert.equal(await page.locator('[data-oj-ordering-move=up]').first().isDisabled(), true);
     assert.equal(await page.locator('[data-oj-ordering-move=down]').last().isDisabled(), true);
     await page.locator('[data-oj-ordering-list]').evaluate(list=>list.scrollIntoView({block:'center'}));
-    const mobileMetrics=await measure();mobileMetrics.rows.forEach(row=>assert(row.height>=40&&row.height<=44,'mobile block must remain one 40–44px row'));
-    assert(mobileMetrics.listHeight<=236&&mobileMetrics.top>=0&&mobileMetrics.bottom<=mobileMetrics.viewportHeight,'five rows fit in one mobile viewport');
+    const mobileMetrics=await measure();mobileMetrics.rows.forEach(row=>assert(row.height>=48&&row.height<=52,'mobile rows contain the new standard 44px touch controls'));
+    for(const control of await page.locator('.ojp-code-ordering__controls .ojp-button,[data-oj-ordering-handle]').all()){const bounds=await control.boundingBox();assert(bounds.width>=44&&bounds.height>=44,'sorting touch controls meet the shared 44px target');}
+    assert(mobileMetrics.listHeight<=276&&mobileMetrics.top>=0&&mobileMetrics.bottom<=mobileMetrics.viewportHeight,'five rows with 44px touch targets fit in one mobile viewport');
     const beforeTouch=await getOrder();
     const handle=await page.locator('[data-oj-ordering-handle]').first().boundingBox();
     const destination=await page.locator('[data-oj-ordering-block-id]').nth(3).boundingBox();

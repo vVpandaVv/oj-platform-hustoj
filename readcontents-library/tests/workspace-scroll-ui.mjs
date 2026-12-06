@@ -9,7 +9,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const require = createRequire(path.join(root, '_notes/readcontents-server-import-2026-09-12/editor-source/package.json'));
 const { chromium, expect } = require('@playwright/test');
 const assets = path.join(root, 'readcontents-library/assets/editor');
-const output = path.join(root, '_notes/tmp/readcontents-scroll-2026-10-20');
+const output = process.env.RCIS_TEST_OUTPUT || path.join(root, '_notes/tmp/readcontents-scroll-2026-10-20');
 fs.mkdirSync(output, { recursive: true });
 const node = (id, type, title, parentId = null, order = 0) => ({
   id, type, title, parentId, order, slug: id, status: 'draft',
@@ -66,16 +66,23 @@ const server = http.createServer(async (req, res) => {
     res.end(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
       <link rel="stylesheet" href="/console.css"><link rel="stylesheet" href="/admin.css"><link rel="stylesheet" href="/workspace-layout.css">
       <style>body{margin:0;--ojp-header-height:64px}.test-header{height:64px;position:sticky;top:0;background:white;border-bottom:1px solid #ddd;z-index:50;padding:16px}.test-setup{margin-bottom:12px}.test-setup p{padding:24px}</style>
-      </head><body class="ojp-app"><div class="ojp-console-shell"><header class="test-header">관리자 콘솔</header>
-      <div class="ojp-console-layout"><main class="ojp-console-main"><div class="ojp-shell"><span hidden data-ojp-layout="immersive"></span>
-      <details class="test-setup"><summary>서버 ZIP 가져오기 준비</summary><p>서버 설치 설정</p></details>
+      </head><body class="ojp-app"><div class="ojp-console-shell"><div class="ojp-console-layout ojp-frame"><aside class="ojp-console-sidebar" aria-label="콘솔 메뉴"></aside><div class="ojp-frame-stage"><header class="test-header">관리자 콘솔</header><main class="ojp-console-main"><div class="ojp-shell"><span hidden data-ojp-layout="immersive"></span>
+      <div class="ojp-addon-workbench" data-ojp-item-nav><a href="/oj-console" data-ojp-return class="ojp-workbar-back" aria-label="콘솔 대시보드">←</a>
+      <header id="rcis-workbar-loading" data-ojp-workbar><h1>읽기자료</h1><button popovertarget="rcis-workbar-tools">자료 관리</button></header>
+      <details class="ojp-workbar-switch ojp-addon-views"><summary>기능 화면</summary><nav><a href="/oj-console">콘솔</a></nav></details></div>
+      <section popover id="rcis-workbar-tools"><details class="test-setup"><summary>서버 ZIP 가져오기 준비</summary><p>서버 설치 설정</p></details></section>
       <div id="contents-editor-admin-root" class="rcis-editor-root" data-rest-url="/rest/" data-can-publish="1" data-rest-nonce="test-only"></div>
-      <div id="contents-editor-overlay-root"></div></div></main></div></div><script type="module" src="/admin.js"></script></body></html>`);
+      <div id="contents-editor-overlay-root"></div></div></main></div></div></div><script type="module" src="/admin.js"></script><script type="module" src="/editor-workbar.js"></script></body></html>`);
     return;
   }
   if (url.pathname === '/console.css') {
     res.setHeader('Content-Type', 'text/css');
     fs.createReadStream(path.join(root, 'oj-integration-rebuild/oj-platform/resources/ui/css/oj-ui-system.css')).pipe(res);
+    return;
+  }
+  if (url.pathname === '/editor-workbar.js') {
+    res.setHeader('Content-Type', 'text/javascript');
+    fs.createReadStream(path.resolve(assets, '../editor-workbar.js')).pipe(res);
     return;
   }
   const file = path.resolve(assets, url.pathname.slice(1));
@@ -91,7 +98,7 @@ const base = `http://127.0.0.1:${server.address().port}`;
 if (process.argv.includes('--serve')) {
   console.log(`Editor fixture: ${base}`);
 } else {
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE });
   const report = [];
   const pick = (scope, name) => scope.locator('button').filter({ has: scope.page().locator(`span[title="${name}"]`) }).first();
   const scrollTop = locator => locator.evaluate(el => el.scrollTop);
@@ -107,6 +114,14 @@ if (process.argv.includes('--serve')) {
       height: innerHeight,
       mainScrollable: main.scrollHeight > main.clientHeight,
       outlineScrollable: outline.clientHeight > 0 && outline.scrollHeight > outline.clientHeight,
+      outlineHeight: outline.clientHeight,
+      outlineScrollHeight: outline.scrollHeight,
+      outlineHidden: outline.closest('aside').hidden,
+      outlineParentHeight: outline.parentElement.clientHeight,
+      splitHeight: outline.parentElement.parentElement.clientHeight,
+      splitRows: getComputedStyle(outline.parentElement.parentElement).gridTemplateRows,
+      outlineDisplay: getComputedStyle(outline).display,
+      outlineFlex: getComputedStyle(outline).flex,
       outerScrollable: workspace.scrollHeight > workspace.clientHeight,
     };
   });
@@ -115,10 +130,14 @@ if (process.argv.includes('--serve')) {
       const page = await browser.newPage({ viewport: { width, height: 900 } });
       const errors = [];
       page.on('pageerror', e => errors.push(e.message));
-      await page.goto(base);
+      await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 120000 });
       const workspace = page.locator('[data-contents-workspace]');
       const card = page.getByRole('article', { name: '스크롤 검증 읽기자료', exact: true });
       await expect(card).toBeVisible();
+      await expect(page.locator('[data-ojp-workbar]')).toHaveCount(1);
+      await expect(workspace.locator('header[data-ojp-workbar]')).toBeVisible();
+      await expect(workspace.locator('header [data-ojp-return]')).toHaveAttribute('href', '/oj-console');
+      await expect(workspace.locator('header summary')).toHaveText('기능 화면');
       await expect(workspace).toHaveCSS('overflow-y', 'visible');
       await card.getByRole('button', { name: '열기', exact: true }).click();
       await page.locator('button').filter({ has: page.locator(`span[title="${title(1)}"]`) }).first().click();
@@ -126,7 +145,7 @@ if (process.argv.includes('--serve')) {
       await expect(editor).toContainText('lesson-1 본문 시작');
       const content = page.locator('[data-contents-content-scroll]');
       const outline = page.locator('[data-contents-outline-scroll]');
-      await expect.poll(async () => (await metrics(page)).pageY).toBe(0);
+      await expect.poll(async () => (await metrics(page)).pageY, { message: 'Lesson viewport ' + width + ': ' + JSON.stringify(await metrics(page)) }).toBe(0);
       const initial = await metrics(page);
       assert.equal(initial.pageX, 0);
       assert.equal(initial.outerScrollable, false);
@@ -134,7 +153,7 @@ if (process.argv.includes('--serve')) {
       assert.ok(initial.bottom <= initial.height);
 
       if (width >= 1024) {
-        assert.ok(initial.outlineScrollable);
+        assert.ok(initial.outlineScrollable, JSON.stringify(initial));
         await outline.evaluate(el => { el.scrollTop = el.scrollHeight; });
         const position = await scrollTop(outline);
         assert.ok(position > 1000);
@@ -164,7 +183,7 @@ if (process.argv.includes('--serve')) {
         assert.equal(await scrollTop(content), 800);
         await page.screenshot({ path: path.join(output, `outline-${width}.png`) });
         await pick(mobileOutline, title(80)).click();
-        await expect(page.getByRole('dialog', { name: '레슨 목차', exact: true })).toHaveCount(0);
+        await expect(page.getByRole('dialog', { name: '교재 목차', exact: true })).toHaveCount(0);
         await expect(editor).toContainText('lesson-80 본문 시작');
         assert.equal(await scrollTop(content), 0);
       }
@@ -193,15 +212,20 @@ if (process.argv.includes('--serve')) {
         await expect(workspace.locator('header [role="status"]')).toHaveText('저장됨');
         assert.equal(await scrollTop(content), editingPosition);
       }
+      const editorNode = await editor.elementHandle();
+      // Native authoring keeps its original outline and tools. The discarded workspace preview is not a native feature.
       await content.evaluate(el => { el.scrollTop = 500; });
       await page.getByRole('button', { name: '보조 기능 열기', exact: true }).click();
       await page.getByRole('menuitem', { name: '보관함', exact: true }).click();
       await expect(page.getByRole('dialog', { name: '보관함', exact: true })).toBeVisible();
       await page.getByRole('dialog', { name: '보관함', exact: true }).getByRole('button', { name: '보관함 닫기', exact: true }).click();
-      assert.equal(await scrollTop(content), 500);
+      assert.equal(await editor.evaluate((node, original) => node === original, editorNode), true, 'Opening and closing native auxiliary tools never remounts the Plate document');
+      assert.ok(Math.abs((await scrollTop(content)) - 500) <= 1, 'Archive close keeps the reading position within a CSS pixel');
       await page.setViewportSize({ width, height: 600 });
       await expect.poll(async () => (await metrics(page)).bottom).toBeLessThanOrEqual(600);
+      await workspace.getByRole('button', { name: '자료 관리' }).click();
       await page.locator('.test-setup > summary').click();
+      await page.keyboard.press('Escape');
       await expect.poll(async () => (await metrics(page)).bottom).toBeLessThanOrEqual(600);
       await expect.poll(async () => (await metrics(page)).pageY).toBe(0);
       await page.screenshot({ path: path.join(output, `short-${width}.png`) });

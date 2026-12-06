@@ -72,7 +72,7 @@ Assert-Markers 'src\Reporting\Report\Presentation\Worksheet_Report_Detail_Rest_C
 ) 'Q21 authorization'
 Assert-Markers 'src\Core\Composition_Root.php' @(
     'new Worksheet_Report_Detail_Rest_Controller('
-    'new Worksheet_Report_Detail_Rest_Module( $report_detail_rest )'
+    'new Worksheet_Report_Detail_Rest_Module( $report_detail_rest, new Assignment_Report_Rest_Controller( $permissions, new Assignment_Report_Repository(), $envelopes, $correlations, $consented_route ) )'
 ) 'composition root'
 Assert-Markers 'docs\ai-assessment\g5-imp-01-s02-worksheet-report-detail.html' @(
     'G5-IMP-01-S02'

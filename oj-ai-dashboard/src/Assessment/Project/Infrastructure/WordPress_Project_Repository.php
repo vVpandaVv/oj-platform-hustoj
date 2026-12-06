@@ -46,7 +46,7 @@ final class WordPress_Project_Repository implements \OJAI\Dashboard\Assessment\P
 	public function listing( int $actor, int $after = 0, bool $archived = false ): array {
 		$this->actor( $actor );
 		$filter = $archived ? 'p.state = %s' : 'p.state <> %s';
-		$rows   = $this->rows( $this->sql( 'SELECT p.public_id, p.title, r.state, p.state AS project_state, p.lock_version, p.id, r.revision_no, p.updated_at_utc, (SELECT COUNT(*) FROM oj_ai_assessment_project_worksheets m WHERE m.project_id = p.id) AS worksheet_count FROM oj_ai_assessment_projects p JOIN oj_ai_assessment_project_revisions r ON r.public_id = p.current_revision_public_id AND r.project_id = p.id WHERE p.owner_user_id = %d AND p.id > %d AND ' . $filter . ' ORDER BY p.id ASC LIMIT 51', $actor, $after, 'archived' ) );
+		$rows   = $this->rows( $this->sql( 'SELECT p.public_id, p.title, r.state, p.state AS project_state, p.lock_version, p.id, r.revision_no, p.updated_at_utc, (SELECT COUNT(*) FROM oj_ai_assessment_project_worksheets m JOIN oj_ai_worksheets w ON w.id = m.worksheet_id AND w.owner_user_id = p.owner_user_id JOIN oj_ai_assessment_project_revisions pin ON pin.id = m.project_revision_id AND pin.project_id = m.project_id WHERE m.project_id = p.id) AS worksheet_count FROM oj_ai_assessment_projects p JOIN oj_ai_assessment_project_revisions r ON r.public_id = p.current_revision_public_id AND r.project_id = p.id WHERE p.owner_user_id = %d AND p.id > %d AND ' . $filter . ' ORDER BY p.id ASC LIMIT 51', $actor, $after, 'archived' ) );
 		$more   = count( $rows ) > 50;
 		$rows   = array_slice( $rows, 0, 50 );
 		$cursor = $more ? (int) end( $rows )['id'] : null;
@@ -118,7 +118,7 @@ final class WordPress_Project_Repository implements \OJAI\Dashboard\Assessment\P
 			$this->query( 'COMMIT' );
 			return $result;
 		} catch ( Throwable $failure ) {
-			$this->db()->query( 'ROLLBACK' );
+			$this->db()->query( Share_Transaction::sql( 'ROLLBACK' ) );
 			throw $failure;
 		}
 	}
@@ -147,9 +147,30 @@ final class WordPress_Project_Repository implements \OJAI\Dashboard\Assessment\P
 			throw new Project_Failure( 404, '평가를 찾을 수 없거나 접근 권한이 없습니다.' );
 		}
 		$project               = $this->project( $row );
-		$project['worksheets'] = $this->rows( $this->sql( 'SELECT w.public_id AS worksheet_id, w.title, w.state, w.current_revision_public_id AS revision_id, w.latest_publication_public_id AS publication_id, r.public_id AS project_revision_id, r.revision_no AS criteria_revision_no FROM oj_ai_assessment_project_worksheets m JOIN oj_ai_worksheets w ON w.id = m.worksheet_id JOIN oj_ai_assessment_project_revisions r ON r.id = m.project_revision_id WHERE m.project_id = %d AND w.owner_user_id = %d ORDER BY m.id ASC', (int) $row['project_pk'], $actor ) );
+		$project['worksheets'] = $this->rows( $this->sql( 'SELECT w.public_id AS worksheet_id, w.title, w.state, w.current_revision_public_id AS revision_id, w.latest_publication_public_id AS publication_id, r.public_id AS project_revision_id, r.revision_no AS criteria_revision_no FROM oj_ai_assessment_project_worksheets m JOIN oj_ai_worksheets w ON w.id = m.worksheet_id JOIN oj_ai_assessment_project_revisions r ON r.id = m.project_revision_id AND r.project_id = m.project_id WHERE m.project_id = %d AND w.owner_user_id = %d ORDER BY m.id ASC', (int) $row['project_pk'], $actor ) );
 		$project['history']    = $this->rows( $this->sql( 'SELECT public_id AS revision_id, revision_no, state, created_at_utc FROM oj_ai_assessment_project_revisions WHERE project_id = %d ORDER BY revision_no DESC LIMIT 50', (int) $row['project_pk'] ) );
 		return $project;
+	}
+
+	/**
+	 * Read the latest evaluation for each owned worksheet's current revision.
+	 *
+	 * @param int    $actor Project and worksheet owner.
+	 * @param string $id Project public identifier.
+	 * @return array Evaluation rows for the selected project.
+	 */
+	public function current_checks( int $actor, string $id ): array {
+		$this->actor( $actor );
+		$this->id( $id );
+		$sql = 'SELECT w.public_id AS worksheet_id, rev.public_id AS revision_id, e.state, e.updated_at_utc
+			FROM oj_ai_assessment_projects p
+			JOIN oj_ai_assessment_project_worksheets m ON m.project_id = p.id
+			JOIN oj_ai_assessment_project_revisions pin ON pin.id = m.project_revision_id AND pin.project_id = p.id
+			JOIN oj_ai_worksheets w ON w.id = m.worksheet_id AND w.owner_user_id = p.owner_user_id
+			JOIN oj_ai_worksheet_revisions rev ON rev.worksheet_id = w.id AND rev.public_id = w.current_revision_public_id
+			JOIN oj_ai_worksheet_evaluations e ON e.id = (SELECT MAX(latest.id) FROM oj_ai_worksheet_evaluations latest WHERE latest.worksheet_revision_public_id = rev.public_id)
+			WHERE p.owner_user_id = %d AND p.public_id = %s';
+		return $this->rows( $this->sql( $sql, $actor, $id ) );
 	}
 
 	/**
@@ -208,7 +229,7 @@ final class WordPress_Project_Repository implements \OJAI\Dashboard\Assessment\P
 			$this->query( 'COMMIT' );
 			return $this->read( $actor, $id );
 		} catch ( Throwable $failure ) {
-			$this->db()->query( 'ROLLBACK' );
+			$this->db()->query( Share_Transaction::sql( 'ROLLBACK' ) );
 			$replay = $find();
 			if ( null !== $replay ) {
 				$this->same( $replay['creation_digest'], $digest );
@@ -289,7 +310,7 @@ final class WordPress_Project_Repository implements \OJAI\Dashboard\Assessment\P
 			$this->query( 'COMMIT' );
 			return $this->read( $actor, $id );
 		} catch ( Throwable $failure ) {
-			$this->db()->query( 'ROLLBACK' );
+			$this->db()->query( Share_Transaction::sql( 'ROLLBACK' ) );
 			throw $failure;
 		}
 	}
@@ -480,7 +501,7 @@ final class WordPress_Project_Repository implements \OJAI\Dashboard\Assessment\P
 			$this->query( 'COMMIT' );
 			return $result;
 		} catch ( Throwable $failure ) {
-			$this->db()->query( 'ROLLBACK' );
+			$this->db()->query( Share_Transaction::sql( 'ROLLBACK' ) );
 			throw $failure;
 		}
 	}
@@ -804,7 +825,7 @@ final class WordPress_Project_Repository implements \OJAI\Dashboard\Assessment\P
 	 * @throws \Throwable Propagates validation or dependency failures.
 	 */
 	private function query( string $sql ): void {
-		if ( false === $this->db()->query( $sql ) ) {
+		if ( false === $this->db()->query( Share_Transaction::sql( $sql ) ) ) {
 			throw new Project_Failure( 503, '평가 저장소를 처리하지 못했습니다.' );
 		}
 	}

@@ -26,7 +26,8 @@ final class SubmissionSearch
         private readonly array $problemIds = [],
         private readonly ?int $contestId = null,
         private readonly ?string $submittedFrom = null,
-        private readonly ?string $submittedUntil = null
+        private readonly ?string $submittedUntil = null,
+        private readonly ?SubmissionSchoolFilter $schools = null
     ) {
         if (
             ($this->problemId !== null && $this->problemId < 1)
@@ -87,6 +88,9 @@ final class SubmissionSearch
     public function contestId(): ?int { return $this->contestId; }
     public function submittedFrom(): ?string { return $this->submittedFrom; }
     public function submittedUntil(): ?string { return $this->submittedUntil; }
+
+    /** D-014: limit to submissions of the actor's schools; null for no limit. */
+    public function schools(): ?SubmissionSchoolFilter { return $this->schools; }
 
     private function validTimestamp(?string $value): bool
     {

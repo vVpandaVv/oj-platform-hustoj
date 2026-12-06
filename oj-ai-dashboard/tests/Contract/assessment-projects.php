@@ -337,6 +337,23 @@ project_assert( $create->execute( $command, $a )->replayed(), 'Worksheet creatio
 project_assert( 1 === ( count( $repo->read( 41, $a['project_id'] )['worksheets'] ) ), 'Worksheet membership missing' );
 project_assert( $repo->for_worksheet( $worksheet->worksheet_id(), Project_Configuration::pin( $a ), 41 )['revision_id'] === $a['revision_id'], 'Worksheet criteria snapshot missing' );
 project_failure( fn()=>$repo->for_worksheet( $worksheet->worksheet_id(), Project_Configuration::pin( $b ), 41 ), 409 );
+$db->pdo->beginTransaction();
+$eval = array_fill_keys( array_keys( ( new Schema_Catalog() )->tables()['oj_ai_worksheet_evaluations']->columns() ), '' );
+unset( $eval['id'] );
+$eval['created_by_user_id']           = 41;
+$eval['worksheet_revision_public_id'] = $worksheet->revision_id();
+foreach ( array( 'reviewed', 'cancelled' ) as $state ) {
+	$eval['state']     = $state;
+	$eval['public_id'] = $ids->create()->value();
+	project_assert( false !== $db->insert( 'oj_ai_worksheet_evaluations', $eval ), 'Seed actual worksheet check' );
+}
+$rows = $repo->current_checks( 41, $a['project_id'] );
+project_assert( 1 === count( $rows ) && 'cancelled' === $rows[0]['state'] && $rows[0]['worksheet_id'] === $worksheet->worksheet_id(), 'A superseded check must not reappear' );
+project_assert( array( 'worksheet_id', 'revision_id', 'state', 'updated_at_utc' ) === array_keys( $rows[0] ), 'List exposes metadata only' );
+project_assert( array() === $repo->current_checks( 42, $a['project_id'] ) && array() === $repo->current_checks( 41, $b['project_id'] ), 'Check must belong to both worksheet and project owner' );
+$db->pdo->exec( 'UPDATE oj_ai_worksheets SET current_revision_public_id = NULL' );
+project_assert( array() === $repo->current_checks( 41, $a['project_id'] ), 'Old revision cannot masquerade as current' );
+$db->pdo->rollBack();
 $new_config                              = $a['configuration'];
 $new_config['learning_goals'][0]['text'] = 'A later goal.';
 $latest                                  = $repo->save(
@@ -391,6 +408,31 @@ project_assert( ! str_contains( $json->encode( $quality_input ), 'exception_scor
 $copy = ( new Worksheet_Document_Id_Rewriter() )->rewrite( $seeded, array(), array_combine( ( new Worksheet_Document_Id_Rewriter() )->asset_ids( $seeded ), ( new Worksheet_Document_Id_Rewriter() )->asset_ids( $seeded ) ), $hash( 'rewrite' ) )['teacher_document'];
 project_assert( ! isset( $copy['settings']['assessment_project'] ) && 'draft' === ( $copy['settings']['preparation']['state'] ), 'Unscoped copy inherited the original assessment' );
 echo "Assessment projects passed: SQL ownership, creation/save replay, CAS, rollback, independent criteria copy, atomic worksheet creation, pinned versions, self-review goals/standards, copy detachment.\n";
+
+// A copied project must keep its question bindings when project IDs and worksheet IDs both change.
+$source_criterion                          = $a['configuration']['criteria'][0]['criterion_id'];
+$response_id                               = $ids->create()->value();
+$sample                                    = $seeded;
+$sample['settings']['assessment_bindings'] = array(
+	array(
+		'criterion_id' => $source_criterion,
+		'scope'        => 'response',
+		'response_id'  => $response_id,
+	),
+);
+$sample['nodes'][4]['response_id']         = $response_id;
+$sample['nodes'][4]['grading']['rubric_criterion_ids'] = array( $source_criterion );
+$new_criterion = $ids->create()->value();
+$rewriter      = new Worksheet_Document_Id_Rewriter();
+$image_ids     = $rewriter->asset_ids( $sample );
+$ids_for_share = array_fill_keys( array_column( $a['configuration']['criteria'], 'criterion_id' ), $new_criterion );
+$mapped        = $rewriter->rewrite( $sample, array(), array_combine( $image_ids, $image_ids ), $hash( 'assessment-share' ), $ids_for_share )['teacher_document'];
+project_assert(
+	$mapped['settings']['assessment_bindings'][0]['response_id'] === $mapped['nodes'][4]['response_id']
+	&& $response_id !== $mapped['nodes'][4]['response_id'] && $mapped['nodes'][4]['grading']['rubric_criterion_ids'] === array( $new_criterion )
+	&& $mapped['settings']['assessment_bindings'][0]['criterion_id'] === $new_criterion,
+	'Question binding was dropped or pointed to its source evaluation'
+);
 
 $publication_config = array(
 	'guard'       => array(),

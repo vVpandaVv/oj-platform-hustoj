@@ -27,14 +27,17 @@ final class Capabilities {
             && current_user_can(AddonCapabilityKeyV1::wordpress(self::JOIN));
     }
 
+    /** Whether another user (e.g. a co-teacher being added) holds the mapped host capability. */
+    public static function user_can_host(int $user_id): bool {
+        return $user_id > 0
+            && class_exists(AddonCapabilityKeyV1::class)
+            && user_can($user_id, AddonCapabilityKeyV1::wordpress(self::HOST));
+    }
+
+    /** Operator (관리) level, granted only on the addon permission screen (D-012). */
     public static function can_manage_settings(): bool {
         return is_user_logged_in()
-            && (
-                is_super_admin()
-                || (
-                    class_exists(AddonCapabilityKeyV1::class)
-                    && current_user_can(AddonCapabilityKeyV1::wordpress(self::SETTINGS))
-                )
-            );
+            && class_exists(AddonCapabilityKeyV1::class)
+            && current_user_can(AddonCapabilityKeyV1::wordpress(self::SETTINGS));
     }
 }

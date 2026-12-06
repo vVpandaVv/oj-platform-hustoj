@@ -4,7 +4,8 @@ import { Engine } from '../resources/js/engine.js';
 import { createEngine } from '../resources/js/modes.js';
 import { RecoveryStore, simulationSignature } from '../resources/js/project-state.js';
 import { moveGroup, copyGroup, pasteGroup, alignGroup } from '../resources/js/editing.js';
-import { waveRange, changeWave } from '../resources/js/waveform.js';
+import { waveRange, changeWave, recordedInterval, waveCursorTime } from '../resources/js/waveform.js';
+import { LabTools } from '../resources/js/tools-ui.js';
 import { EXAMPLES, example } from '../resources/js/examples.js';
 import { schematicSVG } from '../resources/js/schematic.js';
 import { DragPlanner } from '../resources/js/drag-planner.js';
@@ -33,7 +34,7 @@ for (let i = 0; i < 5; i++) store.archive({ ...p, title: `backup${i}` }); assert
 assert.equal(new RecoveryStore(storage, 'account2').draft(), null, 'account keys stay separate');
 const blocked = new RecoveryStore({ getItem() { throw Error('blocked'); }, setItem() { throw Error('quota'); } }, 'blocked'); blocked.schedule(p); assert.equal(blocked.flush(), false); assert.equal(blocked.archive(p), false); assert.equal(blocked.backups().length, 1, 'in-memory fallback preserves a transition copy');
 const moved = moveGroup(p, ['a', 'b'], 12, 12); assert.ok(moved); assert.equal(simulationSignature(p), simulationSignature(moved.project));
-assert.equal(moveGroup(p, ['a', 'b'], -1000, 0), null);
+assert.equal(moveGroup(p, ['a', 'b'], -30000, 0), null);
 const clipboard = copyGroup(p, ['a', 'b', 'xor', 'and', 'sum', 'carry']), pasted = pasteGroup(emptyProject(), clipboard, 36, 36); assert.ok(pasted); assert.equal(pasted.project.nodes.length, 6); assert.equal(pasted.project.wires.length, 6); assert.notEqual(pasted.project.nodes[0].id, 'a'); validateProject(pasted.project);
 assert.ok(alignGroup(p, ['a', 'xor', 'sum'], 'top')); assert.equal(alignGroup(p, ['a', 'b'], 'top'), null, 'alignment cannot overlap devices');
 for (const mode of ['beginner', 'advanced']) {
@@ -44,6 +45,30 @@ for (const mode of ['beginner', 'advanced']) {
 p.notes = [{ id: 'n', x: 24, y: 24, text: '<script>unsafe</script>' }]; p.netNames = { 'a:Q': '<A & B>' }; p.settings.wave = { span: 200, start: 20, signals: ['a:Q'] };
 assert.deepEqual(validateProject(JSON.parse(JSON.stringify(p))).notes, p.notes); assert.deepEqual(waveRange(p, 1000), { start: 20, end: 220, span: 200 });
 assert.equal(changeWave(p, 1000, 'in').span, 100); assert.equal(changeWave(p, 1000, 'follow').start, null);
+{
+    const view = waveRange(p, 100);
+    assert.deepEqual(recordedInterval(0, 400, 0, undefined, 0), { from: 0, to: 0 }, 'at reset, only the initial instant is known');
+    assert.deepEqual(recordedInterval(view.start, view.end, 0, 40, 100), { from: 20, to: 40 });
+    assert.deepEqual(recordedInterval(view.start, view.end, 40, undefined, 100), { from: 40, to: 100 }, 'the final level stops at simulated time');
+    assert.equal(recordedInterval(150, 200, 40, undefined, 100), null, 'a future viewport has no measured signal');
+    assert.equal(recordedInterval(0, 20, 40, undefined, 100), null, 'do not invent history before the earliest retained record');
+    assert.deepEqual(recordedInterval(0, 50, 40, undefined, 100), { from: 40, to: 50 });
+    for (const [left, right] of [[158, 744], [430, 1016], [-86, 353.5]]) {
+        const axis = { left, right };
+        assert.equal(waveCursorTime(view, axis, left), 20);
+        assert.equal(waveCursorTime(view, axis, (left + right) / 2), 120);
+        assert.equal(waveCursorTime(view, axis, right), 220);
+        assert.equal(waveCursorTime(view, axis, left - 1), null);
+        assert.equal(waveCursorTime(view, axis, right + 1), null);
+    }
+    assert.equal(waveCursorTime(view, { left: 0, right: 0 }, 0), null);
+    const controls = Object.create(LabTools.prototype);
+    controls.app = { project: p, engine: { now: 100 } }; controls.cursors = [null, null];
+    controls.open = (_title, content) => assert.match(content, /20–220 ns/);
+    controls.handle('cursors');
+    const follow = structuredClone(p); follow.settings.wave = { span: 10, start: null };
+    assert.deepEqual(waveRange(follow, 100), { start: 90, end: 100, span: 10 });
+}
 const svg = schematicSVG(p); assert.ok(svg.includes('&lt;script&gt;')); assert.ok(svg.includes('&lt;A &amp; B&gt;')); assert.ok(!svg.includes('<script>'));
 assert.throws(() => validateProject({ ...p, formatVersion: 2 }), /더 새로운/);
 for (const [id] of EXAMPLES) { const canonical = validateProject(example(id)); assert.deepEqual(validateProject(JSON.parse(JSON.stringify(canonical))), canonical); }

@@ -32,7 +32,9 @@ $cases   = array(
 	array( array( Caps::VIEW_WORKSPACE, Caps::ASSIGN_WORKSHEETS ), array( 'projects', 'assignments' ), array( 'assignment' ) ),
 	array( array( Caps::VIEW_WORKSPACE, Caps::ASSESS_SUBMISSIONS ), array( 'projects', 'assessments' ), array( 'assessment' ) ),
 	array( array( Caps::VIEW_WORKSPACE, Caps::REVIEW_ASSESSMENTS, Caps::PUBLISH_FEEDBACK ), array( 'projects', 'assessments' ), array( 'assessment', 'report', 'release' ) ),
-	array( array( Caps::VIEW_WORKSPACE, Caps::VIEW_REPORTS ), array( 'projects', 'reports' ), array() ),
+	// Native publication remains separate; publishers retain the report handoff.
+	array( array( Caps::VIEW_WORKSPACE, Caps::ASSESS_SUBMISSIONS, Caps::PUBLISH_FEEDBACK ), array( 'projects', 'assessments' ), array( 'assessment', 'report', 'release' ) ),
+	array( array( Caps::VIEW_WORKSPACE, Caps::VIEW_REPORTS ), array( 'projects', 'reports' ), array( 'report' ) ),
 	array( array( Caps::VIEW_WORKSPACE, Caps::MANAGE_POLICIES ), array( 'projects', 'criteria', 'settings' ), array() ),
 );
 foreach ( $cases as [$capabilities, $links, $stages] ) {
@@ -60,20 +62,47 @@ foreach ( $cases as [$capabilities, $links, $stages] ) {
 	preg_match_all( '/data-workspace-link="([^"]+)"/', $markup, $found );
 	$check( $found[1] === $links, 'Navigation must match actual permissions' );
 	$markup = Worksheet_Workflow::navigation( $request, 'assignment', '01K00000000000000000000001', false, false, $limited );
+	$check( ! str_contains( $markup, '<nav' ) && str_contains( $markup, 'data-allowed-stages="' . implode( ' ', $stages ) . '"' ), 'Standalone tools keep permissions but cannot draw the project stage bar' );
+	$inside = new AddonPageRequestV1( Addon_Manifest::CONSOLE_PROJECTS, 41, array(), array( 'project_id' => '01K00000000000000000000002' ), 'ko_KR', 'workspace-navigation' );
+	$markup = Worksheet_Workflow::navigation( $inside, 'assignment', '01K00000000000000000000001', false, true, $limited );
 	$dom    = new DOMDocument();
 	@$dom->loadHTML( '<meta charset="utf-8">' . $markup ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- The fixture deliberately parses browser HTML without emitting libxml diagnostics.
 	$xp = new DOMXPath( $dom );
-	$check( 7 === ( $xp->query( '//ol/li' )->length ), 'Every workflow stage remains identifiable' );
+	$check( 1 === $xp->query( '//nav[@aria-label="평가 단계" and contains(@class,"ojp-assessment-steps")]' )->length, 'Exactly one shared stage navigation' );
+	$labels = array_map( static fn ( $item ) => preg_replace( '/^[0-9]+/', '', $xp->evaluate( 'string(.)', $item ) ), iterator_to_array( $xp->query( '//nav/*[@data-workflow-step]' ) ) );
+	$check( array( '평가 기준', '활동 설계', '검토', '배포', '제출 현황', '평가', '보고서', '공개' ) === $labels, 'All project stages, in order' );
 	$actual = array();
 	foreach ( $xp->query( '//a[@data-workflow-step]' ) as $link ) {
 		$actual[] = $link->getAttribute( 'data-workflow-step' );
 	}
 	$check( $actual === $stages, 'Unauthorized stages must not generate links' );
-	$check( $xp->query( '//option[@disabled]' )->length === 7 - count( $stages ), 'Mobile options must enforce the same permissions' );
+	if ( in_array( Caps::MANAGE_WORKSHEETS, $capabilities, true ) && ! in_array( Caps::ASSESS_WORKSHEETS, $capabilities, true ) ) {
+		$projectId     = '01K00000000000000000000002';
+		$repo          = new Project_Page_Test_Repository(
+			array(
+				'project_id' => $projectId,
+				'worksheets' => array(),
+			)
+		);
+		$reviewRequest = new AddonPageRequestV1(
+			Addon_Manifest::CONSOLE_PROJECTS,
+			41,
+			array(),
+			array(
+				'project_id' => $projectId,
+				'stage'      => 'review',
+			),
+			'ko_KR',
+			'role-review'
+		);
+		$page          = ( new Assessment_Project_Page_Handler( $limited, $repo ) )->handle( $reviewRequest );
+		$check( 200 === $page->status() && ! str_contains( $page->body(), 'data-current-checks' ) && 0 === $repo->check_reads, 'Design-only role must never query or serialize evaluation metadata' );
+	}
+	$check( 0 === $xp->query( '//select' )->length && $xp->query( '//span[@aria-disabled="true" and not(@href)]' )->length === 8 - count( $stages ), 'One set of visible controls enforces permissions at every width' );
 	if ( ! in_array( Caps::MANAGE_WORKSHEETS, $capabilities, true ) ) {
 		$projectRequest = new AddonPageRequestV1( Addon_Manifest::CONSOLE_PROJECTS, 41, array(), array(), 'ko_KR', 'workspace-navigation' );
 		$response       = ( new Assessment_Project_Page_Handler( $limited ) )->handle( $projectRequest );
 		$check( $response->status() === ( count( $links ) > 1 ? 200 : 403 ), 'Authorized operators must reach their visible workspaces from the landing page' );
 	}
 }
-echo "Workspace navigation passed: seven permission profiles, visible entry points, disabled steps, mobile parity.\n";
+echo "Workspace navigation passed: eight permission profiles, visible entry points, disabled steps, mobile parity.\n";

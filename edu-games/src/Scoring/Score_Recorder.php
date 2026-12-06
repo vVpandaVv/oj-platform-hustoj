@@ -7,6 +7,7 @@ use EduGames\Database\Installer;
 
 final class Score_Recorder {
     public const MAX_SCORE = 999999;
+    public static function limit(string $game): int { return $game==='typing-rhythm' ? 1000000 : self::MAX_SCORE; }
 
     /**
      * @param array<string, mixed> $data
@@ -40,7 +41,7 @@ final class Score_Recorder {
             );
         }
 
-        $score = max(0, min(self::MAX_SCORE, (int) ($data['score'] ?? 0)));
+        $score = max(0, min(self::limit($game_slug), (int) ($data['score'] ?? 0)));
         if ($score <= 0) {
             return new \WP_Error(
                 'edu_games_invalid_score',

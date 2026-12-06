@@ -215,11 +215,13 @@ final class G4R01Database {
 			}
 			return null;
 		}
-		$rows = array_values(
+		preg_match( "/aggregate_public_id = '([^']+)'/", $sql, $scope );
+		$aggregate_id = $scope[1] ?? '00000000000000000000000002';
+		$rows         = array_values(
 			array_filter(
 				$rows,
 				static fn ( array $row ): bool => 'submission_external_ai_consent' === $row['aggregate_type']
-					&& '00000000000000000000000002' === $row['aggregate_public_id']
+					&& $aggregate_id === $row['aggregate_public_id']
 			)
 		);
 		return array() === $rows ? null : $rows[ array_key_last( $rows ) ];
@@ -512,4 +514,68 @@ g4r01_assert(
 $deactivation_source = file_get_contents( $root . '/src/Core/Deactivation.php' );
 g4r01_assert( str_contains( (string) $deactivation_source, 'Submission_Evaluation_Worker_Module::clear();' ), 'Deactivation must clear submission evaluation hooks.' );
 
+// New common document tasks reuse the same ledger/audit/CAS without replacing native consent.
+$GLOBALS['wpdb'] = new G4R01Database();
+$common          = new \OJAI\Dashboard\Platform\Assessment_Workflow_Consent( $canonical );
+$primary         = array(
+	'task_key'            => 'assessment_report',
+	'provider_key'        => 'provider-a',
+	'model_key'           => 'model-a',
+	'profile_fingerprint' => str_repeat( 'c', 64 ),
+	'profile_key'         => 'profile-a',
+	'routing_revision'    => 1,
+	'role'                => 'primary',
+);
+$fallback        = array_replace(
+	$primary,
+	array(
+		'provider_key'        => 'provider-b',
+		'profile_fingerprint' => str_repeat( 'd', 64 ),
+		'profile_key'         => 'profile-b',
+		'role'                => 'fallback',
+	)
+);
+g4r01_assert( ! $common->allows( $primary ), 'A native approval must not silently approve a common task.' );
+$command = array(
+	'action'              => 'ai.consent.approve',
+	'commandId'           => 'common-consent-command-primary',
+	'destination'         => $primary,
+	'acknowledged'        => true,
+	'expectedConsentHash' => null,
+);
+$common->change( 41, $primary, $command, 'common-consent-correlation' );
+g4r01_assert( $common->allows( $primary ), 'Explicit common-task primary approval is effective.' );
+g4r01_assert( ! $common->allows( $fallback ), 'Primary approval does not authorize fallback.' );
+$common->change(
+	41,
+	$fallback,
+	array_replace(
+		$command,
+		array(
+			'commandId'   => 'common-consent-command-fallback',
+			'destination' => $fallback,
+		)
+	),
+	'common-consent-correlation'
+);
+g4r01_assert( $common->allows( $fallback ), 'Fallback needs its own exact destination approval.' );
+g4r01_same( 2, count( $GLOBALS['wpdb']->tables['oj_ai_outbox_events'] ), 'Each destination gets one separate immutable consent event.' );
+$common->change( 41, $primary, $command, 'common-consent-correlation' );
+g4r01_same( 2, count( $GLOBALS['wpdb']->tables['oj_ai_outbox_events'] ), 'Identical consent replay adds no event.' );
+g4r01_assert( ! $common->allows( array_replace( $primary, array( 'profile_fingerprint' => str_repeat( 'e', 64 ) ) ) ), 'Changed profile fingerprint requires new approval.' );
+g4r01_assert( ! $common->allows( array_replace( $primary, array( 'task_key' => 'assessment_note' ) ) ), 'Approval is not inherited by another common task.' );
+$hash = $common->status( $primary )['consent']['consent_hash'];
+$common->change(
+	41,
+	$primary,
+	array(
+		'action'              => 'ai.consent.revoke',
+		'commandId'           => 'common-consent-command-revoke',
+		'expectedConsentHash' => $hash,
+	),
+	'common-consent-correlation'
+);
+g4r01_assert( ! $common->allows( $primary ) && $common->allows( $fallback ), 'Revocation is re-read and stays scoped to one destination.' );
+$native = new WordPress_Submission_External_Ai_Consent_Repository( $canonical, $ids, $GLOBALS['wpdb'] );
+g4r01_same( null, $native->current_record(), 'Common consent streams never replace the original score-task stream.' );
 fwrite( STDOUT, "G4-IMP-02-R01 student submission external AI consent contract passed: Q38/C78/C79, isolated literal ledger, exact routing, revocation, worker activation, idempotency and audit chain.\n" );

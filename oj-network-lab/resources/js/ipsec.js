@@ -1,5 +1,5 @@
 // Bounded educational IKEv2/ESP state model. No encryption or real authentication.
-import {clone, cidr, contains} from './model.js?ver=1.4.0-rc.4';
+import {clone, cidr, contains} from './model.js?ver=2.0.0-rc.5';
 const proof = value => { let h = 2166136261; for (const c of value) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h.toString(16); };
 const auth = (p1, state, suffix = '') => proof(`${p1.psk}/${state.nonce}/${state.cookie}/${suffix}`);
 const selector = (n, name, p) => n.device.phase2.find(s => s.phase1 === name && contains(s.src, p.src) && contains(s.dst, p.dst));

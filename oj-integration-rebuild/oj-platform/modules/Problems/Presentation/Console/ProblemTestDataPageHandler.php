@@ -205,7 +205,7 @@ final class ProblemTestDataPageHandler implements RouteHandler
      */
     private function tabNavigation(ProblemId $problemId, array $tabs, string $active): string
     {
-        $html = '<nav class="ojp-tabs ojp-test-data-tabs" aria-label="테스트데이터 메뉴">';
+        $html = '<nav class="ojp-tabs ojp-test-data-tabs" data-ojp-item-nav aria-label="테스트데이터 메뉴">';
         foreach ($tabs as $key => $label) {
             $html .= '<a class="ojp-tab' . ($key === $active ? ' is-active' : '')
                 . '" href="/oj-console/problems/' . $problemId->value()
@@ -613,7 +613,7 @@ final class ProblemTestDataPageHandler implements RouteHandler
                 : '없음')
             . '</dd></div><div><dt>최근 컴파일 로그</dt><dd>'
             . ($log instanceof ProblemDataFile
-                ? '<a href="/oj-console/problems/' . $problemId->value()
+                ? '<a class="ojp-action-link" href="/oj-console/problems/' . $problemId->value()
                     . '/test-data?file=spj-build.log">열기</a>'
                 : '없음')
             . '</dd></div></dl>'

@@ -1,4 +1,4 @@
-import { validateProject } from './model.js?v=1.0.2';
+import { validateProject } from './model.js?v=1.0.4';
 
 // Geometry and presentation are deliberately outside the simulation contract.
 export function simulationSignature(project) {

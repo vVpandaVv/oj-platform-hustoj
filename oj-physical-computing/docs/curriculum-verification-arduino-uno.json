@@ -1,0 +1,768 @@
+{
+  "scope": "Actual compilation and 1 second initial virtual execution; selected Wire examples 3.5 seconds. Not exhaustive behavior or electrical validation. Local retry compile budget: 60 seconds after Windows file locks.",
+  "board": "arduino-uno",
+  "lessons": 96,
+  "examples": 93,
+  "compileFailures": 0,
+  "runtimeFailures": 0,
+  "results": [
+    {
+      "id": "arduino-01-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": ""
+    },
+    {
+      "id": "arduino-01-02",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "int=2\r\nu16=2\r\nulong=4\r\n"
+    },
+    {
+      "id": "arduino-01-03",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "R3-UPLOAD-02\r\n"
+    },
+    {
+      "id": "arduino-01-04",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "R3-TRACE-01\r\nn,input,double,result,unit\r\n0,7,14,15,integer\r\n"
+    },
+    {
+      "id": "arduino-02-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "I_mA=5.000\r\nP_mW=25.000\r\n"
+    },
+    {
+      "id": "arduino-02-02",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "unloaded_V=2.500\r\nbottom_ohm=5000.0\r\nloaded_V=1.667\r\n"
+    },
+    {
+      "id": "arduino-02-03",
+      "index": 0,
+      "durationMs": 1000,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": ""
+    },
+    {
+      "id": "arduino-02-04",
+      "index": 0,
+      "durationMs": 1000,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "percent_V=0.0125\r\ncounts_V=0.0020\r\nlimit_V=0.0145\r\n"
+    },
+    {
+      "id": "arduino-03-01",
+      "index": 0,
+      "durationMs": 1000,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "high_dec=25\r\nhigh_hex=19\r\ncombined=6400\r\n"
+    },
+    {
+      "id": "arduino-03-02",
+      "index": 0,
+      "durationMs": 1000,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "product=120000\r\nintegerHalf=1\r\nscaledHalf=1500\r\nrealHalf=1.5\r\n"
+    },
+    {
+      "id": "arduino-03-03",
+      "index": 0,
+      "durationMs": 1000,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "1\r\nA7\r\nA1\r\n10\r\n"
+    },
+    {
+      "id": "arduino-03-04",
+      "index": 0,
+      "durationMs": 1000,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "8\r\n12\r\nn=4\r\n1023\r\n"
+    },
+    {
+      "id": "arduino-04-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "start_scope_v1\r\n1,1\r\n1,2\r\n1,3\r\n"
+    },
+    {
+      "id": "arduino-04-02",
+      "index": 0,
+      "durationMs": 1000,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "count=3\r\nmean=533\r\n"
+    },
+    {
+      "id": "arduino-04-03",
+      "index": 0,
+      "durationMs": 1000,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "2502\r\ninvalid\r\n"
+    },
+    {
+      "id": "arduino-04-04",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": ""
+    },
+    {
+      "id": "arduino-05-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "1000:LOW_guaranteed\r\n2200:uncertain\r\n4000:HIGH_guaranteed\r\n"
+    },
+    {
+      "id": "arduino-05-02",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": ""
+    },
+    {
+      "id": "arduino-05-03",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": ""
+    },
+    {
+      "id": "arduino-05-04",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "0\r\n0\r\n"
+    },
+    {
+      "id": "arduino-06-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "25.0\r\n41.5\r\n"
+    },
+    {
+      "id": "arduino-06-02",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "0.500\r\n1.000\r\n"
+    },
+    {
+      "id": "arduino-06-03",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "-1.00\r\n0.00\r\n1.00\r\n"
+    },
+    {
+      "id": "arduino-06-04",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "-400\r\n-25.00\r\n"
+    },
+    {
+      "id": "arduino-07-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "1.6667\r\n2.4876\r\n"
+    },
+    {
+      "id": "arduino-07-02",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "1.50,linear_model\r\n3.00,linear_model\r\n5.40,clipped\r\n"
+    },
+    {
+      "id": "arduino-07-03",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "1.650000\r\n1.651648\r\n1.648\r\n2.6648\r\n"
+    },
+    {
+      "id": "arduino-07-04",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "2.0860\r\n3.1357\r\n3.2778\r\n"
+    },
+    {
+      "id": "arduino-08-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "500.000\r\n0.707\r\n0.316\r\n"
+    },
+    {
+      "id": "arduino-08-02",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "250,250.000\r\n500,437.500\r\n750,578.125\r\n1000,683.594\r\n"
+    },
+    {
+      "id": "arduino-08-03",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "0.1250\r\n-12.50\r\n52.50\r\n2.50\r\n"
+    },
+    {
+      "id": "arduino-08-04",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "0.001410\r\n0.03608\r\n0.07217\r\n"
+    },
+    {
+      "id": "arduino-09-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "0 0 0.000\r\n204 1020000 996.094\r\n512 2560000 2500.000\r\n1023 5115000 4995.117\r\n-1 INVALID\r\n1024 INVALID\r\n512 2560000 2500.000\r\n"
+    },
+    {
+      "id": "arduino-09-02",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "A0 0 0 312\r\nA1 0 0 212\r\n"
+    },
+    {
+      "id": "arduino-09-03",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "gain=4.918033\r\n210 1000.000\r\n515 2500.000\r\n520 2524.590\r\n820 4000.000\r\n100 OUTSIDE_CALIBRATION\r\n515 2500.000\r\n"
+    },
+    {
+      "id": "arduino-09-04",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "0,100564,108,0,0.000,TIME_OK,RAIL\r\n1,100784,108,0,0.000,TIME_OK,RAIL\r\n0,200820,108,0,0.000,TIME_OK,RAIL\r\n1,201040,108,0,0.000,TIME_OK,RAIL\r\n0,300148,108,0,0.000,TIME_OK,RAIL\r\n1,300364,112,0,0.000,TIME_OK,RAIL\r\n0,400496,112,0,0.000,TIME_OK,RAIL\r\n1,400716,112,0,0.000,TIME_OK,RAIL\r\n0,500848,112,0,0.000,TIME_OK,RAIL\r\n1,501068,112,0,0.000,TIME_OK,RAIL\r\n0,600180,108,0,0.000,TIME_OK,RAIL\r\n1,600400,108,0,"
+    },
+    {
+      "id": "arduino-10-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "wrap_elapsed=40\r\nat=100 missed=0 late=0\r\nat=200 missed=0 late=0\r\nat=300 missed=0 late=0\r\nat=400 missed=0 late=0\r\nat=500 missed=0 late=0\r\nat=600 missed=0 late=0\r\nat=700 missed=0 late=0\r\nat=800 missed=0 late=0\r\nat=900 missed=0 late=0\r\n"
+    },
+    {
+      "id": "arduino-10-02",
+      "index": 0,
+      "durationMs": 1000,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "0 2.500 2.500 MATCH\r\n12500 1.500 1.500 MATCH\r\n25000 0.500 0.500 MATCH\r\n37500 1.500 1.500 MATCH\r\n50000 2.500 2.500 MATCH\r\n"
+    },
+    {
+      "id": "arduino-10-03",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "READY raw=0 observed_us=204\r\nREADY raw=0 observed_us=104\r\nREADY raw=0 observed_us=104\r\nREADY raw=0 observed_us=104\r\nREADY raw=0 observed_us=108\r\nREADY raw=0 observed_us=108\r\nREADY raw=0 observed_us=104\r\nREADY raw=0 observed_us=104\r\nREADY raw=0 observed_us=104\r\nREADY raw=0 observed_us=104\r\nREADY raw=0 observed_us=108\r\nREADY raw=0 observed_us=108\r\nREADY raw=0 observed_us=104\r\nREADY raw=0 observed_us"
+    },
+    {
+      "id": "arduino-10-04",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "sum=20 count=1 mean=20.00 WARMUP\r\nsum=40 count=2 mean=20.00 WARMUP\r\nsum=60 count=3 mean=20.00 WARMUP\r\nsum=80 count=4 mean=20.00 FULL\r\nsum=100 count=4 mean=25.00 FULL\r\nsum=120 count=4 mean=30.00 FULL\r\nsum=140 count=4 mean=35.00 FULL\r\nsum=160 count=4 mean=40.00 FULL\r\nINVALID RESET\r\nsum=40 count=1 mean=40.00 WARMUP\r\nsum=80 count=2 mean=40.00 WARMUP\r\nsum=120 count=3 mean=40.00 WARMUP\r\nsum=160 count=4 "
+    },
+    {
+      "id": "arduino-11-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "counter=4 wraps=1 delta=10 elapsed_us=40\r\ncounter=48 wraps=2 delta=300 elapsed_us=1200\r\ncounter=48 wraps=2 delta=0 elapsed_us=0\r\ncounter=49 wraps=2 delta=1 elapsed_us=4\r\n"
+    },
+    {
+      "id": "arduino-11-02",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "occupied_us=17292 NO_COMPLETE_PULSE\r\noccupied_us=17292 NO_COMPLETE_PULSE\r\noccupied_us=17292 NO_COMPLETE_PULSE\r\noccupied_us=17292 NO_COMPLETE_PULSE\r\noccupied_us=17292 NO_COMPLETE_PULSE\r\noccupied_us=17292 NO_COMPLETE_PULSE\r\noccupied_us=17292 NO_COMPLETE_PULSE\r\noccupied_us=17292 NO_COMPLETE_PULSE\r\noccupied_us=17292 NO_COMPLETE_PULSE\r\n"
+    },
+    {
+      "id": "arduino-11-03",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": ""
+    },
+    {
+      "id": "arduino-11-04",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "STALE REARM\r\nSTALE REARM\r\nSTALE REARM\r\nSTALE REARM\r\nSTALE REARM\r\nSTALE REARM\r\nSTALE REARM\r\nSTALE REARM\r\nSTALE REARM\r\n"
+    },
+    {
+      "id": "arduino-12-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": ""
+    },
+    {
+      "id": "arduino-12-02",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "pwm=128 raw=0 assumed_mV=0.00 RAIL_CHECK\r\npwm=128 raw=0 assumed_mV=0.00 RAIL_CHECK\r\npwm=128 raw=0 assumed_mV=0.00 RAIL_CHECK\r\npwm=128 raw=0 assumed_mV=0.00 RAIL_CHECK\r\npwm=128 raw=0 assumed_mV=0.00 RAIL_CHECK\r\npwm=128 raw=0 assumed_mV=0.00 RAIL_CHECK\r\npwm=128 raw=0 assumed_mV=0.00 RAIL_CHECK\r\npwm=128 raw=0 assumed_mV=0.00 RAIL_CHECK\r\npwm=128 raw=0 assumed_mV=0.00 RAIL_CHECK\r\n"
+    },
+    {
+      "id": "arduino-12-03",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "0 0 0.000\r\n1 3300 0.806\r\n2048 6758400 1650.000\r\n4095 13513500 3299.194\r\n4096 INVALID NO_PHYSICAL_OUTPUT\r\n-1 INVALID NO_PHYSICAL_OUTPUT\r\n2048 6758400 1650.000\r\n"
+    },
+    {
+      "id": "arduino-12-04",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "plan=0 timer=1 RESOURCE_OK_ONLY\r\nplan=1 timer=1 REJECT_CONFLICT\r\nplan=2 timer=2 REJECT_CONFLICT\r\nplan=3 timer=0 KEEP_TIMER0_DEFAULT\r\nplan=4 timer=-1 REJECT_NOT_PWM\r\nplan=5 timer=1 RESOURCE_OK_ONLY\r\nfast8_Hz=976.562\r\nphase8_Hz=490.196\r\n"
+    },
+    {
+      "id": "arduino-13-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "I_A=0.100 drop_V=0.0032 conduction_W=0.0003\r\nI_A=0.500 drop_V=0.0160 conduction_W=0.0080\r\nI_A=1.500 drop_V=0.0480 conduction_W=0.0720\r\nINVALID NO_DRIVE\r\nI_A=0.500 drop_V=0.0160 conduction_W=0.0080\r\n"
+    },
+    {
+      "id": "arduino-13-02",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "initial_mJ=0.500\r\n0 ms model_A=0.100000\r\n1 ms model_A=0.055144\r\n2 ms model_A=0.027938\r\n5 ms model_A=0.000000\r\nINVALID_TIME NO_DRIVE\r\n1 ms model_A=0.055144\r\n"
+    },
+    {
+      "id": "arduino-13-03",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "0 FORWARD\r\n50 WAIT COAST\r\n100 WAIT COAST\r\n160 REVERSE\r\n170 INVALID COAST\r\n300 COAST\r\n310 FORWARD\r\n"
+    },
+    {
+      "id": "arduino-13-04",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "0 DISARMED\r\n1 READY\r\n2 RUN_MODEL_ONLY\r\n3 FAULT_LOCKED\r\n4 FAULT_LOCKED\r\n5 DISARMED\r\n6 DISARMED\r\n7 READY\r\n8 RUN_MODEL_ONLY\r\n"
+    },
+    {
+      "id": "arduino-14-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "e=600.00 u=120.00 next_rpm=120.00\r\ne=480.00 u=96.00 next_rpm=192.00\r\ne=408.00 u=81.60 next_rpm=235.20\r\ne=364.80 u=72.96 next_rpm=261.12\r\ne=338.88 u=67.78 next_rpm=276.67\r\ne=323.33 u=64.67 next_rpm=286.00\r\ne=314.00 u=62.80 next_rpm=291.60\r\ne=308.40 u=61.68 next_rpm=294.96\r\ne=305.04 u=61.01 next_rpm=256.98\r\ne=343.02 u=68.60 next_rpm=234.19\r\ne=365.81 u=73.16 next_rpm=220.51\r\ne=379.49 u=75.90 next_rpm"
+    },
+    {
+      "id": "arduino-14-02",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": ""
+    },
+    {
+      "id": "arduino-14-03",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "pos=1 A=-1 B=1\r\npos=2 A=-1 B=-1\r\npos=3 A=1 B=-1\r\npos=4 A=1 B=1\r\npos=5 A=-1 B=1\r\npos=4 A=1 B=1\r\npos=3 A=1 B=-1\r\npos=2 A=-1 B=-1\r\nINVALID POSITION_UNKNOWN\r\nBLOCKED NEED_HOME\r\nHOME_INPUT_MODEL\r\npos=1 A=-1 B=1\r\npos=2 A=-1 B=-1\r\n"
+    },
+    {
+      "id": "arduino-14-04",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "P=400.00 I=0.00 D=0.00 u=255.00\r\nP=320.00 I=0.00 D=-8.00 u=255.00\r\nP=200.00 I=10.00 D=-18.40 u=191.60\r\nP=40.00 I=12.00 D=-30.72 u=21.28\r\nP=-40.00 I=12.00 D=-32.58 u=0.00\r\nFAULT MODEL_OUTPUT_0\r\nLOCKED MODEL_OUTPUT_0\r\nARMED NEXT_SAMPLE\r\nP=40.00 I=2.00 D=0.00 u=42.00\r\n"
+    },
+    {
+      "id": "arduino-15-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": ""
+    },
+    {
+      "id": "arduino-15-02",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": ""
+    },
+    {
+      "id": "arduino-15-03",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "t=50 r=1 d=0\nt=100 r=2 d=0\nt=150 r=3 d=0\nt=200 r=4 d=0\nt=250 r=5 d=0\nt=300 r=6 d=0\nt=350 r=7 d=0\nt=400 r=8 d=0\nt=450 r=9 d=0\nt=500 r=10 d=0\nt=550 r=11 d=0\nt=600 r=12 d=0\nt=650 r=13 d=0\nt=700 r=14 d=0\nt=750 r=15 d=0\nt=800 r=16 d=0\nt=850 r=17 d=0\nt=900 r=18 d=0\nt=950 r=19 d=0\n"
+    },
+    {
+      "id": "arduino-15-04",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "ACCEPT_MODEL seq=7 value=128\r\nDUPLICATE_NOT_APPLIED\r\nBAD_CHECK\r\nACCEPT_MODEL seq=8 value=64\r\nBAD_BOUNDARY\r\nACCEPT_MODEL seq=9 value=32\r\n"
+    },
+    {
+      "id": "arduino-16-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "4700 ohm tr_ns=796.46 sink_mA=0.617 standard=FIT fast=FAIL\r\n2200 ohm tr_ns=372.81 sink_mA=1.318 standard=FIT fast=FAIL\r\n1500 ohm tr_ns=254.19 sink_mA=1.933 standard=FIT fast=FIT\r\n470 ohm tr_ns=79.65 sink_mA=6.170 standard=FAIL fast=FAIL\r\nINVALID_R NO_BUS_DRIVE\r\n"
+    },
+    {
+      "id": "arduino-16-02",
+      "index": 0,
+      "durationMs": 3500,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "config_hex=60A0\r\nconfig_hex=60A0\r\nconfig_hex=60A0\r\n"
+    },
+    {
+      "id": "arduino-16-03",
+      "index": 0,
+      "durationMs": 3500,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "raw_hex=1900 code=400 C=25.0000\r\nraw_hex=1900 code=400 C=25.0000\r\nraw_hex=1900 code=400 C=25.0000\r\n"
+    },
+    {
+      "id": "arduino-16-04",
+      "index": 0,
+      "durationMs": 3500,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "ADDRESS_ACK_NOT_TEMPERATURE_READY\r\nADDRESS_ACK_NOT_TEMPERATURE_READY\r\nADDRESS_ACK_NOT_TEMPERATURE_READY\r\n"
+    },
+    {
+      "id": "arduino-17-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "SETTINGS ONLY\r\n"
+    },
+    {
+      "id": "arduino-17-03",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "-100\r\n-1.00\r\n"
+    },
+    {
+      "id": "arduino-18-02",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "55.5\r\n-12.3\r\n"
+    },
+    {
+      "id": "arduino-18-03",
+      "index": 0,
+      "durationMs": 1000,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "25.0625\r\n"
+    },
+    {
+      "id": "arduino-18-04",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "17.00\r\nTIMEOUT\r\nRANGE ERROR\r\n34.00\r\n"
+    },
+    {
+      "id": "arduino-19-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "2000,2000,ONE\r\n2000,3000,ONE\r\n100,2050,UNDEFINED\r\n-2000,2000,ZERO\r\n"
+    },
+    {
+      "id": "arduino-19-02",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "BC4\r\nCRC OK\r\n10,20\r\nCRC BAD\r\nRECOVERED\r\nEXCEPTION 02\r\n"
+    },
+    {
+      "id": "arduino-19-03",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "bit=3,winner=120\r\nbit=3,winner=120\r\nSAME ID: CHECK OWNERSHIP\r\nBAD ID\r\n"
+    },
+    {
+      "id": "arduino-19-04",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "ACCEPT 250 raw=250\r\nACCEPT 251 raw=250\r\nORDER\r\nORDER\r\nACCEPT 2 raw=250\r\nSTALE: SAFE\r\nFORMAT\r\nACCEPT 3 raw=250\r\n"
+    },
+    {
+      "id": "arduino-20-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "511\r\n256\r\n256\r\n0\r\n"
+    },
+    {
+      "id": "arduino-20-02",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "10\r\n11\r\n12\r\n14\r\ndropped=1\r\nEMPTY\r\n"
+    },
+    {
+      "id": "arduino-20-03",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "5\r\n48\r\nREQUEST: SAFE\r\nWAIT\r\nTIMEOUT: SAFE\r\nREQUEST: SAFE\r\nVALUE=42\r\nSTALE: SAFE\r\n"
+    },
+    {
+      "id": "arduino-20-04",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "POLICY MODEL: NO HARDWARE WDT\r\nMODEL REFRESH\r\nSAFE: NO REFRESH\r\nSAFE: NO REFRESH\r\nMODEL RESET: BOOT SAFE\r\nMODEL REFRESH\r\n"
+    },
+    {
+      "id": "arduino-21-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "72\r\n90\r\n91\r\n"
+    },
+    {
+      "id": "arduino-21-02",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "valid_at=12\r\ntimeout_at=20\r\n"
+    },
+    {
+      "id": "arduino-21-03",
+      "index": 0,
+      "durationMs": 3500,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "read_ms=1000,temperature_C=25.00\r\nread_ms=2000,temperature_C=25.00\r\nread_ms=3000,temperature_C=25.00\r\n"
+    },
+    {
+      "id": "arduino-21-04",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "0:PASS\r\n1:PASS\r\n2:PASS\r\n3:PASS\r\n4:PASS\r\n5:PASS\r\n"
+    },
+    {
+      "id": "arduino-22-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "length=1024\r\nbyte_at_1000=255\r\n"
+    },
+    {
+      "id": "arduino-22-02",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "1\r\n0\r\nselected=7\r\n1\r\nselected=8\r\n0\r\n"
+    },
+    {
+      "id": "arduino-22-03",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "write_disabled\r\n"
+    },
+    {
+      "id": "arduino-22-04",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "boot_id,seq,t_ms,raw,status\r\n7,1,1000,512,ok\r\n7,2,2000,,timeout\r\n7,3,3000,,stale\r\n"
+    },
+    {
+      "id": "arduino-23-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": ""
+    },
+    {
+      "id": "arduino-23-02",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "4.80,0.040\r\n4.50,0.250\r\n"
+    },
+    {
+      "id": "arduino-23-03",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "power_off_and_inspect\r\ninspect_link\r\ninspect_ready_and_time\r\ninspect_format\r\ninspect_units_and_reference\r\n"
+    },
+    {
+      "id": "arduino-23-04",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "0,1\r\n10,2\r\n20,3\r\n30,4\r\ndropped=2\r\nqueue_bytes=20\r\n"
+    },
+    {
+      "id": "arduino-24-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "2\r\n1000\r\n40.00\r\n"
+    },
+    {
+      "id": "arduino-24-02",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "seq,t_ms,word_hex,lux,corrected_lux,status\r\n1,1000,23E8,40.00,44.00,ok\r\n2,2000,33E8,80.00,88.00,ok\r\n3,3000,23E8,,,not_ready\r\n4,4000,13E8,20.00,22.00,ok\r\nvalid_count=3\r\nmean_corrected=51.333\r\n"
+    },
+    {
+      "id": "arduino-24-03",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "0,20.000,160\r\n1,36.000,96\r\n2,42.400,70\r\n3,invalid,0\r\n4,39.936,80\r\n5,43.949,64\r\n"
+    },
+    {
+      "id": "arduino-24-04",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "0,0,PASS\r\n1,1,PASS\r\n2,0,PASS\r\n3,0,PASS\r\n4,0,PASS\r\n5,1,PASS\r\n"
+    }
+  ]
+}

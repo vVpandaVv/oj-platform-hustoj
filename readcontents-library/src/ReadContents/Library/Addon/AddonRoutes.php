@@ -23,6 +23,11 @@ final class AddonRoutes
         return self::BASE_PATH . '/' . $topicId;
     }
 
+    public static function lessonPath(string $lessonId, string $slug): string
+    {
+        return self::topicPath($slug) . '?lesson_id=' . rawurlencode($lessonId);
+    }
+
     public static function topicOverviewPath(string $topicSlug): string
     {
         return self::BASE_PATH . '/topic/' . $topicSlug;

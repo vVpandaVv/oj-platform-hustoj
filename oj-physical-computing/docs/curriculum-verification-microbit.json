@@ -1,0 +1,178 @@
+{
+  "scope": "Actual compile and 1 second virtual execution; no physical/electrical validation.",
+  "board": "microbit",
+  "lessons": 64,
+  "examples": 21,
+  "compileFailures": 0,
+  "runtimeFailures": 0,
+  "results": [
+    {
+      "id": "microbit-01-03",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "1"
+    },
+    {
+      "id": "microbit-02-02",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": ""
+    },
+    {
+      "id": "microbit-02-03",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "1"
+    },
+    {
+      "id": "microbit-03-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "10"
+    },
+    {
+      "id": "microbit-03-02",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": ""
+    },
+    {
+      "id": "microbit-03-03",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "7"
+    },
+    {
+      "id": "microbit-03-04",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "00"
+    },
+    {
+      "id": "microbit-07-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "20"
+    },
+    {
+      "id": "microbit-07-02",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": ""
+    },
+    {
+      "id": "microbit-07-03",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": ""
+    },
+    {
+      "id": "microbit-07-04",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "0"
+    },
+    {
+      "id": "microbit-08-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": ""
+    },
+    {
+      "id": "microbit-08-02",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": ""
+    },
+    {
+      "id": "microbit-09-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": ""
+    },
+    {
+      "id": "microbit-09-04",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": ""
+    },
+    {
+      "id": "microbit-10-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": ""
+    },
+    {
+      "id": "microbit-10-03",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": ""
+    },
+    {
+      "id": "microbit-11-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": "T=25\n"
+    },
+    {
+      "id": "microbit-13-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": ""
+    },
+    {
+      "id": "microbit-14-01",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": ""
+    },
+    {
+      "id": "microbit-16-03",
+      "index": 0,
+      "compiled": true,
+      "diagnostics": [],
+      "runtimeError": null,
+      "output": ""
+    }
+  ]
+}

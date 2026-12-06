@@ -95,6 +95,11 @@ final class AccountShellBundle
         return $this->typedService(\CodingPanda\OjPlatform\Modules\PublicUi\Shell\PublicShell::class);
     }
 
+    public function consoleShell(): \CodingPanda\OjPlatform\Modules\AdminConsole\Shell\ConsoleShell
+    {
+        return $this->typedService(\CodingPanda\OjPlatform\Modules\AdminConsole\Shell\ConsoleShell::class);
+    }
+
     public function userImportJobAccessRule(): UserCsvImportJobAccessRule
     {
         return $this->typedService(UserCsvImportJobAccessRule::class);
@@ -240,9 +245,54 @@ final class AccountShellBundle
         return $this->typedService(ActionResponder::class);
     }
 
+    public function documents(): \CodingPanda\OjPlatform\Ui\View\HtmlDocumentRenderer
+    {return $this->typedService(\CodingPanda\OjPlatform\Ui\View\HtmlDocumentRenderer::class);}
+
     public function uiAssets(): UiAssetLocator
     {
         return $this->typedService(UiAssetLocator::class);
+    }
+
+    /** D-013 phase 5: shared materials — scope, co-editors, ownership transfer. */
+    public function contentSharing(): \CodingPanda\OjPlatform\Modules\Auth\Application\ContentSharingService
+    {
+        return $this->typedService(\CodingPanda\OjPlatform\Modules\Auth\Application\ContentSharingService::class);
+    }
+
+    /** D-013 phase 5: the 공개 범위 · 편집 권한 panel for edit screens. */
+    public function contentSharingPanel(): \CodingPanda\OjPlatform\Modules\Auth\Presentation\ContentSharingPanel
+    {
+        return $this->typedService(\CodingPanda\OjPlatform\Modules\Auth\Presentation\ContentSharingPanel::class);
+    }
+
+    /** D-013 phase 6a: the .ojp-fork-banner status line with its 돌아가기/되살리기 buttons. */
+    public function schoolDefaultBanner(): \CodingPanda\OjPlatform\Modules\Auth\Presentation\SchoolDefaultBanner
+    {
+        return $this->typedService(\CodingPanda\OjPlatform\Modules\Auth\Presentation\SchoolDefaultBanner::class);
+    }
+
+    /** D-013: schools (names, members). */
+    public function schools(): \CodingPanda\OjPlatform\Modules\Auth\Application\SchoolService
+    {
+        return $this->typedService(\CodingPanda\OjPlatform\Modules\Auth\Application\SchoolService::class);
+    }
+
+    /** D-013 phase 4: school-common defaults and teacher forks. */
+    public function schoolDefaults(): \CodingPanda\OjPlatform\Modules\Auth\Application\SchoolDefaultsService
+    {
+        return $this->typedService(\CodingPanda\OjPlatform\Modules\Auth\Application\SchoolDefaultsService::class);
+    }
+
+    /** D-013 phase 3: the change log for site and school settings. */
+    public function changeLog(): \CodingPanda\OjPlatform\Modules\Auth\Application\ChangeLogService
+    {
+        return $this->typedService(\CodingPanda\OjPlatform\Modules\Auth\Application\ChangeLogService::class);
+    }
+
+    /** D-013: which schools a person belongs to. */
+    public function schoolScope(): \CodingPanda\OjPlatform\Modules\Auth\Contract\SchoolScope
+    {
+        return $this->typedService(\CodingPanda\OjPlatform\Modules\Auth\Contract\SchoolScope::class);
     }
 
     public function bindInto(BuildContainer $container): void

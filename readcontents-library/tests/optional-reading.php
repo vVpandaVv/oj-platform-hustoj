@@ -15,7 +15,6 @@ require __DIR__ . '/reader-wordpress.php';
 define('READCONTENTS_LIBRARY_VERSION', 'test');
 define('READCONTENTS_LIBRARY_URL', home_url('/plugin/'));
 define('CONTENTS_EDITOR_PATH', dirname(__DIR__) . '/');
-define('CONTENTS_EDITOR_CAPABILITY', 'manage_options');
 
 function readingTree($repo, string $prefix): array {
     $parent = null;
@@ -64,7 +63,8 @@ $route = static fn ($slug) => (new TopicPageHandler())->handle($request($slug));
 $check = static function (array $expected, string $why) use ($source, $route, $slug, $otherSlug): void {
     $GLOBALS['readerSlugQueries'] = [];
     $page = $route($source->slug);
-    readerCheck($page->status() === 200 && str_contains((string) $page->body(), (new PlateHtmlRenderer())->render($expected)), $why . ': complete server-rendered body (including TOC) differs');
+    $body = preg_replace('/ data-rcis-chat-block="[0-9]+"/', '', (string) $page->body());
+    readerCheck($page->status() === 200 && str_contains($body, (new PlateHtmlRenderer())->render($expected)), $why . ': complete server-rendered body (including TOC) differs');
     foreach ([$slug, $otherSlug] as $target) readerCheck(($GLOBALS['readerSlugQueries'][$target] ?? 0) === 1, $why . ': expected one lookup per destination');
 };
 $check($keep, 'Unregistered destinations');

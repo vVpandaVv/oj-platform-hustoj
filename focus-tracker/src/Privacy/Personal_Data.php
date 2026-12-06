@@ -88,7 +88,17 @@ final class Personal_Data {
         $removed = false;
         try {
             if (! Privacy_Guard::lock_for_erasure($user_id) || ! Privacy_Guard::set_state($user_id, 'erasing')) { throw new \RuntimeException('privacy_lock'); }
-            foreach (self::datasets($user_id) as $set) {
+            $journal = Installer::journal_table();
+            $draft = $wpdb->delete($wpdb->options, ['option_name'=>'focus_tracker_design_' . $user_id]);
+            if ($draft === false) { throw new \RuntimeException('design_erase'); }
+            if ($draft > 0) { $removed = true; --$remaining; }
+            $sets = self::datasets($user_id);
+            // Erase private text with the normal page budget, never project it into a learner export.
+            $sets[] = ['table' => $journal, 'from' => $journal . ' r',
+                'where' => \FocusTracker\Database\Teacher_Journal::erasure_condition($user_id), 'keys' => ['activity_id', 'user_id']];
+            $sets[] = ['table'=>$wpdb->options,'from'=>$wpdb->options.' r',
+                'where'=>$wpdb->prepare("r.option_name LIKE %s ESCAPE '!'",str_replace('_','!_','focus_tracker_assessment_'.$user_id.'_').'%'),'keys'=>['option_name']];
+            foreach ($sets as $set) {
                 $rows = self::rows($set, $remaining, 0);
                 foreach ($rows as $row) {
                     $where = array_intersect_key($row, array_flip($set['keys']));
@@ -99,7 +109,7 @@ final class Personal_Data {
                 if ($remaining === 0) { break; }
             }
             $done = true;
-            foreach (self::datasets($user_id) as $set) { if (self::count($set) > 0) { $done = false; break; } }
+            foreach ($sets as $set) { if (self::count($set) > 0) { $done = false; break; } }
             if ($done) {
                 $audit = Audit_Log::for_user($user_id);
                 if (count($audit) > $remaining) { $done = false; }
@@ -133,6 +143,10 @@ final class Personal_Data {
         try {
             if (! Privacy_Guard::lock_for_erasure($user_id) || ! Privacy_Guard::set_state($user_id, 'erasing')) { throw new \RuntimeException('privacy_lock'); }
             // Parent rows remain until both child tables have been removed.
+            if (false === $wpdb->delete($wpdb->options, ['option_name'=>'focus_tracker_design_' . $user_id])) { throw new \RuntimeException('design_erase'); }
+            if (!\FocusTracker\Database\Teacher_Journal::erase($user_id)) { throw new \RuntimeException('journal_erase'); }
+            $assessmentPrefix='focus_tracker_assessment_'.$user_id.'_';
+            if(false===$wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name LIKE %s ESCAPE '!'",str_replace('_','!_',$assessmentPrefix).'%')))throw new \RuntimeException('assessment_working_erase');
             // No activity is deleted, including shared/teacher-owned schedules.
             $p = Installer::participations_table();
             foreach (array(Installer::events_table(), Installer::activity_links_table()) as $table) {

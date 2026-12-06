@@ -210,7 +210,7 @@ final class ContentRoutes
 
     public function canManageContent(): bool
     {
-        return current_user_can(CONTENTS_EDITOR_CAPABILITY);
+        return class_exists(\CodingPanda\OjPlatform\AddonApi\V1\AddonCapabilityKeyV1::class) && current_user_can(\CodingPanda\OjPlatform\AddonApi\V1\AddonCapabilityKeyV1::wordpress(\ReadContents\Library\Addon\AddonRoutes::CAPABILITY_EDIT));
     }
 
     public function listTopics(WP_REST_Request $request): WP_REST_Response|WP_Error

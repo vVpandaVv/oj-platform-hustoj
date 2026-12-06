@@ -23,8 +23,8 @@ function payload(array $overrides = array()): array {
 }
 
 $definitions = edu_games_registry()->all(false);
-check(count($definitions) === 15, 'Expected 15 registered modules including preserved history');
-check(count(edu_games_registry()->catalog(false)) === 8, 'Eight active game families after experience separation');
+check(count($definitions) === 16, 'Registered modules include rhythm and preserved history');
+check(count(edu_games_registry()->catalog(false)) === 9, 'Nine active game families including standalone rhythm');
 $balance = array();
 foreach (Classifier::rules()['samples'] as $sample) {
     $fits = array();
@@ -76,7 +76,9 @@ check(Guard::pre_render_block(null, array('blockName' => 'edu-games/game-hub')) 
 $options = array('edu_games_closed_games' => array('ai-model-lab', 'binary-conversion'));
 check(! AI_Controller::can_play(), 'AI endpoints respect visibility');
 $caps = array('edu_games_play', 'manage_options');
-check(Guard::pre_render_block(null, array('blockName' => 'edu-games/binary-arcade')) === null, 'Administrator may preview');
+check(Guard::pre_render_block(null, array('blockName' => 'edu-games/binary-arcade')) !== null, 'WordPress administrator capability alone does not preview (D-012)');
+$caps = array('edu_games_play', 'edu_games_manage');
+check(Guard::pre_render_block(null, array('blockName' => 'edu-games/binary-arcade')) === null, 'Addon manager may preview');
 check(! AI_Controller::can_play(), 'Preview does not permit closed-game submissions');
 $options = array();
 check(AI_Controller::can_play(), 'Open AI endpoint works');
@@ -169,7 +171,8 @@ $wpdb = new Fake_DB();$wpdb->fail_insert = true;$wpdb->session_age = 3000;
 check(is_wp_error(Controller::record_score($over_limit_request)) && !$wpdb->consumed, 'Failed capped insert releases claim');
 $wpdb->fail_insert = false;
 check(!is_wp_error(Controller::record_score($over_limit_request)) && $wpdb->last_score['score'] === 999999, 'Capped insert failure can retry');
-foreach (array('character-code' => array('difficulty' => 'easy', 'mistakes' => 1), 'keyword-rain' => array('difficulty' => 'easy', 'language' => 'python'), 'device-matching' => array()) as $game => $meta) {
+check(is_wp_error(Validator::client_game('character-code')), 'Retired practice does not submit ranked scores');
+foreach (array('keyword-rain' => array('difficulty' => 'easy', 'language' => 'python'), 'device-matching' => array()) as $game => $meta) {
     check(! is_wp_error(Validator::validate($game, payload(array('score' => 90, 'meta' => $meta)), 600)), $game . ': valid real-time result');
     check(is_wp_error(Validator::validate($game, payload(array('score' => 999999, 'meta' => $meta)), 600)), $game . ': impossible score');
 }

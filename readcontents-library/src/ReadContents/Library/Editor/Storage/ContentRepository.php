@@ -33,9 +33,30 @@ final class ContentRepository
      * @param array<string, mixed> $filters
      * @return array<int, ContentNode>
      */
-    public function listNodes(array $filters = []): array
+    public function listNodes(array $filters = [], bool $publishedOnly = false): array
+    {
+        return $this->queryNodes($filters, $publishedOnly);
+    }
+
+    public function catalogNodes(array $filters): iterable
+    {
+        yield from $this->orderedNodes($filters, false);
+    }
+
+    private function orderedNodes(array $filters, bool $publishedOnly, array $scope = []): iterable
+    {
+        for ($offset = 0; ; $offset += 128) {
+            $nodes = $this->queryNodes($filters, $publishedOnly, $scope + ['posts_per_page' => 128, 'offset' => $offset,
+                'orderby' => ['menu_order' => 'ASC', 'date' => 'ASC', 'ID' => 'ASC']]);
+            yield from $nodes;
+            if (count($nodes) < 128) break;
+        }
+    }
+
+    private function queryNodes(array $filters, bool $publishedOnly, array $queryScope = []): array
     {
         $meta_query = ['relation' => 'AND'];
+        if ($publishedOnly) $filters['status'] = ContentStatus::PUBLISHED->value;
 
         if (! empty($filters['type'])) {
             $type = $this->readType($filters['type']);
@@ -72,11 +93,15 @@ final class ContentRepository
             'no_found_rows' => true,
         ];
 
+        if ($publishedOnly) {
+            $query_args['post_status'] = 'publish';
+            $query_args['has_password'] = false;
+        }
         if (array_key_exists('parentId', $filters)) {
             $query_args['post_parent'] = $this->toPostId($filters['parentId']);
         }
 
-        $query = new WP_Query($query_args);
+        $query = new WP_Query($queryScope + $query_args);
 
         return array_values(
             array_map(
@@ -97,12 +122,92 @@ final class ContentRepository
         return $this->nodeFromPost($post);
     }
 
+    public function publishedNode(string $id): ?ContentNode
+    {
+        $post = get_post($this->toPostId($id));
+        return $post instanceof WP_Post ? $this->workspaceNode($post) : null;
+    }
+
+    /** One source window in book order. Read labels only, never lesson documents or the whole list of sections. */
+    public function workspaceBranch(ContentNodeType $type, int $parent, int $offset, int $limit): array
+    {
+        global $wpdb;
+        $lessons = $type === ContentNodeType::LESSON;
+        $posts = $wpdb->posts;
+        $meta = $wpdb->postmeta;
+        // EXISTS keeps duplicate historical meta rows from multiplying a page.
+        $published = static fn (string $alias, string $kind): string => $wpdb->prepare(
+            "{$alias}.post_type = %s AND {$alias}.post_status = 'publish' AND {$alias}.post_password = ''
+             AND EXISTS (SELECT 1 FROM {$meta} m WHERE m.post_id = {$alias}.ID AND m.meta_key = %s AND m.meta_value = %s)
+             AND EXISTS (SELECT 1 FROM {$meta} m WHERE m.post_id = {$alias}.ID AND m.meta_key = %s AND m.meta_value = %s)",
+            ContentPostType::POST_TYPE, self::META_TYPE, $kind, self::META_STATUS, ContentStatus::PUBLISHED->value
+        );
+        $sectionFields = $lessons ? ', s.ID AS section_id, s.post_title AS section_title' : '';
+        $join = $lessons ? " JOIN {$posts} s ON s.ID = n.post_parent" : '';
+        $where = $published('n', $type->value);
+        if ($lessons) $where .= ' AND '.$published('s', 'section');
+        $branch = $lessons ? 's' : 'n';
+        $order = $lessons ? 's.menu_order, s.post_date, s.ID, ' : '';
+        $tail = $wpdb->prepare(" AND {$branch}.post_parent = %d ORDER BY {$order}n.menu_order, n.post_date, n.ID LIMIT %d OFFSET %d",
+            $parent, min(100, max(1, $limit)), max(0, $offset));
+        $rows = $wpdb->get_results("SELECT n.ID, n.post_parent, n.post_name, n.post_title{$sectionFields} FROM {$posts} n{$join} WHERE {$where}{$tail}");
+        if (!is_array($rows) || $wpdb->last_error !== '') throw new RuntimeException('Reading branch query failed.');
+        $nodes = $sections = [];
+        foreach ($rows as $r) {
+            $nodes[] = new ContentNode((string)$r->ID, $r->post_name, (string)apply_filters('the_title', $r->post_title, (int)$r->ID),
+                $type, ContentStatus::PUBLISHED, $r->post_parent ? (string)$r->post_parent : null);
+            if ($lessons && !isset($sections[$r->section_id])) {
+                $sections[$r->section_id] = new ContentNode((string)$r->section_id, '', (string)apply_filters('the_title', $r->section_title, (int)$r->section_id),
+                    ContentNodeType::SECTION, ContentStatus::PUBLISHED, (string)$parent);
+            }
+        }
+        return [$nodes, $sections];
+    }
+
+    /** Return a keyset batch of posts, or just the requested ancestor posts. WP primes their metadata together. */
+    public function workspacePosts(int $after, ?array $ids = null): array
+    {
+        if ($ids === []) return [];
+        $args = ['post_type' => ContentPostType::POST_TYPE, 'post_status' => 'publish',
+            'has_password' => false, 'orderby' => 'ID', 'order' => 'ASC', 'posts_per_page' => 64,
+            'no_found_rows' => true, 'update_post_term_cache' => false,
+            'meta_key' => self::META_STATUS, 'meta_value' => ContentStatus::PUBLISHED->value];
+        if ($ids !== null) $args['post__in'] = array_map('intval', $ids);
+        if (!$after) return (new WP_Query($args))->posts;
+
+        global $wpdb;
+        $query = new WP_Query();
+        $cursor = static fn (string $where, WP_Query $q): string => $q === $query
+            ? $where . $wpdb->prepare(" AND {$wpdb->posts}.ID > %d", $after) : $where;
+        add_filter('posts_where', $cursor, 10, 2);
+        try {
+            return $query->query($args);
+        } finally {
+            remove_filter('posts_where', $cursor);
+        }
+    }
+
+    public function workspaceNode(WP_Post $post): ?ContentNode
+    {
+        if ($post->post_type !== ContentPostType::POST_TYPE || $post->post_status !== 'publish' || $post->post_password !== '') return null;
+        $node = $this->nodeFromPost($post);
+        return $node->status === ContentStatus::PUBLISHED ? $node : null;
+    }
+
     public function getNodeBySlug(string $slug): ?ContentNode
+    {
+        $nodes = $this->getNodesBySlug($slug);
+
+        return count($nodes) === 1 ? $nodes[0] : null;
+    }
+
+    /** @return list<ContentNode> */
+    public function getNodesBySlug(string $slug): array
     {
         $slug = sanitize_title($slug);
 
         if ('' === $slug) {
-            return null;
+            return [];
         }
 
         $posts = get_posts(
@@ -110,22 +215,20 @@ final class ContentRepository
                 'name' => $slug,
                 'post_type' => ContentPostType::POST_TYPE,
                 'post_status' => ['publish', 'draft', 'pending', 'private'],
-                'posts_per_page' => 1,
+                'posts_per_page' => -1,
                 'no_found_rows' => true,
             ]
         );
-        $post = $posts[0] ?? null;
-
-        return $post instanceof WP_Post ? $this->nodeFromPost($post) : null;
+        return array_values(array_map(fn (WP_Post $post): ContentNode => $this->nodeFromPost($post), $posts));
     }
 
     public function hasTopics(): bool
     {
-        return [] !== $this->listNodes(
+        return [] !== $this->queryNodes(
             [
                 'type' => ContentNodeType::TOPIC->value,
                 'includeArchived' => true,
-            ]
+            ], false, ['posts_per_page' => 1]
         );
     }
 
@@ -298,7 +401,7 @@ final class ContentRepository
     /**
      * @return array<string, mixed>
      */
-    public function buildTopicTree(string $topic_id): array
+    public function buildTopicTree(string $topic_id, bool $publishedOnly = false): array
     {
         $topic = $this->getNode($topic_id);
 
@@ -306,47 +409,75 @@ final class ContentRepository
             throw new InvalidArgumentException(__('Topic was not found.', 'readcontents-library'));
         }
 
-        $chapters = array_map(
-            function (ContentNode $chapter): array {
-                $sections = array_map(
-                    function (ContentNode $section): array {
-                        return [
-                            'section' => $section->toArray(),
-                            'lessons' => $this->nodesToArray(
-                                $this->listNodes(
-                                    [
-                                        'type' => ContentNodeType::LESSON->value,
-                                        'parentId' => $section->id,
-                                    ]
-                                )
-                            ),
-                        ];
-                    },
-                    $this->listNodes(
-                        [
-                            'type' => ContentNodeType::SECTION->value,
-                            'parentId' => $chapter->id,
-                        ]
-                    )
-                );
+        return $this->buildTopicTrees([$topic], $publishedOnly)[0];
+    }
 
-                return [
-                    'chapter' => $chapter->toArray(),
-                    'sections' => $sections,
-                ];
-            },
-            $this->listNodes(
-                [
-                    'type' => ContentNodeType::CHAPTER->value,
-                    'parentId' => $topic->id,
-                ]
-            )
-        );
+    /** Expand only the supplied topics. Each sibling list keeps the listNodes ordering and visibility. */
+    public function buildTopicTrees(array $topics, bool $publishedOnly = false): array
+    {
+        $parents = array_column($topics, 'id');
+        $children = [];
+        foreach (['chapter', 'section', 'lesson'] as $type) {
+            $next = [];
+            foreach (array_chunk($parents, 64) as $ids) {
+                $nodes = $this->orderedNodes(['type' => $type], $publishedOnly, ['post_parent__in' => array_map('intval', $ids)]);
+                foreach ($nodes as $node) {
+                    $children[$node->parentId][] = $node;
+                    if ($type !== 'lesson') $next[] = $node->id;
+                }
+            }
+            $parents = $next;
+        }
+        $trees = [];
+        foreach ($topics as $topic) {
+            $chapters = [];
+            foreach ($children[$topic->id] ?? [] as $chapter) {
+                $sections = [];
+                foreach ($children[$chapter->id] ?? [] as $section) {
+                    $sections[] = ['section' => $section->toArray(), 'lessons' => $this->nodesToArray($children[$section->id] ?? [])];
+                }
+                $chapters[] = ['chapter' => $chapter->toArray(), 'sections' => $sections];
+            }
+            $trees[] = ['topic' => $topic->toArray(), 'chapters' => $chapters];
+        }
+        return $trees;
+    }
 
-        return [
-            'topic' => $topic->toArray(),
-            'chapters' => $chapters,
-        ];
+    /** The public index needs counts and the first published leaf in tree order, not lesson documents. */
+    public function catalogCards(array $topics): array
+    {
+        $cards = $chapterTopic = $sectionChapter = $sectionCounts = $firstLesson = [];
+        foreach ($topics as $topic) {
+            $cards[$topic->id] = ['title' => $topic->title, 'slug' => $topic->slug,
+                'chapters' => 0, 'lessons' => 0, 'first' => null];
+        }
+        foreach ($this->catalogChildren(array_keys($cards), 'chapter') as $node) $chapterTopic[$node->id] = $node->parentId;
+        foreach ($this->catalogChildren(array_keys($chapterTopic), 'section') as $node) $sectionChapter[$node->id] = $node->parentId;
+        foreach ($this->catalogChildren(array_keys($sectionChapter), 'lesson') as $node) {
+            $sectionCounts[$node->parentId] = 1 + ($sectionCounts[$node->parentId] ?? 0);
+            $firstLesson[$node->parentId] ??= $node->id;
+        }
+        $chapterFirst = [];
+        foreach ($sectionChapter as $section => $chapter) {
+            if (!isset($firstLesson[$section])) continue;
+            $cards[$chapterTopic[$chapter]]['lessons'] += $sectionCounts[$section];
+            $chapterFirst[$chapter] ??= $firstLesson[$section];
+        }
+        foreach ($chapterTopic as $chapter => $topic) {
+            if (!isset($chapterFirst[$chapter])) continue;
+            ++$cards[$topic]['chapters'];
+            $cards[$topic]['first'] ??= $chapterFirst[$chapter];
+        }
+        return array_values(array_filter($cards, static fn ($card) => $card['lessons'] > 0));
+    }
+
+    private function catalogChildren(array $parents, string $type): iterable
+    {
+        foreach (array_chunk($parents, 64) as $ids) {
+            // As in buildTopicTree(false), WP status is distinct from domain publication.
+            $nodes = $this->orderedNodes(['type' => $type], false, ['post_parent__in' => $ids]);
+            foreach ($nodes as $node) if ($node->status === ContentStatus::PUBLISHED) yield $node;
+        }
     }
 
     public function getLessonDocument(string $lesson_id): LessonDocument

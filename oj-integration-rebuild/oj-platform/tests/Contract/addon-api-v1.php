@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 use CodingPanda\OjPlatform\AddonApi\V1\AddonNativeLearningManifestBuilderV1;
+use CodingPanda\OjPlatform\AddonApi\V1\{AddonLearningWorkspaceManifestBuilderV1, AddonPracticeWorkspaceV1};
+use CodingPanda\OjPlatform\AddonApi\V1\{AddonChatContextManifestBuilderV1, AddonChatContextProviderV1, AddonChatContextProviderDefinitionV1, AddonChatContextQueryV1, AddonChatContextV1};
+use CodingPanda\OjPlatform\AddonApi\V1\{AddonChatSnapshotProviderV1,AddonChatContextCallbackV1};
 use CodingPanda\OjPlatform\AddonApi\V1\AddonNativeLearningProviderV1;
 use CodingPanda\OjPlatform\AddonApi\V1\AddonNativeLearningProviderDefinitionV1;
 use CodingPanda\OjPlatform\AddonApi\V1\AddonNativeLearningQueryV1;
@@ -25,6 +28,7 @@ use CodingPanda\OjPlatform\AddonApi\V1\AddonSubmissionDraftRuntimeContextV1;
 use CodingPanda\OjPlatform\AddonApi\V1\AddonSubmissionDraftGatewayV1;
 use CodingPanda\OjPlatform\AddonApi\V1\AddonSubmissionDraftRequestV1;
 use CodingPanda\OjPlatform\AddonApi\V1\AddonSubmissionDraftResultV1;
+use CodingPanda\OjPlatform\AddonApi\V1\{AddonLearnerTeachersV1, AddonSchoolRuntimeContextV1, AddonSchoolGatewayV1, AddonSchoolDefaultV1, AddonTeacherDefaultV1, AddonSharedItemV1, AddonSchoolExceptionV1};
 use CodingPanda\OjPlatform\AddonApi\V1\AddonCodeExecutionQueryV1;
 use CodingPanda\OjPlatform\AddonApi\V1\AddonCodeExecutionResultV1;
 use CodingPanda\OjPlatform\AddonApi\V1\AddonPracticeGatewayV1;
@@ -165,7 +169,9 @@ function addonApiAssertMethod(
     $method = $class->getMethod($methodName);
     addonApiSame($public, $method->isPublic(), $class->getName() . '::' . $methodName . ' 공개 범위가 다릅니다.');
     addonApiSame($static, $method->isStatic(), $class->getName() . '::' . $methodName . ' static 계약이 다릅니다.');
-    addonApiSame($returnType, addonApiType($method->getReturnType()), $class->getName() . '::' . $methodName . ' 반환형이 다릅니다.');
+    $actualReturn = addonApiType($method->getReturnType());
+    addonApiSame($returnType, $actualReturn === 'self' ? $method->getDeclaringClass()->getName() : $actualReturn,
+        $class->getName() . '::' . $methodName . ' 반환형이 다릅니다.');
     $actualParameters = $method->getParameters();
     addonApiSame(count($parameters), count($actualParameters), $class->getName() . '::' . $methodName . ' 인자 수가 다릅니다.');
     foreach ($parameters as $index => $expected) {
@@ -258,6 +264,41 @@ $interfaces = [
     AddonSubmissionDraftGatewayV1::class => [
         'prepare' => [AddonSubmissionDraftResultV1::class, [['request', AddonSubmissionDraftRequestV1::class]]],
     ],
+    AddonSchoolRuntimeContextV1::class => [
+        'snapshot' => [AddonRuntimeSnapshotV1::class, []],
+        'contexts' => [AddonContextGatewayV1::class, []],
+        'aiTasks' => [AddonAiTaskGatewayV1::class, []],
+        'schools' => [AddonSchoolGatewayV1::class, []],
+    ],
+    AddonLearnerTeachersV1::class => [
+        'learnerTeacherIds' => ['array', [['learnerUserId', 'int']]],
+    ],
+    AddonSchoolGatewayV1::class => [
+        'schoolKeysOf' => ['array', [['userId', 'int']]],
+        'homeSchoolKey' => ['int', [['userId', 'int']]],
+        'isSchoolAdmin' => ['bool', [['userId', 'int'], ['schoolKey', 'int']]],
+        'isSiteOperator' => ['bool', [['userId', 'int']]],
+        'schoolName' => ['string', [['schoolKey', 'int']]],
+        'belongsTo' => ['bool', [['userId', 'int'], ['schoolKey', 'int']]],
+        'recordSiteChange' => ['void', [['actorUserId', 'int'], ['key', 'string'], ['label', 'string'], ['before', 'mixed'], ['after', 'mixed'], ['sensitive', 'bool', false]]],
+        'recordSchoolChange' => ['void', [['actorUserId', 'int'], ['schoolKey', 'int'], ['key', 'string'], ['label', 'string'], ['before', 'mixed'], ['after', 'mixed']]],
+        'schoolDefault' => [AddonSchoolDefaultV1::class, [['key', 'string'], ['schoolKey', 'int'], ['builtIn', 'mixed']]],
+        'teacherDefault' => [AddonTeacherDefaultV1::class, [['key', 'string'], ['userId', 'int'], ['schoolKey', 'int'], ['builtIn', 'mixed']]],
+        'saveSchoolDefault' => ['int', [['actorUserId', 'int'], ['key', 'string'], ['label', 'string'], ['schoolKey', 'int'], ['value', 'mixed']]],
+        'saveTeacherDefault' => ['void', [['actorUserId', 'int'], ['key', 'string'], ['schoolKey', 'int'], ['value', 'mixed']]],
+        'returnToSchoolDefault' => ['void', [['actorUserId', 'int'], ['key', 'string'], ['schoolKey', 'int']]],
+        'restoreTeacherDefault' => ['void', [['actorUserId', 'int'], ['key', 'string'], ['schoolKey', 'int']]],
+        'defaultForkStatus' => ['array', [['actorUserId', 'int'], ['key', 'string'], ['schoolKey', 'int']]],
+        'teacherDefaultBannerHtml' => ['string', [['userId', 'int'], ['key', 'string'], ['schoolKey', 'int'], ['builtIn', 'mixed'], ['returnPath', 'string']]],
+        'registerShared' => [AddonSharedItemV1::class, [['creatorUserId', 'int'], ['itemType', 'string'], ['itemId', 'int'], ['scope', '?string', null], ['schoolKey', '?int', null]]],
+        'sharedItem' => ['?' . AddonSharedItemV1::class, [['itemType', 'string'], ['itemId', 'int']]],
+        'canViewShared' => ['?bool', [['userId', 'int'], ['itemType', 'string'], ['itemId', 'int']]],
+        'canEditShared' => ['?bool', [['userId', 'int'], ['itemType', 'string'], ['itemId', 'int']]],
+        'visibleSharedIds' => ['array', [['userId', 'int'], ['itemType', 'string'], ['limit', 'int', 200], ['offset', 'int', 0]]],
+        'sharingPanelHtml' => ['string', [['viewerUserId', 'int'], ['itemType', 'string'], ['itemId', 'int'], ['returnPath', 'string']]],
+        'forgetShared' => ['void', [['itemType', 'string'], ['itemId', 'int']]],
+        'transferShared' => ['void', [['actorUserId', 'int'], ['itemType', 'string'], ['itemId', 'int'], ['newCreatorUserId', 'int']]],
+    ],
     AddonCodeOrderingRuntimeContextV1::class => [
         'snapshot' => [AddonRuntimeSnapshotV1::class, []],
         'contexts' => [AddonContextGatewayV1::class, []],
@@ -345,7 +386,53 @@ $interfaces = [
 
 $interfaces[AddonNativeLearningManifestBuilderV1::class] = array_merge($interfaces[AddonManifestBuilderV1::class], ['nativeLearningProvider' => ['void', [['definition', AddonNativeLearningProviderDefinitionV1::class]]]]);
 $interfaces[AddonNativeLearningProviderV1::class] = ['query' => [AddonNativeLearningPageV1::class, [['query', AddonNativeLearningQueryV1::class]]]];
+$interfaces[AddonChatContextManifestBuilderV1::class] = array_merge($interfaces[AddonManifestBuilderV1::class], ['chatContextProvider'=>['void',[['definition',AddonChatContextProviderDefinitionV1::class]]]]);
+$interfaces[AddonChatContextProviderV1::class] = ['context'=>['?'.AddonChatContextV1::class,[['query',AddonChatContextQueryV1::class]]]];
+$interfaces[AddonChatSnapshotProviderV1::class]=array_merge($interfaces[AddonChatContextProviderV1::class],[
+    'snapshot'=>['?'.AddonChatContextV1::class,[['query',AddonChatContextQueryV1::class],['fields','array']]],
+]);
 
+$interfaces[AddonLearningWorkspaceManifestBuilderV1::class] = [
+    'registerLearningWorkspace' => ['void', [['label','string'],['provider','callable'],['assessments','bool',true]]],
+];
+$interfaces[\CodingPanda\OjPlatform\AddonApi\V1\AddonAssessmentWorkflowManifestBuilderV1::class]=[
+    'registerAssessmentWorkflowSource'=>['void',[['loader','callable']]],
+];
+$interfaces[\CodingPanda\OjPlatform\AddonApi\V1\AddonAssessmentWorkflowGatewayV1::class]=[
+    'deploymentSnapshot'=>['array',[['actor','int'],['designContext','array']]],
+    'publishedResult'=>['array',[['actor','int'],['context','array']]],
+    'publishedResults'=>['array',[['actor','int'],['contexts','array']]],
+];
+$interfaces[\CodingPanda\OjPlatform\AddonApi\V1\AddonAssessmentWorkflowRuntimeContextV1::class]=array_merge(
+    $interfaces[AddonRuntimeContextV1::class],['assessmentWorkflow'=>[\CodingPanda\OjPlatform\AddonApi\V1\AddonAssessmentWorkflowGatewayV1::class,[]]]);
+$interfaces[\CodingPanda\OjPlatform\AddonApi\V1\AddonAssessmentWorkflowCommandGatewayV1::class]=array_merge(
+    $interfaces[\CodingPanda\OjPlatform\AddonApi\V1\AddonAssessmentWorkflowGatewayV1::class],[
+        'read'=>['array',[['actor','int'],['context','array']]],
+        'execute'=>['array',[['actor','int'],['command','array']]],
+        'reportSnapshot'=>['array',[['actor','int'],['context','array'],['version','string','approved']]],
+        'assets'=>['array',[]],
+        'aiRouting'=>['array',[['actor','int'],['context','array'],['task','string']]],
+    ]);
+$participationGateway=\CodingPanda\OjPlatform\AddonApi\V1\AddonParticipationGatewayV1::class;
+$interfaces[$participationGateway]=[
+    'policy'=>['array',[['actor','int'],['scope','array']]],
+    'savePolicy'=>['array',[['actor','int'],['scope','array'],['policy','array'],['expectedRevision','int'],['requestId','string']]],
+    'freezePolicy'=>['array',[['actor','int'],['scope','array'],['expectedRevision','int'],['requestId','string']]],
+    'prepare'=>['array',[['actor','int'],['scope','array'],['requestId','string'],['options','array',[]]]],
+    'begin'=>['array',[['actor','int'],['context','array'],['reservationId','string'],['requestId','string']]],
+    'resume'=>['array',[['actor','int'],['context','array']]],
+    'end'=>['array',[['actor','int'],['context','array'],['requestId','string']]],
+    'command'=>['array',[['actor','int'],['command','array']]],'state'=>['array',[['actor','int']]],
+    'monitor'=>['array',[['actor','int'],['scope','array'],['query','array',[]]]],
+    'events'=>['array',[['actor','int'],['participationId','string'],['batch','array']]],
+    'resources'=>['array',[['actor','int'],['scope','array'],['query','array',[]]]],
+    'handoff'=>['array',[['actor','int'],['participationId','string'],['resource','array'],['requestId','string']]],
+    'guard'=>['array',[['actor','int'],['request','array']]],'assets'=>['array',[]],
+];
+$interfaces[\CodingPanda\OjPlatform\AddonApi\V1\AddonParticipationManifestBuilderV1::class]=[
+    'registerParticipationSource'=>['void',[['authorizer','callable']]],'registerParticipationResources'=>['void',[['resolver','callable']]],
+];
+$interfaces[\CodingPanda\OjPlatform\AddonApi\V1\AddonParticipationRuntimeContextV1::class]=array_merge($interfaces[AddonRuntimeContextV1::class],['participation'=>[$participationGateway,[]]]);
 foreach ($interfaces as $interfaceName => $methods) {
     $reflection = new ReflectionClass($interfaceName);
     addonApiAssert($reflection->isInterface(), $interfaceName . '는 interface여야 합니다.');
@@ -363,6 +450,18 @@ foreach ($interfaces as $interfaceName => $methods) {
 }
 
 $classes = [
+    AddonSchoolDefaultV1::class => [
+        [['revision', 'int'], ['value', 'mixed']],
+        ['revision' => 'int', 'value' => 'mixed'],
+    ],
+    AddonTeacherDefaultV1::class => [
+        [['schoolValue', 'mixed'], ['schoolRevision', 'int'], ['ownValue', 'mixed'], ['hasOwn', 'bool'], ['usingOwn', 'bool'], ['baseRevision', 'int'], ['changedKeys', 'array'], ['ownUpdatedAt', 'string', '']],
+        ['effectiveValue' => 'mixed', 'schoolValue' => 'mixed', 'schoolRevision' => 'int', 'ownValue' => 'mixed', 'hasOwn' => 'bool', 'usingOwn' => 'bool', 'baseRevision' => 'int', 'schoolChangedSinceFork' => 'bool', 'changedKeys' => 'array', 'ownUpdatedAt' => 'string'],
+    ],
+    AddonSharedItemV1::class => [
+        [['itemType', 'string'], ['itemId', 'int'], ['schoolKey', 'int'], ['creatorUserId', 'int'], ['scope', 'string']],
+        ['itemType' => 'string', 'itemId' => 'int', 'schoolKey' => 'int', 'creatorUserId' => 'int', 'scope' => 'string'],
+    ],
     AddonSubmissionDraftRequestV1::class => [
         [['actorUserId','int'],['problemId','int'],['contextType','string'],['contextId','int'],['language','string'],['source','string']],
         ['actorUserId'=>'int','problemId'=>'int','contextType'=>'string','contextId'=>'int','language'=>'string','source'=>'string'],
@@ -595,8 +694,8 @@ $classes = [
         ['isAvailable' => 'bool', 'taskKey' => 'string', 'providerKey' => 'string', 'modelKey' => 'string', 'profileFingerprint' => 'string', 'routingRevision' => 'string', 'problem' => '?' . AddonApiProblemV1::class],
     ],
     AddonAiTaskRequestV1::class => [
-        [['taskKey', 'string'], ['contractVersion', 'string'], ['actorUserId', 'int'], ['idempotencyKey', 'string'], ['input', 'array']],
-        ['taskKey' => 'string', 'contractVersion' => 'string', 'actorUserId' => 'int', 'idempotencyKey' => 'string', 'input' => 'array'],
+        [['taskKey', 'string'], ['contractVersion', 'string'], ['actorUserId', 'int'], ['idempotencyKey', 'string'], ['input', 'array'], ['images', 'array', []]],
+        ['taskKey' => 'string', 'contractVersion' => 'string', 'actorUserId' => 'int', 'idempotencyKey' => 'string', 'input' => 'array', 'images' => 'array'],
     ],
     AddonAiTaskResultV1::class => [
         [['successful', 'bool'], ['output', 'array'], ['routingSnapshot', AddonAiTaskRoutingSnapshotV1::class], ['correlationId', 'string'], ['problem', '?' . AddonApiProblemV1::class]],
@@ -610,6 +709,9 @@ $classes[AddonNativeLearningQueryV1::class] = [[['actorUserId','int'],['surface'
 $classes[AddonNativeLearningLinkV1::class] = [[['routeKey','string'],['label','string'],['parameters','array',[]],['query','array',[]]], ['routeKey'=>'string','label'=>'string','parameters'=>'array','query'=>'array']];
 $classes[AddonNativeLearningItemV1::class] = [[['externalId','string'],['title','string'],['typeLabel','string'],['primaryLink',AddonNativeLearningLinkV1::class],['secondaryLinks','array',[]],['statusLabel','string','']], ['externalId'=>'string','title'=>'string','typeLabel'=>'string','primaryLink'=>AddonNativeLearningLinkV1::class,'secondaryLinks'=>'array','statusLabel'=>'string']];
 $classes[AddonNativeLearningPageV1::class] = [[['items','array',[]],['nextBeforeId','?int',null],['actions','array',[]],['available','bool',true],['message','string','']], ['items'=>'array','nextBeforeId'=>'?int','actions'=>'array','isAvailable'=>'bool','message'=>'string']];
+$classes[AddonChatContextProviderDefinitionV1::class] = [[['key','string'],['pageKeys','array'],['provider',AddonChatContextProviderV1::class]],['key'=>'string','pageKeys'=>'array','provider'=>AddonChatContextProviderV1::class]];
+$classes[AddonChatContextQueryV1::class] = [[['actorUserId','int'],['pageKey','string'],['resourceType','string'],['resourceId','string']],['actorUserId'=>'int','pageKey'=>'string','resourceType'=>'string','resourceId'=>'string']];
+$classes[AddonChatContextV1::class] = [[['resourceType','string'],['resourceId','string'],['title','string'],['version','string'],['sections','array'],['visibility','string','public'],['ownerUserId','int',0]],['resourceType'=>'string','resourceId'=>'string','title'=>'string','version'=>'string','sections'=>'array','visibility'=>'string','ownerUserId'=>'int']];
 
 foreach ($classes as $className => [$constructor, $getters]) {
     $reflection = new ReflectionClass($className);
@@ -680,8 +782,50 @@ addonApiSame(
 );
 addonApiAssertMethod($capabilityKey, 'wordpress', 'string', [['declaredKey', 'string']], true);
 
-$expectedFiles = [];
-foreach ([...array_keys($interfaces), ...array_keys($classes), AddonPageResponseV1::class, AddonCapabilityKeyV1::class] as $symbol) {
+$callback=new ReflectionClass(AddonChatContextCallbackV1::class);
+addonApiAssert($callback->isFinal(),'Chat callback utility must be final.');
+$callbackMethods=array_map(static fn(ReflectionMethod $method):string=>$method->getName(),$callback->getMethods(ReflectionMethod::IS_PUBLIC));
+sort($callbackMethods);
+addonApiSame(['__construct','context','snapshot','workspace'],$callbackMethods,'Chat callback public method allowlist differs.');
+addonApiAssertMethod($callback,'context','?'.AddonChatContextV1::class,[['query',AddonChatContextQueryV1::class]]);
+addonApiAssertMethod($callback,'snapshot','?'.AddonChatContextV1::class,[['query',AddonChatContextQueryV1::class],['fields','array']]);
+addonApiAssertMethod($callback,'workspace',AddonChatContextCallbackV1::class,[['title','string'],['description','string'],['fields','array']],true);
+$schoolException = new ReflectionClass(AddonSchoolExceptionV1::class);
+addonApiAssert($schoolException->isFinal() && $schoolException->isSubclassOf(RuntimeException::class), 'AddonSchoolExceptionV1은 RuntimeException을 잇는 final class여야 합니다.');
+addonApiAssertMethod($schoolException, '__construct', '', [['problem', AddonApiProblemV1::class], ['previous', '?Throwable', null]]);
+addonApiAssertMethod($schoolException, 'problem', AddonApiProblemV1::class, []);
+$schoolProblem = new AddonApiProblemV1('addon_access_denied', '학교 관리자만 바꿀 수 있습니다.', 'school:test', false);
+addonApiSame('학교 관리자만 바꿀 수 있습니다.', (new AddonSchoolExceptionV1($schoolProblem))->getMessage(), '학교 예외 메시지는 문제 메시지와 같아야 합니다.');
+addonApiSame(['private', 'school', 'site'], AddonSharedItemV1::SCOPES, '공유 범위는 private·school·site 세 가지여야 합니다.');
+$teacherDefault = new AddonTeacherDefaultV1(['a' => 1], 4, ['a' => 2], true, true, 3, ['a'], '2026-11-20 09:00:00');
+addonApiSame(['a' => 2], $teacherDefault->effectiveValue(), '내 버전을 쓰는 동안 그 값이 적용되어야 합니다.');
+addonApiAssert($teacherDefault->schoolChangedSinceFork(), '분기 뒤 학교 기본값이 바뀐 것을 알려야 합니다.');
+addonApiSame(['a' => 1], (new AddonTeacherDefaultV1(['a' => 1], 4, ['a' => 2], true, false, 3, ['a']))->effectiveValue(), '돌아간 교사는 학교 기본값을 따라야 합니다.');
+foreach ([
+    static fn () => new AddonSchoolDefaultV1(-1, null),
+    static fn () => new AddonSchoolDefaultV1(1, new stdClass()),
+    static fn () => new AddonSchoolDefaultV1(1, ['x' => INF]),
+    static fn () => new AddonSchoolDefaultV1(1, str_repeat('a', 262145)),
+    static fn () => new AddonTeacherDefaultV1(null, 0, null, false, true, 0, []),
+    static fn () => new AddonTeacherDefaultV1(null, 0, null, false, false, 0, [1]),
+    static fn () => new AddonSharedItemV1('Template', 1, 0, 1, 'school'),
+    static fn () => new AddonSharedItemV1('template', 0, 0, 1, 'school'),
+    static fn () => new AddonSharedItemV1('template', 1, -1, 1, 'school'),
+    static fn () => new AddonSharedItemV1('template', 1, 0, 1, 'public'),
+    static fn () => new AddonSharedItemV1(str_repeat('a', 61), 1, 0, 1, 'school'),
+] as $invalidSchoolValue) {
+    addonApiThrows($invalidSchoolValue, '학교 DTO는 잘못된 값을 거부해야 합니다.');
+}
+
+$practice = new ReflectionClass(AddonPracticeWorkspaceV1::class);
+addonApiSame(['page'], array_map(static fn(ReflectionMethod $m): string => $m->getName(),
+    $practice->getMethods(ReflectionMethod::IS_PUBLIC)), 'Practice workspace helper exposes just the opt-in page factory.');
+addonApiAssertMethod($practice,'page',Closure::class,[['label','string'],['path','string'],['kind','string','실습']],true);
+$assessment = new ReflectionClass(\CodingPanda\OjPlatform\AddonApi\V1\AddonAssessmentProblemsV1::class);
+addonApiAssertMethod($assessment, 'export', 'array', [['actor','int'],['ids','array'],['files','array']], true);
+addonApiAssertMethod($assessment, 'restore', 'array', [['actor','int'],['expected','array'],['items','array'],['files','array']], true);
+$expectedFiles = ['AddonAssessmentProblemsV1.php', 'AddonPracticeTemplateV1.php'];
+foreach ([...array_keys($interfaces), ...array_keys($classes), AddonPageResponseV1::class, AddonCapabilityKeyV1::class,AddonChatContextCallbackV1::class, AddonSchoolExceptionV1::class, AddonPracticeWorkspaceV1::class] as $symbol) {
     addonApiAssert(str_starts_with($symbol, $namespace), '공개 namespace가 올바르지 않습니다: ' . $symbol);
     $expectedFiles[] = substr($symbol, strlen($namespace)) . '.php';
 }
@@ -692,8 +836,8 @@ addonApiSame($expectedFiles, $actualFiles, 'Addon API v1 공개 파일 allowlist
 
 $pluginSource = (string) file_get_contents($pluginRoot . '/oj-platform.php');
 addonApiAssert(
-    str_contains($pluginSource, "define('OJ_PLATFORM_ADDON_API_VERSION', '1.9.0');"),
-    'Addon API 1.9.0 공개 상수가 없습니다.'
+    str_contains($pluginSource, "define('OJ_PLATFORM_ADDON_API_VERSION', '1.17.0');"),
+    'Addon API 1.15.0 공개 상수가 없습니다.'
 );
 
 $baseline = json_decode(
@@ -815,6 +959,20 @@ $request = new AddonAiTaskRequestV1(
     'worksheet-10-revision-2',
     ['worksheet_id' => 10, 'goals' => ['반복문', '조건문']]
 );
+addonApiAssert($request->images() === [], 'AI 작업 요청의 이미지는 기본적으로 비어 있어야 합니다.');
+$withImage = new AddonAiTaskRequestV1('addon.oj_essay_interview.interview', 'v1', 10, 'essay-figure-1', ['figure' => 1],
+    [['mime' => 'image/png', 'data' => base64_encode('png-bytes')]]);
+addonApiAssert($withImage->images()[0]['mime'] === 'image/png', 'Addon API 1.12 AI 작업 요청은 비전 모델용 이미지를 담을 수 있어야 합니다.');
+foreach ([[['mime' => 'image/gif', 'data' => 'QUJD']], [['mime' => 'image/png', 'data' => 'not base64!']],
+    array_fill(0, 5, ['mime' => 'image/png', 'data' => 'QUJD'])] as $badImages) {
+    $rejected = false;
+    try {
+        new AddonAiTaskRequestV1('addon.oj_essay_interview.interview', 'v1', 10, 'essay-figure-2', [], $badImages);
+    } catch (\InvalidArgumentException) {
+        $rejected = true;
+    }
+    addonApiAssert($rejected, 'AI 작업 이미지는 PNG·JPEG·WebP base64 4개 이하만 허용해야 합니다.');
+}
 $result = new AddonAiTaskResultV1(
     true,
     ['score' => 4, 'feedback' => '목표와 일치합니다.'],
@@ -992,7 +1150,7 @@ addonApiThrows(
 fwrite(
     STDOUT,
     sprintf(
-        "C28-I06 Addon API 1.9.0 계약 검사 통과: interface %d개, DTO %d개, 권한 utility 1개, 기본 공개 symbol %d개 (연구 하위 계약 별도 검사)\n",
+        "C28-I06 Addon API 1.17.0 계약 검사 통과: interface %d개, DTO %d개, 학교 예외 1개, 기본 공개 symbol %d개 (연구 하위 계약 별도 검사)\n",
         count($interfaces),
         count($classes) + 1,
         count($expectedFiles)

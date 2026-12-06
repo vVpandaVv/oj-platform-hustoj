@@ -51,7 +51,7 @@ final class TopicShortcode
         }
 
         try {
-            $can_manage = current_user_can(CONTENTS_EDITOR_CAPABILITY);
+            $can_manage = class_exists(\CodingPanda\OjPlatform\AddonApi\V1\AddonCapabilityKeyV1::class) && current_user_can(\CodingPanda\OjPlatform\AddonApi\V1\AddonCapabilityKeyV1::wordpress(\ReadContents\Library\Addon\AddonRoutes::CAPABILITY_EDIT));
             $topic = $this->repository->getNode((string) $topic_id);
 
             if (! $topic || ContentNodeType::TOPIC !== $topic->type) {

@@ -12,14 +12,14 @@ final class Keyword_Rain_Assets {
         wp_register_style(
             'edu-games-keyword-rain',
             plugins_url('blocks/keyword-rain/style.css', EDU_GAMES_FILE),
-            array(),
+            array('oj-platform-ui-system'),
             self::asset_version('blocks/keyword-rain/style.css')
         );
 
         wp_register_script(
             'edu-games-keyword-rain',
             plugins_url('blocks/keyword-rain/view.js', EDU_GAMES_FILE),
-            array('edu-games-rank-pager','edu-games-progress'),
+            array('oj-platform-ui', 'edu-games-rank-pager','edu-games-progress'),
             self::asset_version('blocks/keyword-rain/view.js'),
             true
         );
@@ -30,6 +30,7 @@ final class Keyword_Rain_Assets {
             return;
         }
 
+        \EduGames\Blocks\Game_Shell_Renderer::platform_assets();
         wp_enqueue_style('edu-games-keyword-rain');
         wp_enqueue_script('edu-games-keyword-rain');
     }

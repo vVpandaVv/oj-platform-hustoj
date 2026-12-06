@@ -39,7 +39,7 @@ final class UserAgreementsPageHandler implements RouteHandler
             if (! $document->isForUserConsent()) {
                 continue;
             }
-            $rows .= '<tr><td><a href="#agreement-document-' . $document->documentId() . '">' . $this->escape($document->title()) . '</a>'
+            $rows .= '<tr><td><a class="ojp-table-title" href="#agreement-document-' . $document->documentId() . '">' . $this->escape($document->title()) . '</a>'
                 . '</td><td>' . $this->escape($document->version())
                 . '</td><td><span class="ojp-status-badge '
                 . (isset($agreed[$document->documentId()])
@@ -52,7 +52,7 @@ final class UserAgreementsPageHandler implements RouteHandler
                 . $this->escape($document->title()) . ' · 버전 ' . $this->escape($document->version()) . '</summary>'
                 . '<div class="ojp-policy-content ojp-prose">'
                 . (new \CodingPanda\OjPlatform\Ui\Editor\RichTextContent())->render($document->content()) . '</div>'
-                . ($type === null ? '' : '<a href="' . $this->escape($type->publicPath()) . '">공개 문서 열기</a>')
+                . ($type === null ? '' : '<a class="ojp-action-link" href="' . $this->escape($type->publicPath()) . '">공개 문서 열기</a>')
                 . '</details></section>';
             if (! isset($agreed[$document->documentId()])) {
                 $needsAgreement[] = $document;
@@ -91,7 +91,7 @@ final class UserAgreementsPageHandler implements RouteHandler
                 . ' name="agreement_document_ids[]" value="' . $document->documentId() . '"'
                 . ($document->isRequired() ? ' required' : '') . '><span>'
                 . $this->escape($document->title()) . ($document->isRequired() ? ' (필수)' : ' (선택)')
-                . '</span></label><a href="#agreement-document-' . $document->documentId() . '">본문 확인</a>';
+                . '</span></label><a class="ojp-action-link" href="#agreement-document-' . $document->documentId() . '">본문 확인</a>';
         }
 
         return '<section class="ojp-section"><div class="ojp-section-heading"><div>'

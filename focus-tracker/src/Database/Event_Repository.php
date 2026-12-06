@@ -84,6 +84,16 @@ final class Event_Repository {
      * @return array<int, list<array{type: string, occurred_at: int}>> keyed by participation_id
      */
     public static function list_for_participations(array $participation_ids): array {
+        return self::read_events($participation_ids, null) ?? array();
+    }
+
+    /** Null means the caller must use its original per-day read, never partial data. */
+    public static function try_report_batch(array $participation_ids): ?array {
+        if (count($participation_ids) > 128) { return null; }
+        return self::read_events($participation_ids, 4096);
+    }
+
+    private static function read_events(array $participation_ids, ?int $max_rows): ?array {
         global $wpdb;
 
         $participation_ids = array_values(array_unique(array_map('intval', $participation_ids)));
@@ -96,12 +106,14 @@ final class Event_Repository {
         $rows = $wpdb->get_results(
             $wpdb->prepare(
                 "SELECT participation_id, event_type, occurred_at_ms, sequence_number, meta FROM {$table}
-                 WHERE participation_id IN ({$placeholders}) ORDER BY occurred_at_ms ASC, sequence_number ASC, id ASC",
+                 WHERE participation_id IN ({$placeholders}) ORDER BY occurred_at_ms ASC, sequence_number ASC, id ASC"
+                    . ($max_rows === null ? '' : ' LIMIT ' . ($max_rows + 1)),
                 $participation_ids
             ),
             ARRAY_A
         );
 
+        if ($max_rows !== null && is_array($rows) && count($rows) > $max_rows) { return null; }
         $by_participation = array_fill_keys($participation_ids, array());
         foreach ((is_array($rows) ? $rows : array()) as $row) {
             $by_participation[(int) $row['participation_id']][] = array(

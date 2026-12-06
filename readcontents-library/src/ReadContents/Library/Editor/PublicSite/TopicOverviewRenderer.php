@@ -26,13 +26,8 @@ final class TopicOverviewRenderer
             fn (mixed $group): bool => is_array($group) && $this->chapterHasPublishedLessons($group)
         ));
 
-        $html = '<div class="rcis-library rcis-topic-overview">';
-        $html .= '<nav class="ojp-breadcrumb rcis-breadcrumb" aria-label="읽기자료 경로">'
-            . '<a href="' . esc_url(PageResponse::libraryUrl()) . '">읽기자료</a>'
-            . '<span class="rcis-breadcrumb__sep" aria-hidden="true">›</span>'
-            . '<span aria-current="page">' . esc_html($title) . '</span>'
-            . '</nav>';
-        $html .= PageResponse::header($title, $chapters ? '장 ' . count($chapters) . '개' : '');
+        $html = '<div class="rcis-library rcis-topic-overview ojp-workspace ojp-workspace--list">';
+        $html .= PageResponse::header($title, $chapters ? '장 ' . count($chapters) . '개' : '', true);
 
         if (! $chapters) {
             $html .= PageResponse::emptyState(
@@ -45,7 +40,7 @@ final class TopicOverviewRenderer
             return $html . '</div>';
         }
 
-        $html .= '<div class="rcis-chapter-accordion">';
+        $html .= '<div class="rcis-chapter-accordion ojp-workspace__body" aria-label="교재 목차">';
 
         foreach ($chapters as $index => $chapter_group) {
             $html .= $this->renderChapter($chapter_group, 0 === $index);
@@ -102,7 +97,7 @@ final class TopicOverviewRenderer
 
         foreach ($lessons as $lesson) {
             $slug = (string) ($lesson['slug'] ?? '');
-            $html .= '<li><a href="' . esc_url(home_url(AddonRoutes::topicPath($slug))) . '">'
+            $html .= '<li><a href="' . esc_url(home_url(AddonRoutes::lessonPath((string) $lesson['id'], $slug))) . '">'
                 . esc_html((string) ($lesson['title'] ?? $slug))
                 . '</a></li>';
         }

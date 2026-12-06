@@ -16,6 +16,7 @@ use OjCodeLab\Datasets\Upload_Store;
 use OjCodeLab\Datasets\Url_Source;
 use OjCodeLab\Support\Capabilities;
 use OjCodeLab\Support\Dataset_File;
+use OjCodeLab\Support\Shared_Content;
 use WP_Error;
 use OjCodeLab\Support\Request_Limits;
 use WP_REST_Request;
@@ -121,16 +122,22 @@ final class Dataset_Controller {
     public static function list_recommended(WP_REST_Request $request): WP_REST_Response|WP_Error {
         $datasets = Dataset_Repository::all();
         if (is_wp_error($datasets)) { return $datasets; }
-        if (! Capabilities::can_manage_datasets()) {
-            foreach ($datasets as &$dataset) {
+        $user = get_current_user_id();
+        $visible = array();
+        foreach ($datasets as $dataset) {
+            if (! self::dataset_can_view($dataset, $user)) {
+                continue;
+            }
+            $dataset['canEdit'] = self::dataset_can_edit($dataset, $user);
+            if (! $dataset['canEdit']) {
                 // A source URL may contain a serviceKey or signed query.
-                // Learners import by id and never need the original URL.
+                // Learners and other teachers import by id and never need it.
                 $dataset['sourceUrl'] = null;
             }
-            unset($dataset);
+            $visible[] = $dataset;
         }
 
-        return rest_ensure_response($datasets);
+        return rest_ensure_response($visible);
     }
 
     public static function create_recommended(WP_REST_Request $request): WP_REST_Response|WP_Error {
@@ -168,6 +175,7 @@ final class Dataset_Controller {
         if (is_wp_error($id)) {
             return $id;
         }
+        Shared_Content::register(get_current_user_id(), Shared_Content::DATASET, $id);
 
         return rest_ensure_response(Dataset_Repository::find($id));
     }
@@ -202,6 +210,7 @@ final class Dataset_Controller {
             Upload_Store::delete($stored['key']);
             return $id;
         }
+        Shared_Content::register(get_current_user_id(), Shared_Content::DATASET, $id);
 
         return rest_ensure_response(Dataset_Repository::find($id));
     }
@@ -218,14 +227,22 @@ final class Dataset_Controller {
             return $restored;
         }
 
-        $datasets = Dataset_Repository::all();
+        $datasets = self::list_recommended($request);
         if (is_wp_error($datasets)) { return $datasets; }
-        return rest_ensure_response(array('restored' => $restored, 'datasets' => $datasets));
+        return rest_ensure_response(array('restored' => $restored, 'datasets' => $datasets->get_data()));
     }
 
     public static function delete_recommended(WP_REST_Request $request): WP_REST_Response|WP_Error {
-        $result = Dataset_Repository::delete((int) $request->get_param('id'));
-        return is_wp_error($result) ? $result : rest_ensure_response(array('deleted' => true));
+        $id = (int) $request->get_param('id');
+        $dataset = Dataset_Repository::find($id);
+        if (is_wp_error($dataset)) { return $dataset; }
+        if (null !== $dataset && ! self::dataset_can_edit($dataset, get_current_user_id())) {
+            return new WP_Error('oj_code_lab_forbidden', __('이 추천 데이터를 삭제할 권한이 없습니다. 추가한 교사와 공동 편집자만 삭제할 수 있습니다.', 'oj-code-lab'), array('status' => 403));
+        }
+        $result = Dataset_Repository::delete($id);
+        if (is_wp_error($result)) { return $result; }
+        Shared_Content::forget(Shared_Content::DATASET, $id);
+        return rest_ensure_response(array('deleted' => true));
     }
 
     public static function search(WP_REST_Request $request): WP_REST_Response|WP_Error {
@@ -282,14 +299,18 @@ final class Dataset_Controller {
     public static function import_recommended(WP_REST_Request $request): WP_REST_Response|WP_Error {
         $dataset = Dataset_Repository::find((int) $request->get_param('id'));
         if (is_wp_error($dataset)) { return $dataset; }
-        if (null === $dataset) {
+        return self::read_recommended($dataset, get_current_user_id());
+    }
+
+    public static function read_recommended(?array $dataset, int $actor): WP_REST_Response|WP_Error {
+        if (null === $dataset || ! self::dataset_can_view($dataset, $actor)) {
             return new WP_Error('oj_code_lab_dataset_not_found', __('추천 데이터를 찾을 수 없습니다.', 'oj-code-lab'), array('status' => 404));
         }
 
         $result = match ($dataset['source']) {
             'kaggle' => self::import_recommended_kaggle($dataset),
             'url' => self::import_recommended_url($dataset),
-            'upload' => self::import_recommended_upload($dataset),
+            'upload', 'assessment' => self::import_recommended_upload($dataset),
             default => new WP_Error('oj_code_lab_invalid_dataset', __('알 수 없는 데이터 출처입니다.', 'oj-code-lab'), array('status' => 500)),
         };
 
@@ -412,6 +433,42 @@ final class Dataset_Controller {
         }
 
         return new Kaggle_Client(Kaggle_Settings::username(), Kaggle_Settings::key());
+    }
+
+    /**
+     * D-013 shared material "dataset": only the creator and co-editors
+     * change or delete a recommended dataset; the manage-datasets capability
+     * is still required but no longer covers other teachers' datasets.
+     * Legacy rows (never registered): creator = created_by; created_by 0
+     * (bundled samples) keeps the old rule. Older platforms: the old rule.
+     *
+     * @param array<string, mixed> $dataset
+     */
+    public static function dataset_can_edit(array $dataset, int $user_id): bool {
+        if (($dataset['source'] ?? '') === 'assessment') { return $user_id > 0 && $dataset['createdBy'] === $user_id; }
+        if (! Capabilities::can_manage_datasets()) {
+            return false;
+        }
+        $answer = Shared_Content::can_edit(Shared_Content::DATASET, (int) $dataset['id'], $user_id);
+        if (null !== $answer) {
+            return $answer;
+        }
+        if (! Shared_Content::available()) {
+            return true;
+        }
+        $creator = (int) ($dataset['createdBy'] ?? 0);
+        return $creator <= 0 || $creator === $user_id;
+    }
+
+    /**
+     * Registered datasets follow their scope (나만/학교 내부/사이트 공개).
+     * Legacy rows were on every student's list: 사이트 공개.
+     *
+     * @param array<string, mixed> $dataset
+     */
+    public static function dataset_can_view(array $dataset, int $user_id): bool {
+        if (($dataset['source'] ?? '') === 'assessment') { return $user_id > 0 && $dataset['createdBy'] === $user_id; }
+        return Shared_Content::can_view(Shared_Content::DATASET, (int) $dataset['id'], $user_id) ?? true;
     }
 
     private static function optional_string(WP_REST_Request $request, string $key): ?string {

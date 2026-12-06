@@ -23,7 +23,7 @@ final class Score_Validator {
     /** Characters per second nobody types code faster than (900 per minute). */
     private const MAX_TYPING_CPS = 15;
     public static function client_game(string $game): array|\WP_Error {
-        $definition = \edu_games_registry()->all()[$game] ?? null;
+        $definition = \edu_games_registry()->catalog()[$game] ?? null;
         if (null === $definition) {
             return new \WP_Error('edu_games_unknown_game', __('등록되지 않은 게임입니다.', 'edu-games'), array('status' => 404));
         }
@@ -44,7 +44,7 @@ final class Score_Validator {
         if (is_wp_error($definition)) {
             return $definition;
         }
-        $score_limit = 'binary-conversion' === $game ? min(PHP_INT_MAX, 9007199254740991) : Score_Recorder::MAX_SCORE;
+        $score_limit = 'binary-conversion' === $game ? min(PHP_INT_MAX, 9007199254740991) : Score_Recorder::limit($game);
         foreach (array('score' => $score_limit, 'roundsPlayed' => 65535, 'correctCount' => 65535, 'durationSeconds' => 86400) as $key => $maximum) {
             if (! self::integer($data[$key] ?? null, 0, $maximum)) {
                 return self::invalid();
@@ -79,6 +79,8 @@ final class Score_Validator {
 
         if (in_array($game, Quiz_Scorer::GAMES, true)) {
             $data = Quiz_Scorer::grade($game, $rules, $data);
+        } elseif ('typing-rhythm' === $game) {
+            $data = Rhythm_Scorer::grade($data);
         } elseif ('code-typing' === $game) {
             $data = self::typing($rules, $data);
         } else {

@@ -1,12 +1,27 @@
-import {LIMITS, VERSION, clone, validateProject, ipv4, cidr, contains, ipString, endpoint, publicKey} from './model.js?ver=1.4.0-rc.4';
-import {deviceCommand, prompt, session, complete, interrupt} from './cli.js?ver=1.4.0-rc.4';
-import {deviceFilter, deviceNAT, iosACL} from './device-traffic.js?ver=1.4.0-rc.4';
-import {ipsecTransmit, ipsecReceive, retryIPsec, ipsecStatus} from './ipsec.js?ver=1.4.0-rc.4';
-import {configSnapshot} from './device-config.js?ver=1.4.0-rc.4';
-import {winAdapter, windowsResolver} from './windows-config.js?ver=1.4.0-rc.4';
-import {windowsJobHeader, finishWindowsJob} from './windows-traffic.js?ver=1.4.0-rc.4';
-import {send6, receive6, retryND} from './ipv6.js?ver=1.4.0-rc.4';
-import {refreshRouting, convergeRouting} from './routing.js?ver=1.4.0-rc.4';
+import {captureFrame} from './packet-capture.js?ver=2.0.0-rc.5';
+import {encodeDNSMessage} from './dns-wire.js?ver=2.0.0-rc.5';
+import {fragments4,reassemble4,receiveBulk,bulkTimer,receiveMTU} from './transport.js?ver=2.0.0-rc.5';
+import {initializeWorkshop,recordAction,plannedFault,replayAction} from './workshop.js?ver=2.0.0-rc.5';
+import {receiveMonitor,sendSyslog,startMonitor,finishMonitor} from './monitoring.js?ver=2.0.0-rc.5';
+import {receiveDHCP,leaseMaintenance,receiveDNS,receiveAuto6,auto6Commit,auto6Expire,startAuto6,advertise6,serviceOn} from './address-services.js?ver=2.0.0-rc.5';
+import {ipv6} from './ipv6-address.js?ver=2.0.0-rc.5';
+import {remoteInput,remotePrompt,remoteSecret,receiveRemote,remoteSay,remoteJobFinish,remoteTimeout,remoteStatus,remoteCapture} from './remote.js?ver=2.0.0-rc.5';
+import {operations} from './operations-config.js?ver=2.0.0-rc.5';
+import {powerStatus,linkOperational,wirelessPort,sendWireless,ownsAddress,securityReceive,operationState,haStatus} from './operations-network.js?ver=2.0.0-rc.5';
+import {portKey,selectEgress,switchingAllows,switchingStatus} from './switching.js?ver=2.0.0-rc.5';
+import {enqueueQoS,drainQoS,qosStatus} from './qos.js?ver=2.0.0-rc.5';
+import {LIMITS, VERSION, clone, validateProject, ipv4, cidr, contains, ipString, endpoint, publicKey} from './model.js?ver=2.0.0-rc.5';
+import {deviceCommand, prompt, session, complete, interrupt} from './cli.js?ver=2.0.0-rc.5';
+import {deviceFilter, deviceNAT, iosACL} from './device-traffic.js?ver=2.0.0-rc.5';
+import {ipsecTransmit, ipsecReceive, retryIPsec, ipsecStatus} from './ipsec.js?ver=2.0.0-rc.5';
+import {configSnapshot} from './device-config.js?ver=2.0.0-rc.5';
+import {winAdapter, windowsResolver} from './windows-config.js?ver=2.0.0-rc.5';
+import {windowsJobHeader, finishWindowsJob} from './windows-traffic.js?ver=2.0.0-rc.5';
+import {send6, receive6, retryND, rawRoutes6} from './ipv6.js?ver=2.0.0-rc.5';
+import {refreshRouting, convergeRouting} from './routing.js?ver=2.0.0-rc.5';
+import {linkState} from './hardware.js?ver=2.0.0-rc.5';
+import {capacityEnabled, capacityRuntime, capacityDrop, admitFrame, completeFrame, reserveBuffer, learnMac, learnNeighbor, admitSession, sessionId, selectFib, capacityStatus} from './capacity.js?ver=2.0.0-rc.5';
+import {startLoad, loadPacket, receiveLoad, finishLoad} from './load-test.js?ver=2.0.0-rc.5';
 
 class EventQueue {
     constructor() { this.items = []; }
@@ -24,18 +39,23 @@ export class Engine {
     constructor(project) { this.load(project); }
     load(project) {
         this.project = validateProject(project); this.now = 0; this.sequence = 0; this.processed = 0; this.seed = this.project.seed; this.queue = new EventQueue(); this.trace = []; this.messages = []; this.jobs = new Map(); this.pausedReason = ''; this.portSequence = 40000; this.lastLink = ''; this.revision = 0;
-        this.consoles = new Map();
+        this.remoteClients=new Map();this.consoleScope=null;this.commandRemote=null;this.consoles = new Map(); this.operationsRevision=0;this.faultState=new Map();this.switchingCache=null;this.haCache=null;this.powerCache=null;this.captures=[];
         this.runtime = new Map(); for (const n of this.project.nodes) this.resetDevice(n.id);
         this.busy = new Map();
-        this.routingStamp = ''; this.routingEpoch = 0; refreshRouting(this);
+        this.routingStamp = ''; this.routingEpoch = 0; refreshRouting(this);initializeWorkshop(this);
+        for(const n of this.project.nodes)if(operations(n).monitoring.ntp)startMonitor(this,n,operations(n).monitoring.ntp,'ntp');
+        for(const n of this.project.nodes)for(const port of operations(n).addressing.slaac)startAuto6(this,n,port);
     }
     node(id) { const n = this.project.nodes.find(n => n.id === id); if (!n) throw new Error('장비를 선택하세요.'); return n; }
+    cancelLoads(reason) { for(const j of this.jobs.values())if(j.type==='load'&&j.status==='pending'){j.status='cancelled';this.say(j.node,`부하 실험 중지: ${reason}. 설정 적용 후 새로 실행하세요.`);} }
     rt(node) { return this.runtime.get(typeof node === 'string' ? node : node.id); }
-    resetDevice(id) { this.runtime.set(id, {arp: new Map(), nd: new Map(), ndWaiting: new Map(), dynamic: [], ospf: {neighbors: [], database: []}, bgp: {neighbors: [], paths: []}, fdb: new Map(), waiting: new Map(), conn: new Map(), nat: [], tcp: new Map(), dns: new Map(), leases: new Map(), vpn: new Map(), ipsec: new Map(), hits: new Map(), capture: null}); this.routingStamp = ''; this.consoles.delete(id); for (const j of this.jobs.values()) if (j.node === id && j.status === 'pending') j.status = 'cancelled'; }
+    resetDevice(id) { for(const [origin,c]of this.remoteClients||[])if(c.target===id){this.remoteClients.delete(origin);const job=this.jobs.get(c.id);if(job)job.status='done';this.say(origin,'원격 장비 재시작으로 연결이 종료되었습니다.');}for(const key of this.runtime.get(id)?.remoteSessions?.keys()||[])this.consoles.delete(key);if(this.runtime.has(id))this.cancelLoads('장비 재시작'); this.runtime.set(id, {capacity:capacityRuntime(this), arp: new Map(), nd: new Map(), ndWaiting: new Map(), dynamic: [], ospf: {neighbors: [], database: []}, bgp: {neighbors: [], paths: []}, fdb: new Map(), waiting: new Map(), conn: new Map(), nat: [], tcp: new Map(), dns: new Map(), leases: new Map(), vpn: new Map(), ipsec: new Map(), hits: new Map(), capture: null}); this.routingStamp = ''; this.consoles.delete(id); for (const j of this.jobs.values()) if (j.node === id && j.status === 'pending') j.status = 'cancelled'; }
     configurationChanged(before, after) {
-        const rt = this.rt(after); if (!rt) { this.resetDevice(after.id); return; }
+        const rt = this.rt(after); if(rt&&operations(before).monitoring.ntp!==operations(after).monitoring.ntp&&operations(after).monitoring.ntp)startMonitor(this,after,operations(after).monitoring.ntp,'ntp');if(rt&&JSON.stringify(before.operations)!==JSON.stringify(after.operations)){this.operationsRevision++;if(JSON.stringify(operations(before).qos)!==JSON.stringify(operations(after).qos)){for(const state of Object.values(rt.qos||{}))for(const c of state.classes)for(const item of c.queue)this.log(after,'drop',item.frame.packet||item.frame,'QoS 재설정으로 대기 프레임 취소');rt.qos=Object.create(null);}if(JSON.stringify(operations(before).security)!==JSON.stringify(operations(after).security))rt.security=null;}
+        if (!rt) { this.resetDevice(after.id); return; }
+        if (JSON.stringify(before.hardware) !== JSON.stringify(after.hardware)) {this.cancelLoads('장비 사양 변경');rt.capacity=capacityRuntime(this);}
         if (JSON.stringify(before.interfaces) !== JSON.stringify(after.interfaces) || JSON.stringify(before.routes6) !== JSON.stringify(after.routes6)) { rt.nd.clear(); rt.ndWaiting.clear(); }
-        if (JSON.stringify(before.interfaces) !== JSON.stringify(after.interfaces) || JSON.stringify(before.routes) !== JSON.stringify(after.routes)) { rt.arp.clear(); rt.fdb.clear(); rt.waiting.clear(); rt.conn.clear(); rt.nat = []; rt.vpn.clear(); rt.ipsec.clear(); }
+        if (JSON.stringify(before.interfaces) !== JSON.stringify(after.interfaces) || JSON.stringify(before.routes) !== JSON.stringify(after.routes) || JSON.stringify(before.hardware) !== JSON.stringify(after.hardware)) { rt.arp.clear(); rt.fdb.clear(); rt.waiting.clear(); rt.conn.clear(); rt.nat = []; rt.vpn.clear(); rt.ipsec.clear(); }
         if (JSON.stringify(before.device) !== JSON.stringify(after.device) || JSON.stringify(before.rules) !== JSON.stringify(after.rules)) { rt.conn.clear(); rt.nat = []; rt.hits.clear(); }
         if (JSON.stringify(before.windows) !== JSON.stringify(after.windows)) { rt.conn.clear(); rt.hits.clear(); }
         if (after.profile === 'windows' && before.resolver !== after.resolver) rt.dns.clear();
@@ -45,21 +65,28 @@ export class Engine {
         }
         if (JSON.stringify(before.device?.phase1) !== JSON.stringify(after.device?.phase1) || JSON.stringify(before.device?.phase2) !== JSON.stringify(after.device?.phase2)) rt.ipsec.clear();
     }
+    linkOperational(l) { return linkOperational(this,l); }
     portUp(n, f) {
+        if (!powerStatus(this,n).on)return false;
         if (!f?.up) return false;
         if (f.kind === 'subinterface') return f.encapsulated && this.portUp(n, n.interfaces.find(p => p.name === f.parent));
         if (f.kind === 'vlan') return n.device?.vlans.some(v => v.id === f.vlanId) && n.interfaces.some(p => p.kind === 'ethernet' && p.switchport !== false && (p.mode === 'access' ? p.vlan === f.vlanId : p.trunkAll || p.allowedVlans.includes(f.vlanId)) && this.portUp(n, p));
         if (f.kind !== 'ethernet') return true;
+        if(operations(n).wireless.port===f.name&&operations(n).wireless.mode!=='off')return wirelessPort(this,n,f);
         const link = this.project.links.find(l => l.up && ((l.a.node === n.id && l.a.port === f.name) || (l.b.node === n.id && l.b.port === f.name)));
-        if (!link) return false; const target = link.a.node === n.id ? link.b : link.a; return this.node(target.node).interfaces.find(p => p.name === target.port)?.up === true;
+        return !!link && this.linkOperational(link);
     }
     ipsecStatus(n) { return ipsecStatus(this, n); }
-    complete(id, line) { return complete(this, this.node(id), line); }
-    consolePrompt(id) { return prompt(this, this.node(id)); }
-    interrupt(id) { this.say(id, interrupt(this, this.node(id))); for (const j of this.jobs.values()) if (j.node === id && j.status === 'pending') j.status = 'cancelled'; }
+    complete(id,line){const c=this.remoteClients.get(id);if(c&&!c.target)return {line,choices:[]};const prior=this.consoleScope;if(c?.target)this.consoleScope=c.id;try{return complete(this,this.node(c?.target||id),line);}finally{this.consoleScope=prior;}}
+    startLoad(id,options) { return startLoad(this,this.node(id),options); }
+    consolePrompt(id) { return remotePrompt(this,this.node(id))??prompt(this, this.node(id)); }
+    echoCommand(id,line) { return remoteSecret(this,id)?`${this.consolePrompt(id)} ********`:`${this.consolePrompt(id)} ${line}`; }
+    interrupt(id) { const remote=this.remoteClients.get(id);if(remote){const target=remote.target&&this.rt(remote.target);if(target?.capture?.remoteSession===remote.id){target.capture=null;this.say(id,'^C');return;}remote.phase='connected';remoteInput(this,this.node(id),'exit');return;}this.say(id, interrupt(this, this.node(id))); for (const j of this.jobs.values()) if (j.node === id && j.status === 'pending') j.status = 'cancelled'; }
     configure(project) {
+        recordAction(this,{kind:'configure',project});
         const next = validateProject(project), old = new Map(this.project.nodes.map(n => [n.id, n]));
         if (this.project.nodes.some(n => !next.nodes.some(x => x.id === n.id))) this.cancel();
+        if (JSON.stringify(this.project.links) !== JSON.stringify(next.links) || next.nodes.some(n => JSON.stringify(old.get(n.id)?.hardware) !== JSON.stringify(n.hardware))) this.busy.clear();
         this.project = next;
         for (const n of next.nodes) { if (n.profile === 'fortios' && n.device.saveMode === 'automatic') n.startup = configSnapshot(n); if (!old.has(n.id) || old.get(n.id).profile !== n.profile) this.resetDevice(n.id); else this.configurationChanged(old.get(n.id), n); }
         for (const id of this.runtime.keys()) if (!next.nodes.some(n => n.id === id)) { this.runtime.delete(id); this.consoles.delete(id); }
@@ -68,14 +95,15 @@ export class Engine {
     }
     rand() { this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0; return this.seed / 4294967296; }
     log(node, action, p = {}, detail = '', port = '', link = '') {
-        const item = {id: ++this.sequence, at: this.now, node: typeof node === 'string' ? node : node.id, port, action, packet: p.id || '', protocol: p.protocol || p.type || '', src: p.src || p.senderIP || '', dst: p.dst || p.targetIP || '', sport: p.sport || 0, dport: p.dport || 0, flags: p.flags || '', detail, link};
+        const item = {size:p.size||0,ttl:p.ttl||0,dscp:p.dscp||0,family:p.family||4,id: ++this.sequence, at: this.now, node: typeof node === 'string' ? node : node.id, port, action, packet: p.id || '', protocol: p.protocol || p.type || '', src: p.src || p.senderIP || '', dst: p.dst || p.targetIP || '', sport: p.sport || 0, dport: p.dport || 0, flags: p.flags || '', detail, link};
         if (p.vpn) item.detail = `${detail} [VPN 외부 UDP · ${p.vpn.type}]`;
         if (p.ipsec) item.detail = `${detail} [IPsec 외부 ${p.protocol} · ${p.ipsec.kind}]`;
+        const sender=this.project.nodes.find(n=>n.id===item.node);if(sender)sendSyslog(this,sender,item,p);
         this.trace.push(item); if (this.trace.length > LIMITS.trace) this.trace.shift();
         const capture = this.rt(item.node)?.capture;
-        if (capture && (!capture.port || capture.port === port) && (!capture.protocol || capture.protocol === item.protocol) && (!capture.host || capture.host === item.src || capture.host === item.dst) && (!capture.filterPort || capture.filterPort === item.sport || capture.filterPort === item.dport)) this.say(item.node, `${(item.at / 1000).toFixed(3)} ${port} ${item.protocol} ${item.src}:${item.sport} > ${item.dst}:${item.dport} ${item.flags} ${item.detail}`);
+        if (capture && (!capture.port || capture.port === port) && (!capture.protocol || capture.protocol === item.protocol) && (!capture.host || capture.host === item.src || capture.host === item.dst) && (!capture.filterPort || capture.filterPort === item.sport || capture.filterPort === item.dport)){const text=`${(item.at/1000).toFixed(3)} ${port} ${item.protocol} ${item.src}:${item.sport} > ${item.dst}:${item.dport} ${item.flags} ${item.detail}`;if(capture.remoteSession){if(!p.remote)remoteCapture(this,this.node(item.node),capture.remoteSession,text);}else this.say(item.node,text);}
     }
-    say(node, text, clear = false) { this.messages.push({node: typeof node === 'string' ? node : node.id, text, ...(clear ? {clear: true} : {})}); if (this.messages.length > 500) this.messages.shift(); }
+    say(node, text, clear = false) { if(remoteSay(this,typeof node==='string'?node:node.id,text,clear))return;this.messages.push({node: typeof node === 'string' ? node : node.id, text, ...(clear ? {clear: true} : {})}); if (this.messages.length > 500) this.messages.shift(); }
     drain() { const messages = this.messages; this.messages = []; return messages; }
     schedule(delay, type, data) {
         if (this.queue.length >= LIMITS.queue) { this.pausedReason = '대기 사건 한도에 도달했습니다. 루프·트래픽을 확인하고 실행을 초기화하세요.'; return; }
@@ -84,8 +112,22 @@ export class Engine {
     step(count = 1) {
         for (let i = 0; i < count && this.queue.length && !this.pausedReason; i++) {
             if (++this.processed > LIMITS.events) { this.pausedReason = '실행 사건 한도에 도달했습니다. L2 루프 여부를 확인하세요.'; break; }
+            if(this.queue.items.every(item=>item.data?._maintenance))break;
+            for(const node of this.project.nodes)if(operations(node).ha.group)haStatus(this,node);
             const e = this.queue.pop(); this.now = e.at;
-            if (e.type === 'frame') this.receiveFrame(e.data);
+            if(e.type==='bulkTimer')bulkTimer(this,e.data);
+            else if(e.type==='plannedFault')plannedFault(this,e.data);
+            else if(e.type==='replayAction')replayAction(this,e.data);
+            else if(e.type==='leaseMaintenance')leaseMaintenance(this,e.data);
+            else if(e.type==='auto6Commit')auto6Commit(this,e.data);
+            else if(e.type==='auto6Expire')auto6Expire(this,e.data);
+            else if(e.type==='clock'){}
+            else if (e.type === 'frame') this.receiveFrame(e.data);
+            else if (e.type === 'remoteTimeout') remoteTimeout(this,e.data);
+            else if (e.type === 'qosDrain') drainQoS(this,e.data);
+            else if (e.type === 'deviceFrame') completeFrame(this,e.data);
+            else if (e.type === 'loadPacket') loadPacket(this,e.data);
+            else if (e.type === 'loadFinish') finishLoad(this,e.data);
             else if (e.type === 'windowsLocal') this.local(this.node(e.data.node), {name: 'Loopback'}, e.data.packet);
             else if (e.type === 'arpRetry') this.arpRetry(e.data);
             else if (e.type === 'ndRetry') retryND(this, e.data);
@@ -96,65 +138,88 @@ export class Engine {
             else if (e.type === 'vpnRetry') this.retryVPN(e.data);
             else if (e.type === 'ipsecRetry') retryIPsec(this, e.data);
         }
-        return this.queue.length > 0 && !this.pausedReason;
+        return this.queue.items.some(item=>!item.data?._maintenance) && !this.pausedReason;
     }
     run() { while (this.step(1000)) { /* bounded by LIMITS.events */ } return this; }
-    cancel() { this.queue = new EventQueue(); this.routingStamp = ''; this.pausedReason = ''; this.processed = 0; for (const j of this.jobs.values()) if (j.status === 'pending') { j.status = 'cancelled'; this.say(j.node, '^C'); } for (const rt of this.runtime.values()) { rt.waiting.clear(); rt.ndWaiting.clear(); rt.capture = null; rt.vpn.clear(); rt.ipsec.clear(); } }
-    execute(id, line) {
+    cancel() { this.busy.clear(); this.queue = new EventQueue(); this.routingStamp = ''; this.pausedReason = ''; this.processed = 0; for (const j of this.jobs.values()) if (j.status === 'pending') { j.status = 'cancelled'; this.say(j.node, '^C'); } this.remoteClients.clear();for(const j of this.jobs.values())if(j.type==='remote'&&['connected','challenge'].includes(j.status))j.status='cancelled';for(const key of this.consoles.keys())if(!this.project.nodes.some(n=>n.id===key))this.consoles.delete(key);for (const rt of this.runtime.values()) {rt.qos=Object.create(null);rt.remoteSessions?.clear();rt.capacity={...rt.capacity,epoch:capacityRuntime(this).epoch,free:this.now,reservations:[],inFlight:0}; rt.waiting.clear(); rt.ndWaiting.clear(); rt.capture = null; rt.vpn.clear(); rt.ipsec.clear(); } }
+    execute(id,line) { if(remoteInput(this,this.node(id),line))return '';return this.executeLocal(id,line); }
+    executeLocal(id, line) {
         const n = this.node(id), s = session(this, n), previous = s.status || 0; s.status = 0;
-        try { if (typeof line !== 'string' || line.length > 2048 || /[\r\n\x00]/.test(line)) throw new Error('명령은 한 줄 2048자 이내입니다.'); if (line.trim()) { s.history.push(line); s.history = s.history.slice(-100); } const output = deviceCommand(this, n, line, previous); if (output) this.say(id, output); return output; }
+        if(typeof line==='string'&&!/^(?:ssh|scp|sftp|telnet|Enter-PSSession|Invoke-Command|lab (?:checkpoint|restore|replay|exercise|wait))(?:\s|$)/i.test(line))recordAction(this,{kind:'command',node:id,line,console:clone(s)});
+        try { if (typeof line !== 'string' || line.length > 2048 || /[\r\n\x00]/.test(line)) throw new Error('명령은 한 줄 2048자 이내입니다.'); if (line.trim()) { s.history.push(line); s.history = s.history.slice(-100); } const output=deviceCommand(this,n,line,previous);if(this.commandRemote&&this.rt(n)?.capture)this.rt(n).capture.remoteSession=this.commandRemote.id;if(output) this.say(id, output); return output; }
         catch (error) { s.status = 2; throw error; }
         finally { refreshRouting(this); }
     }
     export() { return clone(this.project); }
     state() {
-        return {project: this.export(), now: this.now, queued: this.queue.length, processed: this.processed, pausedReason: this.pausedReason, lastLink: this.lastLink, trace: this.trace.slice(-150), runtime: this.project.nodes.map(n => {
-            const r = this.rt(n); return {id: n.id, nd: [...r.nd.values()].filter(a => a.until > this.now), dynamic: r.dynamic, ospf: r.ospf, bgp: r.bgp, cli: {prompt: prompt(this, n), mode: session(this, n).mode, shell: session(this, n).shell || '', pending: !!session(this, n).pending}, arp: [...r.arp.values()].filter(a => a.until > this.now), fdb: [...r.fdb.values()].filter(a => a.until > this.now), conn: [...r.conn.values()].filter(c => c.until > this.now).slice(-40), nat: r.nat.filter(c => c.until > this.now), vpn: [...r.vpn.values()].map(v => ({interface: v.interface, publicKey: v.publicKey, handshake: v.handshake, endpoint: v.endpoint})), ipsec: n.profile === 'fortios' ? this.ipsecStatus(n) : [], tcp: [...r.tcp.values()].slice(-20)};
+        return {operationalLinks:this.project.links.map(l=>({id:l.id,up:this.linkOperational(l)})),workshop:{checkpoints:[...this.workshop.checkpoints.keys()],recording:this.workshop.recording,actions:this.workshop.tape.length,results:this.workshop.results},capture:{frames:this.captures.length,omitted:this.captureOmitted||0},project: this.export(), now: this.now, queued:this.queue.items.filter(item=>!item.data?._maintenance).length,backgroundQueued:this.queue.items.filter(item=>item.data?._maintenance).length,processed: this.processed, pausedReason: this.pausedReason, lastLink: this.lastLink, trace: this.trace.slice(-150), runtime: this.project.nodes.map(n => {
+            const r = this.rt(n); return {id: n.id, management:remoteStatus(this,n),operations:operationState(this,n),switching:n.type==='switch'?switchingStatus(this,n):null,qos:qosStatus(this,n),capacity:capacityStatus(this,n), nd: [...r.nd.values()].filter(a => a.until > this.now).slice(-64), dynamic: r.dynamic, ospf: r.ospf, bgp: r.bgp, cli: {secret:remoteSecret(this,n.id),remote:this.remoteClients.get(n.id)?.target||'',remoteWaiting:['waiting','authenticating','connecting'].includes(this.remoteClients.get(n.id)?.phase),remoteTransport:this.remoteClients.get(n.id)?.transport||'',remoteConnection:this.remoteClients.get(n.id)?.id||'',prompt: this.consolePrompt(n.id), mode: session(this, n).mode, shell: session(this, n).shell || '', pending:!!session(this,n).pending||!!this.remoteClients.get(n.id)?.pending}, arp: [...r.arp.values()].filter(a => a.until > this.now).slice(-64), fdb: [...r.fdb.values()].filter(a => a.until > this.now).slice(-64), conn: [...r.conn.values()].filter(c => c.until > this.now).slice(-40), nat: r.nat.filter(c => c.until > this.now), vpn: [...r.vpn.values()].map(v => ({interface: v.interface, publicKey: v.publicKey, handshake: v.handshake, endpoint: v.endpoint})), ipsec: n.profile === 'fortios' ? this.ipsecStatus(n) : [], tcp: [...r.tcp.values()].slice(-20)};
         })};
     }
-    routes(n, dynamic = true) {
-        const available = n.interfaces.filter(f => f.up && (n.profile === 'linux' || this.portUp(n, f)) && !(n.profile === 'ios' && n.type === 'switch' && f.kind === 'ethernet' && f.switchport !== false));
+    routeCandidates(n, dynamic = true) {
+        const available = n.interfaces.filter(f => f.up && (n.profile === 'linux'&&!n.operations || this.portUp(n, f)) && !(n.profile === 'ios' && n.type === 'switch' && f.kind === 'ethernet' && f.switchport !== false));
         const routes = available.filter(f => f.address).map(f => ({dest: `${ipString(cidr(f.address).network)}/${cidr(f.address).bits}`, via: '', dev: f.name, metric: 0, connected: true}));
         return [...routes, ...n.routes.map(r => r.dev ? r : {...r, dev: available.find(f => f.address && r.via && contains(f.address, r.via))?.name || ''}), ...(dynamic ? this.rt(n).dynamic : [])].filter(r => available.some(f => f.name === r.dev));
     }
+    fib(n) { return selectFib(n,this.routeCandidates(n),rawRoutes6(this,n)); }
+    routes(n,dynamic=true) { return dynamic && capacityEnabled(n) ? this.fib(n).v4 : this.routeCandidates(n,dynamic); }
     route(n, dst) { const metric = r => r.metric + (n.profile === 'windows' ? winAdapter(n, n.interfaces.find(f => f.name === r.dev)).metric : 0); const distance = r => r.connected ? 0 : r.distance ?? 1; return this.routes(n).filter(r => contains(r.dest, dst)).sort((a, b) => cidr(b.dest).bits - cidr(a.dest).bits || distance(a) - distance(b) || metric(a) - metric(b))[0]; }
-    packet(protocol, src, dst, extras = {}) { return {id: `p${++this.sequence}`, protocol, src, dst, ttl: 64, sport: 0, dport: 0, size: 84, ...extras}; }
-    sendFrame(n, f, frame) {
+    packet(protocol, src, dst, extras = {}) { const p={id: `p${++this.sequence}`, ...(String(dst).includes(':')?{family:6}:{}), protocol, src, dst, ttl: 64, sport: 0, dport: 0, size: 84, ...extras};if(protocol==='TCP'&&p.dns)p.size=(p.family===6?60:40)+2+encodeDNSMessage(p).length;return p; }
+    sendFrame(n, f, frame, qosBypass=false) {
+        if(!f||!powerStatus(this,n).on)return;
         if (f.kind === 'subinterface') { if (!f.up || !f.encapsulated) return; return this.sendFrame(n, n.interfaces.find(p => p.name === f.parent), {...frame, tag: f.vlanId}); }
         if (f.kind === 'vlan') {
             if (!this.portUp(n, f)) return;
             const learned = this.rt(n).fdb.get(`${f.vlanId}/${frame.dstMAC}`);
-            for (const out of n.interfaces.filter(p => p.kind === 'ethernet' && p.switchport !== false && (p.mode === 'access' ? p.vlan === f.vlanId : p.trunkAll || p.allowedVlans.includes(f.vlanId)))) if (!learned || learned.until <= this.now || learned.port === out.name) this.sendFrame(n, out, {...frame, tag: out.mode === 'trunk' && out.vlan !== f.vlanId ? f.vlanId : null});
+            const candidates=n.interfaces.filter(p => p.kind === 'ethernet' && p.switchport !== false && (p.mode === 'access' ? p.vlan === f.vlanId : p.trunkAll || p.allowedVlans.includes(f.vlanId))&&(!learned||learned.until<=this.now||learned.port===portKey(n,p.name)));
+            for (const out of selectEgress(this,n,candidates,frame))this.sendFrame(n,out,{...frame,tag:out.mode==='trunk'&&out.vlan!==f.vlanId?f.vlanId:null});
             return;
         }
+        if(n.type==='switch'&&!switchingAllows(this,n,f,frame.tag??f.vlan)){this.log(n,'drop',frame.packet||frame,'STP 차단·수렴 중 또는 링크 묶음 미협상',f.name);return;}
+        if(!qosBypass&&enqueueQoS(this,n,f,frame))return;
+        if(sendWireless(this,n,f,frame))return;
         const link = this.project.links.find(l => (l.a.node === n.id && l.a.port === f.name) || (l.b.node === n.id && l.b.port === f.name));
         const p = frame.packet || frame;
-        if (!f.up || !link?.up) { this.log(n, 'drop', p, '포트 또는 링크가 내려가 있습니다.', f.name); return; }
-        if (this.rand() * 100 < link.loss) { this.log(n, 'drop', p, '링크 손실 모델', f.name, link.id); return; }
+        const physical = link && linkState(this.project, link);
+        if (!physical?.up || !this.linkOperational(link)) { this.log(n, 'drop', p, physical?.reason || '포트 또는 링크가 내려가 있습니다.', f.name, link?.id || ''); return; }
+        const impairment=link.impairment, directional=impairment?(link.a.node===n.id?impairment.aLoss:impairment.bLoss):0;
+        if (this.rand() * 100 < link.loss || directional&&this.rand()*100<directional) { this.log(n, 'drop', p, '링크 손실 모델', f.name, link.id); return; }
         const target = link.a.node === n.id ? link.b : link.a;
-        const key = `${link.id}/${n.id}`, duration = Math.max(1, Math.ceil((p.size || 84) * 8 / (link.rate * 1000))), free = Math.max(this.now, this.busy.get(key) || 0);
-        if (free - this.now > duration * 32) { this.log(n, 'drop', p, '링크 송신 큐 초과', f.name, link.id); return; }
+        const key = `${link.id}/${n.id}`, duration = Math.max(0.000001, (p.size || 84) * 8 / (physical.rate * 1000)), free = Math.max(this.now, this.busy.get(key) || 0);
+        if (capacityEnabled(n)) { if(!reserveBuffer(this,n,free,Math.max(64,p.size||84),p,f.name,'송신'))return; }
+        else if(!operations(n).qos.enabled&&(free-this.now)*physical.rate*1000/8+Math.max(64,p.size||84)>48000) { this.log(n, 'drop', p, '링크 송신 큐 초과', f.name, link.id); return; }
+        captureFrame(this,n,f,frame,'tx');
         this.busy.set(key, free + duration); this.lastLink = link.id;
         this.log(n, 'tx', p, frame.type === 'ARP' ? frame.op : `Ethernet ${frame.srcMAC} → ${frame.dstMAC}${frame.tag ? ` VLAN ${frame.tag}` : ''}`, f.name, link.id);
-        this.schedule(free - this.now + duration + link.delay, 'frame', {target, frame: clone(frame), hops: (frame.hops || 0) + 1});
+        const jitter=impairment?.jitter?Math.round((this.rand()*2-1)*impairment.jitter):0,reorder=impairment?.reorder&&this.rand()*100<impairment.reorder?Math.max(10,link.delay*2):0,delay=Math.max(0,free-this.now+duration+link.delay+jitter+reorder);
+        this.schedule(delay,'frame',{target,frame:clone(frame),hops:(frame.hops||0)+1});
+        if(impairment?.duplicate&&this.rand()*100<impairment.duplicate)this.schedule(delay+1,'frame',{target,frame:clone(frame),hops:(frame.hops||0)+1});
     }
     receiveFrame({target, frame, hops}) {
+        const n=this.project.nodes.find(n=>n.id===target.node),f=n?.interfaces.find(f=>f.name===target.port);
+        if(!f||!this.portUp(n,f))return;
+        admitFrame(this,n,{target,frame,hops});
+    }
+    processFrame({target, frame, hops}) {
         const n = this.node(target.node), f = n.interfaces.find(f => f.name === target.port);
-        if (!f?.up) return;
+        if (!f?.up || !this.portUp(n, f)) return;
         if (hops > 128) { this.pausedReason = 'L2 프레임이 128회 이상 전달되었습니다. 루프를 해소한 뒤 실행을 초기화하세요.'; return; }
+        captureFrame(this,n,f,frame,'rx');
         frame.hops = hops; const p = frame.packet || frame;
         this.log(n, 'rx', p, frame.type === 'ARP' ? `ARP ${frame.op}` : '프레임 수신', f.name);
         if (n.type === 'hub') { for (const out of n.interfaces) if (out.name !== f.name) this.sendFrame(n, out, frame); return; }
-        if (n.type === 'switch' && !(n.profile === 'ios' && f.switchport === false)) {
+        if (n.type === 'switch' && f.switchport !== false) {
             const vlan = frame.tag ?? f.vlan;
             if ((f.mode === 'access' && frame.tag !== null && frame.tag !== undefined) || (f.mode === 'trunk' && !f.trunkAll && !f.allowedVlans.includes(vlan)) || (n.profile === 'ios' && !n.device.vlans.some(v => v.id === vlan))) { this.log(n, 'drop', p, '수신 VLAN 불일치·미생성 VLAN', f.name); return; }
-            this.rt(n).fdb.set(`${vlan}/${frame.srcMAC}`, {mac: frame.srcMAC, vlan, port: f.name, until: this.now + 300000});
+            if(!securityReceive(this,n,f,frame))return;
+            if(!switchingAllows(this,n,f,vlan)){this.log(n,'drop',p,'STP 수신 차단 또는 LACP 미협상',f.name);return;}
+            learnMac(this,n,`${vlan}/${frame.srcMAC}`, {mac: frame.srcMAC, vlan, port: portKey(n,f.name), until: this.now + 300000},p,f.name);
             const svi = n.interfaces.find(v => v.kind === 'vlan' && v.vlanId === vlan && this.portUp(n, v));
             if (svi && (frame.dstMAC === svi.mac || (frame.type === 'ARP' && frame.targetIP === address(svi)))) { this.receiveEthernet(n, svi, frame); if (frame.dstMAC !== BROADCAST) return; }
             const learned = this.rt(n).fdb.get(`${vlan}/${frame.dstMAC}`);
             const port = learned?.until > this.now ? learned.port : null;
-            for (const out of n.interfaces) {
-                if (out.kind !== 'ethernet' || out.switchport === false || out.name === f.name || (port && out.name !== port) || (out.mode === 'access' ? out.vlan !== vlan : !out.trunkAll && !out.allowedVlans.includes(vlan))) continue;
+            const candidates=n.interfaces.filter(out=>out.kind==='ethernet'&&out.switchport!==false&&portKey(n,out.name)!==portKey(n,f.name)&&(!port||portKey(n,out.name)===port)&&(out.mode==='access'?out.vlan===vlan:out.trunkAll||out.allowedVlans.includes(vlan)));
+            for (const out of selectEgress(this,n,candidates,frame,f.name)) {
                 this.sendFrame(n, out, {...frame, tag: out.mode === 'trunk' && (n.profile === 'linux' || out.vlan !== vlan) ? vlan : null});
             }
             return;
@@ -169,11 +234,11 @@ export class Engine {
         if (frame.dstMAC !== f.mac && frame.dstMAC !== BROADCAST) return;
         if (frame.type === 'ARP') {
             if (frame.senderIP !== '0.0.0.0') this.learnARP(n, f, frame.senderIP, frame.srcMAC);
-            if (frame.op === 'request' && address(f) === frame.targetIP) this.sendFrame(n, f, {type: 'ARP', protocol: 'ARP', op: 'reply', srcMAC: f.mac, dstMAC: frame.srcMAC, senderIP: address(f), targetIP: frame.senderIP, tag: null});
+            if (frame.op === 'request' && (address(f)===frame.targetIP||f.address&&contains(f.address,frame.targetIP)&&ownsAddress(this,n,frame.targetIP))) this.sendFrame(n, f, {type: 'ARP', protocol: 'ARP', op: 'reply', srcMAC: f.mac, dstMAC: frame.srcMAC, senderIP: frame.targetIP, targetIP: frame.senderIP, tag: null});
         } else this.receiveIP(n, f, frame.packet);
     }
     learnARP(n, f, ip, mac) {
-        const key = `${f.name}/${ip}`; this.rt(n).arp.set(key, {port: f.name, ip, mac, until: this.now + 30000});
+        const key = `${f.name}/${ip}`; if(!learnNeighbor(this,n,this.rt(n).arp,key,{port: f.name, ip, mac, until: this.now + 30000}))return;
         const pending = this.rt(n).waiting.get(key);
         if (pending) { this.rt(n).waiting.delete(key); for (const p of pending.packets) this.sendFrame(n, f, {type: 'IPv4', srcMAC: f.mac, dstMAC: mac, tag: null, packet: p}); }
     }
@@ -186,8 +251,9 @@ export class Engine {
     }
     transmit(n, p, generated = false, ingress = '') {
         if (p.family === 6) return send6(this, n, p, generated);
-        if (n.profile === 'windows' && generated && (p.dst === '127.0.0.1' || n.interfaces.some(f => f.up && f.address && cidr(f.address).address === p.dst))) { const local = {...clone(p), src: p.src || p.dst}; this.log(n, 'loopback', local, 'Windows 호스트 내부 IPv4 전달'); this.schedule(0, 'windowsLocal', {node: n.id, packet: local}); return; }
+        if (n.profile === 'windows' && generated && (p.dst === '127.0.0.1' || n.interfaces.some(f => f.up && f.address && cidr(f.address).address === p.dst))) { const local = {...clone(p), src: p.src || p.dst}; if(capacityEnabled(n)&&this.connectionState(n,local)===null)return; this.log(n, 'loopback', local, 'Windows 호스트 내부 IPv4 전달'); this.schedule(0, 'windowsLocal', {node: n.id, packet: local}); return; }
         const r = this.route(n, p.dst), f = n.interfaces.find(f => f.name === r?.dev);
+        if (!r && capacityEnabled(n) && this.routeCandidates(n).some(r=>contains(r.dest,p.dst))) {capacityDrop(this,n,'routes',p,'전달 경로가 FIB 한도로 설치되지 않았습니다.');return;}
         if (!r || !f || (!f.address && f.kind !== 'ipsec')) { this.log(n, 'drop', p, '목적지 경로 또는 출발 인터페이스 주소가 없습니다.'); return; }
         p = clone(p); if (!p.src || p.src === '0.0.0.0') p.src = address(f) || (f.kind === 'ipsec' ? address(n.interfaces.find(i => i.name === n.device.phase1.find(v => v.name === f.name)?.interface)) : '');
         if (!p.src) { this.log(n, 'drop', p, '출발 IPv4 주소가 없습니다.', f.name); return; }
@@ -195,6 +261,7 @@ export class Engine {
         p = this.nat(n, 'postrouting', p, ingress, f.name); if (!p) return;
         if (f.kind === 'ipsec') { if (p.ipsec) { this.log(n, 'drop', p, 'IPsec endpoint 경로가 터널로 되돌아갑니다.'); return; } ipsecTransmit(this, n, f, p); return; }
         if (f.kind === 'wireguard') { if (p.vpn) { this.log(n, 'drop', p, 'VPN endpoint 경로가 터널로 되돌아갑니다.'); return; } this.tunnel(n, f, p); return; }
+        const parts=fragments4(this,n,f,p);for(const part of parts){p=part;
         const nextHop = r.via || p.dst;
         if (r.via && !contains(f.address, nextHop)) { this.log(n, 'drop', p, '게이트웨이가 직접 연결 서브넷에 없습니다.', f.name); return; }
         const key = `${f.name}/${nextHop}`, cached = this.rt(n).arp.get(key);
@@ -204,16 +271,19 @@ export class Engine {
             if (!pending) { pending = {packets: []}; this.rt(n).waiting.set(key, pending); this.schedule(0, 'arpRetry', {node: n.id, port: f.name, ip: nextHop, attempt: 0}); }
             if (pending.packets.length < 32) pending.packets.push(p); else this.log(n, 'drop', p, 'ARP 대기 큐 초과', f.name);
         }
+        }
     }
     receiveIP(n, f, packet) {
+        if(packet.fragment&&ownsAddress(this,n,packet.dst)){packet=reassemble4(this,n,packet);if(!packet)return;}
         if (!iosACL(this, n, 'in', f.name, packet)) return;
         let p = this.nat(n, 'prerouting', clone(packet), f.name, '');
+        if(!p)return;
         if (p.dhcp && p.protocol === 'UDP') { if (this.filter(n, 'input', p, f.name, '')) this.dhcpReceive(n, f, p); return; }
-        if (n.interfaces.some(i => i.up && address(i) === p.dst)) {
+        if (ownsAddress(this,n,p.dst)) {
             if (!this.filter(n, 'input', p, f.name, '')) return;
             this.local(n, f, p); return;
         }
-        if (!n.forwarding) { this.log(n, 'drop', p, 'IP forwarding이 꺼져 있습니다.', f.name); return; }
+        if (!n.forwarding || n.type === 'switch' && n.hardware.role !== 'l3') { this.log(n, 'drop', p, 'IP forwarding이 꺼져 있거나 L3 지원 역할이 아닙니다.', f.name); return; }
         if (p.ttl <= 1) { this.log(n, 'drop', p, 'TTL 만료', f.name); this.icmpError(n, p, 'time-exceeded'); return; }
         p.ttl--; this.log(n, 'route', p, '라우터 전달', f.name); this.transmit(n, p, false, f.name);
     }
@@ -229,16 +299,18 @@ export class Engine {
     connectionState(n, p) {
         const rt = this.rt(n), key = tuple(p), back = rt.conn.get(reverse(p));
         if (p.icmp === 'error' && p.quoted && (rt.conn.get(tuple(p.quoted))?.until > this.now || rt.conn.get(reverse(p.quoted))?.until > this.now)) return 'related';
+        if(!admitSession(this,n,p))return null;
         const own = rt.conn.get(key);
         const established = back?.until > this.now || (own?.until > this.now && own.state === 'established');
         const state = established ? 'established' : 'new';
-        rt.conn.set(key, {...own, tuple: key, state, until: this.now + 60000});
+        rt.conn.set(key, {...own, tuple: key, session:sessionId(p), state, until: this.now + 60000});
         if (back) back.state = 'established';
-        if (rt.conn.size > 256) rt.conn.delete(rt.conn.keys().next().value);
+        if (!capacityEnabled(n) && rt.conn.size > 256) rt.conn.delete(rt.conn.keys().next().value);
         return state;
     }
     filter(n, hook, p, ingress, egress) {
         const state = this.connectionState(n, p);
+        if(state===null)return false;
         if (!deviceFilter(this, n, hook, p, ingress, egress)) return false;
         for (const c of n.chains.filter(c => c.type === 'filter' && c.hook === hook).sort((a, b) => a.priority - b.priority)) {
             const rule = n.rules.find(r => r.family === c.family && r.table === c.table && r.chain === c.name && this.matches(r, p, ingress, egress, state));
@@ -256,12 +328,13 @@ export class Engine {
             if (binding) { p = {...p, src: binding.before.dst, dst: binding.before.src, sport: binding.before.dport, dport: binding.before.sport}; binding.until = this.now + 60000; this.log(n, 'nat', p, '기존 NAT binding의 응답 변환', ingress); return p; }
         }
         const existing = rt.nat.find(b => b.hook === hook && tuple(b.before) === tuple(p));
-        if (existing) return {...p, src: existing.after.src, dst: existing.after.dst, sport: existing.after.sport, dport: existing.after.dport};
+        if (existing) { existing.until=this.now+60000; return {...p, src: existing.after.src, dst: existing.after.dst, sport: existing.after.sport, dport: existing.after.dport}; }
         const vendorRule = deviceNAT(this, n, hook, p, ingress, egress);
         const candidates = n.chains.filter(c => c.type === 'nat' && c.hook === hook).sort((a, b) => a.priority - b.priority).map(c => n.rules.find(r => r.family === c.family && r.table === c.table && r.chain === c.name && this.matches(r, p, ingress, egress, 'new')));
         for (const rule of [vendorRule, ...candidates]) {
             if (!rule) continue;
             if (!['masquerade', 'snat', 'dnat'].includes(rule.action)) continue;
+            if(capacityEnabled(n)&&rt.nat.length>=n.hardware.capacity.nat){capacityDrop(this,n,'nat',p,`NAT 변환 테이블 초과 (${n.hardware.capacity.nat}개)`);return null;}
             const before = clone(p);
             if (rule.action === 'masquerade' || rule.action === 'snat') {
                 p.src = rule.action === 'masquerade' ? address(n.interfaces.find(f => f.name === egress)) : rule.to.split(':')[0];
@@ -269,7 +342,7 @@ export class Engine {
                 p.sport = rule.to.includes(':') ? Number(rule.to.split(':')[1]) : ++this.portSequence;
                 if (p.protocol === 'ICMP') p.dport = p.sport;
             } else { const [ip, port] = rule.to.split(':'); p.dst = ip; if (port) p.dport = Number(port); }
-            rt.nat.push({hook, before, after: clone(p), until: this.now + 60000}); if (rt.nat.length > 128) rt.nat.shift();
+            rt.nat.push({hook, before, after: clone(p), until: this.now + 60000}); if (!capacityEnabled(n)&&rt.nat.length > 128) rt.nat.shift();
             this.log(n, 'nat', p, `handle ${rule.handle}: ${before.src}:${before.sport} → ${p.src}:${p.sport}, ${before.dst}:${before.dport} → ${p.dst}:${p.dport}`, egress || ingress);
             break;
         }
@@ -277,10 +350,13 @@ export class Engine {
     }
     icmpError(n, p, reason) {
         if (p.protocol === 'ICMP' && p.icmp === 'error') return;
-        this.transmit(n, this.packet('ICMP', '', p.src, {icmp: 'error', reason, quoted: {src: p.src, dst: p.dst, protocol: p.protocol, sport: p.sport, dport: p.dport, job: p.job, probe: p.probe}}), true);
+        const error=this.packet('ICMP','',p.src,{icmp:'error',reason,quoted:{src:p.src,dst:p.dst,protocol:p.protocol,sport:p.sport,dport:p.dport,job:p.job,probe:p.probe}});if(ownsAddress(this,n,p.src)){error.src=p.src;this.local(n,{name:'lo'},error);}else this.transmit(n,error,true);
     }
     local(n, f, p) {
         this.log(n, 'local', p, '목적지 프로토콜 처리', f.name);
+        receiveMTU(this,n,p);
+        if(receiveBulk(this,n,p)||receiveRemote(this,n,f,p)||receiveMonitor(this,n,p)||receiveDNS(this,n,p))return;
+        if(receiveLoad(this,n,p))return;
         if (p.ipsec) { ipsecReceive(this, n, f, p); return; }
         if (p.protocol === 'ICMP' || p.protocol === 'ICMPv6') {
             if (p.icmp === 'echo') this.transmit(n, this.packet(p.protocol, p.dst, p.src, {icmp: 'reply', sport: p.dport, dport: p.sport, job: p.job, probe: p.probe, ...(p.family === 6 ? {family: 6, size: p.size} : {})}), true);
@@ -304,17 +380,17 @@ export class Engine {
     }
     job(node, type, dest, extra = {}) {
         if ([...this.jobs.values()].filter(j => j.status === 'pending').length >= 20) throw new Error('진행 중인 통신은 최대 20개입니다.');
-        const j = {id: `j${++this.sequence}`, node: node.id, type, dest, start: this.now, status: 'pending', results: [], errors: [], sent: {}, ...extra};
-        this.jobs.set(j.id, j); if (this.jobs.size > 100) { const old = [...this.jobs.values()].find(j => j.status !== 'pending'); if (old) this.jobs.delete(old.id); }
+        const j = {id: `j${++this.sequence}`, node: node.id, type, dest, start: this.now, status: 'pending', ...(this.commandRemote?{remoteSession:this.commandRemote.id,remoteRequest:this.commandRemote.request}:{}), results: [], errors: [], sent: {}, ...extra};
+        this.jobs.set(j.id, j); if (this.jobs.size > 100) { const old = [...this.jobs.values()].find(j => !['pending','connected','challenge'].includes(j.status)); if (old) this.jobs.delete(old.id); }
         return j;
     }
     start(n, type, dest, options = {}) {
         if (n.profile === 'windows' && String(dest).toLowerCase() === 'localhost') dest = '127.0.0.1';
-        try { ipv4(dest); } catch {
+        try { if(String(dest).includes(':')){dest=ipv6(dest);options={...options,ipv6:true};}else ipv4(dest); } catch {
             if (!/^[a-z0-9][a-z0-9.-]{0,100}$/i.test(dest)) throw new Error('주소 또는 호스트 이름을 확인하세요.');
             const cached = this.rt(n).dns.get(dest.toLowerCase());
             if (cached?.until > this.now) return this.start(n, type, cached.value, options);
-            return this.startDNS(n, dest, n.profile === 'windows' ? windowsResolver(n, f => this.portUp(n, f)) : n.resolver, {type, options});
+            return this.startDNS(n, dest, n.profile === 'windows' ? windowsResolver(n, f => this.portUp(n, f)) : (options.ipv6?this.rt(n).dns6||n.resolver:n.resolver),{type,options},options.ipv6?'AAAA':'A');
         }
         if (type === 'curl' || type === 'tcp') return this.startTCP(n, dest, {...options, connectOnly: type === 'tcp'});
         const count = type === 'trace' ? options.hops || 8 : options.count || 1;
@@ -327,13 +403,19 @@ export class Engine {
         const j = this.jobs.get(job); if (j?.status !== 'pending') return;
         if (j.type === 'trace' && j.results.some(r => r.ok)) return;
         j.sent[probe] = this.now;
-        if (j.options?.ipv6) { this.transmit(this.node(j.node), this.packet('ICMPv6', '', j.dest, {family: 6, icmp: 'echo', size: 48 + j.options.size, dev: j.options.dev, ttl: j.type === 'trace' ? probe : 64, job, probe}), true); return; }
-        this.transmit(this.node(j.node), this.packet('ICMP', '', j.dest, {icmp: 'echo', sport: Number(j.id.slice(1)), dport: Number(j.id.slice(1)), ttl: j.type === 'trace' ? probe : 64, job, probe}), true);
+        if (j.options?.ipv6) { this.transmit(this.node(j.node), this.packet('ICMPv6', '', j.dest, {family: 6, icmp: 'echo', size: 48 + j.options.size, dev: j.options.dev, ttl: j.type === 'trace' ? probe : 64,size:28+(j.options?.size??56),df:!!j.options?.df,job,probe}),true); return; }
+        this.transmit(this.node(j.node), this.packet('ICMP', '', j.dest, {icmp: 'echo', sport: Number(j.id.slice(1)), dport: Number(j.id.slice(1)), ttl: j.type === 'trace' ? probe : 64,size:28+(j.options?.size??56),df:!!j.options?.df,job,probe}),true);
     }
-    startDNS(n, name, server, after = null) {
-        if (!server) throw new Error('DNS 서버가 없습니다. resolvectl dns eth0 <IPv4>로 설정하세요.'); ipv4(server);
-        const j = this.job(n, 'dns', server, {name: name.toLowerCase(), port: ++this.portSequence, after});
-        this.transmit(n, this.packet('UDP', '', server, {sport: j.port, dport: 53, job: j.id, dns: {kind: 'query', name: j.name}}), true);
+    startDNS(n,name,server,after=null,queryType='A',transport='UDP') {
+        if(typeof name!=='string'||!/^[a-z0-9][a-z0-9.-]{0,100}$/i.test(name)||!['A','AAAA','CNAME','MX','TXT'].includes(queryType)||!['UDP','TCP'].includes(transport))throw new Error('DNS 이름·유형·전송 방식을 확인하세요.');
+        if (!server) throw new Error('DNS 서버가 없습니다. resolvectl dns eth0 <IPv4>로 설정하세요.'); if(String(server).includes(':'))server=ipv6(server);else ipv4(server);
+        const j = this.job(n, 'dns', server, {name:name.toLowerCase(),port:++this.portSequence,after,queryType,transport});
+        if(transport==='TCP'){
+            Object.assign(j,{sourcePort:j.port,retries:0,tcpState:'SYN-SENT'});
+            j.lastPacket=this.packet('TCP','',server,{sport:j.port,dport:53,flags:'S',seq:100,ack:0,job:j.id,size:server.includes(':')?60:40});
+            this.transmit(n,j.lastPacket,true);this.schedule(1000,'tcpRetry',j.id);this.schedule(9000,'jobTimeout',j.id);return j;
+        }
+        this.transmit(n, this.packet('UDP', '', server, {sport: j.port, dport: 53, job: j.id, dns: {kind: 'query', name: j.name,type:j.queryType||'A'}}), true);
         this.schedule(4000, 'jobTimeout', j.id); return j;
     }
     startTCP(n, dst, {port = 80, path = '/', connectOnly = false, ...options} = {}) {
@@ -345,15 +427,20 @@ export class Engine {
     retryTCP(id) { const j = this.jobs.get(id); if (!j || j.status !== 'pending') return; if (++j.retries <= 3) { this.log(j.node, 'retry', j.lastPacket, `TCP 재전송 ${j.retries}`); this.transmit(this.node(j.node), j.lastPacket, true); this.schedule(1000 * 2 ** j.retries, 'tcpRetry', id); } }
     tcpReceive(n, p) {
         const j = this.jobs.get(p.job), key = `${p.src}:${p.sport}/${p.dst}:${p.dport}`;
-        if (j?.node === n.id && j.status === 'pending' && p.dport === j.sourcePort && p.src === j.dest) {
+        if (j?.node === n.id && j.status === 'pending' && p.dport === j.sourcePort && p.src === j.dest && (j.type!=='dns'||p.sport===53)) {
             if (p.flags.includes('R')) { j.errors.push('Connection refused (TCP RST)'); this.finish(j); return; }
             if (p.flags === 'SA') {
                 j.tcpState = 'ESTABLISHED';
-                this.transmit(n, this.packet('TCP', p.dst, p.src, {sport: p.dport, dport: p.sport, flags: 'A', seq: 101, ack: 501, job: j.id}), true);
+                this.transmit(n, this.packet('TCP', p.dst, p.src, {sport: p.dport, dport: p.sport, flags: 'A', seq: 101, ack: 501, job: j.id,...(j.type==='dns'?{size:p.family===6?60:40}:{})}), true);
                 if (j.type === 'tcp') { j.connected = true; this.transmit(n, this.packet('TCP', p.dst, p.src, {sport: p.dport, dport: p.sport, flags: 'FA', seq: 101, ack: 501, job: j.id}), true); this.finish(j); return; }
-                j.lastPacket = this.packet('TCP', p.dst, p.src, {sport: p.dport, dport: p.sport, flags: 'PA', seq: 101, ack: 501, job: j.id, request: j.path, size: 160});
+                j.lastPacket = this.packet('TCP', p.dst, p.src, {sport: p.dport, dport: p.sport, flags: 'PA', seq: 101, ack: 501, job: j.id, ...(j.type==='dns'?{dns:{kind:'query',name:j.name,type:j.queryType},size:160}:{request:j.path,size:160})});
                 this.transmit(n, j.lastPacket, true);
-            } else if (p.response !== undefined) {
+            } else if(j.type==='dns'&&j.tcpState==='ESTABLISHED'&&p.flags==='PA'&&p.dns?.kind==='answer'){
+                if(p.dns.name!==j.name||p.dns.type!==j.queryType)return;
+                j.tcpState='FIN-WAIT-1';
+                this.transmit(n,this.packet('TCP',p.dst,p.src,{sport:p.dport,dport:p.sport,flags:'FA',seq:101+2+encodeDNSMessage(j.lastPacket).length,ack:p.seq+p.size-(p.family===6?60:40),job:j.id,size:p.family===6?60:40}),true);
+                receiveDNS(this,n,p,true);
+            } else if (j.type==='curl' && p.response !== undefined) {
                 j.response = p.response; j.tcpState = 'FIN-WAIT-1';
                 this.transmit(n, this.packet('TCP', p.dst, p.src, {sport: p.dport, dport: p.sport, flags: 'FA', seq: 102, ack: p.seq + p.response.length, job: j.id}), true); this.finish(j);
             }
@@ -361,20 +448,24 @@ export class Engine {
         }
         const rt = this.rt(n);
         if (p.flags === 'S') {
-            if (!n.services.http || n.services.http.port !== p.dport) { this.transmit(n, this.packet('TCP', p.dst, p.src, {sport: p.dport, dport: p.sport, flags: 'RA', ack: p.seq + 1, job: p.job}), true); return; }
-            rt.tcp.set(key, {remote: `${p.src}:${p.sport}`, localPort: p.dport, state: 'SYN-RECEIVED', until: this.now + 60000});
-            if (rt.tcp.size > 40) rt.tcp.delete(rt.tcp.keys().next().value);
-            this.transmit(n, this.packet('TCP', p.dst, p.src, {sport: p.dport, dport: p.sport, flags: 'SA', seq: 500, ack: p.seq + 1, job: p.job}), true);
+            const service=p.dport===53&&serviceOn(this,n,'dns')?'dns':serviceOn(this,n,'http')&&n.services.http.port===p.dport?'http':'';
+            if (!service) { this.transmit(n, this.packet('TCP', p.dst, p.src, {sport: p.dport, dport: p.sport, flags: 'RA', ack: p.seq + 1, job: p.job}), true); return; }
+            if(capacityEnabled(n)){for(const [id,socket] of rt.tcp)if(socket.until<=this.now||socket.state==='CLOSED')rt.tcp.delete(id);if(!rt.tcp.has(key)&&rt.tcp.size>=n.hardware.capacity.sessions){capacityDrop(this,n,'sessions',p,'가상 TCP 소켓 세션 한도');return;}}
+            rt.tcp.set(key, {remote: `${p.src}:${p.sport}`, localPort: p.dport, service, state: 'SYN-RECEIVED', until: this.now + 60000});
+            if (!capacityEnabled(n)&&rt.tcp.size > 40) rt.tcp.delete(rt.tcp.keys().next().value);
+            this.transmit(n, this.packet('TCP', p.dst, p.src, {sport: p.dport, dport: p.sport, flags: 'SA', seq: 500, ack: p.seq + 1, job: p.job,...(service==='dns'?{size:p.family===6?60:40}:{})}), true);
         } else if (rt.tcp.has(key)) {
-            const socket = rt.tcp.get(key); if (socket.until < this.now) { rt.tcp.delete(key); return; }
+            const socket = rt.tcp.get(key); if (socket.until < this.now || socket.state==='CLOSED') { rt.tcp.delete(key); return; }
             if (p.flags.includes('A')) socket.state = 'ESTABLISHED';
-            if (p.request !== undefined) this.transmit(n, this.packet('TCP', p.dst, p.src, {sport: p.dport, dport: p.sport, flags: 'PA', seq: 501, ack: p.seq + p.request.length, job: p.job, response: n.services.http?.body || '', size: 200 + (n.services.http?.body.length || 0)}), true);
-            if (p.flags.includes('F')) { socket.state = 'CLOSE-WAIT'; this.transmit(n, this.packet('TCP', p.dst, p.src, {sport: p.dport, dport: p.sport, flags: 'FA', seq: 502, ack: p.seq + 1, job: p.job}), true); socket.state = 'CLOSED'; }
+            if(socket.service==='dns'&&p.dns?.kind==='query'&&p.flags==='PA')receiveDNS(this,n,p,true);
+            if (socket.service==='http' && p.request !== undefined && serviceOn(this,n,'http')) this.transmit(n, this.packet('TCP', p.dst, p.src, {sport: p.dport, dport: p.sport, flags: 'PA', seq: 501, ack: p.seq + p.request.length, job: p.job, response: n.services.http?.body || '', size: 200 + (n.services.http?.body.length || 0)}), true);
+            if (p.flags.includes('F')) { socket.state = 'CLOSE-WAIT'; this.transmit(n, this.packet('TCP', p.dst, p.src, {sport: p.dport, dport: p.sport, flags: 'FA', seq: socket.serverNext||502, ack: p.seq + 1, job: p.job,...(socket.service==='dns'?{size:p.family===6?60:40}:{})}), true); socket.state = 'CLOSED'; }
         }
     }
     broadcast(n, f, dhcp, job) { const packet = this.packet('UDP', address(f) || '0.0.0.0', '255.255.255.255', {sport: dhcp.kind === 'discover' || dhcp.kind === 'request' ? 68 : 67, dport: dhcp.kind === 'discover' || dhcp.kind === 'request' ? 67 : 68, dhcp, job}); if (n.profile === 'windows' && !this.filter(n, 'output', packet, '', f.name)) return; this.sendFrame(n, f, {type: 'IPv4', srcMAC: f.mac, dstMAC: BROADCAST, tag: null, packet}); }
     startDHCP(n, port) { const f = n.interfaces.find(f => f.name === port && f.kind === 'ethernet'); if (!f?.up) throw new Error('켜진 Ethernet 인터페이스가 필요합니다.'); const j = this.job(n, 'dhcp', '', {port}); this.broadcast(n, f, {kind: 'discover', mac: f.mac}, j.id); this.schedule(4000, 'jobTimeout', j.id); return j; }
     dhcpReceive(n, f, p) {
+        if(receiveDHCP(this,n,f,p))return;
         const d = p.dhcp, service = n.services.dhcp, rt = this.rt(n);
         if (service && (d.kind === 'discover' || d.kind === 'request')) {
             const leases = rt.leases; for (const [mac, lease] of leases) if (lease.until < this.now) leases.delete(mac);
@@ -430,16 +521,21 @@ export class Engine {
             this.log(n, 'decap', inner, '터널 종단 내부 패킷 (교육용 모델)', f.name); this.receiveIP(n, f, inner);
         }
     }
-    timeout(id) { const j = this.jobs.get(id); if (j?.status === 'pending') this.finish(j); }
+    timeout(id) { const j = this.jobs.get(typeof id==='object'?id.id:id); if (j?.status === 'pending') this.finish(j); }
     finish(j) {
-        if (j.status !== 'pending') return; j.status = 'done'; const n = this.node(j.node);
+        if(remoteJobFinish(this,j,()=>this.finish(j)))return;
+        if(j.type==='remote'&&j.status==='pending'){remoteTimeout(this,{origin:j.node,id:j.id,phase:'connecting'});return;}
+        if (j.status !== 'pending') return; j.finishedAt=this.now;j.status = 'done'; const n = this.node(j.node);
+        if(j.type==='bulk'){const elapsed=Math.max(1,this.now-j.start);this.say(n,`가상 TCP 결과: ${j.acked}/${j.bytes}B 확인 · ${elapsed}ms · ${(j.acked*8/elapsed/1000).toFixed(3)}Mbps · 재전송 ${j.retransmissions} · MSS ${j.mss}B${j.errors.length?'\n'+j.errors.join('\n'):''}`);return;}
         if (finishWindowsJob(this, n, j)) return;
         if (j.type === 'ping') { const replies = j.results.map(r => `${r.ip}: icmp_seq=${r.probe} time=${r.time} ms (가상)`); this.say(n, [...replies, ...j.errors, `${j.count} transmitted, ${j.results.length} received, ${Math.round((1 - j.results.length / j.count) * 100)}% packet loss`].join('\n')); }
         else if (j.type === 'trace') { const end = j.results.find(r => r.ok)?.probe || j.count; this.say(n, Array.from({length: end}, (_, i) => { const r = j.results.find(r => r.probe === i + 1); return `${i + 1}  ${r ? `${r.ip}  ${r.time} ms` : '* * *'}`; }).join('\n')); }
         else if (j.type === 'curl') this.say(n, j.response !== undefined ? `HTTP/1.1 200 OK\n\n${j.response}` : j.errors.join('\n') || 'curl: 연결 시간 초과. 경로·ARP·방화벽·서비스를 확인하세요.');
-        else if (j.type === 'dhcp') this.say(n, j.value ? `DHCPACK: ${j.value} · 임대 3600초 (설정 저장, 갱신 타이머는 미지원)` : 'DHCP 응답 시간 초과. 같은 L2 영역의 DHCP 서버를 확인하세요.');
+        else if (j.type === 'dhcp') this.say(n, j.value ? `DHCPACK: ${j.value} · 임대 ${j.leaseSeconds||3600}초` : 'DHCP 응답 시간 초과. 같은 L2 영역의 DHCP 서버를 확인하세요.');
+        else if(j.type==='monitor')this.say(n,finishMonitor(this,n,j));
+        else if(['slaac','dhcp6'].includes(j.type))this.say(n,j.value?`${j.type.toUpperCase()}: ${j.value}`:'IPv6 자동 설정 응답 시간 초과');
         else if (j.type === 'dns') {
-            if (!j.after) this.say(n, j.value ? `${j.name}. 60 IN A ${j.value}` : 'DNS 응답 없음 또는 NXDOMAIN');
+            if (!j.after) this.say(n,(j.transport==='TCP'?';; transport: TCP (교육 모델)\n':'')+(j.value?(j.answers?.length?j.answers.map(r=>`${r.name}. ${r.ttl} IN ${r.type} ${r.value}`).join('\n'):`${j.name}. ${j.ttl??60} IN A ${j.value}`):`DNS ${j.errors.join('; ')||j.rcode||(j.transport==='TCP'?'TCP 응답 시간 초과':'응답 없음 또는 NXDOMAIN')}`));
             else if (j.value) this.start(n, j.after.type, j.value, j.after.options);
             else this.say(n, `이름을 해석하지 못했습니다: ${j.name}`);
         }

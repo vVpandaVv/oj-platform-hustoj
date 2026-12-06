@@ -93,12 +93,13 @@ function addonCompThrowsInvalid(callable $callback, string $message): void
 final class StubAddonPageHandler implements AddonPageHandlerV1
 {
     public ?AddonPageRequestV1 $lastRequest = null;
+    public ?AddonPageResponseV1 $response = null;
 
     public function handle(AddonPageRequestV1 $request): AddonPageResponseV1
     {
         $this->lastRequest = $request;
 
-        return AddonPageResponseV1::html('스텁 화면', '<p>스텁 본문</p>');
+        return $this->response ?? AddonPageResponseV1::html('스텁 화면', '<p>스텁 본문</p>');
     }
 }
 
@@ -483,6 +484,8 @@ $auth->granted['oj_addon_stubns_view'] = false;
 $request = new HttpRequest('GET', '/oj-console/addons/stub-addon/dashboard');
 $forbidden = $handler->handle($routeMatch, $request);
 addonCompSame(403, $forbidden->status(), '애드온 권한이 없으면 403을 반환해야 합니다.');
+addonCompAssert(str_contains($forbidden->body(), '이 화면에 접근할 권한이 없습니다.') && $pageHandler->lastRequest === null,
+    '권한이 없으면 핸들러를 실행하지 않고 기존 일반 안내를 표시해야 합니다.');
 
 $auth->granted['oj_addon_stubns_view'] = true;
 $auth->granted['oj_access_console'] = false;
@@ -520,13 +523,35 @@ addonCompSame(
     '공개 페이지는 애드온 권한만으로 접근할 수 있어야 합니다.'
 );
 
+$auth->granted['oj_access_console'] = true;
+$message = '요청한 화면을 열 수 없습니다.';
+foreach ([
+    [AddonPageResponseV1::html('접근 제한', $message, 403), 403, $message],
+    [AddonPageResponseV1::page('대상 없음', $message, status: 404), 404, $message],
+    [AddonPageResponseV1::unavailable($message, 'addon_access_denied'), 503, $message],
+    [AddonPageResponseV1::unavailable($message, 'addon_context_unavailable'), 503, $message],
+    [AddonPageResponseV1::unavailable('서비스 <A> & B 확인 중', 'addon_runtime_unavailable'), 503, '서비스 &lt;A&gt; &amp; B 확인 중'],
+] as [$response, $expectedStatus, $expectedBody]) {
+    $pageHandler->response = $response;
+    addonCompSame($expectedStatus, $response->status(), 'V1 DTO 상태 계약이 다릅니다.');
+    foreach ([[$handler, $routeMatch, $request], [$publicHandler, $publicRouteMatch, $publicRequest]] as [$adapter, $match, $http]) {
+        $result = $adapter->handle($match, $http);
+        addonCompSame($expectedStatus, $result->status(), 'HTTP 상태는 페이지가 지정한 상태여야 합니다.');
+        addonCompAssert(str_contains($result->body(), $expectedBody), '공개 안내가 화면에 보존되어야 합니다.');
+    }
+}
+$pageHandler->response = null;
+$auth->granted['oj_access_console'] = false;
+addonCompThrowsInvalid(static fn () => AddonPageResponseV1::unavailable($message, 'unknown_not_found'),
+    '미등록 오류 코드로 404를 추론하거나 오류 코드 검증을 우회하면 안 됩니다.');
+
 // --- Addon API 1.3: local navigation, layout and dark-mode markers ---
 
 $navPageHandler = new class implements AddonPageHandlerV1 {
     public function handle(AddonPageRequestV1 $request): AddonPageResponseV1
     {
         return $request->routeKey() === 'addon.navns.bank'
-            ? AddonPageResponseV1::page('문제은행', '<p>은행 본문</p>', 'immersive', true)
+            ? AddonPageResponseV1::page('문제은행', '<header class="ojp-page-header"><h1>문제은행</h1></header><p>은행 본문</p>', 'immersive', true)
             : AddonPageResponseV1::html('수업 게임', '<p>게임 본문</p>');
     }
 };
@@ -545,6 +570,7 @@ $navManifest = new AddonManifest(
     [
         new AddonConsolePageDefinitionV1('addon.navns.home', '/oj-console/addons/nav-addon', $navPageHandler, 'navns_teach'),
         new AddonConsolePageDefinitionV1('addon.navns.bank', '/oj-console/addons/nav-addon/bank', $navPageHandler, 'navns_bank'),
+        new AddonConsolePageDefinitionV1('addon.navns.edit', '/oj-console/addons/nav-addon/edit', $navPageHandler, 'navns_teach'),
     ],
     [],
     [new AddonConsoleMenuDefinitionV1('addon.navns.menu', '내비 애드온', 'learning_support', 'addon.navns.home', 'navns_teach', 10)],
@@ -606,7 +632,22 @@ $bank = $navHandlers->find('addon.navns.bank')->handle(
     new HttpRequest('GET', '/oj-console/addons/nav-addon/bank')
 );
 addonCompSame('addon.navns.menu', $navResponder->lastMenu, '메뉴가 없는 하위 화면도 부모 메뉴를 강조해야 합니다.');
+$navResponder->lastMenu = '';
+$edit = $navHandlers->find('addon.navns.edit')->handle(
+    new RouteMatch($navRoutes->find('addon.navns.edit'), []),
+    new HttpRequest('GET', '/oj-console/addons/nav-addon/edit')
+);
+addonCompSame('addon.navns.menu', $navResponder->lastMenu, '구획이 아닌 편집 화면도 애드온의 유일한 메뉴를 강조해야 합니다(D-011).');
+addonCompAssert(! str_contains($edit->body(), 'ojp-local-nav'), '구획이 아닌 화면에는 로컬 내비를 그리지 않아야 합니다.');
 addonCompAssert(str_contains($bank->body(), 'data-ojp-layout="immersive"'), '몰입형 레이아웃 표식이 있어야 합니다.');
+addonCompAssert(
+    str_contains($bank->body(), '<h1>문제은행</h1></header><div class="ojp-local-nav-bar"><nav class="ojp-local-nav"'),
+    '애드온 로컬 내비도 플랫폼 화면처럼 페이지 머리말 바로 아래에 그려야 합니다(D-011).'
+);
+addonCompAssert(
+    strpos($home->body(), 'ojp-local-nav-bar') < strpos($home->body(), '게임 본문'),
+    '머리말이 없는 화면은 로컬 내비를 본문 위에 그려야 합니다.'
+);
 addonCompAssert(! str_contains($bank->body(), 'data-ojp-light-only'), '어두운 화면을 지원하는 페이지는 밝은 화면 표식이 없어야 합니다.');
 
 $navAuth->granted['oj_addon_navns_bank'] = false;
@@ -634,7 +675,7 @@ addonCompAssert($aiCatalog->isAddonTask('addon.stubns.summarize'), '애드온 AI
 addonCompAssert(! $aiCatalog->isAddonTask('submission_feedback'), '핵심 AI 작업은 애드온으로 표시되면 안 됩니다.');
 addonCompAssert($aiCatalog->supportsTask('addon.stubns.summarize'), '애드온 AI 작업을 지원해야 합니다.');
 addonCompSame('스텁 요약', $aiCatalog->taskLabel('addon.stubns.summarize'), '애드온 AI 작업 이름이 그대로 나와야 합니다.');
-addonCompSame(5, count(AiProviderCatalog::TASK_TYPES), '합성 프롬프트 검증을 포함한 핵심 AI 작업은 5개여야 합니다.');
+addonCompSame(11, count(AiProviderCatalog::TASK_TYPES), '학습 챗봇을 포함한 핵심 AI 작업은 11개여야 합니다.');
 
 // --- PermissionInstaller must exclude addon-owned capabilities from the admin auto-grant ---
 
@@ -817,6 +858,135 @@ addonCompAssert(
     $learnerHasAddon(),
     'learner 범위와 애드온 권한을 모두 충족하면 공개 메뉴가 보여야 합니다.'
 );
+
+// --- A dedicated physical-computing root preserves existing navigation preferences ---
+$otherPhysicalTestRoute = new RouteDefinition(
+    'addon.othernav.home',
+    new \CodingPanda\OjPlatform\Kernel\Module\ModuleId('addon_bridge'),
+    'core',
+    '/oj-addons/othernav',
+    \CodingPanda\OjPlatform\Modules\AccessRouter\Contract\RouteArea::PublicArea,
+    ['GET'],
+    \CodingPanda\OjPlatform\Modules\AccessRouter\Contract\AuthenticationRequirement::Authenticated,
+    'html'
+);
+$menuTestRoutes->register($otherPhysicalTestRoute);
+$routeHandlers->register($otherPhysicalTestRoute->key(), $routeHandlers->find($publicRoute->key()));
+$physicalMenuKey = 'addon.oj_physical_computing.problem_menu';
+$otherMenuKey = 'addon.othernav.menu';
+$physicalMenuContributions = new AddonPublicMenuContributions();
+$physicalMenuContributions->add(
+    new PublicMenuEntry($physicalMenuKey, '문제 목록', 2, 'physical_computing', $publicRoute->key(), null, 'learner', 10, 'primary', true),
+    'oj_addon_stubns_view'
+);
+$physicalMenuContributions->add(
+    new PublicMenuEntry($otherMenuKey, '다른 도구', 2, 'classes', $otherPhysicalTestRoute->key(), null, 'learner', 20, 'primary', true),
+    'oj_addon_stubns_view'
+);
+$physicalSettings = static function (array $stored, FakeAuthorization $authorization, ?AddonPublicMenuContributions $contributions = null) use (
+    $menuTestRoutes,
+    $routeHandlers,
+    $physicalMenuContributions
+): PublicMenuSettingsService {
+    return new PublicMenuSettingsService(
+        new FakeSettingsManager(['items' => $stored]),
+        $menuTestRoutes,
+        $routeHandlers,
+        new FakeRouteUrlProvider(),
+        new FakeAlwaysOnFeatureFlags(),
+        $authorization,
+        $contributions ?? $physicalMenuContributions
+    );
+};
+$containsPhysicalRoot = static function (array $items): bool {
+    foreach ($items as $item) {
+        if ($item->key() === 'physical_computing') {
+            return true;
+        }
+    }
+    return false;
+};
+addonCompAssert(
+    ! $containsPhysicalRoot($physicalSettings([], $learnerAuthorization, new AddonPublicMenuContributions())->resolve($learner)),
+    '피지컬 애드온이 없으면 비어 있는 1차 묶음을 표시하면 안 됩니다.'
+);
+addonCompAssert(
+    ! $containsPhysicalRoot($physicalSettings([], new FakeAuthorization())->resolve($learner)),
+    '접근 가능한 피지컬 하위 화면이 없으면 1차 묶음도 숨겨야 합니다.'
+);
+foreach (['classes', 'problems'] as $legacyParent) {
+    $storedPhysical = new PublicMenuEntry($physicalMenuKey, '내 센서 문제', 2, $legacyParent, $publicRoute->key(), null, 'learner', 321, 'more', true);
+    $storedOther = new PublicMenuEntry($otherMenuKey, '내 다른 도구', 2, 'problems', $otherPhysicalTestRoute->key(), null, 'learner', 222, 'more', true);
+    $customRoot = new PublicMenuEntry('school_link', '학교 안내', 1, null, null, 'https://school.example.test/', 'all', 95, 'more', true);
+    $physicalMenuService = $physicalSettings(array_map(static fn ($entry): array => $entry->toArray(), [$storedPhysical, $storedOther, $customRoot]), $learnerAuthorization);
+    $physicalEntries = $physicalMenuService->entries();
+    $physicalByKey = [];
+    foreach ($physicalEntries as $entry) {
+        $physicalByKey[$entry->key()] = $entry;
+    }
+    addonCompSame('physical_computing', $physicalByKey[$physicalMenuKey]->parentKey(), '피지컬 메뉴의 기존 수업·문제 상위만 전용 묶음으로 옮겨야 합니다.');
+    addonCompSame('내 센서 문제', $physicalByKey[$physicalMenuKey]->label(), '기존에 정한 피지컬 메뉴 이름은 유지해야 합니다.');
+    addonCompSame(321, $physicalByKey[$physicalMenuKey]->order(), '기존에 정한 피지컬 메뉴 순서는 유지해야 합니다.');
+    addonCompSame('more', $physicalByKey[$physicalMenuKey]->mobilePosition(), '기존 모바일 메뉴 위치는 유지해야 합니다.');
+    addonCompAssert($physicalByKey[$physicalMenuKey]->enabled(), '기존에 켜둔 메뉴는 그대로 켜두어야 합니다.');
+    addonCompSame('problems', $physicalByKey[$otherMenuKey]->parentKey(), '다른 애드온의 유효한 사용자 지정 상위는 바꾸면 안 됩니다.');
+    addonCompAssert(isset($physicalByKey['school_link']), '전용 묶음 추가 전 허용되던 사용자 지정 1차 메뉴를 버리면 안 됩니다.');
+    addonCompSame(10, count(array_filter($physicalEntries, static fn ($entry): bool => $entry->level() === 1)), '새 기본 묶음과 기존 사용자 지정 묶음을 함께 보존해야 합니다.');
+    addonCompAssert($containsPhysicalRoot($physicalMenuService->resolve($learner)), '접근 가능한 피지컬 문제는 독립적인 1차 묶음에 표시해야 합니다.');
+    $rootLimitRejected = false;
+    try {
+        $physicalMenuService->save([...$physicalEntries, new PublicMenuEntry('extra_link', '추가 안내', 1, null, null, 'https://extra.example.test/', 'all', 96, 'more', true)], 1);
+    } catch (DomainException) {
+        $rootLimitRejected = true;
+    }
+    addonCompAssert($rootLimitRejected, '1차 메뉴 제한은 추가 묶음 이후에도 유한해야 합니다.');
+}
+$disabledPhysical = new PublicMenuEntry($physicalMenuKey, '숨긴 센서 문제', 2, 'classes', $publicRoute->key(), null, 'learner', 14, 'primary', false);
+$disabledSettings = $physicalSettings([$disabledPhysical->toArray()], $learnerAuthorization);
+$disabledEntry = array_values(array_filter($disabledSettings->entries(), static fn ($entry): bool => $entry->key() === $physicalMenuKey))[0];
+addonCompSame('physical_computing', $disabledEntry->parentKey(), '꺼둔 피지컬 메뉴도 상위 구조만 바로잡아야 합니다.');
+addonCompAssert(! $disabledEntry->enabled(), '관리자가 꺼둔 메뉴를 구조 변경으로 켜면 안 됩니다.');
+addonCompAssert(! $containsPhysicalRoot($disabledSettings->resolve($learner)), '사용자가 꺼둔 하위 화면만 있으면 전용 묶음은 숨겨야 합니다.');
+
+$physicalHubKey = 'addon.oj_physical_computing.hub_public';
+$physicalLearnRoute = 'addon.oj_physical_computing.learn';
+$legacyAssessmentRoute = 'addon.oj_physical_computing.my_assessments';
+foreach ([$physicalLearnRoute, $legacyAssessmentRoute] as $routeKey) {
+    $menuTestRoutes->register(new RouteDefinition(
+        $routeKey,
+        new \CodingPanda\OjPlatform\Kernel\Module\ModuleId('addon_bridge'),
+        'core',
+        '/oj-addons/physical-fixture/' . ($routeKey === $physicalLearnRoute ? 'problems' : 'assessments'),
+        \CodingPanda\OjPlatform\Modules\AccessRouter\Contract\RouteArea::PublicArea,
+        ['GET'],
+        \CodingPanda\OjPlatform\Modules\AccessRouter\Contract\AuthenticationRequirement::Authenticated,
+        'html'
+    ));
+    $routeHandlers->register($routeKey, $routeHandlers->find($publicRoute->key()));
+}
+$physicalHubContributions = new AddonPublicMenuContributions();
+$physicalHubContributions->add(
+    new PublicMenuEntry($physicalHubKey, '문제', 2, 'physical_computing', $physicalLearnRoute, null, 'learner', 10, 'primary', true),
+    'oj_addon_stubns_view'
+);
+foreach ([['피지컬 컴퓨팅', '문제', true], ['피지컬컴퓨팅', '문제', true], ['내 센서 학습', '내 센서 학습', false]] as [$oldLabel, $expectedLabel, $enabled]) {
+    $oldHub = new PublicMenuEntry($physicalHubKey, $oldLabel, 2, 'classes', $legacyAssessmentRoute, null, 'learner', 333, 'more', $enabled);
+    $hubSettings = $physicalSettings([$oldHub->toArray()], $learnerAuthorization, $physicalHubContributions);
+    $hubEntry = array_values(array_filter($hubSettings->entries(), static fn ($entry): bool => $entry->key() === $physicalHubKey))[0];
+    addonCompSame($physicalLearnRoute, $hubEntry->routeKey(), '저장된 예전 피지컬 허브는 루브릭 평가 대신 문제 목록을 열어야 합니다.');
+    addonCompSame('physical_computing', $hubEntry->parentKey(), '예전 피지컬 허브도 독립 1차 묶음으로 옮겨야 합니다.');
+    addonCompSame($expectedLabel, $hubEntry->label(), '옛 기본 이름만 문제로 바꾸고 사용자 지정 이름은 보존해야 합니다.');
+    addonCompSame($enabled, $hubEntry->enabled(), '허브 연결을 옮겨도 기존 사용 여부는 유지해야 합니다.');
+    addonCompSame(333, $hubEntry->order(), '허브 연결을 옮겨도 기존 순서는 유지해야 합니다.');
+    addonCompSame('more', $hubEntry->mobilePosition(), '허브 연결을 옮겨도 기존 모바일 위치는 유지해야 합니다.');
+    if ($enabled) {
+        $resolvedHub = array_values(array_filter($hubSettings->resolve($learner), static fn ($item): bool => $item->key() === 'physical_computing'))[0];
+        addonCompSame((new FakeRouteUrlProvider())->path($physicalLearnRoute), $resolvedHub->url(), '피지컬 1차 메뉴의 기본 링크는 실제 문제 경로를 사용해야 합니다.');
+    }
+}
+$customHub = new PublicMenuEntry($physicalHubKey, '다른 연결', 2, 'classes', $otherPhysicalTestRoute->key(), null, 'learner', 13, 'primary', true);
+$customHubEntry = array_values(array_filter($physicalSettings([$customHub->toArray()], $learnerAuthorization, $physicalHubContributions)->entries(), static fn ($entry): bool => $entry->key() === $physicalHubKey))[0];
+addonCompSame($otherPhysicalTestRoute->key(), $customHubEntry->routeKey(), '관리자가 지정한 다른 허브 연결을 옛 기본 평가 연결로 오인하면 안 됩니다.');
 
 $storedWithAddonRow = [
     'items' => array_map(

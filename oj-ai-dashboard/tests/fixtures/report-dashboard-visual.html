@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="ko">
 <head>
+  <link rel="stylesheet" href="../../../oj-integration-rebuild/oj-platform/resources/ui/css/oj-ui-system.css">
+  <script defer src="../../../oj-integration-rebuild/oj-platform/resources/ui/js/oj-ui.js"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>활동지 보고서</title>
@@ -13,7 +15,7 @@
   </style>
   <style data-fixture-icon-style>.oj-ai-icon{width:18px;height:18px;display:inline-block;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}</style>
 </head>
-<body>
+<body class="ojp-app">
   <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
     <symbol id="refresh-cw" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-15.5-6.2L3 8M3 3v5h5M3 12a9 9 0 0 0 15.5 6.2L21 16M16 16h5v5"/></symbol>
     <symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
@@ -33,40 +35,40 @@
         <p class="oj-ai-report__baseline" data-role="baseline" hidden></p>
       </header>
       <div class="oj-ai-report__lenses" role="tablist" aria-label="보고서 보기">
-        <button type="button" role="tab" data-lens="worksheet" aria-selected="true">활동지별</button>
-          <button type="button" role="tab" data-lens="group" aria-selected="false">배포 대상별</button>
-        <button type="button" role="tab" data-lens="student" aria-selected="false">학생별</button>
+        <button class="ojp-button" type="button" role="tab" data-lens="worksheet" aria-selected="true">활동지별</button>
+          <button class="ojp-button" type="button" role="tab" data-lens="group" aria-selected="false">배포 대상별</button>
+        <button class="ojp-button" type="button" role="tab" data-lens="student" aria-selected="false">학생별</button>
       </div>
       <form class="oj-ai-report__filters" data-role="filters" novalidate>
-        <label class="oj-ai-report__context"><span>수업</span><select data-field="context"><option value="">수업 선택</option></select></label>
-        <label><span>시작 날짜</span><input type="date" data-field="period-from"></label>
-        <label><span>마지막 날짜</span><input type="date" data-field="period-through"></label>
+        <label class="oj-ai-report__context"><span>그룹</span><select class="ojp-select" data-field="context"><option value="">그룹 선택</option></select></label>
+        <label><span>시작 날짜</span><input class="ojp-input" type="date" data-field="period-from"></label>
+        <label><span>마지막 날짜</span><input class="ojp-input" type="date" data-field="period-through"></label>
         <details class="oj-ai-report__state-filter">
           <summary>상태 필터</summary>
           <div class="oj-ai-report__state-groups">
             <fieldset>
               <legend>배포</legend>
-              <label><input type="checkbox" data-filter="assignment" value="scheduled" checked><span>예약</span></label>
-              <label><input type="checkbox" data-filter="assignment" value="open" checked><span>진행</span></label>
-              <label><input type="checkbox" data-filter="assignment" value="closed" checked><span>종료</span></label>
+              <label><input class="ojp-input" type="checkbox" data-filter="assignment" value="scheduled" checked><span>예약</span></label>
+              <label><input class="ojp-input" type="checkbox" data-filter="assignment" value="open" checked><span>진행</span></label>
+              <label><input class="ojp-input" type="checkbox" data-filter="assignment" value="closed" checked><span>종료</span></label>
             </fieldset>
             <fieldset>
               <legend>제출</legend>
-              <label><input type="checkbox" data-filter="submission" value="not_started" checked><span>미시작</span></label>
-              <label><input type="checkbox" data-filter="submission" value="in_progress" checked><span>작성 중</span></label>
-              <label><input type="checkbox" data-filter="submission" value="official" checked><span>제출 완료</span></label>
+              <label><input class="ojp-input" type="checkbox" data-filter="submission" value="not_started" checked><span>미시작</span></label>
+              <label><input class="ojp-input" type="checkbox" data-filter="submission" value="in_progress" checked><span>작성 중</span></label>
+              <label><input class="ojp-input" type="checkbox" data-filter="submission" value="official" checked><span>제출 완료</span></label>
             </fieldset>
           </div>
         </details>
         <div class="oj-ai-report__filter-actions">
-          <button type="button" data-action="reset-filters">초기화</button>
-          <button type="submit" class="oj-ai-report__primary">조회</button>
+          <button class="ojp-button" type="button" data-action="reset-filters">초기화</button>
+          <button type="submit" class="ojp-button oj-ai-report__primary">조회</button>
         </div>
       </form>
       <p class="oj-ai-report__notice" data-role="notice" role="status">수업을 불러오는 중입니다.</p>
       <section class="oj-ai-report__content" data-role="content" hidden aria-busy="false">
         <nav class="oj-ai-report__trail" aria-label="보고서 위치">
-          <button type="button" data-action="back" hidden>이전</button>
+          <button class="ojp-button" type="button" data-action="back" hidden>이전</button>
           <ol data-role="breadcrumbs"></ol>
         </nav>
         <header class="oj-ai-report__view-header">
@@ -75,16 +77,16 @@
         </header>
         <dl class="oj-ai-report__metrics" data-role="metrics"></dl>
         <div class="oj-ai-report__list" data-role="list"></div>
-        <div class="oj-ai-report__more" data-role="more" hidden><button type="button" data-action="load-more">더 보기</button></div>
+        <div class="oj-ai-report__more" data-role="more" hidden><button class="ojp-button" type="button" data-action="load-more">더 보기</button></div>
       </section>
       <section class="oj-ai-report__export" data-role="export-controls">
         <div><strong>파일</strong><span data-role="export-status" role="status">활동지별 보고서</span></div>
         <fieldset><legend class="screen-reader-text">파일 형식</legend>
-          <label><input type="radio" name="oj-ai-report-format" value="pdf" checked><span>PDF</span></label>
-          <label><input type="radio" name="oj-ai-report-format" value="csv"><span>CSV</span></label>
-          <label><input type="radio" name="oj-ai-report-format" value="zip"><span>ZIP</span></label>
+          <label><input class="ojp-input" type="radio" name="oj-ai-report-format" value="pdf" checked><span>PDF</span></label>
+          <label><input class="ojp-input" type="radio" name="oj-ai-report-format" value="csv"><span>CSV</span></label>
+          <label><input class="ojp-input" type="radio" name="oj-ai-report-format" value="zip"><span>ZIP</span></label>
         </fieldset>
-        <button type="button" class="oj-ai-report__primary" data-action="export-report">파일 만들기</button>
+        <button type="button" class="ojp-button oj-ai-report__primary" data-action="export-report">파일 만들기</button>
       </section>
     </section>
   </main>

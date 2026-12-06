@@ -14,14 +14,17 @@ try {
     await page.locator('[data-action="start"]').click();
     const section = page.locator('[data-response-id="response-drawing"]');
     await page.waitForFunction(() => !document.querySelector('[data-response-id="response-short"] input').disabled);
-    const removals = section.getByRole('button', {name: '\uBBF8\uC644\uB8CC \uD30C\uC77C \uC0AD\uC81C', exact: true});
+    const removals = section.getByRole('button', {name: '미완료 파일 삭제', exact: true});
     assert.equal(await removals.count(), 2, 'unbound drawing uploads must be recoverable after a page reload');
-    page.once('dialog', (dialog) => dialog.dismiss());
     await removals.first().click();
+    const confirmation = page.getByRole('alertdialog', {name: '첨부파일을 삭제할까요?', exact: true});
+    await confirmation.waitFor();
+    assert.deepEqual(await page.evaluate(() => window.__studentAttachmentRemovals), [], 'Opening confirmation must not remove any file');
+    await confirmation.getByRole('button', {name: '취소', exact: true}).click();
     assert.deepEqual(await page.evaluate(() => window.__studentAttachmentRemovals), [], 'cancel must not remove any file');
     for (let index = 0; index < 2; index += 1) {
-      page.once('dialog', (dialog) => dialog.accept());
       await removals.first().click();
+      await confirmation.getByRole('button', {name: '삭제', exact: true}).click();
       await page.waitForFunction((count) => window.__studentAttachmentRemovals.length === count, index + 1);
       await page.waitForFunction((count) => document.querySelectorAll('[data-response-id="response-drawing"] [data-action="remove-answer-attachment"]').length === count, 1 - index);
     }

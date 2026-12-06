@@ -60,36 +60,38 @@ final class Uninstaller
     {
         global $wpdb;
 
-        $lastId = 0;
         $deleted = 0;
-        do {
-            // Avoid status/language filters and offset skips as earlier rows disappear.
-            $ids = $wpdb->get_col($wpdb->prepare(
-                "SELECT ID FROM {$wpdb->posts} WHERE post_type = %s AND ID > %d ORDER BY ID ASC LIMIT %d",
-                self::POST_TYPE,
-                $lastId,
-                self::BATCH_SIZE
-            ));
-            if ('' !== $wpdb->last_error) {
-                throw new RuntimeException('Could not read the reading-library deletion batch.');
-            }
+        foreach ([self::POST_TYPE, 'rc_reading_check'] as $ownedType) {
+            $lastId = 0;
+            do {
+                // Avoid status/language filters and offset skips as earlier rows disappear.
+                $ids = $wpdb->get_col($wpdb->prepare(
+                    "SELECT ID FROM {$wpdb->posts} WHERE post_type = %s AND ID > %d ORDER BY ID ASC LIMIT %d",
+                    $ownedType,
+                    $lastId,
+                    self::BATCH_SIZE
+                ));
+                if ('' !== $wpdb->last_error) {
+                    throw new RuntimeException('Could not read the reading-library deletion batch.');
+                }
 
-            foreach ($ids as $id) {
-                $lastId = (int) $id;
-                $post = get_post($lastId);
-                if (!$post) {
-                    continue;
+                foreach ($ids as $id) {
+                    $lastId = (int) $id;
+                    $post = get_post($lastId);
+                    if (!$post) {
+                        continue;
+                    }
+                    if ($ownedType !== $post->post_type) {
+                        throw new RuntimeException('Reading content changed during uninstall.');
+                    }
+                    // WordPress removes this post's metadata, revisions and cached records.
+                    if (!wp_delete_post($lastId, true) || get_post($lastId)) {
+                        throw new RuntimeException('A reading-library post could not be deleted.');
+                    }
+                    ++$deleted;
                 }
-                if (self::POST_TYPE !== $post->post_type) {
-                    throw new RuntimeException('Reading content changed during uninstall.');
-                }
-                // WordPress removes this post's metadata, revisions and cached records.
-                if (!wp_delete_post($lastId, true) || get_post($lastId)) {
-                    throw new RuntimeException('A reading-library post could not be deleted.');
-                }
-                ++$deleted;
-            }
-        } while (count($ids) === self::BATCH_SIZE);
+            } while (count($ids) === self::BATCH_SIZE);
+        }
 
         foreach (self::OPTIONS as $option) {
             delete_option($option);

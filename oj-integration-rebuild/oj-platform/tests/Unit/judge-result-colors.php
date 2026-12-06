@@ -43,12 +43,16 @@ if ($catalog->find(4)->badgeClass('ojp-status-badge') !== 'ojp-status-badge ojp-
 }
 
 $css = (string) file_get_contents(dirname(__DIR__, 2) . '/resources/ui/css/oj-ui-system.css');
-$v2 = strpos($css, '/* DS-10 통합 디자인 v2');
-$restore = strpos($css, '/* DS-10 색 복원');
-if ($v2 === false || $restore === false || $restore < $v2) {
-    $errors[] = '톤·채점 결과 색 복원 규칙은 v2 배지 규칙보다 뒤에 있어야 덮어쓰이지 않습니다.';
+$directory = dirname(__DIR__, 2) . '/resources/ui/css/';
+$expectedCss = "/* Clean Workspace v2. Generated from canonical tokens, fonts, components, views and assessment controls. */\n"
+    . file_get_contents($directory . 'oj-ui-palette.css');
+foreach (['oj-ui-fonts.css','oj-workspace-foundation.css','oj-workspace-views.css','oj-ui-assessment.css'] as $source) {
+    $expectedCss .= "\n" . file_get_contents($directory . $source) . "\n";
 }
-$tail = $restore === false ? '' : substr($css, $restore);
+$expectedCss .= "\n.ojp-app [hidden] { display: none; }\n";
+if ($css !== $expectedCss) {
+    $errors[] = '배포 CSS는 공통 토큰·글꼴·새 구성요소·새 화면·평가 조작부의 빌드 결과와 같아야 합니다.';
+}
 foreach ([
     '.ojp-badge--success',
     '.ojp-status-badge--danger',
@@ -63,8 +67,8 @@ foreach ([
     '.ojp-verdict--ce',
     '.ojp-verdict--pending',
 ] as $selector) {
-    if (! str_contains($tail, $selector)) {
-        $errors[] = '색 복원 구간에 규칙이 없습니다: ' . $selector;
+    if (! str_contains($css, $selector)) {
+        $errors[] = '배포 CSS에 의미별 색 규칙이 없습니다: ' . $selector;
     }
 }
 foreach (['pe', 'limit', 're', 'ce'] as $token) {

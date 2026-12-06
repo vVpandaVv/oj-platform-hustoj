@@ -4,9 +4,16 @@ namespace OjNetworkLab\Storage;
 final class Projects
 {
     public function __construct(private readonly object $db) {}
-    public function list(int $owner): array
+    public function list(int $owner,?string $participationParent=null): array
     {
-        return $this->db->get_results($this->db->prepare('SELECT id,client_id,title,revision,updated_at FROM ' . Installer::table() . ' WHERE user_id=%d ORDER BY updated_at DESC,id DESC LIMIT 20', $owner), ARRAY_A) ?? [];
+        $where='user_id=%d';$args=[$owner];if($participationParent!==null){$where.=' AND participation_parent=%s';$args[]=$participationParent;}
+        return $this->db->get_results($this->db->prepare('SELECT id,client_id,title,revision,updated_at FROM '.Installer::table().' WHERE '.$where.' ORDER BY updated_at DESC,id DESC LIMIT 20',...$args),ARRAY_A)??[];
+    }
+    /** Owner-only metadata: does not read or return the project body. */
+    public function participationParent(int $owner,int $id): ?string
+    {
+        $value=$this->db->get_var($this->db->prepare('SELECT participation_parent FROM '.Installer::table().' WHERE id=%d AND user_id=%d',$id,$owner));
+        if(($this->db->last_error??'')!=='')throw new \RuntimeException('프로젝트 참여 출처를 확인하지 못했습니다.',503);return is_string($value)?$value:null;
     }
     public function read(int $owner, int $id): array
     {
@@ -18,7 +25,7 @@ final class Projects
     {
         return ['id' => (int) $row['id'], 'clientId' => $row['client_id'], 'title' => $row['title'], 'revision' => (int) $row['revision'], 'updatedAt' => $row['updated_at'], 'project' => json_decode($row['project_json'], true, 32, JSON_THROW_ON_ERROR)];
     }
-    public function save(int $owner, int $id, array $input): array
+    public function save(int $owner, int $id, array $input,?string $participationParent=null): array
     {
         $project = ProjectValidator::validate($input['project'] ?? null);
         $json = (string) wp_json_encode($project, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); $hash = hash('sha256', $json);
@@ -28,6 +35,7 @@ final class Projects
         try {
             if ($id > 0) {
                 $old = $this->read($owner, $id);
+                if($participationParent!==null&&($old['participation_parent']??null)!==$participationParent)throw new \DomainException('현재 평가에서 저장한 작업 사본만 수정할 수 있습니다.',423);
                 if (!is_int($input['revision'] ?? null) || $input['revision'] !== (int) $old['revision']) { if (hash_equals($old['project_hash'], $hash)) { return self::response($old); } throw new \RuntimeException('다른 창에서 저장한 버전이 있습니다. 서버본을 불러오거나 새 사본으로 저장하세요.', 409); }
                 if (hash_equals($old['project_hash'], $hash)) { return self::response($old); }
                 if (strtotime($old['updated_at'] . ' UTC') > time() - 2) { throw new \RuntimeException('저장 간격이 너무 짧습니다. 잠시 후 다시 시도하세요.', 429); }
@@ -36,11 +44,11 @@ final class Projects
             } else {
                 $client = $input['clientId'] ?? ''; if (!is_string($client) || !preg_match('/^[a-f0-9-]{36}$/D', $client)) { throw new \InvalidArgumentException('프로젝트 요청 식별자를 확인하세요.'); }
                 $old = $this->db->get_row($this->db->prepare('SELECT * FROM ' . Installer::table() . ' WHERE user_id=%d AND client_id=%s', $owner, $client), ARRAY_A);
-                if (is_array($old)) { if (!hash_equals($old['project_hash'], $hash)) { throw new \RuntimeException('이 요청은 이미 저장되었습니다. 서버 목록에서 불러오세요.', 409); } return self::response($old); }
+                if (is_array($old)) { if($participationParent!==null&&($old['participation_parent']??null)!==$participationParent)throw new \DomainException('다른 평가에서 저장한 사본입니다.',423); if (!hash_equals($old['project_hash'], $hash)) { throw new \RuntimeException('이 요청은 이미 저장되었습니다. 서버 목록에서 불러오세요.', 409); } return self::response($old); }
                 $count = $this->db->get_var($this->db->prepare('SELECT COUNT(*) FROM ' . Installer::table() . ' WHERE user_id=%d', $owner));
                 if ($count === null) { throw new \RuntimeException('저장소를 조회하지 못했습니다.', 503); }
                 if ((int) $count >= 20) { throw new \RuntimeException('서버 프로젝트는 계정당 최대 20개입니다. 기존 프로젝트를 정리하세요.', 429); }
-                if ($this->db->insert(Installer::table(), ['user_id' => $owner, 'client_id' => $client, 'title' => $title, 'project_json' => $json, 'project_hash' => $hash, 'revision' => 1, 'updated_at' => gmdate('Y-m-d H:i:s')], ['%d', '%s', '%s', '%s', '%s', '%d', '%s']) !== 1) { throw new \RuntimeException('프로젝트를 저장하지 못했습니다.', 503); }
+                if ($this->db->insert(Installer::table(), ['participation_parent'=>$participationParent,'user_id' => $owner, 'client_id' => $client, 'title' => $title, 'project_json' => $json, 'project_hash' => $hash, 'revision' => 1, 'updated_at' => gmdate('Y-m-d H:i:s')], ['%s','%d', '%s', '%s', '%s', '%s', '%d', '%s']) !== 1) { throw new \RuntimeException('프로젝트를 저장하지 못했습니다.', 503); }
                 $id = (int) $this->db->insert_id;
             }
             return self::response($this->read($owner, $id));

@@ -28,7 +28,8 @@ final class ProblemAssignmentPanel
     public function render(
         ProblemAssignment $assignment,
         array $users,
-        bool $canManage
+        bool $canManage,
+        bool $canTransfer = false
     ): string {
         $problemId = $assignment->problemId()->value();
         $rows = $this->ownerRow($assignment, $users);
@@ -52,14 +53,14 @@ final class ProblemAssignmentPanel
             . '<div class="ojp-section-heading"><div><h2>담당자</h2><p>'
             . '소유자, 공동 편집자와 테스트데이터 담당 범위를 관리합니다.'
             . '</p></div>'
-            . ($canManage
+            . ($canManage || $canTransfer
                 ? '<span class="ojp-status-badge ojp-status-badge--success">변경 가능</span>'
                 : '<span class="ojp-status-badge ojp-status-badge--neutral">조회 전용</span>')
             . '</div><div class="ojp-table-wrap"><table class="ojp-table">'
             . '<thead><tr><th>사용자</th><th>로그인 아이디</th><th>역할</th>'
             . '<th>명령</th></tr></thead><tbody>' . $rows
             . '</tbody></table></div>'
-            . ($canManage ? $this->managementForms($problemId) : '')
+            . ($canManage || $canTransfer ? $this->managementForms($problemId, $canManage) : '')
             . '</section>';
     }
 
@@ -110,7 +111,7 @@ final class ProblemAssignmentPanel
             . '</td></tr>';
     }
 
-    private function managementForms(int $problemId): string
+    private function managementForms(int $problemId, bool $canGrant = true): string
     {
         $prefix = '<form class="ojp-assignment-form" method="post" action="'
             . $this->html->escape($this->actionUrls->actionUrl()) . '">'
@@ -118,7 +119,7 @@ final class ProblemAssignmentPanel
             . '<input type="hidden" name="problem_id" value="' . $problemId . '">';
 
         return '<div class="ojp-assignment-actions">'
-            . $prefix
+            . ($canGrant ? $prefix
             . '<input type="hidden" name="operation" value="grant">'
             . '<div><h3>공동 담당자 등록</h3><p>WordPress 로그인 아이디로 지정합니다.</p></div>'
             . '<label class="ojp-field"><span class="ojp-label">로그인 아이디</span>'
@@ -128,10 +129,10 @@ final class ProblemAssignmentPanel
             . '<option value="editor">공동 편집자</option>'
             . '<option value="testcase_manager">테스트데이터 담당자</option>'
             . '</select></label><button class="ojp-button ojp-button--primary"'
-            . ' type="submit">담당자 등록</button></form>'
+            . ' type="submit">담당자 등록</button></form>' : '')
             . $prefix
             . '<input type="hidden" name="operation" value="assign_owner">'
-            . '<div><h3>소유권 이전</h3><p>이전 소유자는 별도로 등록하지 않으면 담당 범위에서 빠집니다.</p></div>'
+            . '<div><h3>소유권 이전</h3><p>이전 소유자는 별도로 등록하지 않으면 담당 범위에서 빠집니다. 문제가 속한 학교의 교사에게만 넘길 수 있습니다.</p></div>'
             . '<label class="ojp-field"><span class="ojp-label">새 소유자 로그인 아이디</span>'
             . '<input class="ojp-input" name="user_login" maxlength="60" required></label>'
             . '<label class="ojp-toggle-row"><input type="checkbox"'

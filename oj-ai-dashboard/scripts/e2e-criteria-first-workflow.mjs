@@ -5,10 +5,16 @@ import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadPlaywright, browserLaunchOptions } from './lib/playwright-runtime.mjs';
+import { servePlatformUi } from './lib/platform-ui-fixture.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const php = process.env.OJAI_PHP || 'php';
-const markup = execFileSync(php, ['tests/fixtures/render-criteria-first-workflow.php'], { cwd: root, encoding: 'utf8' });
+// Use the actual project page: the shared assessment header belongs to this parent,
+// while the original worksheet workbench owns its editor, outline and inspector.
+const projectPage = {project_id:'01K00000000000000000090001',title:'평가별 기준 연결 확인',state:'confirmed',revision_id:'01K00000000000000000090002',revision_no:2,
+  configuration:{learning_goals:[],achievement_standards:[],criteria:[],total_points:'0'},
+  worksheets:[{worksheet_id:'01HZY3M4N5P6Q7R8S9T0V1W2X3',title:'평가 연결 활동지',criteria_revision_no:2}]};
+const markup = execFileSync(php, ['tests/fixtures/render-workflow-page.php','projects',JSON.stringify({project_id:projectPage.project_id,worksheet_id:projectPage.worksheets[0].worksheet_id,stage:'author'}),JSON.stringify(projectPage)], { cwd: root, encoding: 'utf8' });
 const fixture = await readFile(path.join(root, 'tests/fixtures/worksheet-workbench-visual.html'), 'utf8');
 const injection = `<script>
 document.getElementById('oj-ai-worksheet-authoring-app').outerHTML = ${JSON.stringify(markup)};
@@ -78,10 +84,11 @@ window.fetch = async (url, options = {}) => {
   return {ok:response.ok,status:response.status,json:async()=>payload};
 };
 </script>`;
-const html = fixture.replace('  <script src="../../resources/assets/builder/plate-template-builder.js">', `${injection}\n<link rel="stylesheet" href="../../resources/css/worksheet-evaluation-workbench.css"><link rel="stylesheet" href="../../resources/css/worksheet-workflow.css"><script src="../../resources/js/worksheet-workflow.js"></script>\n  <script src="../../resources/assets/builder/plate-template-builder.js">`).replace('</body>', '<script src="../../resources/js/worksheet-evaluation-workbench.js"></script></body>');
+const html = fixture.replaceAll('../../../oj-integration-rebuild/oj-platform/resources/ui/','/__platform_ui/').replace('  <script src="../../resources/assets/builder/plate-template-builder.js">', `${injection}\n<link rel="stylesheet" href="../../resources/css/worksheet-evaluation-workbench.css"><link rel="stylesheet" href="../../resources/css/worksheet-workflow.css"><script src="../../resources/js/worksheet-workflow.js"></script><script src="../../resources/js/assessment-projects.js"></script>\n  <script src="../../resources/assets/builder/plate-template-builder.js">`).replace('</body>', '<script src="../../resources/js/worksheet-evaluation-workbench.js"></script></body>');
 const server = createServer(async (request, response) => {
   try {
     const url = new URL(request.url, 'http://localhost');
+    if(await servePlatformUi(url,response))return;
     const pathname = decodeURIComponent(url.pathname);
     if(pathname.endsWith('/projects')) {
       const project={project_id:'01K00000000000000000090001',worksheets:[{worksheet_id:'01HZY3M4N5P6Q7R8S9T0V1W2X3'}]};
@@ -99,7 +106,7 @@ const server = createServer(async (request, response) => {
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const { chromium } = await loadPlaywright();
 const browser = await chromium.launch({ ...browserLaunchOptions(), headless: true });
-const artifacts = path.join(root, 'tests/artifacts/criteria-first-workflow');
+const artifacts = process.env.OJAI_ARTIFACT_DIR || path.join(root, 'tests/artifacts/criteria-first-workflow');
 await mkdir(artifacts, {recursive:true});
 const errors = [];
 const context = await browser.newContext({viewport:{width:1440,height:1000}});
@@ -146,15 +153,18 @@ const assertOutlineResize = async () => {
     if (cancel) await page.keyboard.press('Escape');
     await page.mouse.up();
   };
-  await page.locator('[data-action="toggle-outline"]').click();
+  assert.equal(await outline.isVisible(),true,'Wide authoring initially exposes the question outline');
+  assert.equal(await page.locator('.oj-ai-workbench__inspector').isVisible(),true,'Wide authoring initially exposes properties alongside the document');
+  if(!await outline.isVisible())await page.locator('[data-action="toggle-outline"]').click();
   assert.equal(await width(),260);
+  const previousPanelMode=await app.getAttribute('data-compact-panel');
   const before = await page.locator('#ws-builder-schema').inputValue();
   await dragBy(120);
   assert.equal(await width(),380,'Dragging the boundary must resize the outline');
   assert.equal(await handle.getAttribute('aria-valuenow'),'380');
   await dragBy(-80,true);
   assert.equal(await width(),380,'Escape during a drag restores the previous width');
-  assert.equal(await app.getAttribute('data-compact-panel'),'outline','Cancel resize must not close the panel');
+  assert.equal(await app.getAttribute('data-compact-panel'),previousPanelMode,'Cancel resize must not change panel selection');
   await handle.focus(); await page.keyboard.press('Home');
   assert.equal(await width(),210);
   await page.keyboard.press('ArrowRight');
@@ -185,19 +195,22 @@ const assertOutlineResize = async () => {
   await app.evaluate(element => {element.style.removeProperty('width');});
   await page.waitForFunction(() => document.querySelector('#oj-ai-question-outline').getBoundingClientRect().width===380);
   await page.setViewportSize({width:390,height:844});
+  if(!await outline.isVisible())await page.locator('[data-action="toggle-outline"]').click();
   await assertFit();
   assert.equal(await handle.isVisible(),false,'Stacked mobile panels must not offer horizontal resizing');
   assert.ok(Math.abs((await outline.boundingBox()).width-(await workspace.boundingBox()).width)<3);
   await screenshot('outline-resize-mobile');
   await page.setViewportSize({width:1440,height:1000});
   await page.waitForFunction(() => document.querySelector('#oj-ai-question-outline').getBoundingClientRect().width===380);
-  await page.locator('[data-action="toggle-inspector"]').click();
-  assert.equal(await handle.isVisible(),false,'Inspector mode must not keep a spare splitter column');
+  if(!await page.locator('.oj-ai-workbench__inspector').isVisible())await page.locator('[data-action="toggle-inspector"]').click();
+  await page.locator('[data-action="toggle-outline"]').click();
+  assert.equal(await handle.isVisible(),false,'Collapsing the outline removes its splitter while keeping the inspector');
+  assert.equal(await page.locator('.oj-ai-workbench__inspector').isVisible(),true,'Properties remain independently open');
   await page.locator('[data-action="toggle-outline"]').click();
   assert.equal(await width(),380);
   await page.reload();
   await page.waitForFunction(()=>document.querySelector('[data-role="save-status"]').textContent==='저장됨');
-  await page.locator('[data-action="toggle-outline"]').click();
+  if(!await outline.isVisible())await page.locator('[data-action="toggle-outline"]').click();
   assert.equal(await width(),380,'Width preference must survive reload');
   await handle.focus(); await page.keyboard.press('Escape');
   assert.equal(await handle.isVisible(),false);
@@ -223,12 +236,15 @@ try {
   await page.waitForTimeout(700);
   assert.equal(await canNavigate(),true,'Undoing a list edit must restore the saved baseline');
   await assertListContent();
-  assert.equal(await page.getByRole('navigation',{name:'평가 진행 단계',exact:true}).count(),1);
-  assert.equal(await page.getByRole('combobox',{name:'현재 평가의 활동지',exact:true}).isVisible(),true);
+  assert.equal(await page.getByRole('navigation',{name:'평가 단계',exact:true}).count(),1);
+  assert.equal(await page.getByRole('combobox',{name:'현재 평가의 활동지',exact:true}).count(),0);
   assert.match(await page.locator('[data-workflow-step="criteria"]').getAttribute('href'),/projects\?/);
   assert.match(await page.locator('[data-role="basis-summary"]').textContent(),/평가별 학습 목표/);
   assert.match(await page.locator('[data-role="basis-summary"]').textContent(),/평가별 성취기준 원문/);
+  assert.equal(await page.locator('[data-role="confirmed-basis"]').isVisible(),false);
+  await page.locator('[data-action="open-basis"]').click();
   assert.equal(await page.locator('[data-role="confirmed-basis"]').isVisible(),true,'Recorded criteria summary must remain accessible in the current editor');
+  await page.keyboard.press('Escape');
   assert.match(await page.locator('[data-project-header]').textContent(),/평가별 기준 연결 확인/);
   assert.equal(await page.evaluate(()=>window.ojAiDashboardStudentRubricCriteria.length),1);
   assert.equal(await page.evaluate(()=>window.ojAiDashboardStudentRubricCriteria[0].label),'이 평가만의 채점 기준');
@@ -280,19 +296,27 @@ try {
   for (const width of [1024,760,390]) {
     await page.setViewportSize({width,height:900});
     await assertFit();
-    const toolbarFit=await page.locator('.hws-worksheet-toolbar').evaluate(e=>{
+    const toolbarFit=await page.locator('.hws-worksheet-toolbar').evaluate((e,width)=>{
+      if(width<=600){
+        const bar=e.closest('.hws-fixed-toolbar');
+        const buttons=[...e.querySelectorAll('button')].filter(b=>b.getBoundingClientRect().width>0);
+        bar.scrollLeft=bar.scrollWidth;
+        const last=buttons.at(-1).getBoundingClientRect(), edge=bar.getBoundingClientRect();
+        bar.scrollLeft=0;
+        return buttons[0].getBoundingClientRect().left>=edge.left-1 && last.right<=edge.right+1 && last.left>=edge.left-1;
+      }
       const bounds=e.getBoundingClientRect();
       return [...e.querySelectorAll('button')].filter(b=>b.getBoundingClientRect().width>0).every(b=>{
         const box=b.getBoundingClientRect();return box.left>=bounds.left-1&&box.right<=bounds.right+1;
       });
-    });
-    assert.equal(toolbarFit,true,`All toolbar commands must fit at ${width}px`);
+    },width);
+    assert.equal(toolbarFit,true,`All toolbar commands must be reachable at ${width}px`);
     await screenshot(`project-author-${width}`);
   }
   await page.setViewportSize({width:1440,height:1000});
   await assertFit();await screenshot('05-project-editor');
   assert.equal(await page.locator('[data-workflow-select]').isVisible(),false,'Desktop must not show a second step selector');
-  assert.equal(await page.locator('.oj-ai-project-workspace').count(),1,'Repeated asset initialization must not duplicate the project flow');
+  assert.equal(await page.locator('[data-oj-ai-workflow]').count(),1,'Repeated asset initialization must not duplicate the project flow');
   assert.equal(await page.locator('.hws-response-inspector__criteria').first().isVisible(),false,'Project mapping must have one configuration surface');
   await page.evaluate(() => {
     const latest=structuredClone(projectFixture);
@@ -311,15 +335,18 @@ try {
   assert.match(await page.locator('[data-role="project-criteria-version"]').innerText(),/적용 기준 2차.*최신 기준 3차/);
   assert.match(await page.locator('[data-role="assessment-map"]').innerText(),/이 평가만의 채점 기준/,'Old pinned criterion must remain until explicit application');
   await page.locator('#ws-template-title').fill('Unsaved title');
+  await page.locator('[data-action="open-basis"]').click();
   await page.locator('[data-action="refresh-project-criteria"]').click();
   assert.match(await app.locator('.oj-ai-workbench__notice[data-role="notice"]').innerText(),/작성 중인 내용을 저장/);
   await page.locator('[data-action="save"]').click();
   await page.waitForFunction(()=>document.querySelector('[data-role="save-status"]').textContent==='저장됨');
   await page.evaluate(()=>{window.__failSave=true;});
+  await page.locator('[data-action="open-basis"]').click();
   await page.locator('[data-action="refresh-project-criteria"]').click();
   await page.waitForFunction(()=>document.querySelector('[data-role="notice"]').textContent.includes('저장 시험 오류'));
   assert.match(await page.locator('[data-role="assessment-map"]').innerText(),/이 평가만의 채점 기준/,'Failed refresh must retain old applied criterion');
   await page.evaluate(()=>{window.__failSave=false;});
+  await page.locator('[data-action="open-basis"]').click();
   await page.locator('[data-action="refresh-project-criteria"]').click();
   await page.waitForFunction(()=>document.querySelector('[data-role="notice"]').textContent.includes('최신 확정 기준 3차를 적용'));
   assert.match(await page.locator('[data-role="assessment-map"]').innerText(),/수정된 평가 요소/);
@@ -337,6 +364,8 @@ try {
   await screenshot('06-refreshed-project-criteria');
   for (const width of [1440, 1232, 1024, 760, 390]) {
     await page.setViewportSize({width,height:1000});
+    if(await page.locator('.oj-ai-workbench__outline').isVisible())await page.locator('[data-action="toggle-outline"]').click();
+    if(await page.locator('.oj-ai-workbench__inspector').isVisible())await page.locator('[data-action="toggle-inspector"]').click();
     assert.equal(await page.locator('.oj-ai-workbench__outline').isVisible(),false);
     assert.equal(await page.locator('.oj-ai-workbench__inspector').isVisible(),false);
     const canvas=await page.locator('.oj-ai-workbench__canvas').boundingBox();
@@ -345,8 +374,10 @@ try {
     await page.locator('[data-action="toggle-outline"]').click();
     assert.equal(await page.locator('.oj-ai-workbench__outline').isVisible(),true);
     await page.locator('[data-action="toggle-inspector"]').click();
-    assert.equal(await page.locator('.oj-ai-workbench__outline').isVisible(),false,'Only one panel may occupy the authoring surface');
+    const wide=await app.evaluate(element=>element.clientWidth>=1100);
+    assert.equal(await page.locator('.oj-ai-workbench__outline').isVisible(),wide,'Wide authoring preserves independently open outline/properties; narrow authoring selects one panel');
     assert.equal(await page.locator('.oj-ai-workbench__inspector').isVisible(),true);
+    if(wide){const panes=await page.locator('.oj-ai-workbench__outline,.oj-ai-workbench__canvas,.oj-ai-workbench__inspector').evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};}));assert.ok(panes[0].right<=panes[1].left&&panes[1].right<=panes[2].left&&panes[1].width>=419,'All three wide panes fit without overlapping the editable document');}
     await assertFit(); await screenshot(`07-panel-${width}`);
     await page.getByRole('button',{name:'설정 닫기',exact:true}).click();
     assert.equal(await page.locator('[data-action="toggle-inspector"]').getAttribute('aria-expanded'),'false');
@@ -356,6 +387,7 @@ try {
   }
   await page.setViewportSize({width:1232,height:900});
   await page.locator('[data-workflow-step="review"]').click();
+  await page.getByRole('link',{name:'개별 화면',exact:true}).click();
   await page.locator('[data-role="worksheet-review-stage"] [data-action="preview-open"]').click();
   for (const kind of ['student','print']) {
     await page.locator(`[data-action="preview-${kind}"]`).click();
@@ -374,7 +406,15 @@ try {
     assert.equal(lists.nested,'disc'); assert.ok(lists.padding>=24);
     assert.equal(lists.bold,'the evidence'); assert.match(lists.text,/Keep nested evidence/);
     const selectedTab=page.locator(`[data-action="preview-${kind}"]`);
-    assert.equal(await selectedTab.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(48, 54, 64)','Selected preview tab must retain contrasting text and background');
+    const selectedTone=await selectedTab.evaluate(e=>{
+      const probe=document.createElement('span');probe.style.backgroundColor='var(--ojp-color-accent-bg)';document.body.append(probe);
+      const token=getComputedStyle(probe).backgroundColor;probe.remove();const style=getComputedStyle(e);
+      const luminance=color=>{const rgb=color.match(/[\d.]+/g).slice(0,3).map(Number).map(n=>{n/=255;return n<=0.04045?n/12.92:((n+0.055)/1.055)**2.4;});return rgb[0]*0.2126+rgb[1]*0.7152+rgb[2]*0.0722;};
+      const a=luminance(style.color),b=luminance(style.backgroundColor);
+      return {actual:style.backgroundColor,expected:token,contrast:(Math.max(a,b)+0.05)/(Math.min(a,b)+0.05)};
+    });
+    assert.equal(selectedTone.actual,selectedTone.expected,'Selected preview tab inherits the platform selection token');
+    assert.ok(selectedTone.contrast>=4.5,'Selected preview tab text/background retain AA contrast');
     await screenshot(`09-${kind}-numbered-preview`);
     await page.setViewportSize({width:390,height:844});
     await assertFit(); await screenshot(`09-${kind}-numbered-preview-mobile`);
@@ -382,6 +422,7 @@ try {
   }
   await page.locator('.oj-ai-workbench__preview-close').click();
   await page.locator('[data-workflow-step="author"]').click();
+  await page.locator('[data-design-library] tbody a').first().click();
   await page.waitForFunction(()=>document.querySelector('#oj-ai-worksheet-authoring-app').dataset.workflowStage==='author' && document.querySelector('[data-role="save-status"]').textContent==='저장됨');
   await openInspector();
   await page.getByRole('button',{name:'설정 닫기',exact:true}).focus();
@@ -407,6 +448,7 @@ try {
   assert.equal(await migrated.locator('[data-slate-editor]').getAttribute('contenteditable'),'false');
   assert.match(await migrated.locator('[data-role="project-criteria-version"]').textContent(),/프로젝트 기준 적용 전/);
   assert.equal(await migrated.locator('[data-action="confirm-criteria"]').count(),0,'Migration must not render retired confirmation UI');
+  await migrated.locator('[data-action="open-basis"]').click();
   await migrated.locator('[data-action="refresh-project-criteria"]').click();
   await migrated.waitForFunction(()=>document.querySelector('[data-slate-editor]').getAttribute('contenteditable')==='true');
   assert.equal(await migrated.evaluate(()=>JSON.parse(localStorage.getItem('criteria-fixture')).document.settings.assessment_project.revision_id),'01K00000000000000000092001');
@@ -418,7 +460,7 @@ try {
   assert.deepEqual(errors, []);
   const result = {passed:true,checks:['single project workflow navigation','PHP canonical save','save failure gate','reload','embedded review without automatic modal','review preview','mobile panel disclosure','desktop and mobile overflow','assessment-owned criteria and achievement standards','project pin canonical save and reload','saved list navigation after load/save/reload','ordered and nested list structure and bold text preserved','real list edit and undo navigation protection','title edit and response mapping navigation protection','failed save preserves edits and blocks navigation','successful retry and repeated save allow navigation','migrated draft read-only until explicit confirmed criteria application','migrated criteria save and reload without retired confirmation UI'],runtimeErrors:errors};
   result.checks.push('applied and latest criteria revision visibility','explicit criteria refresh and reload','refreshed label/method/goals/standards','response mapping survives criteria refresh','unsaved input blocks criteria refresh','failed refresh retains prior criteria');
-  result.checks.push('full-width authoring at five viewport widths','exclusive accessible side panels and focus return','panel controls preserve saved state','PHP student and print projections retain ordered and nested list markers/start/bold');
+  result.checks.push('full-width authoring at five viewport widths','independent wide three-pane layout and exclusive narrow panels with focus return','panel controls preserve saved state','PHP student and print projections retain ordered and nested list markers/start/bold');
   result.checks.push('mobile preview and selected tab contrast','panel Escape and always-visible question insertion');
   result.checks.push('outline drag resizing and bounds','keyboard resize and Escape cancellation','outline width persistence and responsive clamping','wrapped long outline titles','outline resizing does not dirty worksheet');
   await writeFile(path.join(artifacts,'result.json'),JSON.stringify(result,null,2));

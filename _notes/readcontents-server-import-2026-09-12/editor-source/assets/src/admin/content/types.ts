@@ -79,6 +79,13 @@ export type PackageImportConflict = {
 };
 
 export type PackageImportPreviewResult = {
+  containerTitles?: Array<{
+    sourceId: string;
+    type: "topic" | "chapter" | "section";
+    existingId: string;
+    existingTitle: string;
+    incomingTitle: string;
+  }>;
   assetsDetected?: number;
   conflicts: PackageImportConflict[];
   created: {

@@ -6,10 +6,12 @@ return [
     [
         'name' => 'contest_settings',
         'owner_module' => 'contests',
-        'schema_version' => '2',
+        'schema_version' => '3',
         'columns' => [
             ['name' => 'contest_id', 'type' => 'INT UNSIGNED'],
             ['name' => 'owner_user_id', 'type' => 'BIGINT UNSIGNED'],
+            // D-013: NULL is the default school.
+            ['name' => 'school_id', 'type' => 'BIGINT UNSIGNED', 'nullable' => true, 'default' => null],
             ['name' => 'visibility', 'type' => 'VARCHAR(30)', 'default' => 'private'],
             ['name' => 'approval_required', 'type' => 'TINYINT(1)', 'default' => 0],
             ['name' => 'group_id', 'type' => 'BIGINT UNSIGNED', 'nullable' => true, 'default' => null],
@@ -32,6 +34,7 @@ return [
             ['name' => null, 'columns' => ['contest_id'], 'unique' => true, 'primary' => true],
             ['name' => 'ix_contest_settings_owner', 'columns' => ['owner_user_id']],
             ['name' => 'ix_contest_settings_group', 'columns' => ['group_id']],
+            ['name' => 'ix_contest_settings_school', 'columns' => ['school_id', 'owner_user_id']],
         ],
     ],
     [

@@ -88,7 +88,14 @@ final class Lesson_Template_Controller {
             if ('' === $text) {
                 continue;
             }
-            $steps[] = array(
+            $activity = [];
+            if (isset($step['activity'])) {
+                if (!is_string($step['activity']) || !preg_match('/^(quiz|timeattack):([a-f0-9]{32})$/D',$step['activity'],$m)) return null;
+                try { \TeachingTools\Sessions\Assessment_Designs::one(get_current_user_id(), $m[1], $m[2]); }
+                catch (\DomainException $e) { return null; }
+                $activity['activity'] = $step['activity'];
+            }
+            $steps[] = $activity + array(
                 'text' => $text,
                 'done' => false,
                 'mode' => in_array(($step['mode'] ?? ''), array('explain', 'solo', 'pair', 'group', 'wrap'), true) ? $step['mode'] : 'explain',

@@ -16,22 +16,22 @@ final class Device_Matching_Renderer extends Abstract_Game_Renderer {
         ob_start();
         ?>
         <section <?php echo $wrapper; ?> data-device-matching data-config="<?php echo esc_attr(wp_json_encode($config)); ?>">
-            <div class="oj-device-shell">
-                <header class="oj-device-topbar">
+            <div class="ojp-workspace ojp-workspace--game oj-device-shell">
+                <header class="ojp-workspace__header oj-device-topbar">
                     <div>
                         <p class="oj-device-kicker"><?php esc_html_e('장치 카드 매칭', 'edu-games'); ?></p>
                         <h2><?php esc_html_e('사진과 설명을 짝지어 보세요', 'edu-games'); ?></h2>
                     </div>
-                    <div class="oj-device-actions">
-                        <a class="oj-device-button oj-device-button-ghost" data-device-team-link href="<?php echo esc_url(home_url('/oj-addons/edu-games/device-team')); ?>"><?php esc_html_e('실시간 팀전','edu-games'); ?></a>
-                        <button type="button" class="oj-device-button oj-device-button-primary" data-action="start"><?php esc_html_e('도전 시작', 'edu-games'); ?></button>
-                        <button type="button" class="oj-device-button oj-device-button-ghost" data-action="next-stage" hidden><?php esc_html_e('다음 단계', 'edu-games'); ?></button>
+                    <div class="ojp-workspace__actions oj-device-actions">
+                        <a class="ojp-button ojp-button--plain oj-device-button oj-device-button-ghost" data-device-team-link href="<?php echo esc_url(home_url('/oj-addons/edu-games/device-team')); ?>"><?php esc_html_e('실시간 팀전','edu-games'); ?></a>
+                        <button type="button" class="ojp-button ojp-button--primary oj-device-button oj-device-button-primary" data-action="start"><?php esc_html_e('도전 시작', 'edu-games'); ?></button>
+                        <button type="button" class="ojp-button ojp-button--plain oj-device-button oj-device-button-ghost" data-action="next-stage" hidden><?php esc_html_e('다음 단계', 'edu-games'); ?></button>
                     </div>
                 </header>
                 <p data-field="challenge-goal" aria-live="polite"></p>
 
                 <div class="oj-device-table" data-game-workspace="matching">
-                <div class="oj-device-table-head">
+                <div class="oj-device-table-head eg-match-hud">
                     <div class="oj-device-stagebar">
                         <div><span data-field="stage-meta">대기 중</span><h3 data-field="stage-title">사진과 설명의 짝 찾기</h3></div>
                         <div class="oj-device-progress" data-field="progress">0 / 0</div>
@@ -60,13 +60,13 @@ final class Device_Matching_Renderer extends Abstract_Game_Renderer {
                 </div>
                 </div>
 
-                <main class="oj-device-layout">
-                    <section class="oj-device-panel oj-device-play-panel">
+                <main class="ojp-workspace__body oj-device-layout">
+                    <section class="oj-device-panel oj-device-play-panel ojp-workspace__main">
                         <div class="oj-device-deck" data-field="deck"></div>
                         <p class="oj-device-feedback" data-field="feedback" aria-live="polite"></p>
                     </section>
 
-                    <aside class="oj-device-side">
+                    <aside class="ojp-workspace__inspector oj-device-side">
                         <section class="oj-device-panel oj-device-rule-card">
                             <div class="oj-device-panel-head">
                                 <span><?php esc_html_e('진행 방식', 'edu-games'); ?></span>

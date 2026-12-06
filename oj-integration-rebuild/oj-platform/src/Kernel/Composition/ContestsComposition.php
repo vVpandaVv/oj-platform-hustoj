@@ -12,6 +12,7 @@ use CodingPanda\OjPlatform\Kernel\Integration\Learning\ContestConsoleRouteAccess
 use CodingPanda\OjPlatform\Kernel\Integration\Learning\ContestSubmissionContextProvider;
 use CodingPanda\OjPlatform\Kernel\Integration\Learning\ContestSubmissionStaffScope;
 use CodingPanda\OjPlatform\Kernel\Registry\DefinitionRegistry;
+use CodingPanda\OjPlatform\Modules\Auth\Infrastructure\WordPress\WordPressSchoolRepository;
 use CodingPanda\OjPlatform\Modules\Contests\Application\ContestAccountErasureParticipant;
 use CodingPanda\OjPlatform\Modules\Contests\Application\ContestJudgeRepository;
 use CodingPanda\OjPlatform\Modules\Contests\Application\ContestPlatformRepository;
@@ -74,7 +75,8 @@ final class ContestsComposition
         $platform = new WordPressContestPlatformRepository($database);
         $accountErasure = new ContestAccountErasureParticipant($database);
         $accountShell->accountErasureParticipants()->register($accountErasure);
-        $staff = new ContestStaffPolicy($platform, $permissions);
+        $schoolScope = $accountShell->schoolScope();
+        $staff = new ContestStaffPolicy($platform, $permissions, $schoolScope);
         $ranking = new ContestRankingCalculator(
             new ContestProblemResultCalculator($clock)
         );
@@ -89,8 +91,17 @@ final class ContestsComposition
             $ranking,
             $statistics,
             $clock,
-            $groupChoices
+            $groupChoices,
+            $schoolScope,
+            new WordPressSchoolRepository($database)
         );
+        if (function_exists('add_filter') && $database instanceof \CodingPanda\OjPlatform\Modules\PlatformDb\Infrastructure\WordPress\WordPressApplicationDatabase) {
+            $sharing = new \CodingPanda\OjPlatform\Modules\Contests\Application\ContestAssessmentShare(
+                $service, $judge, $database->withinAssessmentImport(...), $clock, static fn(int $id): string => $accountShell->users()->findById($id)?->userLogin() ?? ''
+            );
+            \CodingPanda\OjPlatform\Shared\Assessment\ImportWrites::registerJudge('contest', $judge->recoverAssessmentImport(...));
+            add_filter('oj_assessment_share_providers_v2', $sharing->providers(...));
+        }
         $html = new ContestHtml($judgeResults, $clock);
         $requests = new ContestRequestFactory($accountShell->users());
         $routes = $accountShell->routeHandlers();

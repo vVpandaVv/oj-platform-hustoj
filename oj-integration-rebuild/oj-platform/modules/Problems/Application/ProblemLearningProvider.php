@@ -15,7 +15,7 @@ use CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemSearch;
 use CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemVisibility;
 use JsonException;
 
-final class ProblemLearningProvider implements LearningProblemProvider
+final class ProblemLearningProvider implements \CodingPanda\OjPlatform\Modules\Problems\Contract\ContextLearningProblemProvider
 {
     /**
      * @var list<LearningProblem>|null
@@ -33,6 +33,10 @@ final class ProblemLearningProvider implements LearningProblemProvider
         int $userId,
         int $problemId
     ): ?LearningProblem {
+        return $this->findForUserInContext($userId,$problemId);
+    }
+    public function findForUserInContext(int $userId,int $problemId,?\CodingPanda\OjPlatform\Modules\Problems\Contract\ProblemAccessContext $context=null):?LearningProblem
+    {
         if ($userId < 1 || $problemId < 1) {
             return null;
         }
@@ -42,7 +46,7 @@ final class ProblemLearningProvider implements LearningProblemProvider
             || ! $this->access->canView(
                 $userId,
                 $problem->id(),
-                $problem->visibility()
+                $problem->visibility(),$context
             )
         ) {
             return null;
@@ -67,11 +71,13 @@ final class ProblemLearningProvider implements LearningProblemProvider
             return [];
         }
         $visible = [];
-        foreach ($this->problems->findMany(array_map(
+        $rows = $this->problems->findMany(array_map(
             static fn (int $problemId): ProblemId =>
                 new ProblemId($problemId),
             $problemIds
-        )) as $problem) {
+        ));
+        $this->access->preload(array_map(static fn (JudgeProblem $problem): ProblemId => $problem->id(), $rows));
+        foreach ($rows as $problem) {
             if ($this->access->canView(
                 $userId,
                 $problem->id(),
@@ -94,7 +100,9 @@ final class ProblemLearningProvider implements LearningProblemProvider
             return [];
         }
         $visible = [];
-        foreach ($this->page(ProblemVisibility::Published, $limit) as $problem) {
+        $rows = $this->page(ProblemVisibility::Published, $limit, $this->access->visibleHiddenPublishedIds($userId));
+        $this->access->preload(array_map(static fn (JudgeProblem $problem): ProblemId => $problem->id(), $rows));
+        foreach ($rows as $problem) {
             if ($this->access->canView(
                 $userId,
                 $problem->id(),
@@ -113,19 +121,21 @@ final class ProblemLearningProvider implements LearningProblemProvider
             return [];
         }
         $limit = max(1, min(20, $limit));
+        $hiddenPublished = $this->access->visibleHiddenPublishedIds($userId);
         $total = $this->problems->count(
-            new ProblemSearch('', ProblemVisibility::Published, 1, 0)
+            (new ProblemSearch('', ProblemVisibility::Published, 1, 0))->withPublishedHiddenIds($hiddenPublished)
         );
         if ($total < 1) {
             return [];
         }
         $batchSize = min(100, $total);
-        $rows = $this->problems->search(new ProblemSearch(
+        $rows = $this->problems->search((new ProblemSearch(
             '',
             ProblemVisibility::Published,
             $batchSize,
             max(0, $total - $batchSize)
-        ));
+        ))->withPublishedHiddenIds($hiddenPublished));
+        $this->access->preload(array_map(static fn (JudgeProblem $problem): ProblemId => $problem->id(), $rows));
         $visible = [];
         foreach ($rows as $problem) {
             if ($this->access->canView(
@@ -165,8 +175,9 @@ final class ProblemLearningProvider implements LearningProblemProvider
     private function publishedCatalog(): array
     {
         if ($this->publishedCache === null) {
+            // D-013: the public catalog holds only site-public problems.
             $this->publishedCache = $this->projectMany(
-                $this->page(ProblemVisibility::Published, 100000)
+                $this->page(ProblemVisibility::Published, 100000, [])
             );
         }
 
@@ -178,7 +189,8 @@ final class ProblemLearningProvider implements LearningProblemProvider
      */
     private function page(
         ProblemVisibility $visibility,
-        int $limit
+        int $limit,
+        array $hiddenPublished
     ): array {
         $remaining = max(1, min(100000, $limit));
         $offset = 0;
@@ -186,7 +198,7 @@ final class ProblemLearningProvider implements LearningProblemProvider
         while ($remaining > 0) {
             $size = min(100, $remaining);
             $rows = $this->problems->search(
-                new ProblemSearch('', $visibility, $size, $offset)
+                (new ProblemSearch('', $visibility, $size, $offset))->withPublishedHiddenIds($hiddenPublished)
             );
             foreach ($rows as $problem) {
                 if ($problem instanceof JudgeProblem) {
@@ -249,7 +261,7 @@ final class ProblemLearningProvider implements LearningProblemProvider
             $problem->accepted(),
             $problem->submitted(),
             $problem->visibility() === ProblemVisibility::Published,
-            $this->hash($problem, $metadata)
+            $this->hash($problem, $metadata), $problem->sampleInput(), $problem->sampleOutput()
         );
     }
 

@@ -3,7 +3,7 @@
  * Plugin Name: ReadContents Library Addon
  * Plugin URI: https://example.com/contents-editor
  * Description: OJ Platform에서 읽기자료를 제작합니다. 플러그인을 삭제하면 등록된 모든 읽기자료 본문과 목차가 영구 삭제됩니다.
- * Version: 3.3.16
+ * Version: 3.6.0
  * Requires at least: 6.6
  * Requires PHP: 8.1
  * Author: Contents Editor Team
@@ -20,12 +20,11 @@ if (! defined('ABSPATH')) {
     exit;
 }
 
-define('CONTENTS_EDITOR_VERSION', '3.3.16');
+define('CONTENTS_EDITOR_VERSION', '3.6.0');
 define('CONTENTS_EDITOR_MINIMUM_PHP', '8.1');
 define('CONTENTS_EDITOR_FILE', __FILE__);
 define('CONTENTS_EDITOR_PATH', plugin_dir_path(__FILE__));
 define('CONTENTS_EDITOR_URL', plugin_dir_url(__FILE__));
-define('CONTENTS_EDITOR_CAPABILITY', 'manage_options');
 
 // The oj-platform addon layer (src/ReadContents/Library/*) was ported in from the
 // former readcontents-library plugin and still references these constant names
@@ -89,6 +88,7 @@ if (file_exists($composer_autoload)) {
     );
 }
 
+ReadContents\Library\Addon\ReadingAssessmentShare::register();
 register_activation_hook(CONTENTS_EDITOR_FILE, [ContentsEditor\Core\Activator::class, 'activate']);
 register_activation_hook(CONTENTS_EDITOR_FILE, [ReadContents\Library\Editor\Content\ContentPostType::class, 'registerPostType']);
 register_deactivation_hook(CONTENTS_EDITOR_FILE, [ContentsEditor\Core\Deactivator::class, 'deactivate']);

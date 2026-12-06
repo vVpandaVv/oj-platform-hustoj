@@ -124,6 +124,8 @@ use CodingPanda\OjPlatform\Modules\Problems\Presentation\Action\AddPersonalProbl
 use CodingPanda\OjPlatform\Modules\Problems\Presentation\Action\BulkArchiveProblemsActionHandler;
 use CodingPanda\OjPlatform\Modules\Problems\Presentation\Action\ChangeProblemNumberActionHandler;
 use CodingPanda\OjPlatform\Modules\Problems\Presentation\Action\CreateProblemTopicActionHandler;
+use CodingPanda\OjPlatform\Modules\Problems\Presentation\Action\CopyProblemBookActionHandler;
+use CodingPanda\OjPlatform\Modules\Problems\Presentation\Action\CopyQuizBankQuestionActionHandler;
 use CodingPanda\OjPlatform\Modules\Problems\Presentation\Action\DeleteProblemBookActionHandler;
 use CodingPanda\OjPlatform\Modules\Problems\Presentation\Action\GenerateProblemAiActionHandler;
 use CodingPanda\OjPlatform\Modules\Problems\Presentation\Action\GenerateProblemMetadataActionHandler;
@@ -230,7 +232,17 @@ final class ProblemsComposition
             $judgeSettings,
             $judgeConnector
         );
-        $problemGateway = $judgeProblems;
+        // D-013 phase 5: school and sharing scope live in the platform DB; the
+        // scoped gateway is the one place that writes the judge defunct flag.
+        $problemShares = new \CodingPanda\OjPlatform\Modules\Problems\Infrastructure\WordPress\WordPressProblemShareRepository($database);
+        $problemGateway = new \CodingPanda\OjPlatform\Modules\Problems\Application\ScopedProblemGateway($judgeProblems, $problemShares);
+        $platformShares = new \CodingPanda\OjPlatform\Modules\Problems\Application\PlatformContentShares(
+            new \CodingPanda\OjPlatform\Kernel\Integration\Learning\PlatformMaterialSharing(
+                $accountShell->contentSharing(),
+                $accountShell->contentSharingPanel(),
+                $accountShell->schoolScope()
+            )
+        );
         $dataRoots = new SettingsProblemDataRootProvider($settings);
         $dataWorkspace = new ProblemDataWorkspace($dataRoots);
         $numberChangeLock = new FilesystemProblemNumberChangeLock($dataRoots);
@@ -258,7 +270,14 @@ final class ProblemsComposition
             $permissions,
             $assignments,
             $aiAvailability,
-            $contextAccess
+            $contextAccess,
+            $accountShell->schoolScope(),
+            $problemShares
+        );
+        $categories = new \CodingPanda\OjPlatform\Modules\Problems\Application\ProblemCategoryService(
+            new \CodingPanda\OjPlatform\Modules\Problems\Infrastructure\WordPress\WordPressProblemCategoryStore(),
+            $access,
+            $numberChangeLock
         );
         $learningProblems = new ProblemLearningProvider(
             $problemGateway,
@@ -294,11 +313,23 @@ final class ProblemsComposition
             $quizGrader,
             $clock
         );
+        $quizXmlCodec = new \CodingPanda\OjPlatform\Modules\Problems\Application\QuizXmlCodec();
+        $quizXml = new \CodingPanda\OjPlatform\Modules\Problems\Application\QuizXmlService(
+            $quizXmlCodec, $quizRepository, $catalog, $quizAccess, $formDrafts, $numberChangeLock, $errorReporter
+        );
         $quizBankService = new QuizBankService(
             $quizBankRepository,
             $permissions,
             $quizService,
-            $quizKeys
+            $quizKeys,
+            $platformShares
+        );
+        $quizPublication = new \CodingPanda\OjPlatform\Modules\Problems\Application\QuizPublicationService(
+            $quizRepository, $catalog, $quizAccess, $numberChangeLock, $errorReporter,
+            new \CodingPanda\OjPlatform\Modules\Problems\Infrastructure\WordPress\WordPressQuizPublicationAudit()
+        );
+        $quizBulkPublication = new \CodingPanda\OjPlatform\Modules\Problems\Application\QuizBulkPublicationService(
+            $quizRepository, $quizService, $quizPublication, $quizAccess, $formDrafts, $jobManager
         );
         $quizReapply = new QuizReapplyService(
             $quizRepository,
@@ -310,7 +341,8 @@ final class ProblemsComposition
         $bookService = new ProblemBookService(
             $bookRepository,
             $catalog,
-            $permissions
+            $permissions,
+            $platformShares
         );
         $languages = new JudgeLanguageCatalog();
         $orderingAuthoring = new CodeOrderingAuthoringPolicy($settings);
@@ -326,7 +358,8 @@ final class ProblemsComposition
             $numberChangeLock,
             $languages,
             $orderingAuthoring,
-            new \CodingPanda\OjPlatform\Modules\Problems\Infrastructure\WordPress\WordPressProblemChangePublisher($errorReporter)
+            new \CodingPanda\OjPlatform\Modules\Problems\Infrastructure\WordPress\WordPressProblemChangePublisher($errorReporter),
+            $categories
         );
         $xmlCodec = new ProblemXmlCodec();
         $xmlMaterializer = new ProblemXmlMaterializer(
@@ -336,7 +369,8 @@ final class ProblemsComposition
             $topics,
             $fileManager,
             $completion,
-            $orderingAuthoring
+            $orderingAuthoring,
+            $categories
         );
         $xmlPreviews = new ProblemXmlPreviewService(
             $problemGateway,
@@ -354,7 +388,9 @@ final class ProblemsComposition
             $assignments,
             $transaction,
             $fileManager,
-            $xmlMaterializer
+            $xmlMaterializer,
+            $categories,
+            $access
         );
         $xmlImports = new ProblemXmlImportService(
             $problemGateway,
@@ -369,6 +405,15 @@ final class ProblemsComposition
             $xmlMaterializer,
             $xmlCodec
         );
+        if (function_exists('add_filter')) {
+            $assessmentShare = new \CodingPanda\OjPlatform\Modules\Problems\Infrastructure\WordPress\ProblemAssessmentShare(
+                $permissions, $access, $quizAccess, $xmlMaterializer, $fileManager, $dataWorkspace,
+                $numberChangeLock, $problemGateway, $judgeProblems->discardUnpublishedImport(...),
+                $metadata, $assignments, $topicLinks, $quizRepository, $bookRepository, $bookService, $database
+            );
+            \CodingPanda\OjPlatform\Shared\Assessment\ImportWrites::registerJudge('problem', $judgeProblems->recoverAssessmentImport(...));
+            add_filter('oj_assessment_share_providers_v2', $assessmentShare->providers(...));
+        }
         $visualTemplates = new PluginVisualGradingTemplates($featureResourceDirectory);
         $codePolicies = new ProblemCodePolicyService(
             $problemGateway,
@@ -467,6 +512,7 @@ final class ProblemsComposition
         $jobHandlers->register(new QuizRevisionReapplyJobHandler(
             $quizReapply
         ));
+        $jobHandlers->register(new \CodingPanda\OjPlatform\Modules\Problems\Application\QuizDraftPublishJobHandler($quizBulkPublication));
         $jobHandlers->register(new ProblemMetadataGenerateJobHandler(
             $problemGateway,
             $metadata,
@@ -523,12 +569,14 @@ final class ProblemsComposition
             'problems.assigned',
             $menuAccessRule
         );
+        $categoryView = new \CodingPanda\OjPlatform\Modules\Problems\Presentation\ProblemCategoryView($categories, $html);
         $editForm = new ProblemEditForm(
             $topics,
             $accountShell->actionUrls(),
             $accountShell->actionSecurity(),
             $html,
-            $languages
+            $languages,
+            $categoryView
         );
         $assignmentPanel = new ProblemAssignmentPanel(
             $accountShell->actionUrls(),
@@ -544,14 +592,16 @@ final class ProblemsComposition
 
         $routes = $accountShell->routeHandlers();
         $paginationView = new PaginationView();
-        $routes->register('problems.index', new ProblemListPageHandler(
+        $routes->registerLazy('problems.index', static fn () => new ProblemListPageHandler(
             $accountShell->publicPages(),
             $catalog,
             $html,
             $paginationView,
-            $nativeLearning
+            $nativeLearning,
+            $categoryView,
+            $accountShell->currentAccounts()
         ));
-        $routes->register('problems.show', new ProblemDetailPageHandler(
+        $routes->registerLazy('problems.show', static fn () => new ProblemDetailPageHandler(
             $accountShell->publicPages(),
             $accountShell->currentAccounts(),
             $detailLoader,
@@ -559,7 +609,7 @@ final class ProblemsComposition
             $detailSections,
             $submissionPanel
         ));
-        $routes->register('problems.statistics', new ProblemStatisticsPageHandler(
+        $routes->registerLazy('problems.statistics', static fn () => new ProblemStatisticsPageHandler(
             $accountShell->publicPages(),
             $accountShell->currentAccounts(),
             $catalog,
@@ -567,20 +617,20 @@ final class ProblemsComposition
             $resultCatalog,
             $html
         ));
-        $routes->register('problems.ranking', new ProblemRankingPageHandler(
+        $routes->registerLazy('problems.ranking', static fn () => new ProblemRankingPageHandler(
             $accountShell->publicPages(),
             $accountShell->currentAccounts(),
             $catalog,
             $problemGateway,
             $html
         ));
-        $routes->register('quizzes.index', new QuizListPageHandler(
+        $routes->registerLazy('quizzes.index', static fn () => new QuizListPageHandler(
             $accountShell->publicPages(),
             $accountShell->currentAccounts(),
             $quizService,
             $quizHtml
         ));
-        $routes->register('quizzes.show', new QuizDetailPageHandler(
+        $routes->registerLazy('quizzes.show', static fn () => new QuizDetailPageHandler(
             $accountShell->publicPages(),
             $accountShell->currentAccounts(),
             $quizService,
@@ -590,7 +640,7 @@ final class ProblemsComposition
             $html,
             $quizHtml
         ));
-        $routes->register('quizzes.attempt', new QuizAttemptPageHandler(
+        $routes->registerLazy('quizzes.attempt', static fn () => new QuizAttemptPageHandler(
             $accountShell->publicPages(),
             $accountShell->currentAccounts(),
             $quizService,
@@ -599,20 +649,20 @@ final class ProblemsComposition
             $html,
             $quizHtml
         ));
-        $routes->register('quizzes.result', new QuizResultPageHandler(
+        $routes->registerLazy('quizzes.result', static fn () => new QuizResultPageHandler(
             $accountShell->publicPages(),
             $accountShell->currentAccounts(),
             $quizService,
             $html,
             $quizHtml
         ));
-        $routes->register('quizzes.statistics', new QuizStatisticsPageHandler(
+        $routes->registerLazy('quizzes.statistics', static fn () => new QuizStatisticsPageHandler(
             $accountShell->publicPages(),
             $accountShell->currentAccounts(),
             $quizService,
             $quizHtml
         ));
-        $routes->register('problem_books.index', new ProblemBookPageHandler(
+        $routes->registerLazy('problem_books.index', static fn () => new ProblemBookPageHandler(
             $accountShell->publicPages(),
             $accountShell->currentAccounts(),
             $bookService,
@@ -622,7 +672,7 @@ final class ProblemsComposition
             $html
 
         ));
-        $routes->register('console.problems.index', new ProblemAdminListPageHandler(
+        $routes->registerLazy('console.problems.index', static fn () => new ProblemAdminListPageHandler(
             $accountShell->consolePages(),
             $accountShell->currentAccounts(),
             $catalog,
@@ -632,10 +682,11 @@ final class ProblemsComposition
 
             $html,
             $paginationView,
-            $nativeLearning
+            $nativeLearning,
+            $categoryView
 
         ));
-        $routes->register('console.problems.new', new ProblemNewPageHandler(
+        $routes->registerLazy('console.problems.new', static fn () => new ProblemNewPageHandler(
             $accountShell->consolePages(),
             $accountShell->currentAccounts(),
             $access,
@@ -644,7 +695,7 @@ final class ProblemsComposition
             $editForm,
             $html
         ));
-        $routes->register('console.problems.edit', new ProblemEditPageHandler(
+        $routes->registerLazy('console.problems.edit', static fn () => new ProblemEditPageHandler(
             $accountShell->consolePages(),
             $accountShell->currentAccounts(),
             $catalog,
@@ -655,7 +706,7 @@ final class ProblemsComposition
             $assignmentPanel,
             $html
         ));
-        $routes->register('console.problems.delete', new ProblemArchivePageHandler(
+        $routes->registerLazy('console.problems.delete', static fn () => new ProblemArchivePageHandler(
             $accountShell->consolePages(),
             $accountShell->currentAccounts(),
             $catalog,
@@ -666,7 +717,7 @@ final class ProblemsComposition
             $html
 
         ));
-        $routes->register('console.problems.test_data', new ProblemTestDataPageHandler(
+        $routes->registerLazy('console.problems.test_data', static fn () => new ProblemTestDataPageHandler(
             $accountShell->consolePages(),
             $accountShell->currentAccounts(),
             $catalog,
@@ -679,9 +730,9 @@ final class ProblemsComposition
             $errorReporter,
             $visualGrading
         ));
-        $routes->register(
+        $routes->registerLazy(
             'console.problems.test_data_settings',
-            new ProblemTestDataSettingsPageHandler(
+            static fn () => new ProblemTestDataSettingsPageHandler(
                 $accountShell->consolePages(),
                 $settings,
                 $accountShell->actionUrls(),
@@ -691,7 +742,7 @@ final class ProblemsComposition
                 $sandboxProfiles
             )
         );
-        $routes->register('console.problems.topics', new ProblemTopicsPageHandler(
+        $routes->registerLazy('console.problems.topics', static fn () => new ProblemTopicsPageHandler(
             $accountShell->consolePages(),
             $accountShell->currentAccounts(),
             $access,
@@ -702,9 +753,13 @@ final class ProblemsComposition
             $html
 
         ));
-        $routes->register(
+        $routes->registerLazy('console.problems.categories', static fn () => new \CodingPanda\OjPlatform\Modules\Problems\Presentation\Console\ProblemCategoriesPageHandler(
+            $accountShell->consolePages(), $accountShell->currentAccounts(), $access, $categories,
+            $accountShell->actionUrls(), $accountShell->actionSecurity(), $html
+        ));
+        $routes->registerLazy(
             'console.problems.change_id',
-            new ProblemNumberChangePageHandler(
+            static fn () => new ProblemNumberChangePageHandler(
                 $accountShell->consolePages(),
                 $accountShell->currentAccounts(),
                 $numberChangeService,
@@ -715,9 +770,9 @@ final class ProblemsComposition
                 $html
             )
         );
-        $routes->register(
+        $routes->registerLazy(
             'console.problems.xml',
-            new ProblemXmlPageHandler(
+            static fn () => new ProblemXmlPageHandler(
                 $accountShell->consolePages(),
                 $accountShell->currentAccounts(),
                 $xmlPreviews,
@@ -726,18 +781,24 @@ final class ProblemsComposition
                 $html
             )
         );
-        $routes->register(
+        $routes->registerLazy(
             'console.quizzes.index',
-            new QuizAdminListPageHandler(
+            static fn () => new QuizAdminListPageHandler(
                 $accountShell->consolePages(),
                 $accountShell->currentAccounts(),
                 $quizService,
-                $quizHtml
+                $quizHtml,
+                $accountShell->actionUrls(),
+                $accountShell->actionSecurity()
             )
         );
-        $routes->register(
+        $routes->registerLazy('console.quizzes.xml', static fn () => new \CodingPanda\OjPlatform\Modules\Problems\Presentation\Console\QuizXmlPageHandler(
+            $accountShell->consolePages(), $accountShell->currentAccounts(), $quizXml,
+            $accountShell->actionUrls(), $accountShell->actionSecurity(), $html, $featureResourceDirectory . '/quizzes/sample.xml'
+        ));
+        $routes->registerLazy(
             'console.quizzes.new',
-            new QuizNewPageHandler(
+            static fn () => new QuizNewPageHandler(
                 $accountShell->consolePages(),
                 $accountShell->currentAccounts(),
                 $quizService,
@@ -745,9 +806,9 @@ final class ProblemsComposition
                 $html
             )
         );
-        $routes->register(
+        $routes->registerLazy(
             'console.quizzes.edit',
-            new QuizEditPageHandler(
+            static fn () => new QuizEditPageHandler(
                 $accountShell->consolePages(),
                 $accountShell->currentAccounts(),
                 $quizService,
@@ -756,9 +817,9 @@ final class ProblemsComposition
                 $html
             )
         );
-        $routes->register(
+        $routes->registerLazy(
             'console.quizzes.statistics',
-            new QuizAdminStatisticsPageHandler(
+            static fn () => new QuizAdminStatisticsPageHandler(
                 $accountShell->consolePages(),
                 $accountShell->currentAccounts(),
                 $accountShell->users(),
@@ -766,9 +827,9 @@ final class ProblemsComposition
                 $quizHtml
             )
         );
-        $routes->register(
+        $routes->registerLazy(
             'console.quiz-bank.index',
-            new QuizBankListPageHandler(
+            static fn () => new QuizBankListPageHandler(
                 $accountShell->consolePages(),
                 $accountShell->currentAccounts(),
                 $quizBankService,
@@ -777,25 +838,27 @@ final class ProblemsComposition
                 $quizHtml
             )
         );
-        $routes->register(
+        $routes->registerLazy(
             'console.quiz-bank.new',
-            new QuizBankNewPageHandler(
+            static fn () => new QuizBankNewPageHandler(
                 $accountShell->consolePages(),
                 $quizEditForm
             )
         );
-        $routes->register(
+        $routes->registerLazy(
             'console.quiz-bank.edit',
-            new QuizBankEditPageHandler(
+            static fn () => new QuizBankEditPageHandler(
                 $accountShell->consolePages(),
                 $accountShell->currentAccounts(),
                 $quizBankService,
-                $quizEditForm
+                $quizEditForm,
+                $accountShell->actionUrls(),
+                $accountShell->actionSecurity()
             )
         );
-        $routes->register(
+        $routes->registerLazy(
             'console.problem_books.index',
-            new ProblemBookAdminPageHandler(
+            static fn () => new ProblemBookAdminPageHandler(
                 $accountShell->consolePages(),
                 $accountShell->currentAccounts(),
                 $bookService,
@@ -806,7 +869,24 @@ final class ProblemsComposition
         );
 
         $actions = $accountShell->actionHandlers();
-        $actions->register('oj_problem_save', new SaveProblemActionHandler(
+
+        $actions->registerLazy('oj_quiz_publish', static fn () => new \CodingPanda\OjPlatform\Modules\Problems\Presentation\Action\PublishQuizzesActionHandler(
+            $quizPublication,
+            $accountShell->actionGuard(), $accountShell->consolePages(), $accountShell->actionUrls(),
+            $accountShell->actionSecurity(), $quizHtml, $errorReporter, $quizBulkPublication
+        ));
+        $actions->registerLazy('oj_quiz_delete', static fn () => new \CodingPanda\OjPlatform\Modules\Problems\Presentation\Action\DeleteQuizzesActionHandler(
+            new \CodingPanda\OjPlatform\Modules\Problems\Application\QuizDeletionService($quizRepository, $catalog, $quizAccess, $numberChangeLock, $errorReporter, new \CodingPanda\OjPlatform\Modules\Problems\Infrastructure\WordPress\WordPressQuizDeletionAudit()),
+            $accountShell->actionGuard(), $accountShell->consolePages(), $accountShell->actionUrls(),
+            $accountShell->actionSecurity(), $quizHtml, $errorReporter
+        ));
+        $actions->registerLazy('oj_quiz_xml', static fn () => new \CodingPanda\OjPlatform\Modules\Problems\Presentation\Action\QuizXmlActionHandler(
+            $quizXml, $accountShell->actionGuard(), $accountShell->actionResponder(), $errorReporter
+        ));
+        $actions->registerLazy('oj_problem_category_save', static fn () => new \CodingPanda\OjPlatform\Modules\Problems\Presentation\Action\SaveProblemCategoryActionHandler(
+            $categories, $accountShell->actionGuard(), $accountShell->actionResponder(), $errorReporter
+        ));
+        $actions->registerLazy('oj_problem_save', static fn () => new SaveProblemActionHandler(
             $editor,
             $assignmentService,
             $aiDrafts,
@@ -823,9 +903,9 @@ final class ProblemsComposition
             $errorReporter
         );
         $actions->register('oj_problem_delete', $archiveAction);
-        $actions->register(
+        $actions->registerLazy(
             'oj_problem_toggle_visibility',
-            new ArchiveProblemActionHandler(
+            static fn () => new ArchiveProblemActionHandler(
                 'oj_problem_toggle_visibility',
                 $editor,
                 $accountShell->actionGuard(),
@@ -833,27 +913,27 @@ final class ProblemsComposition
                 $errorReporter
             )
         );
-        $actions->register(
+        $actions->registerLazy(
             'oj_problem_bulk_visibility',
-            new BulkArchiveProblemsActionHandler(
+            static fn () => new BulkArchiveProblemsActionHandler(
                 $editor,
                 $accountShell->actionGuard(),
                 $accountShell->actionResponder(),
                 $errorReporter
             )
         );
-        $actions->register(
+        $actions->registerLazy(
             'oj_problem_topic_create',
-            new CreateProblemTopicActionHandler(
+            static fn () => new CreateProblemTopicActionHandler(
                 $topicService,
                 $accountShell->actionGuard(),
                 $accountShell->actionResponder(),
                 $errorReporter
             )
         );
-        $actions->register(
+        $actions->registerLazy(
             'oj_problem_test_data_action',
-            new ProblemTestDataActionHandler(
+            static fn () => new ProblemTestDataActionHandler(
                 $testData,
                 $testDataJobs,
                 $accountShell->actionGuard(),
@@ -862,27 +942,27 @@ final class ProblemsComposition
                 $visualGrading
             )
         );
-        $actions->register(
+        $actions->registerLazy(
             'oj_save_problem_test_data_settings',
-            new SaveProblemTestDataSettingsActionHandler(
+            static fn () => new SaveProblemTestDataSettingsActionHandler(
                 $testDataSettings,
                 $accountShell->actionGuard(),
                 $accountShell->actionResponder(),
                 $errorReporter
             )
         );
-        $actions->register(
+        $actions->registerLazy(
             'oj_problem_change_id',
-            new ChangeProblemNumberActionHandler(
+            static fn () => new ChangeProblemNumberActionHandler(
                 $numberChangeService,
                 $accountShell->actionGuard(),
                 $accountShell->actionResponder(),
                 $errorReporter
             )
         );
-        $actions->register(
+        $actions->registerLazy(
             'oj_problem_xml_import',
-            new ProblemXmlImportActionHandler(
+            static fn () => new ProblemXmlImportActionHandler(
                 $xmlPreviews,
                 $xmlImports,
                 $accountShell->actionGuard(),
@@ -890,18 +970,18 @@ final class ProblemsComposition
                 $errorReporter
             )
         );
-        $actions->register(
+        $actions->registerLazy(
             'oj_problem_xml_export',
-            new ProblemXmlExportActionHandler(
+            static fn () => new ProblemXmlExportActionHandler(
                 $xmlExports,
                 $accountShell->actionGuard(),
                 $accountShell->actionResponder(),
                 $errorReporter
             )
         );
-        $actions->register(
+        $actions->registerLazy(
             'oj_problem_generate_metadata',
-            new GenerateProblemMetadataActionHandler(
+            static fn () => new GenerateProblemMetadataActionHandler(
                 'oj_problem_generate_metadata',
                 false,
                 $aiJobs,
@@ -911,16 +991,17 @@ final class ProblemsComposition
                 $errorReporter
             )
         );
-        $actions->register(
+        $actions->registerLazy(
             'oj_problem_generate_metadata_filtered',
-            new GenerateProblemMetadataActionHandler(
+            static fn () => new GenerateProblemMetadataActionHandler(
                 'oj_problem_generate_metadata_filtered',
                 true,
                 $aiJobs,
                 $catalog,
                 $accountShell->actionGuard(),
                 $accountShell->actionResponder(),
-                $errorReporter
+                $errorReporter,
+                $categories
             )
         );
         $metadataBulkApply = new ProblemMetadataBulkApplyService(
@@ -931,9 +1012,9 @@ final class ProblemsComposition
             $access,
             $errorReporter
         );
-        $actions->register(
+        $actions->registerLazy(
             'oj_problem_bulk_apply_metadata_draft',
-            new ApplyProblemMetadataDraftsActionHandler(
+            static fn () => new ApplyProblemMetadataDraftsActionHandler(
                 $metadataBulkApply,
                 $accountShell->actionGuard(),
                 $accountShell->actionResponder(),
@@ -941,25 +1022,25 @@ final class ProblemsComposition
                 $accountShell->consolePages()
             )
         );
-        $actions->register(
+        $actions->registerLazy(
             'oj_problem_upload_image',
-            new UploadProblemImageActionHandler(
+            static fn () => new UploadProblemImageActionHandler(
                 new ProblemImageService($access, WordPressProblemImageStore::fromGlobals()),
                 $accountShell->actionGuard(),
                 $errorReporter
             )
         );
-        $actions->register(
+        $actions->registerLazy(
             'oj_problem_ai_generate',
-            new GenerateProblemAiActionHandler(
+            static fn () => new GenerateProblemAiActionHandler(
                 $aiJobs,
                 $accountShell->actionGuard(),
                 $errorReporter
             )
         );
-        $actions->register(
+        $actions->registerLazy(
             'oj_quiz_create',
-            new CreateQuizActionHandler(
+            static fn () => new CreateQuizActionHandler(
                 $quizService,
                 $quizRequestFactory,
                 $accountShell->actionGuard(),
@@ -967,9 +1048,9 @@ final class ProblemsComposition
                 $errorReporter
             )
         );
-        $actions->register(
+        $actions->registerLazy(
             'oj_quiz_save',
-            new SaveQuizActionHandler(
+            static fn () => new SaveQuizActionHandler(
                 $quizService,
                 $quizReapply,
                 $quizRequestFactory,
@@ -978,18 +1059,18 @@ final class ProblemsComposition
                 $errorReporter
             )
         );
-        $actions->register(
+        $actions->registerLazy(
             'oj_quiz_start_attempt',
-            new StartQuizAttemptActionHandler(
+            static fn () => new StartQuizAttemptActionHandler(
                 $quizService,
                 $accountShell->actionGuard(),
                 $accountShell->actionResponder(),
                 $errorReporter
             )
         );
-        $actions->register(
+        $actions->registerLazy(
             'oj_quiz_submit_attempt',
-            new SubmitQuizAttemptActionHandler(
+            static fn () => new SubmitQuizAttemptActionHandler(
                 $quizService,
                 $quizRequestFactory,
                 $accountShell->actionGuard(),
@@ -997,9 +1078,9 @@ final class ProblemsComposition
                 $errorReporter
             )
         );
-        $actions->register(
+        $actions->registerLazy(
             'oj_quiz_bank_save',
-            new SaveQuizBankQuestionActionHandler(
+            static fn () => new SaveQuizBankQuestionActionHandler(
                 $quizBankService,
                 $quizRequestFactory,
                 $accountShell->actionGuard(),
@@ -1007,36 +1088,45 @@ final class ProblemsComposition
                 $errorReporter
             )
         );
-        $actions->register(
+        $actions->registerLazy(
+            'oj_quiz_bank_copy',
+            static fn () => new CopyQuizBankQuestionActionHandler(
+                $quizBankService,
+                $accountShell->actionGuard(),
+                $accountShell->actionResponder(),
+                $errorReporter
+            )
+        );
+        $actions->registerLazy(
             'oj_quiz_bank_delete',
-            new DeleteQuizBankQuestionActionHandler(
+            static fn () => new DeleteQuizBankQuestionActionHandler(
                 $quizBankService,
                 $accountShell->actionGuard(),
                 $accountShell->actionResponder(),
                 $errorReporter
             )
         );
-        $actions->register(
+        $actions->registerLazy(
             'oj_quiz_import_bank_question',
-            new ImportQuizBankQuestionActionHandler(
+            static fn () => new ImportQuizBankQuestionActionHandler(
                 $quizBankService,
                 $accountShell->actionGuard(),
                 $accountShell->actionResponder(),
                 $errorReporter
             )
         );
-        $actions->register(
+        $actions->registerLazy(
             'oj_quiz_export_to_bank',
-            new ExportQuizQuestionToBankActionHandler(
+            static fn () => new ExportQuizQuestionToBankActionHandler(
                 $quizBankService,
                 $accountShell->actionGuard(),
                 $accountShell->actionResponder(),
                 $errorReporter
             )
         );
-        $actions->register(
+        $actions->registerLazy(
             'oj_problem_book_save_category',
-            new SaveProblemBookActionHandler(
+            static fn () => new SaveProblemBookActionHandler(
                 $bookService,
                 $bookRequestFactory,
                 $accountShell->actionGuard(),
@@ -1044,27 +1134,36 @@ final class ProblemsComposition
                 $errorReporter
             )
         );
-        $actions->register(
+        $actions->registerLazy(
+            'oj_problem_book_copy',
+            static fn () => new CopyProblemBookActionHandler(
+                $bookService,
+                $accountShell->actionGuard(),
+                $accountShell->actionResponder(),
+                $errorReporter
+            )
+        );
+        $actions->registerLazy(
             'oj_problem_book_delete_category',
-            new DeleteProblemBookActionHandler(
+            static fn () => new DeleteProblemBookActionHandler(
                 $bookService,
                 $accountShell->actionGuard(),
                 $accountShell->actionResponder(),
                 $errorReporter
             )
         );
-        $actions->register(
+        $actions->registerLazy(
             'oj_problem_book_personal_add',
-            new AddPersonalProblemBookActionHandler(
+            static fn () => new AddPersonalProblemBookActionHandler(
                 $bookService,
                 $accountShell->actionGuard(),
                 $accountShell->actionResponder(),
                 $errorReporter
             )
         );
-        $actions->register(
+        $actions->registerLazy(
             'oj_problem_book_personal_remove',
-            new RemovePersonalProblemBookActionHandler(
+            static fn () => new RemovePersonalProblemBookActionHandler(
                 $bookService,
                 $accountShell->actionGuard(),
                 $accountShell->actionResponder(),
@@ -1112,6 +1211,7 @@ final class ProblemsComposition
                 QuizReapplyService::class => $quizReapply,
                 ProblemBookService::class => $bookService,
                 ProblemEditorService::class => $editor,
+                \CodingPanda\OjPlatform\Modules\Problems\Application\ProblemCategoryService::class => $categories,
                 ProblemXmlCodec::class => $xmlCodec,
                 ProblemXmlMaterializer::class => $xmlMaterializer,
                 ProblemXmlPreviewService::class => $xmlPreviews,
@@ -1138,6 +1238,8 @@ final class ProblemsComposition
                 ProblemSubmissionPanelRegistry::class => $submissionPanel,
                 ProblemRequestFactory::class => $requestFactory,
                 QuizHtml::class => $quizHtml,
+                \CodingPanda\OjPlatform\Modules\Problems\Application\QuizXmlCodec::class => $quizXmlCodec,
+                \CodingPanda\OjPlatform\Modules\Problems\Application\QuizXmlService::class => $quizXml,
                 QuizRequestFactory::class => $quizRequestFactory,
                 ProblemBookRequestFactory::class => $bookRequestFactory,
                 ProblemConsoleMenuAccessRule::class => $menuAccessRule,

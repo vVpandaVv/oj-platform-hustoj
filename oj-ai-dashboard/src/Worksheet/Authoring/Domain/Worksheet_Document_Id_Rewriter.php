@@ -30,6 +30,7 @@ final class Worksheet_Document_Id_Rewriter {
 	 * @param array<int,array<string,mixed>> $achievement_links Achievement links.
 	 * @param array<string,string>           $asset_id_map Asset id map.
 	 * @param string                         $seed Seed.
+	 * @param array<string,string>|null      $project_ids Source-to-destination project ID map, or null to preserve standard and criterion references.
 	 * @return array{teacher_document:array<string,mixed>,achievement_links:array<int,array<string,mixed>>,reissued_id_count:int}
 	 * @throws \Throwable Propagates validation or dependency failures.
 	 */
@@ -37,7 +38,8 @@ final class Worksheet_Document_Id_Rewriter {
 		array $teacher_document,
 		array $achievement_links,
 		array $asset_id_map,
-		string $seed
+		string $seed,
+		?array $project_ids = null
 	): array {
 		if ( 1 !== preg_match( '/^[a-f0-9]{64}$/D', $seed ) ) {
 			throw new InvalidArgumentException( 'Worksheet ID rewrite seed is invalid.' );
@@ -51,14 +53,17 @@ final class Worksheet_Document_Id_Rewriter {
 		}
 
 		$reserved = array_fill_keys( array_values( $asset_id_map ), true );
-		$id_map   = array();
+		$id_map   = $project_ids ?? array();
 		foreach ( array_keys( $source_ids ) as $source_id ) {
+			if ( isset( $id_map[ $source_id ] ) ) {
+				continue;
+			}
 			$id_map[ $source_id ]              = $this->deterministic_id( $seed, $source_id, $reserved );
 			$reserved[ $id_map[ $source_id ] ] = true;
 		}
 
-		$document = $this->rewrite_value( $teacher_document, null, null, $id_map, $asset_id_map );
-		$links    = $this->rewrite_value( $achievement_links, null, null, $id_map, $asset_id_map );
+		$document = $this->rewrite_value( $teacher_document, null, null, $id_map, $asset_id_map, $project_ids );
+		$links    = $this->rewrite_value( $achievement_links, null, null, $id_map, $asset_id_map, $project_ids );
 		if ( ! is_array( $document ) || array_is_list( $document ) || ! is_array( $links ) || ! array_is_list( $links ) ) {
 			throw new InvalidArgumentException( 'Worksheet rewritten document is invalid.' );
 		}
@@ -66,7 +71,9 @@ final class Worksheet_Document_Id_Rewriter {
 		$document['settings']['preparation'] = Worksheet_Preparation::draft();
 		if ( isset( $document['settings']['assessment_project'] ) ) {
 			unset( $document['settings']['assessment_project'] );
-			$document['settings']['assessment_bindings'] = array();
+			if ( null === $project_ids ) {
+				$document['settings']['assessment_bindings'] = array();
+			}
 		}
 		return array(
 			'teacher_document'  => $document,
@@ -160,21 +167,22 @@ final class Worksheet_Document_Id_Rewriter {
 	/**
 	 * Rewrite value.
 	 *
-	 * @param mixed                $value Value.
-	 * @param string|null          $key Key.
-	 * @param string|null          $parent_key Parent key.
-	 * @param array<string,string> $id_map Id map.
-	 * @param array<string,string> $asset_map Asset map.
+	 * @param mixed                     $value Value.
+	 * @param string|null               $key Key.
+	 * @param string|null               $parent_key Parent key.
+	 * @param array<string,string>      $id_map Id map.
+	 * @param array<string,string>      $asset_map Asset map.
+	 * @param array<string,string>|null $project_ids Optional project ID map for standard and criterion references.
 	 * @return mixed
 	 * @throws \Throwable Propagates validation or dependency failures.
 	 */
-	private function rewrite_value( $value, ?string $key, ?string $parent_key, array $id_map, array $asset_map ) {
+	private function rewrite_value( $value, ?string $key, ?string $parent_key, array $id_map, array $asset_map, ?array $project_ids ) {
 		if ( is_string( $value ) ) {
 			if ( null !== $key && in_array( $key, self::ASSET_ID_KEYS, true ) ) {
 				return $asset_map[ $value ] ?? throw new InvalidArgumentException( 'Worksheet asset mapping is incomplete.' );
 			}
 			if ( 'standard_public_id' === $key || 'criterion_id' === $key || 'rubric_criterion_ids' === $parent_key ) {
-				return $value;
+				return null === $project_ids ? $value : ( $project_ids[ $value ] ?? throw new InvalidArgumentException( '평가 기준 또는 성취기준 연결이 누락되었습니다.' ) );
 			}
 			return $id_map[ $value ] ?? $value;
 		}
@@ -184,7 +192,7 @@ final class Worksheet_Document_Id_Rewriter {
 		$result = array();
 		foreach ( $value as $child_key => $child ) {
 			$child_name           = is_string( $child_key ) ? $child_key : null;
-			$result[ $child_key ] = $this->rewrite_value( $child, $child_name, $key, $id_map, $asset_map );
+			$result[ $child_key ] = $this->rewrite_value( $child, $child_name, $key, $id_map, $asset_map, $project_ids );
 		}
 		return $result;
 	}

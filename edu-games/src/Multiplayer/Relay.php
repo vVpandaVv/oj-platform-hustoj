@@ -10,7 +10,7 @@ final class Relay {
         $actor=Ticket::read($input['ticket'],$secret,(int)floor($now/1000),$game);
         $command=$input['command']??null;
         if($command!==null&&!is_array($command))throw new Failure('요청 형식을 확인하세요.',422);
-        $watch=Binary_Room::integer($input['watch']??0,0,6);
+        $watch=Binary_Room::integer($input['watch']??0,0,36);
         return (new Service($store,$game))->access($input['code'],$actor,$command,$now,$watch);
     }
 }

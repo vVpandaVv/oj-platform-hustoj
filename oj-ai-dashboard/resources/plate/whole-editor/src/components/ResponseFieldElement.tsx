@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
+import { scopeEditorElement } from '../lib/editor-scope';
 import { PlateElement, useEditorRef, useElement, usePath, useReadOnly } from 'platejs/react';
 
 type StudentRubricCriterion = {
@@ -523,7 +524,7 @@ export function ResponseFieldElement(props: any) {
 
   React.useEffect(() => {
     const root = document.getElementById('ws-response-inspector-root');
-    setInspectorRoot(root);
+    setInspectorRoot(scopeEditorElement(root));
     if (!root) {
       return undefined;
     }

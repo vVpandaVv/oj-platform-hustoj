@@ -87,5 +87,5 @@ $focus = array_values(array_filter($registry['plugins'], static fn (array $row):
 ready_check(count($focus) === 1 && $focus[0]['builder']['type'] === 'generic', 'Exactly one official release-kit package is registered.');
 ready_check(! in_array('tests', $focus[0]['builder']['include'], true) && in_array('tests/', $focus[0]['builder']['forbid'], true), 'The install package excludes the HTTP test server and all test code.');
 $package = require dirname(__DIR__) . '/plugin-package.php';
-ready_check($package['version'] === FOCUS_TRACKER_VERSION && $package['requires'] === array('oj-platform:^2.3.22'), 'Final release version and complete feature platform requirement are aligned.');
+ready_check($package['version'] === FOCUS_TRACKER_VERSION && $package['requires'] === array('oj-platform:^2.18.0'), 'Final release version and complete feature platform requirement are aligned.');
 echo "Release readiness: {$checks} SQL-backed checks passed\n";

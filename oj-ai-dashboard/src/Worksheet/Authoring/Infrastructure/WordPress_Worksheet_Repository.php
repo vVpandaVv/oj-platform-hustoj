@@ -2667,7 +2667,7 @@ final class WordPress_Worksheet_Repository implements Worksheet_Repository_Port_
 	 * @throws \Throwable Propagates validation or dependency failures.
 	 */
 	private function query_or_fail( string $sql ): void {
-		if ( false === $this->database()->query( $sql ) ) {
+		if ( false === $this->database()->query( \OJAI\Dashboard\Assessment\Project\Infrastructure\Share_Transaction::sql( $sql ) ) ) {
 			throw new RuntimeException( 'Worksheet transaction query failed.' );
 		}
 	}
@@ -2679,7 +2679,7 @@ final class WordPress_Worksheet_Repository implements Worksheet_Repository_Port_
 	 */
 	private function rollback(): void {
 		try {
-			$this->database()->query( 'ROLLBACK' );
+			$this->database()->query( \OJAI\Dashboard\Assessment\Project\Infrastructure\Share_Transaction::sql( 'ROLLBACK' ) );
 		} catch ( Throwable ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Best-effort recovery must not replace the primary failure.
 			// The original failure remains authoritative.
 		}

@@ -249,7 +249,7 @@ final class QuizAssignments implements ProblemAssignmentRepository
 
 final class QuizProblemGateway implements ProblemGateway
 {
-    public function __construct(private readonly JudgeProblem $problem)
+    public function __construct(public JudgeProblem $problem)
     {
     }
 
@@ -366,8 +366,62 @@ final class QuizMetadata implements ProblemMetadataRepository
     }
 }
 
-final class MemoryQuizRepository implements QuizRepository, QuizReapplyRepository
+final class MemoryQuizRepository implements QuizRepository, QuizReapplyRepository, \CodingPanda\OjPlatform\Modules\Problems\Contract\QuizXmlRepository, \CodingPanda\OjPlatform\Modules\Problems\Contract\QuizDeletionRepository, \CodingPanda\OjPlatform\Modules\Problems\Contract\QuizPublicationRepository, \CodingPanda\OjPlatform\Modules\Problems\Contract\QuizReportSummaryRepository
 {
+    public int $sourceReads = 0;
+    public int $summaryReads = 0;
+    public ?Closure $attemptReadHook = null;
+    public function publicationCandidates(int $afterProblemId, int $limit): array
+    {
+        return array_slice(array_values(array_filter($this->overviews(),
+            fn ($row) => $row->draft() !== null && $row->problemId()->value() > $afterProblemId)), 0, max(1, min(100, $limit)));
+    }
+
+    public ?\Closure $beforePublish = null;
+
+    public function publishStoredDraft(ProblemId $problemId, \CodingPanda\OjPlatform\Modules\Problems\Domain\QuizXmlState $expected, int $actorUserId): QuizRevision
+    {
+        $before = $this->beforePublish;
+        $this->beforePublish = null;
+        if ($before !== null) { $before(); }
+        $draft = $this->draft($problemId);
+        $published = $this->published($problemId);
+        if (! $expected->equals(\CodingPanda\OjPlatform\Modules\Problems\Domain\QuizXmlState::capture($draft, $published))) {
+            throw new DomainException('게시 확인 이후 퀴즈가 변경되었습니다.');
+        }
+        if ($draft === null || ! $draft->definition()->isEnabled()) { throw new DomainException('게시할 초안이 없습니다.'); }
+        if ($published !== null && $draft->definition()->hasSameContent($published->definition())) { return $published; }
+        return $this->publishDraft($problemId, $draft->definition(), $actorUserId);
+    }
+
+    public function deleteUnused(ProblemId $problemId, \CodingPanda\OjPlatform\Modules\Problems\Domain\QuizXmlState $expected, bool $draftOnly): void
+    {
+        $id = $problemId->value();
+        if (! $expected->equals(\CodingPanda\OjPlatform\Modules\Problems\Domain\QuizXmlState::capture($this->draft($problemId), $this->published($problemId)))) {
+            throw new DomainException('수정된 퀴즈입니다.');
+        }
+        foreach ($this->attempts as $attempt) {
+            if ($attempt->problemId()->equals($problemId) && (! $draftOnly || $attempt->revisionId() === $this->draft($problemId)?->id())) {
+                throw new DomainException('응시 기록이 있습니다.');
+            }
+        }
+        unset($this->drafts[$id]);
+        if (! $draftOnly) { unset($this->published[$id], $this->history[$id]); }
+    }
+
+    public ?\Closure $beforeXmlSave = null;
+
+    public function saveImportedDraft(ProblemId $problemId, QuizDefinition $definition, int $actorUserId,
+        \CodingPanda\OjPlatform\Modules\Problems\Domain\QuizXmlState $expected): QuizRevision
+    {
+        $before = $this->beforeXmlSave;
+        $this->beforeXmlSave = null;
+        if ($before !== null) { $before(); }
+        $actual = \CodingPanda\OjPlatform\Modules\Problems\Domain\QuizXmlState::capture($this->draft($problemId), $this->published($problemId));
+        if (! $expected->equals($actual)) { throw new DomainException('다른 요청에서 퀴즈를 수정했습니다. XML을 다시 분석해 주세요.'); }
+        return $this->saveDraft($problemId, $definition, $actorUserId);
+    }
+
     /**
      * @var array<int, QuizRevision>
      */
@@ -588,7 +642,18 @@ final class MemoryQuizRepository implements QuizRepository, QuizReapplyRepositor
 
     public function attempt(int $attemptId): ?QuizAttempt
     {
-        return $this->attempts[$attemptId] ?? null;
+        ++$this->sourceReads;
+        $attempt = $this->attempts[$attemptId] ?? null;
+        return $this->attemptReadHook ? ($this->attemptReadHook)($attempt,$this->sourceReads) : $attempt;
+    }
+
+    public function summaryAttempt(int $attemptId): ?QuizAttempt
+    {
+        ++$this->summaryReads;
+        $a = $this->attempts[$attemptId] ?? null;
+        return $a ? new QuizAttempt($a->id(),$a->attemptKey(),$a->problemId(),$a->revisionId(),$a->userId(),$a->status(),$a->score(),$a->maxScore(),$a->startedAt(),$a->submittedAt(),
+            array_map(static fn(QuizAttemptItem $item): QuizAttemptItem => new QuizAttemptItem($item->questionId(),null,null,$item->isCorrect(),$item->pointsAwarded(),[],$item->hasAnswer()),$a->items()),
+            $a->attemptKind(),$a->parentAttemptId()) : null;
     }
 
     public function attemptsForUser(ProblemId $problemId, int $userId): array
@@ -831,7 +896,8 @@ final class MemoryQuizRepository implements QuizRepository, QuizReapplyRepositor
                 $question->points(),
                 $question->sortOrder(),
                 $question->isEnabled(),
-                $choices
+                $choices,
+                $question->acceptedAnswers()
             );
         }
 
@@ -844,7 +910,8 @@ final class MemoryQuizRepository implements QuizRepository, QuizReapplyRepositor
             $definition->publicStatistics(),
             $definition->protectPublished(),
             $definition->isEnabled(),
-            $questions
+            $questions,
+            $definition->resultsAvailableAt() === null
         );
     }
 
@@ -1500,6 +1567,25 @@ quizSame(1, $statistics['statistics']['attempt_count'], '완료 응시를 통계
 quizSame(1, count($statistics['statistics']['attempt_rows']), '일반 사용자는 본인 응시 행만 받아야 합니다.');
 $managedStatistics = $service->statistics(1, $problemId);
 quizAssert($managedStatistics['managed'], '퀴즈 관리자는 관리 통계를 열 수 있어야 합니다.');
+// D-016: printed quiz sheets are teacher-only, one per completed attempt, with per-question results.
+$reportRevision = $managedStatistics['revision']->id();
+$reportRecords = $service->reportAttempts(1, $problemId, $reportRevision, [$graded->id(), $graded->id(), 999999]);
+quizSame(1, count($reportRecords), '보고서 출력은 같은 버전의 완료 응시만 한 번씩 포함해야 합니다.');
+quizSame([], $service->reportAttempts(1, $problemId, $reportRevision + 1000, [$graded->id()]), '다른 버전의 응시는 보고서에 넣지 않아야 합니다.');
+$reportDenied = false;
+try { $service->reportAttempts(2, $problemId, $reportRevision, [$graded->id()]); } catch (DomainException) { $reportDenied = true; }
+quizAssert($reportDenied, '학습자는 다른 학생 보고서를 출력할 수 없어야 합니다.');
+$reportSheet = \CodingPanda\OjPlatform\Modules\Problems\Presentation\Console\QuizAssessmentReceipts::sheet(
+    $reportRecords[0]['attempt'], $reportRecords[0]['revision'], '<학생>', '2026-12-01', '2026-12-01 09:00',
+    static fn (float $v): string => rtrim(rtrim(number_format($v, 2, '.', ''), '0'), '.')
+);
+quizAssert(
+    substr_count($reportSheet, '<article class="ojp-report-sheet">') === 1
+        && str_contains($reportSheet, '<strong>2 / ') && str_contains($reportSheet, '<td>정답</td>')
+        && str_contains($reportSheet, '&lt;학생&gt;') && substr_count($reportSheet, '작성하지 않음') === 4
+        && str_contains($reportSheet, '자동 채점'),
+    '퀴즈 보고서는 점수, 문항별 결과, 표준 네 항목을 이스케이프해 한 장으로 출력해야 합니다.'
+);
 
 $inProgressV2 = $service->start(4, $problemId, str_repeat('d', 64));
 $sourceV2 = $repository->published($problemId);

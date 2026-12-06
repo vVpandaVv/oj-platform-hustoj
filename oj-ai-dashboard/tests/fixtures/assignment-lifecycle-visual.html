@@ -1,9 +1,12 @@
 <!doctype html>
 <html lang="ko">
 <head>
+  <link rel="stylesheet" href="../../../oj-integration-rebuild/oj-platform/resources/ui/css/oj-ui-system.css">
+  <script defer src="../../../oj-integration-rebuild/oj-platform/resources/ui/js/oj-ui.js"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>배포 상태 관리</title>
+  <link rel="stylesheet" href="../../resources/css/admin-shell.css">
   <link rel="stylesheet" href="../../resources/css/assignment-workbench.css">
   <link rel="stylesheet" href="../../resources/css/worksheet-workflow.css">
   <style>
@@ -13,7 +16,7 @@
   </style>
   <style data-fixture-icon-style>.oj-ai-icon{width:18px;height:18px;display:inline-block;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}</style>
 </head>
-<body>
+<body class="ojp-app">
   <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
     <symbol id="refresh-cw" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-15.5-6.2L3 8M3 3v5h5M3 12a9 9 0 0 0 15.5 6.2L21 16M16 16h5v5"/></symbol>
     <symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
@@ -22,28 +25,28 @@
   <section id="oj-ai-assignment-app" class="oj-ai-assignment" data-rest-root="https://example.test/wp-json/oj-ai/v1" data-rest-nonce="nonce-g3-lifecycle" data-locale="ko-KR" data-can-manage-submissions="true">
     <header class="oj-ai-assignment__header">
       <div><h1>배포 관리</h1><p data-role="summary">수업을 선택하세요.</p></div>
-      <button type="button" class="oj-ai-assignment__primary" data-action="new" disabled>새 배포</button>
+      <button type="button" class="ojp-button oj-ai-assignment__primary" data-action="new" disabled>새 배포</button>
     </header>
-    <div class="oj-ai-assignment__filters"><label><span>수업</span><select data-field="context-filter"><option value="">수업 선택</option></select></label></div>
+    <div class="oj-ai-assignment__filters"><label><span>그룹</span><select class="ojp-select" data-field="context-filter"><option value="">그룹 선택</option></select></label></div>
     <div class="oj-ai-assignment__notice" data-role="notice" role="status">수업과 활동지를 불러오는 중입니다.</div>
     <div class="oj-ai-assignment__table-wrap" data-role="assignment-content" hidden>
-      <table class="oj-ai-assignment__table"><thead><tr><th>활동지</th><th>상태</th><th>대상</th><th>제출</th><th>마감</th><th>관리</th></tr></thead><tbody data-role="assignment-list"></tbody></table>
+      <table class="ojp-table oj-ai-assignment__table"><thead><tr><th>활동지</th><th>상태</th><th>대상</th><th>제출</th><th>마감</th><th>관리</th></tr></thead><tbody data-role="assignment-list"></tbody></table>
     </div>
     <section class="oj-ai-assignment__detail" data-role="assignment-detail" hidden aria-labelledby="oj-ai-assignment-detail-title">
-      <header><div><p data-detail="state">-</p><h2 id="oj-ai-assignment-detail-title" data-detail="title">배포 상세</h2></div><button type="button" class="oj-ai-assignment__icon" data-action="close-detail" aria-label="닫기" title="닫기"><svg class="oj-ai-icon" aria-hidden="true" focusable="false"><use href="#x"></use></svg></button></header>
+      <header><div><p data-detail="state">-</p><h2 id="oj-ai-assignment-detail-title" data-detail="title">배포 상세</h2></div><button type="button" class="ojp-button oj-ai-assignment__icon" data-action="close-detail" aria-label="닫기" title="닫기"><svg class="oj-ai-icon" aria-hidden="true" focusable="false"><use href="#x"></use></svg></button></header>
       <dl><div><dt>대상</dt><dd data-detail="target-count">-</dd></div><div><dt>제출</dt><dd data-detail="progress">-</dd></div><div><dt>공개</dt><dd data-detail="opens">-</dd></div><div><dt>마감</dt><dd data-detail="due">-</dd></div><div><dt>종료</dt><dd data-detail="closes">-</dd></div></dl>
       <div class="oj-ai-assignment__actions" data-role="detail-actions"></div>
       <h3>학생</h3><ul class="oj-ai-assignment__targets" data-role="target-list"></ul>
     </section>
     <section class="oj-ai-assignment__submissions" data-role="submission-panel" hidden aria-labelledby="oj-ai-submissions-title">
-      <header><div><p>학생 제출</p><h2 id="oj-ai-submissions-title" data-role="submission-title">제출 현황</h2></div><button type="button" class="oj-ai-assignment__icon" data-action="close-submissions" aria-label="닫기" title="닫기"><svg class="oj-ai-icon" aria-hidden="true" focusable="false"><use href="#x"></use></svg></button></header>
-      <div class="oj-ai-assignment__student-display"><label><span>학생 표시</span><select data-learner-label-mode><option value="management_name">관리용 이름</option><option value="login">아이디</option><option value="display_name" selected>표시이름</option></select></label></div>
+      <header><div><p>학생 제출</p><h2 id="oj-ai-submissions-title" data-role="submission-title">제출 현황</h2></div><button type="button" class="ojp-button oj-ai-assignment__icon" data-action="close-submissions" aria-label="닫기" title="닫기"><svg class="oj-ai-icon" aria-hidden="true" focusable="false"><use href="#x"></use></svg></button></header>
+      <div class="oj-ai-assignment__student-display"><label><span>학생 표시</span><select class="ojp-select" data-learner-label-mode><option value="management_name">관리용 이름</option><option value="login">아이디</option><option value="display_name" selected>표시이름</option></select></label></div>
       <p class="oj-ai-assignment__notice" data-role="submission-notice" role="status"></p>
       <div class="oj-ai-assignment__submission-list" data-role="submission-list">
-        <div class="oj-ai-assignment__table-wrap"><table class="oj-ai-assignment__table"><thead><tr><th>학생</th><th>상태</th><th>제출</th><th>제출 시각</th><th>보기</th></tr></thead><tbody data-role="submission-rows"></tbody></table></div>
+        <div class="oj-ai-assignment__table-wrap"><table class="ojp-table oj-ai-assignment__table"><thead><tr><th>학생</th><th>상태</th><th>제출</th><th>제출 시각</th><th>보기</th></tr></thead><tbody data-role="submission-rows"></tbody></table></div>
       </div>
       <section class="oj-ai-assignment__submission-detail" data-role="submission-detail" hidden aria-labelledby="oj-ai-submission-detail-title">
-        <button type="button" class="oj-ai-assignment__back" data-action="back-submissions">제출 목록</button>
+        <button type="button" class="ojp-button oj-ai-assignment__back" data-action="back-submissions">제출 목록</button>
         <header><div><p data-submission="state">-</p><h3 id="oj-ai-submission-detail-title" data-submission="student">학생 제출</h3></div></header>
         <dl><div><dt>제출 횟수</dt><dd data-submission="attempt">-</dd></div><div><dt>제출 시각</dt><dd data-submission="submitted">-</dd></div><div><dt>평가</dt><dd data-submission="evaluation">-</dd></div><div><dt>결과 공개</dt><dd data-submission="release">-</dd></div></dl>
         <h4>제출 내용</h4><dl class="oj-ai-assignment__answers" data-role="submission-answers"></dl>
@@ -51,23 +54,23 @@
         <h4>변경 기록</h4><ol class="oj-ai-assignment__history" data-role="submission-history"></ol>
       </section>
     </section>
-    <section class="oj-ai-assignment__lifecycle" data-role="lifecycle-dialog" role="dialog" aria-modal="true" hidden aria-labelledby="oj-ai-assignment-lifecycle-title">
-      <header><div><p>일정</p><h2 id="oj-ai-assignment-lifecycle-title" data-role="lifecycle-title">일정 변경</h2></div><button type="button" class="oj-ai-assignment__icon" data-action="cancel-lifecycle" aria-label="닫기" title="닫기"><svg class="oj-ai-icon" aria-hidden="true" focusable="false"><use href="#x"></use></svg></button></header>
+    <dialog class="ojp-dialog oj-ai-assignment__lifecycle" data-role="lifecycle-dialog" role="dialog" aria-modal="true" hidden aria-labelledby="oj-ai-assignment-lifecycle-title">
+      <header><div><p>일정</p><h2 id="oj-ai-assignment-lifecycle-title" data-role="lifecycle-title">일정 변경</h2></div><button type="button" class="ojp-button oj-ai-assignment__icon" data-action="cancel-lifecycle" aria-label="닫기" title="닫기"><svg class="oj-ai-icon" aria-hidden="true" focusable="false"><use href="#x"></use></svg></button></header>
       <div class="oj-ai-assignment__schedule">
-        <label><span>공개 시각</span><input type="datetime-local" data-field="lifecycle-opens"></label>
-        <label><span>제출 마감</span><input type="datetime-local" data-field="lifecycle-due" required></label>
-        <label><span>종료 시각</span><input type="datetime-local" data-field="lifecycle-closes" required></label>
-        <label class="oj-ai-assignment__check"><input type="checkbox" data-field="lifecycle-auto-submit"><span>종료 시 자동 제출</span></label>
+        <label><span>공개 시각</span><input class="ojp-input" type="datetime-local" data-field="lifecycle-opens"></label>
+        <label><span>제출 마감</span><input class="ojp-input" type="datetime-local" data-field="lifecycle-due" required></label>
+        <label><span>종료 시각</span><input class="ojp-input" type="datetime-local" data-field="lifecycle-closes" required></label>
+        <label class="oj-ai-assignment__check"><input class="ojp-input" type="checkbox" data-field="lifecycle-auto-submit"><span>종료 시 자동 제출</span></label>
       </div>
       <p class="oj-ai-assignment__wizard-notice" data-role="lifecycle-notice" role="alert" hidden></p>
-      <footer><span></span><button type="button" data-action="cancel-lifecycle">취소</button><button type="button" class="oj-ai-assignment__primary" data-action="save-lifecycle">저장</button></footer>
-    </section>
-    <section class="oj-ai-assignment__control" data-role="submission-control-dialog" role="dialog" aria-modal="true" hidden aria-labelledby="oj-ai-submission-control-title">
-      <header><div><p data-role="submission-control-label">제출</p><h2 id="oj-ai-submission-control-title" data-role="submission-control-title">제출 처리</h2></div><button type="button" class="oj-ai-assignment__icon" data-action="cancel-submission-control" aria-label="닫기" title="닫기"><svg class="oj-ai-icon" aria-hidden="true" focusable="false"><use href="#x"></use></svg></button></header>
-      <label><span>사유</span><textarea data-field="submission-control-reason" rows="4" maxlength="500" required></textarea></label>
+      <footer><span></span><button class="ojp-button" type="button" data-action="cancel-lifecycle">취소</button><button type="button" class="ojp-button oj-ai-assignment__primary" data-action="save-lifecycle">저장</button></footer>
+    </dialog>
+    <dialog class="ojp-dialog oj-ai-assignment__control" data-role="submission-control-dialog" role="dialog" aria-modal="true" hidden aria-labelledby="oj-ai-submission-control-title">
+      <header><div><p data-role="submission-control-label">제출</p><h2 id="oj-ai-submission-control-title" data-role="submission-control-title">제출 처리</h2></div><button type="button" class="ojp-button oj-ai-assignment__icon" data-action="cancel-submission-control" aria-label="닫기" title="닫기"><svg class="oj-ai-icon" aria-hidden="true" focusable="false"><use href="#x"></use></svg></button></header>
+      <label><span>사유</span><textarea class="ojp-textarea" data-field="submission-control-reason" rows="4" maxlength="500" required></textarea></label>
       <p class="oj-ai-assignment__wizard-notice" data-role="submission-control-notice" role="alert" hidden></p>
-      <footer><span></span><button type="button" data-action="cancel-submission-control">취소</button><button type="button" class="oj-ai-assignment__primary" data-action="confirm-submission-control">확인</button></footer>
-    </section>
+      <footer><span></span><button class="ojp-button" type="button" data-action="cancel-submission-control">취소</button><button type="button" class="ojp-button oj-ai-assignment__primary" data-action="confirm-submission-control">확인</button></footer>
+    </dialog>
   </section>
   <script>
     const publicationId = '01HZY3M4N5P6Q7R8S9T0V1W2X3';

@@ -26,7 +26,7 @@ final class ContestConsoleRouteAccessRule implements ConsoleRouteAccessRule
     {
         $name = $route->route()->key();
         if ($name === 'console.learning.index') {
-            return $this->contests->managedBy($userId) !== [];
+            return $this->contests->canOpenContestConsole($userId);
         }
         if ($name === 'console.contests.new') {
             return false;
@@ -36,7 +36,7 @@ final class ContestConsoleRouteAccessRule implements ConsoleRouteAccessRule
             ['console.contests.index', 'console.contests.deleted_submissions'],
             true
         )) {
-            return $this->contests->managedBy($userId) !== [];
+            return $this->contests->canOpenContestConsole($userId);
         }
         $contestId = (int) ($route->parameters()['contest_id'] ?? 0);
 

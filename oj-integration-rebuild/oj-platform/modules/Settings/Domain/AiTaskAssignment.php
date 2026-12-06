@@ -14,7 +14,8 @@ final class AiTaskAssignment
         private readonly ?string $fallbackProfileKey,
         private readonly int $maxOutputTokens,
         private readonly string $fallbackPolicy,
-        private readonly array $ollamaOptions = []
+        private readonly array $ollamaOptions = [],
+        private readonly bool $stream = false
     ) {
         if (
             preg_match(
@@ -34,6 +35,7 @@ final class AiTaskAssignment
             || ! in_array($this->fallbackPolicy, ['none', 'transient_only'], true)
             || ($this->fallbackPolicy === 'none' && $this->fallbackProfileKey !== null)
             || ($this->fallbackPolicy === 'transient_only' && $this->fallbackProfileKey === null)
+            || ($this->stream && $this->taskType !== 'learning_chat')
         ) {
             throw new InvalidArgumentException('AI 작업 배정이 올바르지 않습니다.');
         }
@@ -56,7 +58,8 @@ final class AiTaskAssignment
             $fallback !== '' ? $fallback : null,
             (int) ($value['max_output_tokens'] ?? 1200),
             trim((string) ($value['fallback_policy'] ?? 'none')),
-            self::parseOllamaOptions($value['ollama_options'] ?? [])
+            self::parseOllamaOptions($value['ollama_options'] ?? []),
+            ($value['stream'] ?? false) === true
         );
     }
 
@@ -83,6 +86,11 @@ final class AiTaskAssignment
     public function fallbackPolicy(): string
     {
         return $this->fallbackPolicy;
+    }
+
+    public function stream(): bool
+    {
+        return $this->stream;
     }
 
     /** @return array<string,int|float> */
@@ -131,6 +139,7 @@ final class AiTaskAssignment
         if ($this->ollamaOptions !== []) {
             $value['ollama_options'] = $this->ollamaOptions();
         }
+        if ($this->stream) { $value['stream'] = true; }
         return $value;
     }
 }

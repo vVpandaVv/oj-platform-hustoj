@@ -23,6 +23,10 @@ use DomainException;
 
 final class SubmissionFeedbackJobService
 {
+    private ?\Closure $participationPolicy=null;
+    public function attachParticipationPolicy(callable $policy):void{if($this->participationPolicy!==null){throw new \LogicException('AI 풀이 도움 참여 정책 중복 연결');}$this->participationPolicy=\Closure::fromCallable($policy);}
+    public function assertParticipation(int $actor,AiFeedbackSubmission $submission):void
+    {if($this->participationPolicy!==null){($this->participationPolicy)($actor,['problem_id'=>$submission->problemId(),'submission_id'=>$submission->submissionId(),'student'=>$submission->ownerUserId(),'class_id'=>$submission->classId()??0,'contest_id'=>$submission->contestId()],'context');}}
     public function __construct(
         private readonly AiFeedbackSubmissionProvider $submissions,
         private readonly LearningProblemProvider $problems,
@@ -55,6 +59,7 @@ final class SubmissionFeedbackJobService
         if (! $submission instanceof AiFeedbackSubmission) {
             throw new DomainException('AI 피드백을 요청할 수 없는 제출입니다.');
         }
+        $this->assertParticipation($actorUserId,$submission);
         $problem = $this->problems->findForUser(
             $actorUserId,
             $submission->problemId()
@@ -135,6 +140,7 @@ final class SubmissionFeedbackJobService
             throw new DomainException('현재 권한이나 수행 모드에서는 AI 피드백을 볼 수 없습니다.');
         }
         $this->researchContext($submission);
+        $this->assertParticipation($actorUserId,$submission);
     }
 
     public function find(int $submissionId): ?SubmissionFeedback
@@ -168,6 +174,7 @@ final class SubmissionFeedbackJobService
             );
         }
         $research = $this->researchContext($submission);
+        $this->assertParticipation($actorUserId,$submission);
         $problem = $this->problems->findForUser(
             $actorUserId,
             $submission->problemId()

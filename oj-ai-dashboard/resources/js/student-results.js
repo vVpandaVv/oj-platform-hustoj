@@ -42,7 +42,7 @@
 
   const create = (tag, className = '', text = '') => {
     const node = document.createElement(tag);
-    if (className) node.className = className;
+    const primitive = {button:'ojp-button',input:'ojp-input',select:'ojp-select',textarea:'ojp-textarea',table:'ojp-table',dialog:'ojp-dialog'}[tag]; node.className = [primitive,className,/(__primary|student-primary)/.test(className) ? 'ojp-button--primary' : ''].filter(Boolean).join(' ');
     if (text) node.textContent = text;
     return node;
   };
@@ -59,7 +59,13 @@
   };
 
   const validProjection = (projection, state, releasedAt) => {
-    if (!hasExactKeys(projection, ['feedback', 'release', 'schema_id', 'schema_version', 'score', 'worksheet'])) return false;
+    // D-017: the approved special note is present only when the teacher included it in this release.
+    const hasNote = Object.prototype.hasOwnProperty.call(projection || {}, 'special_note');
+    if (!hasExactKeys(projection, hasNote
+      ? ['feedback', 'release', 'schema_id', 'schema_version', 'score', 'special_note', 'worksheet']
+      : ['feedback', 'release', 'schema_id', 'schema_version', 'score', 'worksheet'])) return false;
+    if (hasNote && (!hasExactKeys(projection.special_note, ['text', 'visibility'])
+      || projection.special_note.visibility !== 'shown' || !isText(projection.special_note.text))) return false;
     if (projection.schema_id !== 'oj_ai.student_release_projection' || projection.schema_version !== '1.0.0') return false;
     if (containsForbiddenKey(projection)) return false;
 
@@ -441,6 +447,15 @@
     return section;
   };
 
+  const renderSpecialNote = (note) => {
+    const section = create('section', 'oj-ai-result-section oj-ai-result-special-note');
+    const title = create('h3', 'oj-ai-result-section__title', '특기사항');
+    title.id = 'oj-ai-result-special-note-title';
+    section.setAttribute('aria-labelledby', title.id);
+    section.append(title, create('p', 'oj-ai-result-special-note__text', note.text));
+    return section;
+  };
+
   const renderFeedback = (feedback) => {
     const section = create('section', 'oj-ai-result-section oj-ai-result-feedback');
     const title = create('h3', 'oj-ai-result-section__title', '피드백');
@@ -448,10 +463,10 @@
     section.setAttribute('aria-labelledby', title.id);
     section.append(title);
 
+    // D-016: same headings as the teacher report sheet; the overall comment comes last.
     const overall = create('div', 'oj-ai-result-feedback__overall');
     overall.append(create('h4', '', '종합 의견'));
     overall.append(create('p', '', feedback.overall_feedback));
-    section.append(overall);
 
     const criteria = create('div', 'oj-ai-result-feedback-list');
     feedback.criteria.forEach((item) => {
@@ -461,7 +476,7 @@
       strength.append(create('strong', '', '잘한 점'));
       strength.append(document.createTextNode(` ${item.strength}`));
       const next = create('p');
-      next.append(create('strong', '', '다음'));
+      next.append(create('strong', '', '다음에 해볼 것'));
       next.append(document.createTextNode(` ${item.next_step}`));
       article.append(strength, next);
       criteria.append(article);
@@ -470,12 +485,13 @@
 
     if (feedback.next_steps.length > 0) {
       const nextSteps = create('div', 'oj-ai-result-next-steps');
-      nextSteps.append(create('h4', '', '다음 학습'));
+      nextSteps.append(create('h4', '', '다음에 해볼 것'));
       const list = create('ul');
       feedback.next_steps.forEach((step) => list.append(create('li', '', step)));
       nextSteps.append(list);
       section.append(nextSteps);
     }
+    section.append(overall);
     return section;
   };
 
@@ -485,8 +501,11 @@
     root.dataset.state = release.state;
     root.setAttribute('aria-busy', 'false');
 
-    const article = create('article', 'oj-ai-result');
-    const header = create('header', 'oj-ai-result__header');
+    const article = create('article', 'oj-ai-result ojp-workspace');
+    article.dataset.uiRebuild = '20261204';
+    article.dataset.designSystem = 'clean-workspace-v2';
+    article.dataset.ojpWorkspaceKind = 'document';
+    const header = create('header', 'ojp-workspace__section-heading oj-ai-result__header');
     const heading = create('h2', 'oj-ai-result__title', projection.worksheet.title);
     heading.tabIndex = -1;
     const meta = create('div', 'oj-ai-result__meta');
@@ -497,8 +516,18 @@
     header.append(heading, meta);
     article.append(header);
 
-    if (projection.score.visibility !== 'hidden') article.append(renderScore(projection.score));
-    if (projection.feedback.visibility === 'shown') article.append(renderFeedback(projection.feedback));
+    const body = create('div', 'oj-ai-result-workspace');
+    const resultText = create('div', 'oj-ai-result-workspace__feedback');
+    if (projection.score.visibility !== 'hidden') {
+      const score = create('aside', 'oj-ai-result-workspace__score');
+      score.setAttribute('aria-label', '공개된 점수');
+      score.append(renderScore(projection.score));
+      body.append(score);
+    }
+    if (projection.feedback.visibility === 'shown') resultText.append(renderFeedback(projection.feedback));
+    if (projection.special_note?.visibility === 'shown') resultText.append(renderSpecialNote(projection.special_note));
+    if (resultText.childNodes.length) body.append(resultText);
+    article.append(body);
 
     const actions = create('div', 'oj-ai-result-actions');
     const pdf = create('div', 'oj-ai-result-pdf');
@@ -530,6 +559,10 @@
       if (currentRequest !== requestNumber) return;
       const result = body?.data?.result;
       if (!validResult(result)) throw new Error('result_contract_invalid');
+      if(window.OJP?.chatContext){
+        if(visibleStates.has(result.release.state))window.OJP.chatContext.connect(root,{provider_key:'addon.oj_ai_dashboard.chat',page_key:'addon.oj_ai_dashboard.public.results.show',resource_type:'release',resource_id:releaseId});
+        else window.OJP.chatContext.disconnect(root);
+      }
       if (result.release.state === 'stale') {
         renderMessage('updating', '결과를 업데이트하고 있어요.', '잠시 후 다시 확인해 주세요.', true);
       } else if (result.release.state === 'withdrawn') {

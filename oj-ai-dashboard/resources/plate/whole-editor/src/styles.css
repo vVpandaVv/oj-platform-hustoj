@@ -33,7 +33,8 @@
   --color-highlight: var(--highlight);
 }
 
-:root {
+.hws-editor-scope {
+  font-family: var(--ojp-font-sans, ui-sans-serif, system-ui, sans-serif);
   --radius: 0.625rem;
   --background: var(--ojp-color-surface, oklch(1 0 0));
   --foreground: var(--ojp-color-ink, oklch(0.145 0 0));
@@ -55,7 +56,7 @@
   --ring: var(--ojp-color-focus, oklch(0.708 0 0));
   --brand: var(--ojp-color-primary, oklch(0.55 0.18 250));
   --color-highlight: oklch(0.93 0.12 99);
-  --heading-font: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --heading-font: var(--ojp-font-sans, ui-sans-serif, system-ui, sans-serif);
   --highlight: oklch(0.852 0.199 91.936);
 }
 
@@ -533,11 +534,11 @@
 .hws-template-editor-page {
   /* Keep table cells, resize handles and block controls below the sticky toolbar. */
   isolation: isolate;
-  width: min(760px, calc(100% - 42px)) !important;
+  width: var(--hws-paper-width, min(760px, calc(100% - 42px))) !important;
   min-height: 540px !important;
   height: auto !important;
-  margin: 20px auto !important;
-  padding: 44px 52px 120px !important;
+  margin: var(--hws-paper-margin, 20px auto) !important;
+  padding: var(--hws-paper-padding, 44px 52px 120px) !important;
   border: 1px solid var(--ojp-color-line, #d4dbe4) !important;
   background: var(--ojp-color-surface, #fff) !important;
   box-shadow: var(--ojp-shadow-1, 0 4px 14px rgba(23, 32, 51, .08)) !important;
@@ -850,9 +851,9 @@
 
 @media (max-width: 760px) {
   .hws-template-editor-page {
-    width: calc(100% - 20px) !important;
-    margin: 10px auto !important;
-    padding: 28px 22px 90px !important;
+    width: var(--hws-paper-width, calc(100% - 20px)) !important;
+    margin: var(--hws-paper-margin, 10px auto) !important;
+    padding: var(--hws-paper-padding, 28px 22px 90px) !important;
   }
 
   .hws-template-workspace .hws-fixed-toolbar {

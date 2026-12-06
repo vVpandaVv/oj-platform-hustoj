@@ -132,5 +132,5 @@ assert.equal(requests.filter(request => request.url).length, 1, 'A pending job m
 const reviewSource = source.slice(source.indexOf('  async function submitReview('), source.indexOf('  function openRejectDialog('));
 assert.doesNotMatch(reviewSource, /commands\/retry|retryEvaluation\(/, 'Rejecting alone must not transmit student work to AI.');
 assert.match(reviewSource, /decision === 'rejected' && selectedScoreRejection\(detail\)/);
-assert.match(source, /action === 'retry-evaluation'\) requestAiEvaluation\(\)/);
+assert.match(source, /action === 'retry-evaluation' && canLeaveDetail\(\)\) requestAiEvaluation\(\)/);
 console.log('PASS score rejection: result-scoped status, reason, regrade action, no duplicate rejection, CAS request, permission/source/pending guards, double-click protection, retained history and resumed polling.');

@@ -168,12 +168,7 @@ final class Purge_Control_Rest_Controller {
 			$request,
 			Access_Policy_Request::SHELL_CONSOLE,
 			self::OPERATION_EXECUTE === $operation ? self::ACTION_EXECUTE : self::ACTION_CANCEL,
-			array( Addon_Capabilities::MANAGE_MIGRATIONS ),
-			null,
-			null,
-			self::OPERATION_EXECUTE === $operation
-				? array( Access_Policy_Request::CORE_DELETE_PLUGINS )
-				: array()
+			array( Addon_Capabilities::MANAGE_MIGRATIONS )
 		);
 	}
 

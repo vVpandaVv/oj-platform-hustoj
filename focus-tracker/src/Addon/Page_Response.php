@@ -12,6 +12,7 @@ use CodingPanda\OjPlatform\AddonApi\V1\AddonPageResponseV1;
  */
 final class Page_Response {
     public static function make(string $title, string $body): AddonPageResponseV1 {
+        $body.=Assessment_Participation::assetsHtml();
         if (method_exists(AddonPageResponseV1::class, 'page')) {
             return AddonPageResponseV1::page($title, $body, 'standard', true);
         }

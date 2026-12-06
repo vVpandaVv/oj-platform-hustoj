@@ -103,7 +103,11 @@ final class ProblemRequestFactory
             $difficultySource,
             $visualMode,
             $orderingSchema,
-            $orderingHash
+            $orderingHash,
+            ($category = trim($request->bodyString('problem_category_start'))) === ''
+                ? null : $this->strictInt($category, '카테고리 시작 번호'),
+            in_array($scope = trim($request->bodyString('share_scope')), ['private', 'school', 'site'], true)
+                ? $scope : null
         );
     }
 

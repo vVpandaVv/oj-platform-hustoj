@@ -41,6 +41,22 @@ final class WordPress_Assignment_Repository implements Assignment_Repository_Por
 	private const PAYLOAD_SCHEMA     = 'oj_ai.assignment_created_event';
 	private const AUDIT_SCHEMA       = 'oj_ai.assignment_audit';
 	private const VERSION            = 1;
+	/** Optional publication port connected only by composition.
+	 *
+	 * @var \OJAI\Dashboard\Submission\Assignment\Port\Participation_Publication_Port_Interface|null
+	 */
+	private ?\OJAI\Dashboard\Submission\Assignment\Port\Participation_Publication_Port_Interface $participation = null;
+
+	/** Connect the optional publication policy after composing the original access policy.
+	 *
+	 * @param \OJAI\Dashboard\Submission\Assignment\Port\Participation_Publication_Port_Interface $participation Optional public policy port.
+	 * @throws \LogicException When composition connects the port twice.
+	 */
+	public function attach_participation( \OJAI\Dashboard\Submission\Assignment\Port\Participation_Publication_Port_Interface $participation ): void {
+		if ( null !== $this->participation ) {
+			throw new \LogicException( 'Participation publication port is already connected.' ); }
+		$this->participation = $participation;
+	}
 
 	/**
 	 * Initialize WordPress assignment repository dependencies and state.
@@ -167,7 +183,8 @@ final class WordPress_Assignment_Repository implements Assignment_Repository_Por
 				);
 			}
 
-			$result = $this->result_from_record( $record, $title, false );
+			$result                  = $this->result_from_record( $record, $title, false );
+			$record['participation'] = $this->participation?->pin( $record['actor_user_id'], $record['assignment_public_id'] );
 			$this->insert_audit( $record, $result->assignment() );
 			$this->insert_outbox( $record, $result->assignment() );
 			$this->assert_postcondition( $assignment_pk, $record );
@@ -380,7 +397,7 @@ final class WordPress_Assignment_Repository implements Assignment_Repository_Por
 		$cursor_value = $this->cursors->decode( $cursor, 'assignment_list' );
 		$sql          = 'SELECT a.*, ' . $this->worksheet_reference_sql() . ', (SELECT COUNT(*) FROM ' . self::TABLE_TARGETS . ' t WHERE t.assignment_id = a.id AND t.state = %s) AS target_count, '
 			. '(SELECT COUNT(*) FROM ' . self::TABLE_SUBMISSIONS . ' s WHERE s.assignment_id = a.id AND s.started_at_utc IS NOT NULL) AS started_count, '
-			. '(SELECT COUNT(*) FROM ' . self::TABLE_SUBMISSIONS . ' s WHERE s.assignment_id = a.id AND s.submitted_at_utc IS NOT NULL) AS submitted_count '
+			. $this->receipt_counts_sql()
 			. 'FROM ' . self::TABLE_ASSIGNMENTS . ' a WHERE a.context_type = %s AND a.context_id = %s AND a.context_revision = %s';
 		$values       = array( 'active', $context_type, $context_id, $context_revision );
 		if ( array() !== $cursor_value ) {
@@ -438,7 +455,7 @@ final class WordPress_Assignment_Repository implements Assignment_Repository_Por
 	public function find_context_assignment( string $assignment_id, string $context_type, string $context_id, string $context_revision, string $cursor, int $limit ): ?array {
 		$sql = 'SELECT a.*, ' . $this->worksheet_reference_sql() . ', (SELECT COUNT(*) FROM ' . self::TABLE_TARGETS . ' t WHERE t.assignment_id = a.id AND t.state = %s) AS target_count, '
 			. '(SELECT COUNT(*) FROM ' . self::TABLE_SUBMISSIONS . ' s WHERE s.assignment_id = a.id AND s.started_at_utc IS NOT NULL) AS started_count, '
-			. '(SELECT COUNT(*) FROM ' . self::TABLE_SUBMISSIONS . ' s WHERE s.assignment_id = a.id AND s.submitted_at_utc IS NOT NULL) AS submitted_count '
+			. $this->receipt_counts_sql()
 			. 'FROM ' . self::TABLE_ASSIGNMENTS . ' a WHERE a.public_id = %s AND a.context_type = %s AND a.context_id = %s AND a.context_revision = %s LIMIT 1';
 		$row = $this->get_row( $this->prepare( $sql, array( 'active', $assignment_id, $context_type, $context_id, $context_revision ) ) );
 		if ( null === $row ) {
@@ -623,15 +640,16 @@ final class WordPress_Assignment_Repository implements Assignment_Repository_Por
 		if ( null !== $previous ) {
 			$this->assert_hash( (string) $previous );
 		}
-		$metadata_json = $this->canonical->encode(
-			array(
-				'command_id'           => $record['command_id'],
-				'publication_hash'     => $record['publication_hash'],
-				'roster_revision'      => $record['target_roster_revision'],
-				'target_count'         => count( $record['targets'] ),
-				'target_snapshot_hash' => $record['target_snapshot_hash'],
-			)
+		$metadata = array(
+			'command_id'           => $record['command_id'],
+			'publication_hash'     => $record['publication_hash'],
+			'roster_revision'      => $record['target_roster_revision'],
+			'target_count'         => count( $record['targets'] ),
+			'target_snapshot_hash' => $record['target_snapshot_hash'],
 		);
+		if ( null !== ( $record['participation'] ?? null ) ) {
+			$metadata['participation'] = $record['participation']; }
+		$metadata_json = $this->canonical->encode( $metadata );
 		$metadata_hash = hash( 'sha256', $metadata_json );
 		$event_hash    = hash(
 			'sha256',
@@ -834,7 +852,8 @@ final class WordPress_Assignment_Repository implements Assignment_Repository_Por
 			'target_count'             => $this->non_negative_integer( $row['target_count'] ?? null ),
 			'progress'                 => array(
 				'started'   => $this->non_negative_integer( $row['started_count'] ?? 0 ),
-				'submitted' => $this->non_negative_integer( $row['submitted_count'] ?? 0 ),
+				'submitted' => $this->non_negative_integer( $row['submitted_count'] ),
+				'roster'    => $this->non_negative_integer( $row['receipt_roster_count'] ),
 			),
 			'schedule_version'         => $this->positive_integer( $row['schedule_version'] ?? null ),
 			'schedule_hash'            => (string) $row['schedule_hash'],
@@ -850,6 +869,14 @@ final class WordPress_Assignment_Repository implements Assignment_Repository_Por
 			'content_hash'             => hash( 'sha256', $id . '|' . $updated ),
 			'actions'                  => $this->actions( $state ),
 		);
+	}
+
+	/** The receipt roster includes historical targets. Only an official revision is a receipt. */
+	private function receipt_counts_sql(): string {
+		return '(SELECT COUNT(*) FROM ' . self::TABLE_TARGETS . ' t WHERE t.assignment_id = a.id) AS receipt_roster_count, '
+			. '(SELECT COUNT(*) FROM ' . self::TABLE_TARGETS . ' t INNER JOIN ' . self::TABLE_SUBMISSIONS . ' s '
+			. 'ON s.assignment_id = t.assignment_id AND s.learner_user_id = t.learner_user_id '
+			. "WHERE t.assignment_id = a.id AND s.official_revision_public_id IS NOT NULL AND s.official_revision_public_id <> '') AS submitted_count ";
 	}
 
 	/**

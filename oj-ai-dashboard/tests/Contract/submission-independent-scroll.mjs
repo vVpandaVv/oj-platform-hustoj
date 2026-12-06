@@ -14,9 +14,10 @@ const { preserveScrollPosition } = window.OJAISubmissionEvaluationReviewWorkbenc
 function styles(selector, width) {
   const result = {};
   css.walkRules(rule => {
-    if (!rule.selectors.includes(selector)) return;
+    if (!rule.selectors.some(value => value.replaceAll('"', "'") === selector)) return;
     for (let parent = rule.parent; parent.type !== 'root'; parent = parent.parent) {
-      if (parent.type !== 'atrule' || parent.name !== 'media') continue;
+      if (parent.type !== 'atrule' || !['media','container'].includes(parent.name)) continue;
+      if (parent.name === 'media' && parent.params === 'print') return;
       const maxWidth = /max-width:\s*(\d+)px/.exec(parent.params);
       if (!maxWidth) throw new Error('Unexpected media query: ' + parent.params);
       if (width > Number(maxWidth[1])) return;
@@ -26,34 +27,26 @@ function styles(selector, width) {
   return result;
 }
 
-for (const width of [1440, 1024, 800, 760, 390]) {
-  const layout = styles('.oj-ai-submission-review__layout', width);
-  const inbox = styles('.oj-ai-submission-review__inbox', width);
-  const detail = styles('.oj-ai-submission-review__detail', width);
-  for (const panel of [inbox, detail]) {
-    assert.equal(panel['min-height'], '0');
-    assert.equal(panel['overflow-y'], 'auto', 'Both panels must own their vertical scrollbar.');
-    assert.equal(panel['overscroll-behavior-y'], 'contain', 'A pane boundary must not scroll its parent.');
-    assert.equal(panel['scrollbar-gutter'], 'stable');
+for (const width of [1440, 1024, 800, 760, 390, 320]) {
+  const layout = {...styles('.oj-ai-submission-review__layout', width), ...styles(".oj-ai-submission-review[data-native-stage='assessment'] .oj-ai-submission-review__layout", width)};
+  const detail = {...styles('.oj-ai-submission-review__detail', width), ...styles(".oj-ai-submission-review[data-native-stage='assessment'] .oj-ai-submission-review__detail", width)};
+  assert.equal(layout.display, 'grid');
+  assert.equal(layout.height, 'auto', 'The latest user decision expands the score body instead of bounding it to a viewport.');
+  assert.equal(layout['grid-template-rows'], 'auto');
+  assert.equal(detail.overflow, 'visible');
+  assert.equal(detail['max-height'], 'none');
+  for (const selector of ['.oj-ai-review-evidence', '.oj-ai-review-rubric']) {
+    const pane = styles(selector, width);
+    assert.equal(pane.overflow, 'visible', 'Long answers, AI summary and rubric use page scrolling.');
+    assert.equal(pane['max-height'], 'none');
+    assert.equal(pane.height, undefined);
   }
-  if (width > 760) {
-    assert.equal(layout.display, 'grid');
-    assert.equal(layout.height, '72dvh');
-    assert.equal(layout['max-height'], '56rem');
-    assert.equal(layout['grid-template-rows'], 'minmax(0, 1fr)');
-    assert.equal(layout.overflow, 'hidden');
-  } else {
-    assert.equal(layout.display, 'block');
-    assert.equal(layout.height, 'auto');
-    assert.equal(layout['max-height'], 'none');
-    assert.equal(inbox['max-height'], 'min(32dvh, 20rem)');
-    assert.equal(detail.height, '72dvh');
-  }
+  assert.equal(styles('.oj-ai-review-grade-workspace', width).height, undefined);
 }
 for (const path of ['src/Platform/Worksheet_Evaluation_Workbench_Page_Handler.php', 'tests/fixtures/submission-evaluation-review-workbench-visual.html']) {
   const markup = await readFile(new URL('../../' + path, import.meta.url), 'utf8');
   for (const pane of ['inbox', 'detail']) {
-    assert.match(markup, new RegExp(`<[^>]+class="oj-ai-submission-review__${pane}"[^>]+aria-label="[^"]+"[^>]+tabindex="0"`));
+    assert.match(markup, new RegExp(`<[^>]+class="[^"]*oj-ai-submission-review__${pane}[^"]*"[^>]+aria-label="[^"]+"[^>]+tabindex="0"`));
   }
 }
 
@@ -70,7 +63,8 @@ assert.equal(inbox.scrollTop, 1680);
 // Run the production replacement path, including selection reset and input baseline.
 const state = { selectedType: 'evaluation', selectedId: 'A' };
 const scope = vm.createContext({
-  state, elements: { detail }, preserveScrollPosition,
+  state, elements: { detail }, preserveScrollPosition, restoreGradeDraft: () => {},
+  root: {style:{removeProperty(){}}},
   detailInputs: () => 'unchanged-inputs',
 });
 const replaceSource = source.slice(source.indexOf('  function replaceDetail('), source.indexOf("  document.addEventListener('ojai:before-navigation'"));
@@ -89,6 +83,7 @@ assert.equal(vm.runInContext('detailBaseline', scope), 'unchanged-inputs');
 const requests = [];
 const loadState = { selectedType: 'evaluation', selectedId: 'A', detail: { evaluation: { id: 'A' } }, items: [], assignments: [], detailRequest: 0, draftPollToken: 0 };
 const loader = vm.createContext({
+  workflowStage: 'assessment',
   state: loadState, elements: { detail }, scorePoller: { stop() {}, start() {} },
   currentContext: () => ({ type: 'group', id: 'synthetic', revision: 'r1' }),
   contextQuery: () => 'context_type=group', encodeURIComponent, window: {},
@@ -120,4 +115,4 @@ requests.shift().resolve({ data: { submission: { id: 'C' } } });
 await candidateRefresh;
 assert.equal(detail.scrollTop, 470);
 assert.match(source, /preserveScrollPosition\(elements\.list\.parentElement, renderListEntries\)/);
-console.log('PASS independent scroll: responsive CSS boundaries, keyboard focus, retained list/detail position, selection reset, loading refresh and stale-response isolation. Browser rendering was not exercised.');
+console.log('PASS reading position: expanded score body at six widths, keyboard focus, retained list/detail position, selection reset, loading refresh and stale-response isolation. Long-body browser checks are separate.');

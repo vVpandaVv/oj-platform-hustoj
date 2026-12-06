@@ -46,6 +46,11 @@ final class WordPressProblemImageStore implements ProblemImageStore
         $name = bin2hex(random_bytes(12)) . '.' . $image->extension();
         $path = $directory . '/' . $name;
         $temporary = $directory . '/.' . $name . '.tmp';
+        if (\CodingPanda\OjPlatform\Shared\Assessment\ImportWrites::active()) {
+            $digest = hash('sha256',$image->bytes());
+            \CodingPanda\OjPlatform\Shared\Assessment\ImportWrites::file($path,$digest);
+            \CodingPanda\OjPlatform\Shared\Assessment\ImportWrites::file($temporary,$digest,true);
+        }
         if (file_put_contents($temporary, $image->bytes(), LOCK_EX) === false) {
             throw new RuntimeException('이미지를 저장하지 못했습니다.');
         }

@@ -1,0 +1,51 @@
+{
+  "status": "passed",
+  "engine": "chromium",
+  "hostPlatform": "win32",
+  "fixture": "http://127.0.0.1:33439/?real=1",
+  "scope": "Local real-Ace/Pyodide execution, input and output-clear acceptance; in-memory REST only, no WordPress/DB/production/device acceptance.",
+  "instrumentation": "Native Worker subclass records job posts and termination; execution and message delivery remain native.",
+  "checks": [
+    "completed cells execute sequentially without resetting their shared Python variables",
+    "clearing a completed output preserves code, other cells and variables and persists across reload",
+    "clear removes and saves removal of text, errors and saved image outputs",
+    "rapid same-cell runs during initialization terminate earlier workers and submit only the latest source",
+    "rerunning a cell waiting for input replaces its old form and requires only one new answer",
+    "running another cell cancels an earlier input wait and keeps a visible replacement notice on the selected cell",
+    "a newly selected cell replaces an infinite Python loop without needing a separate stop click",
+    "a manual run cancels an input-blocked Run All including its not-yet-started successor",
+    "repeating Run All replaces the earlier sequence and executes the final ordered cells exactly once",
+    "a newer run invalidates Run All before its first promise continuation can enqueue a cell",
+    "clearing inline input output preserves the same typed form and records its answer plus later output in fresh saved history",
+    "clearing a paused debugger output preserves its panel, resume command and resulting Python variables",
+    "real Python WASM loaded with no uncaught page errors or console warnings"
+  ],
+  "errors": [],
+  "warnings": [],
+  "requestedRuntimeAssets": [
+    "http://127.0.0.1:33439/assets/worker-runtime.js",
+    "http://127.0.0.1:33439/assets/pyodide-worker.js",
+    "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js",
+    "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/python_stdlib.zip",
+    "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.asm.wasm",
+    "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide-lock.json",
+    "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.asm.js"
+  ],
+  "sourceSha256": {
+    "resources/js/lab.js": "7397a6ce5117397d2488bf9885b55685d75b3f2051895e5be79d7692da938a35",
+    "resources/js/worker-runtime.js": "56b218ffff00c40c5e2255f4f6c41b66cb66fa9c0a028a21b813e18a1abf336c",
+    "resources/js/pyodide-worker.js": "5040cea8b1ee094088aa7e4b41f998bcc8f172049a16f7141eb4385c9e6e1792",
+    "resources/js/cell-editor.js": "2da5d13d47f9a604c950f9a5405e750fb62491e86b2ae527088b2118417557dc",
+    "resources/js/text-cell.js": "f4a63f2d4696e717218eae622b227a87037c29ec8d1aa5cd2683ee4e051ef8be",
+    "resources/js/markdown.js": "ea60c7417658a89ed1141570aa2a1b4e7742946d61bed144b09ce8258f0d8454",
+    "resources/vendor/markdown-it/markdown-it.js": "391f2aa638e75e6c7859d0a5c5650ef0956722a45998f17e05b83bc655778e1e",
+    "resources/css/lab.css": "8f6b238a443803924ec39ea932f9d417eb1975ccd40cccdcad471a8a5463ca1e",
+    "resources/css/markdown.css": "cda04b25f2f6ce115843b2aec8c7c005498dd076ebcd5e2e04f112ef270187b1"
+  },
+  "browser": "158.0.8127.38",
+  "cleanup": {
+    "browserClosed": true,
+    "ownedFixtureStopped": true
+  },
+  "checkedAt": "2026-11-27T01:41:12.097Z"
+}

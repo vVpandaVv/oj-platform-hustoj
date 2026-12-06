@@ -41,7 +41,7 @@ final class ProblemDetailPageView
         $problem = $state->problem();
         $navigation ??= ProblemNavigationContext::general();
 
-        return '<div class="ojp-problem-detail-page">'
+        return '<div class="ojp-problem-detail-page ojp-workspace ojp-workspace--lab">'
             . $this->breadcrumb($problem, $navigation)
             . $this->header($state, $navigation)
             . '<div class="ojp-problem-detail-grid'
@@ -64,7 +64,7 @@ final class ProblemDetailPageView
                 $this->html->richText($problem->output()),
                 'output'
             )
-            . $this->codePolicy($problem)
+            . ($submissionPanel === null ? $this->codePolicy($problem) : '')
             . $this->samples($problem)
             . $this->hint($problem)
             . ($problem->source() === ''
@@ -97,8 +97,8 @@ final class ProblemDetailPageView
         $problem = $state->problem();
         $problemId = $problem->id()->value();
 
-        return '<header class="ojp-problem-detail-header">'
-            . '<div class="ojp-problem-detail-header__main">'
+        return '<header class="ojp-problem-detail-header ojp-workspace__header">'
+            . '<div class="ojp-problem-detail-header__main ojp-workspace__identity">'
             . '<div class="ojp-problem-detail-title">'
             . '<p class="ojp-eyebrow">문제 ' . $problemId . '</p>'
             . '<h1>' . $this->html->escape($problem->title()) . '</h1>'
@@ -113,19 +113,19 @@ final class ProblemDetailPageView
             . $this->html->specialJudgeBadge($problem->specialJudge())
             . $this->html->difficulty($state->metadata())
             . $this->html->topicBadges($state->metadata())
-            . '</div></div>'
-            . '<div class="ojp-problem-detail-actions'
+            . '</div></div></div>'
+            . '<div class="ojp-problem-detail-actions ojp-workspace__actions'
             . ($state->quiz() === null ? '' : ' ojp-problem-detail-actions--with-quiz') . '">'
             . $this->personalBookAction($state)
             . ($state->quiz() === null ? '' : $this->quizLink($state, $navigation))
-            . '<a class="ojp-button" href="'
+            . '<a class="ojp-button ojp-button--plain" href="'
             . $this->html->escape($navigation->returnUrl()) . '">'
             . $this->icon(IconName::ArrowLeft)
             . $this->html->escape($navigation->returnLabel()) . '</a>'
             . '<a class="ojp-button ojp-button--primary" href="'
             . $this->html->escape($navigation->submitUrl($problemId)) . '">'
             . $this->icon(IconName::Send) . '제출하기</a>'
-            . '</div></div>'
+            . '</div>'
             . $this->adminTools($state)
             . '</header>';
     }
@@ -168,7 +168,7 @@ final class ProblemDetailPageView
 
         return '<div class="ojp-problem-admin-tools" aria-label="관리 작업">'
             . '<strong>관리 작업</strong>'
-            . '<div class="ojp-command-group">'
+            . '<div class="ojp-inline-actions">'
             . ($state->canEdit()
                 ? '<a class="ojp-button" href="/oj-console/problems/'
                     . $problemId . '/edit">'
@@ -328,7 +328,7 @@ final class ProblemDetailPageView
         foreach ($sections as $section) {
             $items = '';
             foreach ($section->items() as $item) {
-                $items .= '<li><a href="' . $this->html->escape($item->url()) . '">'
+                $items .= '<li><a class="ojp-table-title" href="' . $this->html->escape($item->url()) . '">'
                     . '<strong>' . $this->html->escape($item->title()) . '</strong>'
                     . '<span>' . $this->html->escape($item->meta()) . '</span>'
                     . '<span class="ojp-status-badge ojp-status-badge--neutral">'
@@ -342,7 +342,7 @@ final class ProblemDetailPageView
                 . $this->html->escape($section->key()) . '">'
                 . '<div class="ojp-section-heading"><div><h2>'
                 . $this->html->escape($section->title()) . '</h2></div>'
-                . '<div class="ojp-command-group">'
+                . '<div class="ojp-inline-actions">'
                 . '<a class="ojp-button" href="'
                 . $this->html->escape($section->secondaryUrl()) . '">'
                 . $this->icon(IconName::Rows)
@@ -365,15 +365,12 @@ final class ProblemDetailPageView
     ): string {
         $problemId = $problem->id()->value();
 
-        return '<aside class="ojp-problem-aside" aria-label="문제 요약">'
-            . '<a class="ojp-button ojp-button--primary ojp-problem-aside-submit" href="'
-            . $this->html->escape($navigation->submitUrl($problemId)) . '">'
-            . $this->icon(IconName::Send) . '제출하기</a>'
+        return '<aside class="ojp-problem-aside" aria-label="코드 작성과 문제 요약">'
             . ($submissionPanel === null
                 ? ''
-                : '<section class="ojp-problem-submission-panel">'
+                : '<section class="ojp-problem-submission-panel"><h2>코드 작성</h2>'
                     . $submissionPanel . '</section>')
-            . '<section><h2>문제 정보</h2><dl class="ojp-problem-info-list">'
+            . '<section class="ojp-problem-overview"><h2>문제 정보</h2><dl class="ojp-problem-info-list">'
             . $this->infoRow('정답률', $problem->passRate() . '%')
             . $this->infoRow('제출', number_format($problem->submitted()) . '회')
             . $this->infoRow('정답', number_format($problem->accepted()) . '회')
@@ -410,7 +407,7 @@ final class ProblemDetailPageView
 
     private function asideLink(string $url, IconName $icon, string $label): string
     {
-        return '<a href="' . $this->html->escape($url) . '">'
+        return '<a class="ojp-action-link" href="' . $this->html->escape($url) . '">'
             . $this->icon($icon)
             . '<span>' . $this->html->escape($label) . '</span></a>';
     }

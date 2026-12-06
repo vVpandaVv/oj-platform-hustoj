@@ -62,17 +62,20 @@
             request('/contexts').then(function (contexts) {
                 contextSelect.innerHTML = '';
                 if (0 === contexts.length) {
-                    contextSelect.innerHTML = '<option value="">해당하는 학급/모둠이 없습니다</option>';
+                    contextSelect.innerHTML = '<option value="">담당 그룹이 없습니다 (그룹 관리에서 확인)</option>';
                     return;
                 }
                 var placeholder = document.createElement('option');
                 placeholder.value = '';
-                placeholder.textContent = '학급/모둠 선택';
+                placeholder.textContent = '그룹 선택';
                 contextSelect.appendChild(placeholder);
-                contexts.forEach(function (context) {
+                // 1.11.0: groups are the student cohorts; a 수업 stays listed after them for older use.
+                var ordered = contexts.filter(function (context) { return context.type === 'group'; })
+                    .concat(contexts.filter(function (context) { return context.type !== 'group'; }));
+                ordered.forEach(function (context) {
                     var option = document.createElement('option');
                     option.value = context.type + ':' + context.id;
-                    option.textContent = context.label + ' (' + (context.type === 'class' ? '학급' : '모둠') + ')';
+                    option.textContent = context.label + ' (' + (context.type === 'group' ? '그룹' : '수업') + ')';
                     contextSelect.appendChild(option);
                 });
             }).catch(function (error) {

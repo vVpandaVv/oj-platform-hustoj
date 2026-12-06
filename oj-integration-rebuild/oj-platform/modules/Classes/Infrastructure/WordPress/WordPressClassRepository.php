@@ -6,13 +6,15 @@ namespace CodingPanda\OjPlatform\Modules\Classes\Infrastructure\WordPress;
 
 use CodingPanda\OjPlatform\Modules\Classes\Application\ClassRepository;
 use CodingPanda\OjPlatform\Modules\Classes\Application\ClassSaveCommand;
+use CodingPanda\OjPlatform\Modules\Classes\Contract\ClassSchoolScopedRepository;
+use CodingPanda\OjPlatform\Modules\Classes\Contract\ClassWorkspaceStore;
 use CodingPanda\OjPlatform\Modules\Classes\Domain\ClassProblem;
 use CodingPanda\OjPlatform\Modules\Classes\Domain\LearningClass;
 use CodingPanda\OjPlatform\Shared\Clock\Clock;
 use CodingPanda\OjPlatform\Modules\PlatformDb\Contract\ApplicationDatabase;
 use Throwable;
 
-final class WordPressClassRepository implements ClassRepository, \CodingPanda\OjPlatform\Modules\Classes\Contract\ClassHomeRepository, \CodingPanda\OjPlatform\Modules\Classes\Contract\ClassLearningRepository
+final class WordPressClassRepository implements ClassRepository, \CodingPanda\OjPlatform\Modules\Classes\Contract\ClassHomeRepository, \CodingPanda\OjPlatform\Modules\Classes\Contract\ClassLearningRepository, ClassSchoolScopedRepository, ClassWorkspaceStore
 {
     public function __construct(
         private readonly ApplicationDatabase $database,
@@ -28,6 +30,14 @@ final class WordPressClassRepository implements ClassRepository, \CodingPanda\Oj
         );
 
         return $row === null ? null : LearningClass::fromRow($row);
+    }
+
+    public function saveSections(int $classId, int $revision, array $sections): bool
+    {
+        return $this->database->update('classes', [
+            'workspace_sections' => json_encode($sections, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+            'workspace_revision' => $revision + 1,
+        ], ['id' => $classId, 'workspace_revision' => $revision, 'deleted_at' => null]) === 1;
     }
 
     public function homeFor(int $userId, array $groupIds, bool $managed, bool $all, string $now, int $limit): array
@@ -57,6 +67,76 @@ final class WordPressClassRepository implements ClassRepository, \CodingPanda\Oj
             . ' ORDER BY home_priority, c.starts_at IS NULL DESC, c.starts_at DESC, c.id DESC LIMIT %d';
         array_push($values, $now, $now, max(1, min(100, $limit)));
         return array_map([LearningClass::class, 'fromRow'], $this->database->rows($sql, $values));
+    }
+
+    public function homeInSchools(int $userId, array $groupIds, bool $managed, array $schoolKeys, string $now, int $limit): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $groupIds), static fn (int $id): bool => $id > 0)));
+        $directValues = ['public', 'password'];
+        $directSchool = $this->schoolCondition('c.school_id', $schoolKeys, $directValues);
+        $directValues[] = $userId;
+        $direct = '((c.visibility IN (%s, %s) AND ' . $directSchool . ') OR c.owner_user_id = %d OR e.id IS NOT NULL OR i.id IS NOT NULL)';
+        $sql = 'SELECT DISTINCT c.*, ' . ($managed ? '0' : 'CASE WHEN ' . $direct . ' THEN 0 ELSE 1 END') . ' AS home_priority'
+            . ' FROM classes c LEFT JOIN class_enrollments e ON e.class_id = c.id AND e.user_id = %d AND e.status = %s'
+            . ' LEFT JOIN class_instructors i ON i.class_id = c.id AND i.user_id = %d AND i.status = %s'
+            . ' WHERE c.deleted_at IS NULL AND c.enabled = 1';
+        $values = $managed ? [] : $directValues;
+        array_push($values, $userId, 'active', $userId, 'active');
+        if ($managed) {
+            $sql .= ' AND (c.owner_user_id = %d OR i.id IS NOT NULL OR ';
+            $values[] = $userId;
+            $sql .= $this->schoolCondition('c.school_id', $schoolKeys, $values) . ')';
+        } else {
+            $sql .= ' AND (' . $direct;
+            array_push($values, ...$directValues);
+            if ($ids !== []) {
+                $sql .= ' OR (c.visibility = %s AND EXISTS (SELECT 1 FROM class_group_links l WHERE l.class_id = c.id AND l.group_id IN ('
+                    . implode(',', array_fill(0, count($ids), '%d')) . ')))';
+                array_push($values, 'group_only', ...$ids);
+            }
+            $sql .= ')';
+        }
+        $sql .= ' AND (c.starts_at IS NULL OR c.starts_at <= %s) AND (c.ends_at IS NULL OR c.ends_at >= %s)'
+            . ' ORDER BY home_priority, c.starts_at IS NULL DESC, c.starts_at DESC, c.id DESC LIMIT %d';
+        array_push($values, $now, $now, max(1, min(100, $limit)));
+        return array_map([LearningClass::class, 'fromRow'], $this->database->rows($sql, $values));
+    }
+
+    public function visibleInSchools(int $userId, array $schoolKeys): array
+    {
+        $values = [$userId, 'active', $userId, 'active', 'public', 'password'];
+        $school = $this->schoolCondition('c.school_id', $schoolKeys, $values);
+        $values[] = $userId;
+        $rows = $this->database->rows(
+            'SELECT DISTINCT c.* FROM classes c'
+            . ' LEFT JOIN class_enrollments e ON e.class_id = c.id'
+            . ' AND e.user_id = %d AND e.status = %s'
+            . ' LEFT JOIN class_instructors i ON i.class_id = c.id'
+            . ' AND i.user_id = %d AND i.status = %s'
+            . ' WHERE c.deleted_at IS NULL AND c.enabled = 1'
+            . ' AND ((c.visibility IN (%s, %s) AND ' . $school . ') OR c.owner_user_id = %d'
+            . ' OR e.id IS NOT NULL OR i.id IS NOT NULL)'
+            . ' ORDER BY c.starts_at IS NULL DESC, c.starts_at DESC, c.id DESC',
+            $values
+        );
+
+        return array_map([LearningClass::class, 'fromRow'], $rows);
+    }
+
+    public function managedInSchools(int $userId, array $schoolKeys): array
+    {
+        $values = [$userId, 'active', $userId];
+        $school = $this->schoolCondition('c.school_id', $schoolKeys, $values);
+        $rows = $this->database->rows(
+            'SELECT DISTINCT c.* FROM classes c'
+            . ' LEFT JOIN class_instructors i ON i.class_id = c.id'
+            . ' AND i.user_id = %d AND i.status = %s'
+            . ' WHERE c.owner_user_id = %d OR i.id IS NOT NULL OR ' . $school
+            . ' ORDER BY c.deleted_at IS NOT NULL, c.id DESC',
+            $values
+        );
+
+        return array_map([LearningClass::class, 'fromRow'], $rows);
     }
 
     public function learningFor(int $userId, array $groupIds): array
@@ -149,6 +229,11 @@ final class WordPressClassRepository implements ClassRepository, \CodingPanda\Oj
         return array_map([LearningClass::class, 'fromRow'], $rows);
     }
 
+    public function hasVisibleProblem(int $classId): bool
+    {
+        return $this->database->value('SELECT 1 FROM class_problem_links WHERE class_id = %d AND is_visible = 1 LIMIT 1', [$classId]) !== null;
+    }
+
     public function problems(int $classId): array
     {
         return array_map(
@@ -201,6 +286,12 @@ final class WordPressClassRepository implements ClassRepository, \CodingPanda\Oj
                 [$classId, 'active']
             )
         ));
+    }
+
+    public function groupLinkDates(int $classId): array
+    {
+        $links = $this->database->rows('SELECT group_id,created_at FROM class_group_links WHERE class_id=%d AND created_at IS NOT NULL',[$classId]);
+        return array_column($links,'created_at','group_id');
     }
 
     public function groupIds(int $classId): array
@@ -268,11 +359,22 @@ final class WordPressClassRepository implements ClassRepository, \CodingPanda\Oj
             if ($passwordHash !== null || $command->classId() < 1) {
                 $data['password_hash'] = $passwordHash;
             }
+            if ($command->blocks() !== null) {
+                $data['workspace_revision'] = $command->blockRevision() + 1;
+                $data['workspace_sections'] = json_encode($command->blocks(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+            }
             if ($command->classId() > 0) {
                 $classId = $command->classId();
-                $this->database->update('classes', $data, ['id' => $classId]);
+                $where = ['id' => $classId];
+                if ($command->blocks() !== null) { $where += ['workspace_revision'=>$command->blockRevision(), 'deleted_at'=>null]; }
+                $changed = $this->database->update('classes', $data, $where);
+                if ($command->blocks() !== null && $changed !== 1) {
+                    throw new \DomainException('다른 변경이 먼저 저장되었습니다. 다시 열어 확인해 주세요.');
+                }
             } else {
                 $data['owner_user_id'] = $actorUserId;
+                // D-013: the school is fixed when the class is created.
+                $data['school_id'] = $command->storedSchoolId();
                 $data['created_at'] = $now;
                 $classId = $this->database->insert('classes', $data);
             }
@@ -388,6 +490,8 @@ final class WordPressClassRepository implements ClassRepository, \CodingPanda\Oj
         array $userIds,
         string $now
     ): void {
+        $current = $this->instructorUserIds($classId);
+        if (!array_diff($current,$userIds) && !array_diff($userIds,$current)) { return; }
         $this->database->delete('class_instructors', ['class_id' => $classId]);
         foreach ($userIds as $userId) {
             if ($userId === $actorUserId) {
@@ -415,8 +519,11 @@ final class WordPressClassRepository implements ClassRepository, \CodingPanda\Oj
         array $groupIds,
         string $now
     ): void {
-        $this->database->delete('class_group_links', ['class_id' => $classId]);
-        foreach ($groupIds as $groupId) {
+        $current = $this->groupIds($classId);
+        foreach (array_diff($current,$groupIds) as $id) {
+            $this->database->delete('class_group_links',['class_id'=>$classId,'group_id'=>$id]);
+        }
+        foreach (array_diff($groupIds,$current) as $groupId) {
             $this->database->insert('class_group_links', [
                 'class_id' => $classId,
                 'group_id' => $groupId,
@@ -441,20 +548,26 @@ final class WordPressClassRepository implements ClassRepository, \CodingPanda\Oj
         foreach ($this->problems($classId) as $problem) {
             $current[$problem->problemId()] = $problem;
         }
-        $this->database->delete('class_problem_links', ['class_id' => $classId]);
+        foreach (array_diff(array_keys($current),$problemIds) as $id) {
+            $this->database->delete('class_problem_links',['class_id'=>$classId,'problem_id'=>$id]);
+        }
         foreach ($problemIds as $sortOrder => $problemId) {
             $configuration = $problemConfigurations[$problemId] ?? $current[$problemId] ?? null;
-            $this->database->insert('class_problem_links', [
-                'class_id' => $classId,
-                'problem_id' => $problemId,
+            $values = [
                 'sort_order' => $sortOrder,
                 'is_visible' => $configuration?->isVisible() === false ? 0 : 1,
                 'available_from' => $configuration?->availableFrom(),
                 'available_until' => $configuration?->availableUntil(),
-                'created_by_user_id' => $actorUserId,
-                'created_at' => $now,
                 'updated_at' => $now,
-            ]);
+            ];
+            $where = ['class_id'=>$classId,'problem_id'=>$problemId];
+            $old = $current[$problemId] ?? null;
+            if (!$old) {
+                $this->database->insert('class_problem_links',$where+$values+['created_by_user_id'=>$actorUserId,'created_at'=>$now]);
+            } elseif ($old->sortOrder() !== $sortOrder || (int)$old->isVisible() !== $values['is_visible']
+                || $old->availableFrom() !== $values['available_from'] || $old->availableUntil() !== $values['available_until']) {
+                $this->database->update('class_problem_links',$values,$where);
+            }
         }
     }
 
@@ -494,5 +607,30 @@ final class WordPressClassRepository implements ClassRepository, \CodingPanda\Oj
         }
 
         return $data;
+    }
+
+    /**
+     * School key 0 is the default school, stored as NULL.
+     *
+     * @param list<int> $schoolKeys
+     * @param list<mixed> $values
+     */
+    private function schoolCondition(string $column, array $schoolKeys, array &$values): string
+    {
+        $parts = [];
+        $ids = [];
+        foreach (array_unique(array_map('intval', $schoolKeys)) as $key) {
+            if ($key === 0) {
+                $parts[0] = $column . ' IS NULL';
+            } elseif ($key > 0) {
+                $ids[] = $key;
+            }
+        }
+        if ($ids !== []) {
+            $parts[1] = $column . ' IN (' . implode(', ', array_fill(0, count($ids), '%d')) . ')';
+            array_push($values, ...$ids);
+        }
+
+        return $parts === [] ? '1 = 0' : '(' . implode(' OR ', $parts) . ')';
     }
 }

@@ -1,11 +1,11 @@
 {
   "name": "contents-editor",
-  "version": "3.2.10",
+  "version": "3.5.1",
   "private": true,
   "description": "Modern WordPress plugin scaffold for Contents Editor.",
   "type": "module",
   "scripts": {
-    "build": "vite build --config vite.config.mjs",
+    "build": "vite build --config vite.config.mjs --configLoader native",
     "dev": "vite --config vite.config.mjs",
     "qa:visualizations:editing": "node tools/visualization-editing-qa.mjs",
     "qa:visualizations": "node tools/visualization-rendering-qa.mjs",

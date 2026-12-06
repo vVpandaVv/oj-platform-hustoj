@@ -379,6 +379,29 @@ sudo nginx -t
 sudo systemctl reload nginx
 ```
 
+### 수업 시간대 HTTP·PHP·DB 대기 확인 (선택)
+
+아래는 PHP 8.3 FPM과 nginx를 쓰는 사이트의 예입니다. 이미 같은 지표를 수집한다면 설정 변경 없이 그 기록을 사용합니다. 사이트 버전, 활성 FPM 풀과 nginx 가상 호스트를 먼저 확인하세요. 패키지 설치만으로 서버 설정이 변경되지는 않습니다.
+
+1. 수업 전 점검 시간에 `sudo vi /etc/php/8.3/fpm/pool.d/www.conf`에서 실제 사이트 풀의 `[www]`를 찾아 `pm.status_path = /oj-fpm-status`, `pm.status_listen = /run/php/oj-class-status.sock`을 별도 줄에 지정합니다. 웹 요청용 소켓과 다른 경로입니다. 여러 사이트가 같은 풀을 쓰면 지표는 풀 전체 합계입니다.
+2. `sudo nginx -T`에서 **해당 도메인의 실제 server 블록 파일**을 확인하고 `sudo vi`로 엽니다. 그 블록 안에 `location = /oj-fpm-status { return 404; }`를 추가합니다. 상태 소켓은 nginx에 연결하지 않습니다. 기존 FastCGI 상태 경로가 따로 있다면 그것도 외부에 공개하지 않습니다.
+3. 웹 요청 시간이 기존 로그에 없다면 `sudo vi /etc/nginx/nginx.conf`의 `http {` 아래에 `log_format oj_class_timing '$msec $status $request_time $upstream_response_time';`를 넣고 해당 사이트의 server 블록에 `access_log /var/log/nginx/oj-class-timing.log oj_class_timing;`를 추가합니다. 기존 access_log 설정을 유지하고, 상속 중이었다면 원래 로그도 같은 레벨에 명시합니다. 이 추가 로그에는 URL·쿼리 문자열·IP·사용자명이 없습니다. 진단 후 추가 설정을 제거하거나 로그 순환을 설정합니다.
+4. `sudo php-fpm8.3 -t`와 `sudo nginx -t`가 모두 성공한 뒤 nginx, PHP 순으로 `sudo systemctl reload nginx`, `sudo systemctl reload php8.3-fpm`을 실행합니다. 외부 주소의 상태 경로가 404인지 확인합니다. 로컬 조회용 `cgi-fcgi`가 없으면 Ubuntu에서 `sudo apt install libfcgi-bin`으로 설치합니다.
+5. 수업 직전과 수업 중에 서버에서 아래를 실행합니다. 전체 요청 URL을 보여주는 `full` 출력은 필요하지 않습니다. 사이트의 기존 DB 관리 접속 방법으로 `SHOW GLOBAL STATUS LIKE 'Slow_queries';`도 수업 전후 같은 구간에서 비교합니다. 이 카운터는 DB 전체 합계로, 특정 플러그인의 원인을 단독으로 증명하지 않습니다.
+
+```bash
+for i in $(seq 1 60); do
+  date -Iseconds
+  sudo env REQUEST_METHOD=GET SCRIPT_NAME=/oj-fpm-status SCRIPT_FILENAME=/oj-fpm-status REQUEST_URI=/oj-fpm-status QUERY_STRING=json cgi-fcgi -bind -connect /run/php/oj-class-status.sock
+  echo
+  sleep 1
+done
+```
+
+6. 같은 시각의 웹 요청 시간(p95·p99), `listen queue`, `idle processes`, `max children reached`의 변화와 CPU·메모리를 대조합니다. 대기가 반복되고 유휴 워커가 없으며 CPU·메모리와 DB 연결 수에 여유가 있을 때만 검증 서버에서 `pm.max_children`을 소폭 변경해 비교합니다. 채점 워커의 메모리도 남겨야 합니다. 대기가 줄지 않거나 오류가 늘면 원래 값으로 복구합니다. [PHP-FPM 상태 지표](https://www.php.net/manual/en/fpm.status.php)
+
+7. 검증 서버에서는 가상 학생 40명으로 동시 입장, 문제 열기, 저장, 제출 **접수**를 각각 분리해 재시험합니다. 목표는 각 경로 오류 0건, p95 250ms 이하, p99 500ms 이하입니다. HUSTOJ의 채점 완료 시간과 AI 추론 시간은 이 접수 시간과 별도로 기록합니다. 실제 학생 제출이나 운영 DB에 모의 제출을 만들지 않습니다.
+
 ## 4. 방화벽
 
 ```
@@ -1090,7 +1113,7 @@ curl http://127.0.0.1:3210/classroom-live/healthz
 sudo bash /home/judge/src/web/wp-content/plugins/edu-games/realtime-server/install.sh
 ```
 
-설치기가 요청하면 `ojhub1...` 설정 코드를 숨김 입력으로 붙여 넣습니다. 다른 nginx 사이트 파일이면 명령 끝에 `/etc/nginx/sites-enabled/oj.school.kr`처럼 실제 파일 경로를 붙입니다. 기존 공용 서버가 있으면 다른 앱의 등록·인증키·데이터를 보존하면서 `edu-games`를 추가하고, 없으면 동일한 공용 서비스를 설치합니다.
+설치기가 요청하면 `ojhub1...` 설정 코드를 숨김 입력으로 붙여 넣습니다. 다른 nginx 사이트 파일이면 명령 끝에 `/etc/nginx/sites-enabled/oj.school.kr`처럼 실제 파일 경로를 붙입니다. 기존 공용 서버가 있으면 다른 앱의 등록·인증키·데이터를 보존하면서 `edu-games`를 추가하고, 없으면 동일한 공용 서비스를 설치합니다. Code Arena·Teaching Tools 플러그인을 먼저 설치할 필요는 없습니다.
 
 변경 대상은 `/opt/oj-realtime-hub/config.json`, `/opt/oj-realtime-hub/modules/edu-games/`, `/etc/nginx/snippets/oj-realtime-edu-games.conf`, `/etc/nginx/sites-enabled/default`(또는 인자로 전달한 사이트 파일)입니다. `/edu-games-live` 경로를 추가하고 공용 `oj-realtime-hub` 서비스를 재시작한 뒤 nginx를 다시 불러옵니다. 수업·경기가 없는 시간에 실행하세요. 기존 등록 후 주소·인증키 변경 없이 코드만 갱신할 때는 새 ZIP을 올리고 다음을 실행합니다.
 
@@ -1251,21 +1274,21 @@ AI 설치기는 `oj-ai-dashboard`에 있으며 `ai`·`clamav`를 제공합니다
 
 OJ 서버 설치는 상시 메뉴에 두지 않습니다. 필수 준비가 빠진 업로드된 플러그인에만 설치 안내를 표시합니다. 활성화 전에는 플러그인 목록의 안내를 사용하고, 활성화 후에는 OJ 콘솔 첫 화면의 안내에서 해당 플러그인 설정으로 이동합니다. 필수 저장소·확장을 준비하면 안내는 자동으로 사라집니다. 선택 기능 설치는 사용 여부를 확인한 뒤 진행합니다.
 
-## 22. 마이크로비트 실행기 — OJ Microbit
+## 22. 피지컬 컴퓨팅 실행기 — micro:bit·Arduino
 
-**필요한 플러그인:** OJ Microbit. MakeCode 편집·HEX 다운로드·USB 업로드는 학생 브라우저에서 처리하며, 센서 입력 실험과 자동 채점을 사용하려면 이 실행기가 필요합니다. 아래는 WordPress와 같은 Ubuntu 24.04 amd64 서버에 설치하는 순서입니다. 실행 서비스는 loopback에만 연결하고 학생 코드는 네트워크 없는 일회성 Docker 작업에서 실행합니다. Docker daemon 접근 권한이 필요한 서비스이므로 중요한 다른 애플리케이션과 분리한 실행기 호스트 배치도 지원합니다. 별도 호스트 연결은 HTTPS와 WordPress 서버만 허용하는 방화벽을 사용합니다.
+**필요한 플러그인:** 피지컬 컴퓨팅. Uno R3 컴파일·채점과 교재 실습도 같은 실행기를 사용합니다. 이미지를 만들 때 Arduino CLI·AVR 코어·Servo·SD를 고정 버전으로 설치하며, 새 Uno 채점 검사까지 통과해야 연결을 확정합니다. 스키마 6 갱신 전에 DB·설정을 백업하세요.  MakeCode 편집·HEX 다운로드·USB 업로드는 학생 브라우저에서 처리하며, 센서 입력 실험과 자동 채점을 사용하려면 이 실행기가 필요합니다. 아래는 WordPress와 같은 Ubuntu 24.04 amd64 서버에 설치하는 순서입니다. 실행 서비스는 loopback에만 연결하고 학생 코드는 네트워크 없는 일회성 Docker 작업에서 실행합니다. Docker daemon 접근 권한이 필요한 서비스이므로 중요한 다른 애플리케이션과 분리한 실행기 호스트 배치도 지원합니다. 별도 호스트 연결은 HTTPS와 WordPress 서버만 허용하는 방화벽을 사용합니다.
 
-**바꾸는 파일:** `/opt/oj-microbit/1.0.0-rc.15/runner/`, `/etc/oj-microbit/runner.env`, `/etc/systemd/system/oj-microbit-runner.service`. 업데이트 때는 새 버전 폴더에 배치하고 서비스의 `WorkingDirectory`와 이미지 이름을 바꿉니다. 기존 버전 폴더·인증키는 덮어쓰지 않습니다.
+**바꾸는 파일:** `/opt/oj-physical-computing/1.0.0-rc.2/runner/`, `/etc/oj-physical-computing/runner.env`, `/etc/systemd/system/oj-physical-computing-runner.service`. 업데이트 때는 새 버전 폴더에 배치하고 서비스의 `WorkingDirectory`와 이미지 이름을 바꿉니다. 기존 버전 폴더·인증키는 덮어쓰지 않습니다.
 
 ### 22-0. 한 명령 자동 설치 — 권장
 
-WordPress에 현재 ZIP을 설치·활성화한 뒤 SSH에서 다음 명령을 실행합니다. Ubuntu 24.04 amd64·systemd·기존 PHP 8.3 CLI·같은 호스트의 단일 WordPress를 지원합니다. 웹 관리자에서 관리자 권한 명령을 실행하지 않으며 **설정 → OJ Microbit**에서도 사이트의 실제 경로에 맞는 명령을 복사할 수 있습니다.
+WordPress에 현재 ZIP을 설치·활성화한 뒤 SSH에서 다음 명령을 실행합니다. Ubuntu 24.04 amd64·systemd·기존 PHP 8.3 CLI·같은 호스트의 단일 WordPress를 지원합니다. 웹 관리자에서 관리자 권한 명령을 실행하지 않으며 **설정 → 피지컬 컴퓨팅**에서도 사이트의 실제 경로에 맞는 명령을 복사할 수 있습니다.
 
 ```bash
-sudo bash /home/judge/src/web/wp-content/plugins/oj-microbit/runner/install.sh
+sudo bash /home/judge/src/web/wp-content/plugins/oj-physical-computing/runner/install.sh
 ```
 
-동봉 `runner/install.sh`가 전용 Node 24.22.1 준비, Docker가 완전히 없을 때만 공식 저장소·필요 패키지 설치, 실행기 배치·이미지 빌드, 인증키 재사용/생성, 전용 systemd 등록·재시작, 정확한 릴리스/oj-live/1·GPIO high/low 채점·실제 PXT 컴파일 검사, WordPress 연결 설정까지 진행합니다. 실행기는 `127.0.0.1:3037`만 사용하며 외부 포트를 열지 않습니다. 기존 HUSTOJ Docker가 있으면 APT·저장소·Docker 시작/재시작 없이 재사용하고 필요한 curl·tar·xz·sha256sum·ss·CA가 없으면 중단합니다. 중단된 Docker와 충돌 패키지는 자동 수리·제거하지 않습니다. 사이트의 전역 Node는 교체하지 않습니다.
+동봉 `runner/install.sh`가 전용 Node 24.22.1 준비, Docker가 완전히 없을 때만 공식 저장소·필요 패키지 설치, 실행기 배치·이미지 빌드, 인증키 재사용/생성, 전용 systemd 등록·재시작, 정확한 릴리스/oj-live/1·GPIO high/low 채점·실제 PXT 컴파일 검사, WordPress 연결 설정까지 진행합니다. 실행기는 `127.0.0.1:3038`만 사용하며 외부 포트를 열지 않습니다. 기존 HUSTOJ Docker가 있으면 APT·저장소·Docker 시작/재시작 없이 재사용하고 필요한 curl·tar·xz·sha256sum·ss·CA가 없으면 중단합니다. 중단된 Docker와 충돌 패키지는 자동 수리·제거하지 않습니다. 사이트의 전역 Node는 교체하지 않습니다.
 
 포트가 다른 프로세스 소유이면 종료하지 않고 중단하므로 `--port 4040`처럼 실행기 포트만 바꿉니다. 활성화 직전에도 소유권을 재검사합니다. npm·이미지 빌드 전에 설치 경로·Docker 데이터 파일시스템의 여유가 각각 4GiB 이상이어야 합니다. 이미지 빌드·채점은 HUSTOJ와 CPU·메모리·디스크 I/O를 공유하므로 최초 빌드는 점검 시간에 진행하고 동봉 `docs/HUSTOJ-COEXISTENCE.md`의 전후 자원·병행 부하를 확인합니다. 유닛은 Docker를 암묵적으로 시작하는 Requires 의존성을 넣지 않습니다.
 
@@ -1279,17 +1302,17 @@ sudo apt install -y iproute2
 WordPress가 다른 위치이면 `--wp-root`를 지정합니다. 소유 계정을 자동 판별하지 못하면 `--wp-user`도 지정합니다. WordPress 부트스트랩은 해당 일반 계정으로 실행하며 root로 실행하지 않습니다.
 
 ```bash
-sudo bash /home/judge/src/web/wp-content/plugins/oj-microbit/runner/install.sh --wp-root /home/judge/src/web --wp-user www-data
+sudo bash /home/judge/src/web/wp-content/plugins/oj-physical-computing/runner/install.sh --wp-root /home/judge/src/web --wp-user www-data
 ```
 
 최신 ZIP을 설치한 뒤 위의 같은 명령을 다시 실행하면 현재 ZIP의 실행기 버전으로 업데이트합니다. 이전 버전과 백업은 보존합니다. --check는 서비스 경로·이미지·health releaseVersion이 현재 ZIP과 맞는지도 확인하므로 이전 버전 복원을 새 업데이트 성공으로 보고하지 않습니다. 변경 계획만 확인하거나 설치 후 상태를 진단할 수 있습니다. `--dry-run`은 설치·네트워크·잠금 파일을 만들지 않고, `--check`는 설정을 바꾸거나 학습 코드를 실행하지 않습니다.
 
 ```bash
-sudo bash /home/judge/src/web/wp-content/plugins/oj-microbit/runner/install.sh --dry-run
-sudo bash /home/judge/src/web/wp-content/plugins/oj-microbit/runner/install.sh --check
+sudo bash /home/judge/src/web/wp-content/plugins/oj-physical-computing/runner/install.sh --dry-run
+sudo bash /home/judge/src/web/wp-content/plugins/oj-physical-computing/runner/install.sh --check
 ```
 
-기존 인증키는 명령행에 넣지 않습니다. 환경 파일·서비스 파일·WordPress 옵션의 기존 값은 `/opt/oj-microbit/backups/` 아래 root 전용 디렉터리에 보존합니다. 같은 소스의 동일 버전은 재사용하고, 다른 소스가 같은 버전/이미지에 있으면 덮어쓰지 않습니다. 설치 중 관리자가 WordPress 설정을 바꾸면 그 변경을 덮어쓰지 않고 중단합니다. 연결 확정 전 검증 실패·INT/TERM은 이전 서비스 설정·활성/사용 상태와 이전 포트·키를 복구하고 인증 health GET으로 확인합니다. 복구 명령이나 health가 실패하면 수동 확인 필요를 표시합니다. 연결 확정 뒤 오류는 새 실행기와 WordPress 연결의 일관성을 유지하고 --check를 안내합니다. 플러그인 ZIP·DB 전체는 자동 다운그레이드하지 않습니다. 설치 중 Docker가 중단되면 이를 다시 시작하지 않도록 이전 파일을 복원하고 마이크로비트 서비스만 중지하며 수동 복구를 안내합니다. 새로 준비한 OS 패키지·Node·이미지와 버전 폴더는 보존합니다. 강제 전원 종료나 DB 응답 유실 때는 백업과 현재 상태를 대조해야 합니다.
+기존 인증키는 명령행에 넣지 않습니다. 환경 파일·서비스 파일·WordPress 옵션의 기존 값은 `/opt/oj-physical-computing/backups/` 아래 root 전용 디렉터리에 보존합니다. 같은 소스의 동일 버전은 재사용하고, 다른 소스가 같은 버전/이미지에 있으면 덮어쓰지 않습니다. 설치 중 관리자가 WordPress 설정을 바꾸면 그 변경을 덮어쓰지 않고 중단합니다. 연결 확정 전 검증 실패·INT/TERM은 이전 서비스 설정·활성/사용 상태와 이전 포트·키를 복구하고 인증 health GET으로 확인합니다. 복구 명령이나 health가 실패하면 수동 확인 필요를 표시합니다. 연결 확정 뒤 오류는 새 실행기와 WordPress 연결의 일관성을 유지하고 --check를 안내합니다. 플러그인 ZIP·DB 전체는 자동 다운그레이드하지 않습니다. 설치 중 Docker가 중단되면 이를 다시 시작하지 않도록 이전 파일을 복원하고 마이크로비트 서비스만 중지하며 수동 복구를 안내합니다. 새로 준비한 OS 패키지·Node·이미지와 버전 폴더는 보존합니다. 강제 전원 종료나 DB 응답 유실 때는 백업과 현재 상태를 대조해야 합니다.
 
 **다시 불러오기:** 자동 설치기가 systemd 재시작과 연결 설정까지 처리합니다. **확인:** 마지막 릴리스·GPIO·컴파일 점검·WordPress 연결 성공 후 설정 화면의 준비 상태와 학생 채점을 확인합니다. 현재 개발 PC에서는 실제 Ubuntu/systemd/Docker 설치를 검증하지 않았으므로 운영 전 시험 서버에서 실행합니다. 상세 동작·오류 코드는 동봉 `docs/INSTALLER.md`를 참고합니다.
 
@@ -1329,8 +1352,8 @@ sudo docker version
 Node.js는 실행기 전용 경로에 [고정 검증 버전 24.22.1](https://nodejs.org/en/blog/release/v24.22.1)을 설치합니다. 이는 최신 보안 버전이라는 뜻이 아니며, 운영 업데이트 시 현재 보안 패치와 실행기 검증을 함께 진행합니다. 사이트의 다른 Node 설치는 바꾸지 않습니다.
 
 ```bash
-mkdir -p ~/oj-microbit-node-download
-cd ~/oj-microbit-node-download
+mkdir -p ~/oj-physical-computing-node-download
+cd ~/oj-physical-computing-node-download
 curl -fLO https://nodejs.org/dist/v24.22.1/node-v24.22.1-linux-x64.tar.xz
 curl -fLO https://nodejs.org/dist/v24.22.1/SHASUMS256.txt
 sha256sum --ignore-missing -c SHASUMS256.txt
@@ -1339,26 +1362,26 @@ sha256sum --ignore-missing -c SHASUMS256.txt
 다운로드한 tar 파일의 검사가 `OK`인 경우에만 다음 명령을 실행합니다.
 
 ```bash
-sudo install -d -m 0755 /opt/oj-microbit-node-24.22.1
-sudo tar -xJf node-v24.22.1-linux-x64.tar.xz --strip-components=1 -C /opt/oj-microbit-node-24.22.1
-/opt/oj-microbit-node-24.22.1/bin/node --version
+sudo install -d -m 0755 /opt/oj-physical-computing-node-24.22.1
+sudo tar -xJf node-v24.22.1-linux-x64.tar.xz --strip-components=1 -C /opt/oj-physical-computing-node-24.22.1
+/opt/oj-physical-computing-node-24.22.1/bin/node --version
 ```
 
 ### 22-2. 실행기 배치와 이미지 빌드
 
-WordPress 관리자에서 OJ Microbit ZIP을 설치한 뒤 SSH에서 진행합니다. 아래 전용 계정이 이미 있으면 `useradd` 줄은 건너뜁니다.
+WordPress 관리자에서 피지컬 컴퓨팅 ZIP을 설치한 뒤 SSH에서 진행합니다. 아래 전용 계정이 이미 있으면 `useradd` 줄은 건너뜁니다.
 
 ```bash
-getent passwd oj-microbit
-sudo useradd --system --user-group --home-dir /opt/oj-microbit --shell /usr/sbin/nologin oj-microbit
-sudo usermod -aG docker oj-microbit
-sudo install -d -m 0755 /opt/oj-microbit/1.0.0-rc.15
-sudo cp -a /home/judge/src/web/wp-content/plugins/oj-microbit/runner /opt/oj-microbit/1.0.0-rc.15/runner
-sudo chown -R root:root /opt/oj-microbit/1.0.0-rc.15
-cd /opt/oj-microbit/1.0.0-rc.15/runner
-sudo env PATH=/opt/oj-microbit-node-24.22.1/bin:/usr/bin:/bin /opt/oj-microbit-node-24.22.1/bin/npm ci --omit=dev --ignore-scripts --no-audit --no-fund
-sudo chmod -R go-w /opt/oj-microbit/1.0.0-rc.15
-sudo docker build -t oj-microbit-worker:1.0.0-rc.15 .
+getent passwd oj-physical-computing
+sudo useradd --system --user-group --home-dir /opt/oj-physical-computing --shell /usr/sbin/nologin oj-physical-computing
+sudo usermod -aG docker oj-physical-computing
+sudo install -d -m 0755 /opt/oj-physical-computing/1.0.0-rc.2
+sudo cp -a /home/judge/src/web/wp-content/plugins/oj-physical-computing/runner /opt/oj-physical-computing/1.0.0-rc.2/runner
+sudo chown -R root:root /opt/oj-physical-computing/1.0.0-rc.2
+cd /opt/oj-physical-computing/1.0.0-rc.2/runner
+sudo env PATH=/opt/oj-physical-computing-node-24.22.1/bin:/usr/bin:/bin /opt/oj-physical-computing-node-24.22.1/bin/npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+sudo chmod -R go-w /opt/oj-physical-computing/1.0.0-rc.2
+sudo docker build -t oj-physical-computing-worker:1.0.0-rc.2 .
 ```
 
 플러그인 ZIP은 실행기 소스와 lockfile을 포함하며 node_modules는 포함하지 않습니다. 운영 서버의 코드 실행 모드는 `docker`를 유지합니다. 개발용 `process` 모드는 운영 요청에 사용하지 않습니다.
@@ -1366,45 +1389,45 @@ sudo docker build -t oj-microbit-worker:1.0.0-rc.15 .
 ### 22-3. 인증키와 systemd 서비스
 
 ```bash
-sudo install -d -m 0750 -o root -g oj-microbit /etc/oj-microbit
+sudo install -d -m 0750 -o root -g oj-physical-computing /etc/oj-physical-computing
 openssl rand -hex 32
-sudo vi /etc/oj-microbit/runner.env
+sudo vi /etc/oj-physical-computing/runner.env
 ```
 
-새 파일에 아래 내용을 넣고 `인증키를_여기에_입력` 부분을 바로 앞에서 생성한 값으로 바꿉니다. 기존 설정을 갱신할 때는 `/MICROBIT_RUNNER_TOKEN`으로 찾아 의도한 키만 변경합니다. 실제 키를 채팅·이슈·소스 저장소에 붙이지 않습니다.
+새 파일에 아래 내용을 넣고 `인증키를_여기에_입력` 부분을 바로 앞에서 생성한 값으로 바꿉니다. 기존 설정을 갱신할 때는 `/PHYSICAL_COMPUTING_RUNNER_TOKEN`으로 찾아 의도한 키만 변경합니다. 실제 키를 채팅·이슈·소스 저장소에 붙이지 않습니다.
 
 ```text
-MICROBIT_RUNNER_TOKEN=인증키를_여기에_입력
-MICROBIT_RUNNER_HOST=127.0.0.1
-MICROBIT_RUNNER_PORT=3037
-MICROBIT_RUNNER_MODE=docker
-MICROBIT_WORKER_IMAGE=oj-microbit-worker:1.0.0-rc.15
+PHYSICAL_COMPUTING_RUNNER_TOKEN=인증키를_여기에_입력
+PHYSICAL_COMPUTING_RUNNER_HOST=127.0.0.1
+PHYSICAL_COMPUTING_RUNNER_PORT=3038
+PHYSICAL_COMPUTING_RUNNER_MODE=docker
+PHYSICAL_COMPUTING_WORKER_IMAGE=oj-physical-computing-worker:1.0.0-rc.2
 NODE_ENV=production
 ```
 
 ```bash
-sudo chown root:oj-microbit /etc/oj-microbit/runner.env
-sudo chmod 0640 /etc/oj-microbit/runner.env
-sudo vi /etc/systemd/system/oj-microbit-runner.service
+sudo chown root:oj-physical-computing /etc/oj-physical-computing/runner.env
+sudo chmod 0640 /etc/oj-physical-computing/runner.env
+sudo vi /etc/systemd/system/oj-physical-computing-runner.service
 ```
 
 새 파일에 다음 내용을 넣습니다. 업데이트할 때는 `/WorkingDirectory`와 `/MICROBIT` 환경 파일 안의 이미지 버전을 함께 확인합니다.
 
 ```ini
 [Unit]
-Description=OJ Microbit isolated grading service
+Description=피지컬 컴퓨팅 isolated grading service
 After=network.target docker.service
 
 [Service]
 Type=simple
-User=oj-microbit
-Group=oj-microbit
+User=oj-physical-computing
+Group=oj-physical-computing
 SupplementaryGroups=docker
-WorkingDirectory=/opt/oj-microbit/1.0.0-rc.15/runner
-EnvironmentFile=/etc/oj-microbit/runner.env
-Environment=PATH=/opt/oj-microbit-node-24.22.1/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin
+WorkingDirectory=/opt/oj-physical-computing/1.0.0-rc.2/runner
+EnvironmentFile=/etc/oj-physical-computing/runner.env
+Environment=PATH=/opt/oj-physical-computing-node-24.22.1/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin
 Environment=DOCKER_HOST=unix:///var/run/docker.sock
-ExecStart=/opt/oj-microbit-node-24.22.1/bin/node src/server.mjs
+ExecStart=/opt/oj-physical-computing-node-24.22.1/bin/node src/server.mjs
 Restart=on-failure
 RestartSec=3
 TimeoutStopSec=10
@@ -1420,15 +1443,15 @@ WantedBy=multi-user.target
 
 ```bash
 sudo systemctl daemon-reload
-sudo systemctl enable --now oj-microbit-runner
-sudo systemctl status oj-microbit-runner --no-pager
+sudo systemctl enable --now oj-physical-computing-runner
+sudo systemctl status oj-physical-computing-runner --no-pager
 ```
 
-**다시 불러오기:** 서비스 파일 또는 환경값을 바꿨으면 `sudo systemctl daemon-reload` 후 `sudo systemctl restart oj-microbit-runner`를 실행합니다. 실행기 이미지를 바꿀 때도 서비스를 재시작합니다. WordPress 설정만 변경한 경우 PHP-FPM 재시작은 필요하지 않습니다.
+**다시 불러오기:** 서비스 파일 또는 환경값을 바꿨으면 `sudo systemctl daemon-reload` 후 `sudo systemctl restart oj-physical-computing-runner`를 실행합니다. 실행기 이미지를 바꿀 때도 서비스를 재시작합니다. WordPress 설정만 변경한 경우 PHP-FPM 재시작은 필요하지 않습니다.
 
 ### 22-4. WordPress 연결과 확인
 
-WordPress **설정 → OJ Microbit**에서 `http://127.0.0.1:3037`과 같은 인증키를 저장합니다. 실행 서비스 상태가 준비됨이고 `pxt-microbit/9.1.1;pxt-core/13.0.1;oj-gpio/3`이 표시되어야 합니다. 인증키를 브라우저 설정에 넣거나 실행기 포트를 인터넷에 공개하지 않습니다.
+OJ 관리자 **수업 → 피지컬 컴퓨팅 평가 → 설정·실행기**에서 `http://127.0.0.1:3038`과 같은 인증키를 저장합니다. 실행 서비스 상태가 준비됨이고 `pxt-microbit/9.1.1;pxt-core/13.0.1;oj-gpio/3`이 표시되어야 합니다. 인증키를 브라우저 설정에 넣거나 실행기 포트를 인터넷에 공개하지 않습니다.
 
 같은 릴리스의 실행기와 이미지를 함께 갱신합니다. WordPress는 상태·채점 응답 모두 `sandbox=docker-no-network`인 경우만 수용하며 개발용 `test-process`는 거부합니다. 준비 상태는 이미지 존재를 5초간 캐시한 값으로 실제 컴파일·실행 성공을 대신하지 않습니다. 반드시 아래 예제 채점을 실제로 실행합니다. 작업 이미지 내부에도 40초 제한이 있고 원격 이미지 pull은 금지하지만, 서비스 강제 재시작·OOM·시간 초과 후 잔여 컨테이너가 없는지 운영 호스트에서 확인해야 합니다.
 
@@ -1439,49 +1462,49 @@ WordPress **설정 → OJ Microbit**에서 `http://127.0.0.1:3037`과 같은 인
 서비스를 더 이상 사용하지 않으면 다음 명령으로 자동 시작과 실행을 중지합니다. WordPress 플러그인 삭제만으로 서비스와 이미지는 제거되지 않습니다. 학습 기록·인증키·기존 버전 폴더를 먼저 백업하고, 서버 파일과 이미지의 영구 삭제는 별도로 결정합니다.
 
 ```bash
-sudo systemctl disable --now oj-microbit-runner
+sudo systemctl disable --now oj-physical-computing-runner
 ```
 
 ### 22-5. RC 시험 서버 검증 — 기능 동결 후
 
-**필요한 플러그인:** OJ Microbit 출시 후보와 OJ Platform. **실행 환경:** 운영과 분리한 Ubuntu 24.04 amd64 시험 서버/VM·호스트 직접 설치 WordPress·PHP 8.3/POSIX·Python 3·활성 rootful `docker.service`·기존 HUSTOJ입니다. **변경 범위:** 표식 파일, 웹 루트 밖 비공개 시험 설정·결과, 명시적으로 허용한 마이크로비트 설치/서비스와 자기 시험 자료입니다. HUSTOJ 컨테이너·daemon·DB를 변경하는 도구가 아닙니다.
+**필요한 플러그인:** 피지컬 컴퓨팅 출시 후보와 OJ Platform. **실행 환경:** 운영과 분리한 Ubuntu 24.04 amd64 시험 서버/VM·호스트 직접 설치 WordPress·PHP 8.3/POSIX·Python 3·활성 rootful `docker.service`·기존 HUSTOJ입니다. **변경 범위:** 표식 파일, 웹 루트 밖 비공개 시험 설정·결과, 명시적으로 허용한 마이크로비트 설치/서비스와 자기 시험 자료입니다. HUSTOJ 컨테이너·daemon·DB를 변경하는 도구가 아닙니다.
 
 일반 기능은 0.5.1에서 동결했습니다. 코드 결함은 새 rc 번호로 수정하고 ZIP을 덮어쓰지 않습니다. 동봉 `docs/ACCEPTANCE-CHECKLIST.md`와 `docs/ACCEPTANCE-REPORT-TEMPLATE.md`에 각 근거를 채웁니다. `PENDING`, `SKIP`, `manual_approval_pending`과 명령 종료 코드 0은 정식 1.0 승인과 다릅니다.
 
 먼저 **20단계의 DB·웹·서버 설정 백업**과 별도 시험 환경의 복원 수단을 확보하고, 설치 ZIP과 동봉 체크섬을 같은 폴더에서 확인합니다. WordPress ZIP은 설치·활성화하되 실패 복원 시험 전에 기존 실행기를 유지합니다. 신규 서버에 기존 실행기가 없으면 롤백 시험은 별도 이전 버전 기준 환경에서 수행합니다.
 
 ```bash
-sha256sum --check oj-microbit-1.0.0-rc.15.zip.sha256
-sudo install -d -m 0700 /root/oj-microbit-acceptance
-sudo install -d -m 0700 -o www-data -g www-data /var/lib/oj-microbit-acceptance
-sudo vi /home/judge/src/web/wp-content/oj-microbit-acceptance.json
+sha256sum --check oj-physical-computing-1.0.0-rc.2.zip.sha256
+sudo install -d -m 0700 /root/oj-physical-computing-acceptance
+sudo install -d -m 0700 -o www-data -g www-data /var/lib/oj-physical-computing-acceptance
+sudo vi /home/judge/src/web/wp-content/oj-physical-computing-acceptance.json
 ```
 
 파일에 다음 내용을 넣고 주소를 실제 시험 WordPress 주소로 바꿉니다. `https://microbit-trial.example.org/`는 예시입니다. 마지막 `/`까지 비공개 설정의 `baseUrl`과 같아야 하며 표식에는 비밀값을 넣지 않습니다.
 
 ```json
-{"testServer":true,"marker":"oj-microbit-acceptance-v1","baseUrl":"https://microbit-trial.example.org/"}
+{"testServer":true,"marker":"oj-physical-computing-acceptance-v1","baseUrl":"https://microbit-trial.example.org/"}
 ```
 
 ```bash
-sudo chmod 0644 /home/judge/src/web/wp-content/oj-microbit-acceptance.json
+sudo chmod 0644 /home/judge/src/web/wp-content/oj-physical-computing-acceptance.json
 sudo docker ps --no-trunc --format 'table {{.ID}}\t{{.Names}}\t{{.Status}}'
 ```
 
 아래 `hustoj-judge`도 예시이므로 위에서 확인한 정확한 이름 또는 전체 64자리 ID로 바꿉니다. 여러 컨테이너면 `--hustoj-container`를 반복합니다(최대 8개). 보고서는 새 파일/디렉터리로 만들며 덮어쓰지 않습니다.
 
 ```bash
-sudo bash /home/judge/src/web/wp-content/plugins/oj-microbit/scripts/acceptance/host-check.sh snapshot --label before --wp-root /home/judge/src/web --hustoj-container hustoj-judge --output /root/oj-microbit-acceptance/before.json
-bash /home/judge/src/web/wp-content/plugins/oj-microbit/scripts/acceptance/install-cycle.sh plan
+sudo bash /home/judge/src/web/wp-content/plugins/oj-physical-computing/scripts/acceptance/host-check.sh snapshot --label before --wp-root /home/judge/src/web --hustoj-container hustoj-judge --output /root/oj-physical-computing-acceptance/before.json
+bash /home/judge/src/web/wp-content/plugins/oj-physical-computing/scripts/acceptance/install-cycle.sh plan
 ```
 
 **다음 두 명령은 시험 서버의 마이크로비트 서비스·설치를 실제로 변경합니다.** `rollback`은 새 서비스 활성화 후 canary를 의도적으로 실패시켜 기존 env/unit·활성/자동 시작 상태·인증 health·WordPress 연결 복원을 확인합니다. 기존 실행기가 활성이고 파일이 root로 보호돼 있어야 합니다. `install`은 실제 설치·재실행·진단을 수행합니다. 각각 원래 설치기의 OS/Node/이미지 보존 정책을 따르며 DB/웹 백업 복구·전원 차단 복원을 대신하지 않습니다.
 
 ```bash
-sudo bash /home/judge/src/web/wp-content/plugins/oj-microbit/scripts/acceptance/install-cycle.sh rollback --wp-root /home/judge/src/web --wp-user www-data --output-dir /root/oj-microbit-acceptance/rollback-rc6 --allow-test-service-changes
-sudo bash /home/judge/src/web/wp-content/plugins/oj-microbit/scripts/acceptance/install-cycle.sh install --wp-root /home/judge/src/web --wp-user www-data --output-dir /root/oj-microbit-acceptance/install-rc6 --allow-test-service-changes
-sudo bash /home/judge/src/web/wp-content/plugins/oj-microbit/scripts/acceptance/host-check.sh snapshot --label after --wp-root /home/judge/src/web --hustoj-container hustoj-judge --output /root/oj-microbit-acceptance/after-install.json
-sudo bash /home/judge/src/web/wp-content/plugins/oj-microbit/scripts/acceptance/host-check.sh compare --before /root/oj-microbit-acceptance/before.json --after /root/oj-microbit-acceptance/after-install.json --output /root/oj-microbit-acceptance/compare-install.json
+sudo bash /home/judge/src/web/wp-content/plugins/oj-physical-computing/scripts/acceptance/install-cycle.sh rollback --wp-root /home/judge/src/web --wp-user www-data --output-dir /root/oj-physical-computing-acceptance/rollback-rc6 --allow-test-service-changes
+sudo bash /home/judge/src/web/wp-content/plugins/oj-physical-computing/scripts/acceptance/install-cycle.sh install --wp-root /home/judge/src/web --wp-user www-data --output-dir /root/oj-physical-computing-acceptance/install-rc6 --allow-test-service-changes
+sudo bash /home/judge/src/web/wp-content/plugins/oj-physical-computing/scripts/acceptance/host-check.sh snapshot --label after --wp-root /home/judge/src/web --hustoj-container hustoj-judge --output /root/oj-physical-computing-acceptance/after-install.json
+sudo bash /home/judge/src/web/wp-content/plugins/oj-physical-computing/scripts/acceptance/host-check.sh compare --before /root/oj-physical-computing-acceptance/before.json --after /root/oj-physical-computing-acceptance/after-install.json --output /root/oj-physical-computing-acceptance/compare-install.json
 ```
 
 **다시 불러오기:** 위 설치 시험이 마이크로비트 서비스를 재시작합니다. 읽기 전용 도구는 HUSTOJ·Docker·nginx·PHP-FPM을 재시작하지 않습니다. 재부팅·VM 복원·DB 복구는 별도 시험 복제 환경에서 수동 확인하며, 전체 VM 복원은 HUSTOJ도 되돌릴 수 있어 무변경 비교와 분리합니다.
@@ -1489,29 +1512,29 @@ sudo bash /home/judge/src/web/wp-content/plugins/oj-microbit/scripts/acceptance/
 DB 도구는 일반 WordPress OS 계정으로 실행합니다. 도구의 쿼리는 읽기 전용이며 SHORTINIT을 사용합니다. 실제 SQL의 EXPLAIN과 쿼리/Repository p50/p95를 구분해 출력하고 자료 원문·DB 오류·키를 덤프하지 않습니다.
 
 ```bash
-sudo -u www-data /usr/bin/php8.3 /home/judge/src/web/wp-content/plugins/oj-microbit/scripts/acceptance/wp-db-check.php --wp-root /home/judge/src/web --iterations 5
+sudo -u www-data /usr/bin/php8.3 /home/judge/src/web/wp-content/plugins/oj-physical-computing/scripts/acceptance/wp-db-check.php --wp-root /home/judge/src/web --iterations 5
 ```
 
 최종 측정은 실제 대표 교사·과제·학생·중간 커서·그룹·기존 수업 번호로 반복합니다. 아래 숫자는 예시입니다. --class-id는 수업 번호(기존 배포와 새 수업 목록), --assignment-id는 새 수업 배정 번호, --group-id는 기존 그룹 제한 배포 번호입니다. 실제 존재하는 범위를 지정하고 없는 범위 옵션은 뺍니다. 첫/중간/끝 페이지와 편중 자료를 기록하고, 빈 결과의 빠른 측정만으로 승인하지 않습니다. 새 파일 리다이렉션은 `set -C`로 덮어쓰기를 거부합니다.
 
 ```bash
-sudo sh -c 'umask 077; set -C; runuser -u www-data -- /usr/bin/php8.3 /home/judge/src/web/wp-content/plugins/oj-microbit/scripts/acceptance/wp-db-check.php --wp-root /home/judge/src/web --owner-id 10 --exercise-id 25 --learner-id 20 --before-id 5000 --group-id 7 --class-id 9 --assignment-id 12 --iterations 5 > /root/oj-microbit-acceptance/db-middle.json'
+sudo sh -c 'umask 077; set -C; runuser -u www-data -- /usr/bin/php8.3 /home/judge/src/web/wp-content/plugins/oj-physical-computing/scripts/acceptance/wp-db-check.php --wp-root /home/judge/src/web --owner-id 10 --exercise-id 25 --learner-id 20 --before-id 5000 --group-id 7 --class-id 9 --assignment-id 12 --iterations 5 > /root/oj-physical-computing-acceptance/db-middle.json'
 ```
 
 REST 시험에는 서로 다른 비관리자 시험 계정 4명을 준비합니다. 교사 A/B는 실습 교사 권한, 학생 A/B는 실습 참여 권한만 부여합니다. 교사 A가 관리하는 실제 수업(class)에 학생 A만 참여시키고 학생 B는 그 수업 밖에 둡니다. 두 수업 격리를 확인하려면 교사 A가 관리하는 수업을 두 개 준비합니다. 그룹은 실제 학급 구성원이며 수업이 연결한 그룹의 참여 규칙은 플랫폼이 적용합니다. 각 계정 프로필에서 시험용 Application Password를 만들고 아래 비공개 파일에만 적습니다. root는 WordPress를 부트스트랩하지 않습니다.
 
 ```bash
-sudo -u www-data sh -c 'umask 077; set -C; cat /home/judge/src/web/wp-content/plugins/oj-microbit/scripts/acceptance/config.example.json > /var/lib/oj-microbit-acceptance/accounts.json'
-sudo -u www-data vi /var/lib/oj-microbit-acceptance/accounts.json
+sudo -u www-data sh -c 'umask 077; set -C; cat /home/judge/src/web/wp-content/plugins/oj-physical-computing/scripts/acceptance/config.example.json > /var/lib/oj-physical-computing-acceptance/accounts.json'
+sudo -u www-data vi /var/lib/oj-physical-computing-acceptance/accounts.json
 ```
 
 `baseUrl`, 시험 사용자명·앱 암호, 실제 `classIds.teacherA/studentA/studentB`, HUSTOJ 읽기 주소를 채웁니다. 예시 암호는 실제 자격이 아닙니다. HUSTOJ probe는 같은 호스트의 `/` 또는 `status.php/problemset.php/index.php` GET만 허용하고 실제 제출은 하지 않습니다. 생성 도구는 표식·실제 siteurl·4명 권한을 확인하고 세션 없는 nonce를 새 0600 파일에 넣습니다. 이 과정은 명시적 허용 후 정상 WordPress를 부트스트랩하므로 일반 플러그인/사용자 hooks는 쓸 수 있습니다. 실제 앱 암호 인증은 REST 도구에서 검사합니다.
 
 ```bash
-sudo -u www-data /usr/bin/php8.3 /home/judge/src/web/wp-content/plugins/oj-microbit/scripts/acceptance/wp-nonce.php --wp-root /home/judge/src/web --config /var/lib/oj-microbit-acceptance/accounts.json --output /var/lib/oj-microbit-acceptance/accounts-with-nonces.json --allow-wordpress-bootstrap
-sudo -u www-data /opt/oj-microbit-node-24.22.1/bin/node /home/judge/src/web/wp-content/plugins/oj-microbit/scripts/acceptance/rest-check.mjs --config /var/lib/oj-microbit-acceptance/accounts-with-nonces.json --report /var/lib/oj-microbit-acceptance/rest-readonly.json
-sudo -u www-data /opt/oj-microbit-node-24.22.1/bin/node /home/judge/src/web/wp-content/plugins/oj-microbit/scripts/acceptance/rest-check.mjs --config /var/lib/oj-microbit-acceptance/accounts-with-nonces.json --report /var/lib/oj-microbit-acceptance/rest-writes.json --allow-test-writes
-sudo -u www-data /opt/oj-microbit-node-24.22.1/bin/node /home/judge/src/web/wp-content/plugins/oj-microbit/scripts/acceptance/rest-check.mjs --config /var/lib/oj-microbit-acceptance/accounts-with-nonces.json --report /var/lib/oj-microbit-acceptance/rest-load.json --allow-test-writes --load
+sudo -u www-data /usr/bin/php8.3 /home/judge/src/web/wp-content/plugins/oj-physical-computing/scripts/acceptance/wp-nonce.php --wp-root /home/judge/src/web --config /var/lib/oj-physical-computing-acceptance/accounts.json --output /var/lib/oj-physical-computing-acceptance/accounts-with-nonces.json --allow-wordpress-bootstrap
+sudo -u www-data /opt/oj-physical-computing-node-24.22.1/bin/node /home/judge/src/web/wp-content/plugins/oj-physical-computing/scripts/acceptance/rest-check.mjs --config /var/lib/oj-physical-computing-acceptance/accounts-with-nonces.json --report /var/lib/oj-physical-computing-acceptance/rest-readonly.json
+sudo -u www-data /opt/oj-physical-computing-node-24.22.1/bin/node /home/judge/src/web/wp-content/plugins/oj-physical-computing/scripts/acceptance/rest-check.mjs --config /var/lib/oj-physical-computing-acceptance/accounts-with-nonces.json --report /var/lib/oj-physical-computing-acceptance/rest-writes.json --allow-test-writes
+sudo -u www-data /opt/oj-physical-computing-node-24.22.1/bin/node /home/judge/src/web/wp-content/plugins/oj-physical-computing/scripts/acceptance/rest-check.mjs --config /var/lib/oj-physical-computing-acceptance/accounts-with-nonces.json --report /var/lib/oj-physical-computing-acceptance/rest-load.json --allow-test-writes --load
 ```
 
 REST 기본 읽기 전용은 GET만 보내고 도구가 시험 자료를 바꾸지 않는다는 뜻이며 WordPress/캐시 hooks의 내부 쓰기까지 막는 것은 아닙니다. 쓰기 시험은 실행 중 만든 과제의 ID·소유자를 재확인한 자료만 수정·회수합니다. 부하는 기본 동시 2·초당 2·20건, 상한 전체 200요청·동시 4·초당 5·부하 60건·5분입니다. 네 계정의 제한된 시험이므로 예상 학급 전체 동시 세션 검증은 별도로 수행합니다.
@@ -1523,8 +1546,54 @@ REST 기본 읽기 전용은 GET만 보내고 도구가 시험 자료를 바꾸�
 REST cleanup은 **archive만** 수행합니다. 관련 프로젝트·시도는 보관되므로 보고서의 `cleanupPending/creationOutcomeUncertain`을 확인하고 시험 VM 복원 또는 시험 계정 개인정보 삭제의 배치 완료를 따로 검증합니다. 종료 후 시험용 Application Password를 폐기하고 표식·자격 파일만 개별 제거합니다. 비밀 없는 결과는 보관합니다.
 
 ```bash
-sudo rm -- /home/judge/src/web/wp-content/oj-microbit-acceptance.json
-sudo -u www-data rm -- /var/lib/oj-microbit-acceptance/accounts.json /var/lib/oj-microbit-acceptance/accounts-with-nonces.json
+sudo rm -- /home/judge/src/web/wp-content/oj-physical-computing-acceptance.json
+sudo -u www-data rm -- /var/lib/oj-physical-computing-acceptance/accounts.json /var/lib/oj-physical-computing-acceptance/accounts-with-nonces.json
 ```
 
 **확인·판정:** 현장 보고서와 `docs/ACCEPTANCE-REPORT-TEMPLATE.md`를 대조해 필수 항목·지원 규모·검수자를 채웁니다. USB를 정식 지원에 포함하면 V1/V2·Chrome/Edge의 실제 전송/실행/취소/분리/재연결도 기록합니다. 현재 동봉된 로컬 모의 시험 결과는 실제 서버 승인을 대신하지 않습니다.
+
+### 22-6. 두 보드의 제한 부하 측정
+
+**필요한 플러그인:** Arduino를 포함한 최신 피지컬 컴퓨팅와 22-0 설치를 완료한 실행기. **바꾸는 파일:** 없음. **다시 불러오기:** 없음. 아래 검사는 루프백 실행기에 micro:bit·Uno 실제 컴파일/채점을 각각 6회, 최대 동시 2건으로 요청합니다. 전체 학급 부하 승인이 아닌 초기 측정입니다. 첫 실패·혼잡 응답에서 추가 요청을 멈추며, 새 요청을 시작하는 시간은 4분 이내·이미 시작한 요청의 제한은 60초입니다. WordPress DB·수업·학생 제출·HUSTOJ 자료를 만들거나 바꾸지 않습니다.
+
+먼저 22-0 설치·진단을 완료하고, HUSTOJ 기준 지연·처리량과 22-5 호스트 스냅샷을 확보합니다. 다른 SSH 창에서 다음 명령으로 두 채점 작업과 HUSTOJ의 CPU·메모리를 관찰할 수 있습니다. 마칠 때 Ctrl+C를 누릅니다. Docker를 재시작하거나 정리하는 명령이 아닙니다.
+
+```bash
+sudo docker stats --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}'
+```
+
+다음 블록 전체를 SSH에 붙여 넣습니다. 보호된 실행기 설정은 데이터로만 읽고 인증키는 명령 인자·출력·환경변수에 넣지 않습니다. JSON의 passed가 true이고 두 보드가 각각 requests 6·passed 6인지 확인합니다. p50/p95는 컴파일과 실제 채점을 합한 응답 시간이며, CPU 수치는 같은 시간대의 호스트 전체 사용률입니다. freeMemoryBytes는 시점의 여유 메모리로 캐시를 포함한 가용 메모리나 최고 사용량과 다릅니다. 호스트 결과에는 다른 서비스의 부하도 함께 반영됩니다.
+
+```bash
+sudo /opt/oj-physical-computing-node-24.22.1/bin/node --input-type=module <<'NODE'
+import {readFileSync,lstatSync} from 'node:fs';
+import {cpus,freemem,totalmem,loadavg} from 'node:os';
+import {pathToFileURL} from 'node:url';
+const root='/home/judge/src/web/wp-content/plugins/oj-physical-computing';
+try {
+  const file='/etc/oj-physical-computing/runner.env',stat=lstatSync(file);
+  if(!stat.isFile()||stat.isSymbolicLink()||stat.uid!==0||(stat.mode&0o027)!==0||stat.size>65536)throw Error();
+  const lines=readFileSync(file,'utf8').split(/\r?\n/);
+  function setting(key){const rows=lines.filter(line=>line.startsWith(key+'='));if(rows.length!==1)throw Error();const raw=rows[0].slice(key.length+1);return raw.startsWith('"')?JSON.parse(raw):raw;}
+  const host=setting('PHYSICAL_COMPUTING_RUNNER_HOST'),port=setting('PHYSICAL_COMPUTING_RUNNER_PORT'),token=setting('PHYSICAL_COMPUTING_RUNNER_TOKEN');
+  if(host!=='127.0.0.1'||!/^\d{4,5}$/.test(port)||Number(port)>65535||Number(port)<1024)throw Error();
+  const url='http://127.0.0.1:'+port,runtime='pxt-microbit/9.1.1;pxt-core/13.0.1;oj-gpio/3';
+  const release=JSON.parse(readFileSync(root+'/runner/package.json','utf8')).version;
+  const {checkRunner}=await import(pathToFileURL(root+'/runner/install-tools/runner-check.mjs').href);
+  await checkRunner('health',url,token,runtime,fetch,release);
+  const cpu=()=>cpus().reduce((a,c)=>({idle:a.idle+c.times.idle,total:a.total+Object.values(c.times).reduce((x,y)=>x+y,0)}),{idle:0,total:0});
+  const start=Date.now(),before=cpu(),samples=[];
+  for(let round=0;round<6&&Date.now()-start<240000;round++){
+    const rows=await Promise.all(['canary','uno'].map(async mode=>{const at=Date.now();try{await checkRunner(mode,url,token,runtime,fetch,release);return{board:mode==='uno'?'arduino-uno':'microbit',passed:true,ms:Date.now()-at};}catch{return{board:mode==='uno'?'arduino-uno':'microbit',passed:false,ms:Date.now()-at};}}));
+    samples.push(...rows);if(rows.some(row=>!row.passed))break;
+  }
+  const after=cpu(),byBoard={};
+  for(const board of ['microbit','arduino-uno']){const rows=samples.filter(s=>s.board===board),times=rows.map(s=>s.ms).sort((a,b)=>a-b),p=q=>times[Math.max(0,Math.ceil(times.length*q)-1)]??null;byBoard[board]={requests:rows.length,passed:rows.filter(s=>s.passed).length,p50Ms:p(.5),p95Ms:p(.95),maxMs:times.at(-1)??null};}
+  const passed=samples.length===12&&samples.every(row=>row.passed);
+  console.log(JSON.stringify({passed,release,requests:samples.length,maxConcurrency:2,durationMs:Date.now()-start,byBoard,host:{cpuBusyPercent:Math.round(1000*(1-(after.idle-before.idle)/Math.max(1,after.total-before.total)))/10,freeMemoryBytes:freemem(),totalMemoryBytes:totalmem(),loadAverage:loadavg()},scope:'Loopback compiler/grader load only; no WordPress DB writes or HUSTOJ submissions.'},null,2));
+  if(!passed)process.exitCode=1;
+}catch{console.error('Load check stopped. Check installation/readiness and protected configuration; no credentials were printed.');process.exitCode=1;}
+NODE
+```
+
+전후 HUSTOJ 판정 시간·정확성·컨테이너 재시작 횟수와 비교합니다. 이 스크립트는 HUSTOJ 문제를 자동 제출하지 않으므로 HUSTOJ의 실제 처리량은 별도 시험 계정의 알려진 문제로 측정합니다. 실행기 혼잡·실패가 나면 먼저 --check 진단과 서비스 상태를 확인하며 같은 부하를 자동 반복하지 않습니다. WordPress·새 평가 테이블의 실제 DB 계획은 동봉 PHYSICAL-DB-CHECK.sql과 22-5의 DB 도구로 별도 확인합니다.

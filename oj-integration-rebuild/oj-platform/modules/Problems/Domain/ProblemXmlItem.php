@@ -23,8 +23,20 @@ final class ProblemXmlItem
         private readonly CodeEntryMode $codeEntryMode,
         private readonly ?string $completionSchema,
         private readonly array $testFiles,
-        private readonly ?string $orderingSchema = null
+        private readonly ?string $orderingSchema = null,
+        private readonly array $categoryPath = []
     ) {
+        if (count($categoryPath) > 2 || ! array_is_list($categoryPath)) {
+            throw new InvalidArgumentException('문제 XML 카테고리는 2단계까지 지정할 수 있습니다.');
+        }
+        if ($categoryPath !== []) {
+            $tree = new ProblemCategoryTree($categoryPath);
+            $last = $categoryPath[count($categoryPath) - 1];
+            if ($tree->pathFor($last->start()) !== $categoryPath
+                || ($requestedProblemId !== null && ! $last->contains($requestedProblemId->value()))) {
+                throw new InvalidArgumentException('문제 XML 카테고리 경로 또는 문제 번호 범위가 올바르지 않습니다.');
+            }
+        }
         if (
             $this->index < 0
             || count($this->topicKeys) > 3
@@ -116,6 +128,9 @@ final class ProblemXmlItem
 
     public function orderingSchema(): ?string { return $this->orderingSchema; }
 
+    /** @return list<ProblemCategory> */
+    public function categoryPath(): array { return $this->categoryPath; }
+
     /**
      * @return array<string, string>
      */
@@ -155,6 +170,9 @@ final class ProblemXmlItem
                     'code_entry_mode' => $this->codeEntryMode->value,
                     'completion_schema' => $this->completionSchema,
                     'ordering_schema' => $this->orderingSchema,
+                    ...($this->categoryPath === [] ? [] : ['categories' => array_map(
+                        static fn (ProblemCategory $c): array => $c->toArray(), $this->categoryPath
+                    )]),
                     'test_files' => $this->testFiles,
                 ],
                 JSON_THROW_ON_ERROR

@@ -156,8 +156,8 @@ foreach ( array( 'Requires Plugins: oj-platform' ) as $marker ) {
 }
 require_once dirname( __DIR__ ) . '/Support/class-source-contract-tokens.php';
 foreach ( array(
-	'ADDON_API_RANGE' => '>=1.1.0 <2.0.0',
-	'MIN_ADDON_API'   => '1.1.0',
+	'ADDON_API_RANGE' => '>=1.17.0 <2.0.0',
+	'MIN_ADDON_API'   => '1.17.0',
 	'MAX_ADDON_API'   => '2.0.0',
 ) as $constant => $expected ) {
 	g6_imp04_same( $expected, \OJAI\Dashboard\Tests\Support\Source_Contract_Tokens::string_constant( $integration_source, $constant ), 'Addon API compatibility marker is missing: ' . $constant );

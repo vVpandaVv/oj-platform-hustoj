@@ -35,6 +35,24 @@ final class QuizAdminStatisticsPageHandler implements RouteHandler
         $userId = $this->accounts->current()->identity()?->userId() ?? 0;
         $revisionId = max(0, (int) $request->queryString('revision_id'));
         try {
+            $phase = $request->queryString('assessment');
+            if ($phase === 'report-sheets') {
+                return $this->reportSheets($userId, $problemId, $revisionId, $request->queryString('attempts'), $request->queryString('include_work') === '1', $request->queryString('snapshots'));
+            }
+            if ($phase !== '') {
+                if (!in_array($phase,['overview','receipts'],true)) { throw new DomainException(); }
+                $attempt = (int)$request->queryString('attempt');
+                $list = $phase === 'receipts';
+                $data = $this->quizzes->teacherReceipts($userId,$problemId,$list,(int)$request->queryString('receipt_page'),$attempt);
+                $names = [];
+                if ($data['rows']) {
+                    foreach ($this->users->findMany(array_values(array_unique(array_map('intval',array_column($data['rows'],'user_id'))))) as $person) {
+                        $names[$person->userId()] = $person;
+                    }
+                }
+                return $this->pages->respond($list ? '퀴즈 제출 현황' : '퀴즈 개요',
+                    QuizAssessmentReceipts::render($problemId->value(),$data,$names,$list,$attempt,$userId).$this->html->participationMonitor($this->quizzes->participationConfiguration($userId,$problemId,'monitor')),'problems.quiz',$request);
+            }
             $this->quizzes->managed($userId, $problemId);
             $context = $this->quizzes->statistics(
                 $userId,
@@ -66,7 +84,8 @@ final class QuizAdminStatisticsPageHandler implements RouteHandler
                 $context['revision']->definition()->title()
             ) . ' 통계</h1><p>응시 결과를 읽기 전용으로 분석합니다.</p></div>'
             . '<a class="ojp-button" href="/oj-console/quizzes/'
-            . $problemId->value() . '/edit">퀴즈 편집</a></header>'
+            . $problemId->value() . '/edit">퀴즈 편집</a>'.\CodingPanda\OjPlatform\Ui\View\AssessmentShell::button($userId).'</header>'
+            . QuizAssessmentReceipts::phases($problemId->value(),true,'보고서')
             . '<div class="ojp-notice ojp-notice--warning"><strong>'
             . '학습자 답안과 점수는 수정하지 않습니다.</strong><p>'
             . '오류가 있으면 초안을 교정해 새 불변 버전을 게시합니다.</p></div>'
@@ -82,12 +101,13 @@ final class QuizAdminStatisticsPageHandler implements RouteHandler
             . $this->attemptTable(
                 $statistics['attempt_rows'],
                 $userMap,
-                $problemId
+                $problemId,
+                $context['revision']
             );
 
         return $this->pages->respond(
             '퀴즈 통계',
-            $content,
+            $content.$this->html->participationMonitor($this->quizzes->participationConfiguration($userId,$problemId,'monitor')),
             'problems.quiz',
             $request
         );
@@ -142,6 +162,68 @@ final class QuizAdminStatisticsPageHandler implements RouteHandler
             . '</tr></thead><tbody>' . $html . '</tbody></table></div></section>';
     }
 
+    /** D-016: printable sheets for the requested attempts, rendered only after the managed-quiz check. */
+    private function reportSheets(int $userId, ProblemId $problemId, int $revisionId, string $attempts, bool $includeWork = false, string $snapshotText = ''): HttpResponse
+    {
+        $headers = ['Content-Type'=>'application/json; charset=utf-8','Cache-Control'=>'private, no-store','X-Content-Type-Options'=>'nosniff'];
+        if ($revisionId < 1 || preg_match('/^\d{1,18}(,\d{1,18}){0,99}$/', $attempts) !== 1) {
+            return new HttpResponse(400, $headers, json_encode(['sheets'=>[]], JSON_THROW_ON_ERROR));
+        }
+        $snapshots = [];
+        if ($includeWork) {
+            if (preg_match('/^[1-9]\d{0,17}:[a-f0-9]{64}(,[1-9]\d{0,17}:[a-f0-9]{64}){0,99}$/', $snapshotText) !== 1) {
+                return new HttpResponse(400, $headers, '{"sheets":[]}');
+            }
+            foreach (explode(',', $snapshotText) as $pair) { [$id,$token] = explode(':',$pair); $snapshots[(int)$id] = $token; }
+        }
+        try {
+            $records = $this->quizzes->reportAttempts($userId, $problemId, $revisionId, array_map('intval', explode(',', $attempts)), $includeWork);
+        } catch (DomainException) {
+            return new HttpResponse(403, $headers, json_encode(['sheets'=>[]], JSON_THROW_ON_ERROR));
+        }
+        $loaded = [];
+        $identities = [];
+        if ($includeWork) {
+            if (count($records) !== count(array_unique(explode(',', $attempts)))) { return new HttpResponse(409, $headers, '{"sheets":[]}'); }
+            foreach ($records as $record) {
+                $attempt = $record['attempt'];
+                $token = QuizAssessmentReceipts::reportToken($attempt->id(),$attempt->userId(),$attempt->revisionId(),$attempt->score(),$attempt->maxScore(),$attempt->startedAt(),$attempt->submittedAt());
+                if (!isset($snapshots[$attempt->id()]) || !hash_equals($token,$snapshots[$attempt->id()])) { return new HttpResponse(409, $headers, '{"sheets":[]}'); }
+                $loaded[$attempt->id()] = QuizAssessmentReceipts::workSnapshot($attempt,$record['revision']);
+                $identities[] = $attempt->id().':'.$token;
+            }
+        }
+        $people = [];
+        if ($records) {
+            foreach ($this->users->findMany(array_values(array_unique(array_map(static fn(array $r): int => $r['attempt']->userId(), $records)))) as $person) {
+                $people[$person->userId()] = $person;
+            }
+        }
+        $today = $this->html->date(gmdate('Y-m-d H:i:s'), 'Y-m-d');
+        $sheets = [];
+        $work = [];
+        foreach ($records as $record) {
+            $person = $people[$record['attempt']->userId()] ?? null;
+            $student = $person ? $person->displayName().' ('.$person->userLogin().')' : '사용자 #'.$record['attempt']->userId();
+            $sheets[] = QuizAssessmentReceipts::sheet($record['attempt'], $record['revision'],
+                $student,
+                $today, $this->html->date($record['attempt']->submittedAt()), fn(float $v): string => $this->html->score($v));
+            if ($includeWork) { $work[] = QuizAssessmentReceipts::studentWork($record['attempt'], $record['revision'], $student); }
+        }
+        if ($includeWork) {
+            try { $latest = $this->quizzes->reportAttempts($userId,$problemId,$revisionId,array_keys($loaded),true); }
+            catch (DomainException) { return new HttpResponse(403, $headers, '{"sheets":[]}'); }
+            if (count($latest) !== count($loaded)) { return new HttpResponse(409, $headers, '{"sheets":[]}'); }
+            foreach ($latest as $record) {
+                $id = $record['attempt']->id();
+                if (!isset($loaded[$id]) || !hash_equals($loaded[$id],QuizAssessmentReceipts::workSnapshot($record['attempt'],$record['revision']))) {
+                    return new HttpResponse(409, $headers, '{"sheets":[]}');
+                }
+            }
+        }
+        return new HttpResponse(200, $headers, json_encode(['sheets'=>$sheets] + ($includeWork ? ['work'=>$work,'snapshots'=>$identities] : []), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+    }
+
     /**
      * @param list<array<string, mixed>> $rows
      * @param array<int, UserIdentity> $users
@@ -149,16 +231,24 @@ final class QuizAdminStatisticsPageHandler implements RouteHandler
     private function attemptTable(
         array $rows,
         array $users,
-        ProblemId $problemId
+        ProblemId $problemId,
+        QuizRevision $revision
     ): string {
         $html = '';
+        $latest = [];
         foreach ($rows as $row) {
             $userId = (int) ($row['user_id'] ?? 0);
             $identity = $users[$userId] ?? null;
             $userLabel = $identity === null
                 ? '사용자 #' . $userId
                 : $identity->displayName() . ' (' . $identity->userLogin() . ')';
-            $html .= '<tr><td>' . $this->html->escape($userLabel) . '</td><td>'
+            // Rows are newest first: without a selection, print each student's latest attempt once.
+            $first = !isset($latest[$userId]);
+            $latest[$userId] = true;
+            $html .= '<tr><td><label class="ojp-check"><input type="checkbox" value="' . (int) ($row['id'] ?? 0)
+                . '" data-report-snapshot="'.QuizAssessmentReceipts::reportToken((int)$row['id'],$userId,$revision->id(),(float)$row['score'],(float)$row['max_score'],(string)$row['started_at'],$row['submitted_at'] ?? null)
+                . '" data-report-pick' . ($first ? ' data-print-default' : '') . '> '
+                . $this->html->escape($userLabel) . '</label></td><td>'
                 . $this->html->score((float) ($row['score'] ?? 0)) . ' / '
                 . $this->html->score((float) ($row['max_score'] ?? 0))
                 . '</td><td>' . (int) ($row['correct_count'] ?? 0) . ' / '
@@ -182,11 +272,19 @@ final class QuizAdminStatisticsPageHandler implements RouteHandler
             $html = '<tr><td colspan="6">완료된 응시가 없습니다.</td></tr>';
         }
 
-        return '<section class="ojp-content-section"><div class="ojp-section-heading">'
-            . '<div><h2>응시자 결과</h2><p>최근 500건까지 표시합니다.</p></div></div>'
+        $source = '/oj-console/quizzes/' . $problemId->value() . '/statistics?assessment=report-sheets&revision_id=' . $revision->id();
+        return '<section class="ojp-content-section" data-ojp-report data-report-source="' . $this->html->escape($source)
+            . '" data-report-title="' . $this->html->escape($revision->definition()->title() . ' 학생별 보고서') . '"><div class="ojp-section-heading">'
+            . '<div><h2>응시자 결과</h2><p>최근 500건까지 표시합니다. 자동 채점 결과라 승인 단계가 없습니다.</p></div></div>'
+            . '<div class="ojp-bulk-approve" role="toolbar" aria-label="일괄 처리">'
+            . '<button class="ojp-button" type="button" data-report-print>학생별 보고서 출력</button>'
+            . '<label class="ojp-check"><input type="checkbox" data-report-include-work> 학생 작성 내용 포함</label>'
+            . '<span class="ojp-bulk-approve__count" data-bulk-count>선택 0명 / 전체 ' . count($rows) . '명</span></div>'
+            . '<p>체크한 응시를 한 장씩 출력합니다. 체크하지 않으면 학생마다 가장 최근 응시를 출력합니다.</p>'
             . '<div class="ojp-table-wrap"><table class="ojp-table"><thead><tr>'
             . '<th>사용자</th><th>점수</th><th>정답</th><th>풀이 시간</th><th>제출</th>'
             . '<th>보기</th>'
-            . '</tr></thead><tbody>' . $html . '</tbody></table></div></section>';
+            . '</tr></thead><tbody>' . $html . '</tbody></table></div>'
+            . '<script src="' . $this->html->escape(\CodingPanda\OjPlatform\Modules\Problems\Infrastructure\WordPress\QuizReportAssets::script()) . '" defer></script></section>';
     }
 }

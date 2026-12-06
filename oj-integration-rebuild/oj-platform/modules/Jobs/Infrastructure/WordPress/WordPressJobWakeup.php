@@ -18,13 +18,14 @@ final class WordPressJobWakeup implements JobWakeup
 
     public function __construct(
         private readonly object $database,
-        private readonly ErrorReporter $errors
+        private readonly ErrorReporter $errors,
+        private readonly string $channel = ''
     ) {
     }
 
-    public static function fromGlobals(ErrorReporter $errors): self
+    public static function fromGlobals(ErrorReporter $errors, string $channel = ''): self
     {
-        return new self($GLOBALS['wpdb'] ?? new \stdClass(), $errors);
+        return new self($GLOBALS['wpdb'] ?? new \stdClass(), $errors, $channel);
     }
 
     public function wake(): void
@@ -46,7 +47,7 @@ final class WordPressJobWakeup implements JobWakeup
                 'timeout' => 1,
                 'redirection' => 0,
                 'sslverify' => true,
-                'body' => ['action' => self::ACTION, 'ticket' => $ticket],
+                'body' => ['action' => self::ACTION . $this->channel, 'ticket' => $ticket],
             ]);
             if (function_exists('is_wp_error') && is_wp_error($response)) {
                 throw new RuntimeException('Jobs 즉시 실행 연결에 실패했습니다. 예약 실행으로 복구합니다.');
@@ -92,7 +93,7 @@ final class WordPressJobWakeup implements JobWakeup
         }
         return $this->database->query($this->database->prepare(
             "DELETE FROM {$this->optionsTable()} WHERE option_name = %s AND option_value = %s",
-            self::OPTION,
+            self::OPTION . $this->channel,
             $value
         )) === 1;
     }
@@ -113,7 +114,7 @@ final class WordPressJobWakeup implements JobWakeup
             $written = $this->database->query($this->database->prepare(
                 "INSERT INTO {$this->optionsTable()} (option_name, option_value, autoload)
                 VALUES (%s, %s, 'no') ON DUPLICATE KEY UPDATE option_value = VALUES(option_value), autoload = 'no'",
-                self::OPTION,
+                self::OPTION . $this->channel,
                 $value
             ));
             if ($written === false) {
@@ -127,7 +128,7 @@ final class WordPressJobWakeup implements JobWakeup
 
     private function stored(): mixed
     {
-        return $this->scalar("SELECT option_value FROM {$this->optionsTable()} WHERE option_name = %s", self::OPTION);
+        return $this->scalar("SELECT option_value FROM {$this->optionsTable()} WHERE option_name = %s", self::OPTION . $this->channel);
     }
 
     private function scalar(string $sql, string $argument): mixed
@@ -152,6 +153,7 @@ final class WordPressJobWakeup implements JobWakeup
     {
         return 'oj_jobs_' . $purpose . '_' . substr(hash('sha256',
             (defined('DB_NAME') ? DB_NAME : '') . ':' . $this->optionsTable()
+                . ($this->channel === '' ? '' : ':' . $this->channel)
         ), 0, 40);
     }
 }

@@ -12,9 +12,9 @@ final class Room_Overview {
             $t['stageCorrect']=$b['stageCorrect']??0;
             foreach($b['cards']??$b['rows']??$b['vaults']??array() as $item)$t['preview'][]=array('state'=>$item['state']??(!empty($item['opened'])?'matched':'active'),'owner'=>$item['owner']);
         }unset($t);
-        $ranked=$v['teams'];usort($ranked,static fn($a,$b)=>($b['score']<=>$a['score'])?:($b['correct']<=>$a['correct'])?:($a['wrong']<=>$b['wrong']));
-        $rank=0;$last=null;foreach($ranked as $i=>$t){$key=$t['score'].':'.$t['correct'].':'.$t['wrong'];if($key!==$last)$rank=$i+1;$last=$key;foreach($v['teams'] as &$team)if($team['team']===$t['team'])$team['rank']=$rank;unset($team);}
-        $v['feed']=$s['feed']??array();return $v;
+        $race=($s['config']['vaultFormat']??'shared')==='race';$ranked=$v['teams'];usort($ranked,static fn($a,$b)=>($race?(($b['stageCorrect']??0)<=>($a['stageCorrect']??0)):0)?:($b['score']<=>$a['score'])?:($b['correct']<=>$a['correct'])?:($a['wrong']<=>$b['wrong']));
+        $rank=0;$last=null;foreach($ranked as $i=>$t){$key=($race?($t['stageCorrect']??0).':':'').$t['score'].':'.$t['correct'].':'.$t['wrong'];if($key!==$last)$rank=$i+1;$last=$key;foreach($v['teams'] as &$team)if($team['team']===$t['team'])$team['rank']=$rank;unset($team);}
+        $v['feed']=$s['feed']??array();return Vault_State::decorate($v);
     }
     public static function events(array $before,array $s,int $now): array {
         $text=array();

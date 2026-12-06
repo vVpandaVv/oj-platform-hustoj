@@ -12,14 +12,14 @@ final class Outlier_Detection_Assets {
         wp_register_style(
             'edu-games-outlier-detection',
             plugins_url('blocks/outlier-detection/style.css', EDU_GAMES_FILE),
-            array(),
+            array('oj-platform-ui-system'),
             self::asset_version('blocks/outlier-detection/style.css')
         );
 
         wp_register_script(
             'edu-games-outlier-detection',
             plugins_url('blocks/outlier-detection/view.js', EDU_GAMES_FILE),
-            array('edu-games-rank-pager'),
+            array('oj-platform-ui', 'edu-games-rank-pager'),
             self::asset_version('blocks/outlier-detection/view.js'),
             true
         );
@@ -30,6 +30,7 @@ final class Outlier_Detection_Assets {
             return;
         }
 
+        \EduGames\Blocks\Game_Shell_Renderer::platform_assets();
         wp_enqueue_style('edu-games-outlier-detection');
         wp_enqueue_script('edu-games-outlier-detection');
     }

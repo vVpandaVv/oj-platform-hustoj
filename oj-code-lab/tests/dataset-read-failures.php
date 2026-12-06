@@ -16,7 +16,8 @@ class WP_REST_Response {
 }
 function __(string $value, string $domain = ''): string { return $value; }
 function is_wp_error(mixed $value): bool { return $value instanceof WP_Error; }
-function is_user_logged_in(): bool { return false; }
+function is_user_logged_in(): bool { return get_current_user_id() > 0; }
+function get_current_user_id(): int { return $GLOBALS['test_actor'] ?? 0; }
 function rest_ensure_response(mixed $value): WP_REST_Response|WP_Error { return is_wp_error($value) ? $value : new WP_REST_Response($value); }
 class FaultDatabase {
     public string $prefix = 'isolated_';
@@ -60,4 +61,13 @@ check(null === Repository::find(123) && null === Repository::upload_key(123) && 
 check(array() === Repository::existing_sample_keys(), 'empty sample keys remain valid');
 $result = Controller::import_recommended(new WP_REST_Request());
 check(is_wp_error($result) && 404 === $result->get_error_data()['status'], 'genuinely missing import retains 404');
+$private = ['id'=>123, 'source'=>'assessment', 'createdBy'=>21];
+foreach ([0, 22] as $actor) {
+    $GLOBALS['test_actor'] = $actor;
+    $hidden = Controller::read_recommended($private, get_current_user_id());
+    check(is_wp_error($hidden) && $hidden->get_error_data()['status'] === 404 && !Controller::dataset_can_edit($private, $actor),
+        'private imported verification data is hidden from caller '.$actor);
+}
+$GLOBALS['test_actor'] = 21;
+check(Controller::dataset_can_view($private, get_current_user_id()) && Controller::dataset_can_edit($private, get_current_user_id()), 'receiving teacher owns the imported verification data');
 echo 'Passed: ' . $checks . PHP_EOL;

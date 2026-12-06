@@ -21,7 +21,7 @@ use CodingPanda\OjPlatform\AddonApi\V1\AddonSiteAssetDefinitionV1;
 use LogicException;
 
 /** @internal */
-final class AddonManifestBuilder implements AddonManifestBuilderV1, AddonConsoleLocalNavBuilderV1, AddonIntegrationManifestBuilderV1, \CodingPanda\OjPlatform\AddonApi\V1\AddonNativeLearningManifestBuilderV1
+final class AddonManifestBuilder implements AddonManifestBuilderV1, AddonConsoleLocalNavBuilderV1, AddonIntegrationManifestBuilderV1, \CodingPanda\OjPlatform\AddonApi\V1\AddonNativeLearningManifestBuilderV1, \CodingPanda\OjPlatform\AddonApi\V1\AddonChatContextManifestBuilderV1, \CodingPanda\OjPlatform\AddonApi\V1\AddonLearningWorkspaceManifestBuilderV1, \CodingPanda\OjPlatform\AddonApi\V1\AddonAssessmentWorkflowManifestBuilderV1, \CodingPanda\OjPlatform\AddonApi\V1\AddonParticipationManifestBuilderV1
 {
     /** @var array<string, string>|null */
     private ?array $metadata = null;
@@ -49,6 +49,11 @@ final class AddonManifestBuilder implements AddonManifestBuilderV1, AddonConsole
     private array $privacyData = [];
     /** @var list<\CodingPanda\OjPlatform\AddonApi\V1\AddonNativeLearningProviderDefinitionV1> */
     private array $nativeLearningProviders = [];
+    private ?array $learningWorkspace = null;
+    private ?\Closure $assessmentWorkflowSource = null;
+    private ?\Closure $participationSource = null;
+    private ?\Closure $participationResources = null;
+    private array $chatContextProviders = [];
     /** @var callable(\CodingPanda\OjPlatform\AddonApi\V1\AddonRuntimeContextV1): void|null */
     private $onReady = null;
     private bool $closed = false;
@@ -165,6 +170,44 @@ final class AddonManifestBuilder implements AddonManifestBuilderV1, AddonConsole
         $this->nativeLearningProviders[] = $definition;
     }
 
+    public function chatContextProvider(\CodingPanda\OjPlatform\AddonApi\V1\AddonChatContextProviderDefinitionV1 $definition): void
+    {
+        $this->assertOpen();
+        if (count($this->chatContextProviders)>=4) { throw new LogicException('An addon may declare at most four chat context providers.'); }
+        $this->chatContextProviders[]=$definition;
+    }
+
+    public function registerLearningWorkspace(string $label, callable $provider, bool $assessments = true): void
+    {
+        $this->assertOpen();
+        $label = trim($label);
+        if ($this->learningWorkspace !== null || $label === '' || strlen($label) > 180 || preg_match('/[[:cntrl:]<>]/u', $label) !== 0) {
+            throw new LogicException('Invalid or duplicate learning workspace provider.');
+        }
+        $this->learningWorkspace = ['label' => $label, 'query' => \Closure::fromCallable($provider), 'assessments' => $assessments];
+    }
+
+    public function registerAssessmentWorkflowSource(callable $loader): void
+    {
+        $this->assertOpen();
+        if ($this->assessmentWorkflowSource !== null) { throw new LogicException('An assessment workflow source may be declared only once.'); }
+        $this->assessmentWorkflowSource = \Closure::fromCallable($loader);
+    }
+
+    public function registerParticipationSource(callable $authorizer): void
+    {
+        $this->assertOpen();
+        if ($this->participationSource !== null) { throw new LogicException('Participation source already registered.'); }
+        $this->participationSource = \Closure::fromCallable($authorizer);
+    }
+
+    public function registerParticipationResources(callable $resolver): void
+    {
+        $this->assertOpen();
+        if ($this->participationResources !== null) { throw new LogicException('Participation resources already registered.'); }
+        $this->participationResources = \Closure::fromCallable($resolver);
+    }
+
     public function close(): AddonManifest
     {
         $this->assertOpen();
@@ -192,7 +235,12 @@ final class AddonManifestBuilder implements AddonManifestBuilderV1, AddonConsole
             $this->activityProviders,
             $this->siteAssets,
             $this->privacyData,
-            $this->nativeLearningProviders
+            $this->nativeLearningProviders,
+            $this->chatContextProviders,
+            $this->learningWorkspace,
+            $this->assessmentWorkflowSource,
+            $this->participationSource,
+            $this->participationResources
         );
     }
 

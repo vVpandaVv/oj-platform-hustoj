@@ -65,6 +65,7 @@ final class AddonPageResponseV1
         return new self('redirect', null, null, 302, $route, $parameters, null, null);
     }
 
+    /** Always 503. Use html() or page() with an explicit status for a denial or missing resource. */
     public static function unavailable(string $message, string $code): self
     {
         ValueValidator::text($message, 'message', 500);

@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [string] $RepositoryRoot = '',
     [string] $OutputDirectory = '',
@@ -76,7 +76,8 @@ function Read-GitState {
                 if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($commit)) {
                     Stop-Release '현재 Git 커밋을 확인하지 못했습니다.'
                 }
-                $status = @(& git -c core.excludesFile= status --porcelain --untracked-files=all -- .)
+                # The research addon is released independently; inspect only the platform and its builder.
+                $status = @(& git -c core.excludesFile= status --porcelain --untracked-files=all -- oj-platform scripts/build-release.ps1)
                 if ($LASTEXITCODE -ne 0) {
                     Stop-Release 'Git 작업 상태를 확인하지 못했습니다.'
                 }
@@ -136,7 +137,7 @@ function Get-PackageFiles {
     param([string] $PluginRoot)
 
     $files = [Collections.Generic.List[string]]::new()
-    foreach ($name in @('composer.json', 'oj-platform.php', 'LICENSE.txt', 'THIRD_PARTY_NOTICES.txt')) {
+    foreach ($name in @('composer.json', 'oj-platform.php', 'CHANGELOG.md', 'LICENSE.txt', 'THIRD_PARTY_NOTICES.txt')) {
         $path = Join-Path $PluginRoot $name
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
             Stop-Release "필수 파일이 없습니다: $name"

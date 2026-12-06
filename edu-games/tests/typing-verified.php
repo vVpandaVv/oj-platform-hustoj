@@ -12,7 +12,7 @@ final class Typing_Delete_Request extends WP_REST_Request {
 function check(bool $ok,string $message): void {global $checks;if(!$ok)throw new RuntimeException($message);$checks++;}
 function rejects(callable $fn): void {try{$fn();}catch(InvalidArgumentException){check(true,'rejected');return;}throw new RuntimeException('Expected rejection');}
 $sample=array(array('id'=>'tiny','title'=>'tiny','language'=>'python','content'=>"ab = 1\n    c"));
-$s=Rules::create($sample,60,95,1000);
+$s=Rules::create($sample,60,95,1000,Rules::PREVIOUS_VERSION);
 $spaces=$s;for($i=0;$i<100;$i++)$spaces=Rules::apply($spaces,array(array('start'=>$i,'delete'=>0,'text'=>' ','kind'=>'type','at'=>$i*50)),1000+$i*.05);
 check(Rules::metrics($spaces,1060)['effectiveCpm']===0.0&&$spaces['completed']===0,'space hold cannot earn code speed or completions');
 $recovered=Rules::apply($spaces,array(array('start'=>0,'delete'=>1,'text'=>'a','kind'=>'type','at'=>5100),array('start'=>3,'delete'=>1,'text'=>'=','kind'=>'type','at'=>5200)),1005.2);
@@ -28,20 +28,20 @@ $s=Rules::apply($s,array(array('start'=>0,'delete'=>0,'text'=>'a','kind'=>'type'
 check(Rules::metrics($s,1001)['inputAccuracy']===50.0,'correcting a mistake does not erase it');
 for($i=0;$i<20;$i++){$s=Rules::apply($s,array(array('start'=>0,'delete'=>1,'text'=>'a','kind'=>'type','at'=>300+$i)),1001);}
 check(Rules::metrics($s,1001)['inputAccuracy']===50.0,'retyping a correct position cannot wash errors away');
-$broken=Rules::create($sample,60,95,1000);$broken=Rules::apply($broken,array(array('start'=>0,'delete'=>0,'text'=>'xb = 1','kind'=>'type','at'=>500)),1001);
+$broken=Rules::create($sample,60,95,1000,Rules::PREVIOUS_VERSION);$broken=Rules::apply($broken,array(array('start'=>0,'delete'=>0,'text'=>'xb = 1','kind'=>'type','at'=>500)),1001);
 check(Rules::metrics($broken,1001)['validCharacters']===3,'a first-position typo does not discard later correct nonspace positions');
 $legacyBroken=$broken;$legacyBroken['version']=Rules::LEGACY_VERSION;
 check(Rules::metrics($legacyBroken,1001)['validCharacters']===0&&Rules::view($legacyBroken,1001)['version']===Rules::LEGACY_VERSION,'old sessions retain their prefix rule and version');
-$s=Rules::create($sample,60,95,1000);
+$s=Rules::create($sample,60,95,1000,Rules::PREVIOUS_VERSION);
 $at=0;foreach(Rules::chars($sample[0]['content']) as $char){$s=Rules::apply($s,array(array('start'=>count(Rules::chars($s['input'])),'delete'=>0,'text'=>$char,'kind'=>'type','at'=>$at+=100)),1000+$at/1000);}
-check($s['completed']===1&&$s['sampleIndex']===1&&$s['input']==='','only exact complete code advances');
+check($s['completed']===1&&$s['sampleIndex']===1&&$s['input']==='','exact complete code automatically advances');
 $finished=Rules::apply($s,array(),1060,true);$m=Rules::metrics($finished,1060);
 check($m['validCharacters']===5&&$m['effectiveCpm']===5.0&&$m['inputAccuracy']===100.0,'whitespace excluded from speed and full duration denominator');
 rejects(fn()=>Rules::apply($s,array(),1020,true));
 rejects(fn()=>Rules::apply($s,array(array('start'=>0,'delete'=>0,'text'=>'a','kind'=>'type','at'=>60001)),1060));
 rejects(fn()=>Rules::apply($s,array(array('start'=>50,'delete'=>0,'text'=>'a','kind'=>'type','at'=>2000)),1002));
 rejects(fn()=>Rules::apply($s,array(array('start'=>0,'delete'=>0,'text'=>'aaa','kind'=>'tab','at'=>2000)),1002));
-$late=Rules::apply($s,array(array('start'=>0,'delete'=>0,'text'=>'a','kind'=>'type','at'=>2000)),1063,true);
+$late=Rules::apply($s,array(array('start'=>0,'delete'=>0,'text'=>'a','kind'=>'type','at'=>2000)),1091,true);
 check($late['lateBatch']&&$late['input']==='','late transport preserves only confirmed work');
 $stale=Rules::apply(Rules::create($sample,60,95,1000),array(array('start'=>0,'delete'=>0,'text'=>'a','kind'=>'type','at'=>0)),1020);
 check(Rules::metrics($stale,1020)['verificationIssue']==='stale_batch'&&!Rules::metrics($stale,1020)['qualified'],'backdated bulk history requires review, not automatic ranking');
@@ -72,7 +72,7 @@ $text=Rules::chars($run['samples'][0]['content'])[0];$request=array('token'=>$ru
 $saved=Service::update($request);check($saved['metrics']['validCharacters']<=1&&$saved['revision']===1,'server replays edits instead of trusting claimed metrics');
 $duplicate=Service::update($request);check($duplicate['revision']===1&&$duplicate['metrics']['attempted']===$saved['metrics']['attempted'],'lost response retry idempotent');
 check(is_wp_error(Service::update(array_replace($request,array('requestId'=>'typing-test-request-2')))),'stale revision rejected');
-$row=Repository::run($run['token'],7);$state=Repository::state($row);$state['deadline']=microtime(true)-3;$state['startedAt']=$state['deadline']-60;
+$row=Repository::run($run['token'],7);$state=Repository::state($row);$state['deadline']=microtime(true)-31;$state['startedAt']=$state['deadline']-60;
 $wpdb->db->prepare('UPDATE wp_edu_games_typing_runs SET state_json=? WHERE id=?')->execute(array(json_encode($state),$row['id']));
 $resumed=Service::update(array('token'=>$run['token']),true);check($resumed['status']==='finished','disconnected run finalizes on server');
 $assigned=Service::assigned()['evaluations'][0];check($assigned['participation']['status']==='finished'&&$assigned['result']['id']===(int)$row['id']&&!$assigned['participation']['canStart'],'student sees their finalized result and exhausted attempts');
@@ -90,14 +90,14 @@ $wpdb->insert('wp_edu_games_scores',array('game_slug'=>'code-typing','score'=>99
 $board=Service::leaderboard($ids[0]);check($board['pagination']['total']===0,'legacy high scores and group evaluations do not enter new solo ranking');
 $text=implode('',array_slice(Rules::chars($solo['samples'][0]['content']),0,4));
 $solo=Service::update(array('token'=>$solo['token'],'revision'=>0,'requestId'=>'solo-verified-input','events'=>array(array('start'=>0,'delete'=>0,'text'=>$text,'kind'=>'type','at'=>0))));
-$row=Repository::run($solo['token'],8);$state=Repository::state($row);$state['deadline']=microtime(true)-3;
-$wpdb->db->prepare('UPDATE wp_edu_games_typing_runs SET state_json=?,deadline_at=? WHERE id=?')->execute(array(json_encode($state),gmdate('Y-m-d H:i:s',time()-5),$row['id']));
+$row=Repository::run($solo['token'],8);$state=Repository::state($row);$state['deadline']=microtime(true)-31;
+$wpdb->db->prepare('UPDATE wp_edu_games_typing_runs SET state_json=?,deadline_at=? WHERE id=?')->execute(array(json_encode($state),gmdate('Y-m-d H:i:s',time()-32),$row['id']));
 check(Service::leaderboard($ids[0])['pagination']['total']===1,'ranking read finalizes expired disconnected solo work at the last checkpoint');
 $solo=Service::update(array('token'=>$solo['token']),true);
 check(Service::leaderboard($ids[0])['pagination']['total']===1,'only qualified new solo results are ranked');
 check(Service::leaderboard($ids[1])['pagination']['total']===0,'different first example is a separate benchmark');
 $legacy=EduGames\Rest\Controllers\Games_Controller::record_score(new WP_REST_Request('code-typing',array()));check(is_wp_error($legacy)&&$legacy->data['status']===409,'old client cannot submit new unverifiable counts');
-$GLOBALS['test_user_id']=1;$GLOBALS['caps']=array('edu_games_manage','manage_options');
+$GLOBALS['test_user_id']=1;$GLOBALS['caps']=array('edu_games_manage','edu_games_admin');
 $entry=Service::leaderboard($ids[0])['leaderboard'][0];check(str_contains($entry['deleteUrl'],'/records/typing/'),'new solo ranking keeps administrator moderation');
 check(count(Service::results($id)['rows'])===20,'summary results do not need complete input journals');
 $soloRow=Repository::run($solo['token'],8);$groupRow=Repository::run($run['token'],7);
@@ -132,7 +132,7 @@ check(Service::results($oldId)['comparison']['averageCpm']===null,'running-only 
 $multi=$config;$multi['maxAttempts']=2;$createdMulti=Service::create_evaluation($multi);$multiId=$createdMulti['evaluation']['id'];Service::set_status($multiId,'open');
 $GLOBALS['test_user_id']=7;$GLOBALS['caps']=array('edu_games_play');$firstAttempt=Service::start(array('evaluationId'=>$multiId));
 $firstAttempt=Service::update(array('token'=>$firstAttempt['token'],'revision'=>0,'requestId'=>'multi-typing-first','events'=>array(array('start'=>0,'delete'=>0,'text'=>Rules::chars($firstAttempt['samples'][0]['content'])[0],'kind'=>'type','at'=>0))));
-$row=Repository::run($firstAttempt['token'],7);$state=Repository::state($row);$state['deadline']=microtime(true)-3;$wpdb->db->prepare('UPDATE wp_edu_games_typing_runs SET state_json=? WHERE id=?')->execute(array(wp_json_encode($state),$row['id']));Service::update(array('token'=>$firstAttempt['token']),true);
+$row=Repository::run($firstAttempt['token'],7);$state=Repository::state($row);$state['deadline']=microtime(true)-31;$wpdb->db->prepare('UPDATE wp_edu_games_typing_runs SET state_json=? WHERE id=?')->execute(array(wp_json_encode($state),$row['id']));Service::update(array('token'=>$firstAttempt['token']),true);
 $secondAttempt=Service::start(array('evaluationId'=>$multiId));$GLOBALS['test_user_id']=1;$GLOBALS['caps']=array('edu_games_manage');$multiReport=Service::results($multiId);$student=$multiReport['rows'][0];
 check($student['status']==='running'&&$student['resultStatus']==='finished'&&$student['activeAttemptNo']===2&&$student['attemptNo']===1,'a retake shows live attendance without replacing the finalized best record');
 check($multiReport['summary']['running']===1&&$multiReport['summary']['completed']===0&&$multiReport['comparison']['finalCount']===1,'live attendance and finalized comparison counts remain distinct and accurate');
@@ -141,7 +141,7 @@ check($assigned['id']===$multiId&&$assigned['participation']['status']==='runnin
 check($assigned['participation']['attemptsRemaining']===0&&$assigned['participation']['activeAttemptNo']===2,'remaining starts are distinct from an active resumable attempt');
 $target=Rules::chars($secondAttempt['samples'][0]['content']);$wrong=$target[0]==='x'?'z':'x';
 Service::update(array('token'=>$secondAttempt['token'],'revision'=>0,'requestId'=>'multi-student-second','events'=>array(array('start'=>0,'delete'=>0,'text'=>$wrong.implode('',array_slice($target,1,3)),'kind'=>'type','at'=>0))));
-$row=Repository::run($secondAttempt['token'],7);$state=Repository::state($row);$state['deadline']=microtime(true)-3;$wpdb->db->prepare('UPDATE wp_edu_games_typing_runs SET state_json=? WHERE id=?')->execute(array(wp_json_encode($state),$row['id']));Service::update(array('token'=>$secondAttempt['token']),true);
+$row=Repository::run($secondAttempt['token'],7);$state=Repository::state($row);$state['deadline']=microtime(true)-31;$wpdb->db->prepare('UPDATE wp_edu_games_typing_runs SET state_json=? WHERE id=?')->execute(array(wp_json_encode($state),$row['id']));Service::update(array('token'=>$secondAttempt['token']),true);
 $assigned=Service::assigned()['evaluations'][0];
 check($assigned['participation']['status']==='finished'&&$assigned['result']['attemptNo']===1&&count($assigned['attempts'])===2,'a faster unqualified retake preserves the qualified representative and both historical attempts');
 $GLOBALS['test_user_id']=70;check(Service::assigned()['evaluations']===array(),'outsider cannot discover another student result through self-service summary');

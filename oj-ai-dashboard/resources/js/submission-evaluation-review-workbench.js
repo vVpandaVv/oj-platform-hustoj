@@ -243,7 +243,19 @@
     return { command_id: commandId, expected: feedbackExpected(precondition, feedbackRevision), payload: {} };
   }
 
-  function releaseResultCommand(commandId, detail, scoreVisibility, feedbackVisibility, reasonCode = null, reasonNote = null) {
+  // D-017: the approved special note written for the current official score; null when it cannot be released.
+  function releasableNoteRevisionId(detail, noteDetail) {
+    const latest = studentNoteLatestRevision(noteDetail);
+    const expected = detail?.review_precondition;
+    if (latest?.state !== 'approved' || noteDetail?.note?.evaluation?.id !== detail?.evaluation?.id
+      || noteDetail?.precondition?.latest_revision_id !== latest.id || typeof latest.id !== 'string' || !latest.id
+      || latest.source?.official_review_id !== expected?.expected_official_review_id
+      || latest.source?.official_review_hash !== expected?.expected_official_review_hash
+      || !String(latest.content?.summary?.text || '').trim()) return null;
+    return latest.id;
+  }
+
+  function releaseResultCommand(commandId, detail, scoreVisibility, feedbackVisibility, reasonCode = null, reasonNote = null, specialNoteRevisionId = null) {
     if (typeof commandId !== 'string' || !commandId) throw new TypeError('공개 요청 정보가 없습니다.');
     const precondition = detail?.review_precondition;
     const officialId = precondition?.expected_official_review_id;
@@ -287,16 +299,23 @@
       payload.reason_code = reasonCode;
       payload.reason_note = note || null;
     }
+    const expected = {
+      expected_current_release_hash: expectedCurrentReleaseHash,
+      expected_current_release_id: expectedCurrentReleaseId,
+      expected_feedback_revision_hash: feedbackRevisionHash,
+      expected_feedback_revision_id: feedbackRevisionId,
+      expected_official_review_hash: officialHash,
+      expected_official_review_id: officialId,
+    };
+    if (specialNoteRevisionId !== null) {
+      if (typeof specialNoteRevisionId !== 'string' || !specialNoteRevisionId) throw new TypeError('승인된 특기사항 정보를 확인할 수 없습니다.');
+      // D-017: the release records that the approved special note was included; omitted means "not included".
+      expected.expected_student_note_revision_id = specialNoteRevisionId;
+      payload.special_note_visibility = 'shown';
+    }
     return {
       command_id: commandId,
-      expected: {
-        expected_current_release_hash: expectedCurrentReleaseHash,
-        expected_current_release_id: expectedCurrentReleaseId,
-        expected_feedback_revision_hash: feedbackRevisionHash,
-        expected_feedback_revision_id: feedbackRevisionId,
-        expected_official_review_hash: officialHash,
-        expected_official_review_id: officialId,
-      },
+      expected,
       payload,
     };
   }
@@ -455,6 +474,41 @@
     return matches.filter(Boolean);
   }
 
+  async function loadAssignedParticipants(scopes, request, allPages, canAssess = true, preferredId = '') {
+    const results = new Array(scopes.length);
+    let index = 0;
+    let failure = null;
+    let active = 0;
+    const waiting = [];
+    const boundedRequest = async path => {
+      if (active >= 4) await new Promise(resolve => waiting.push(resolve));
+      else active++;
+      try { return await request(path); }
+      finally { if (waiting.length) waiting.shift()(); else active--; }
+    };
+    async function next() {
+      while (!failure && index < scopes.length) {
+        const slot = index++;
+        const { context, assignment } = scopes[slot];
+        const query = contextQuery(context, { assignment_id: assignment.id });
+        try {
+          const [roster, evaluations, candidates] = await Promise.all([
+            boundedRequest(`/submission-evaluation-roster?${query}`),
+            allPages(boundedRequest, `/submission-evaluations?${query}&limit=100`),
+            canAssess ? allPages(boundedRequest, `/submission-evaluation-candidates?${query}&limit=100`) : [],
+          ]);
+          if (!Array.isArray(roster?.data?.items)) throw new Error('학생 명단 응답을 확인하지 못했습니다.');
+          // Retain the assignment and current context for every row, including repeated students.
+          results[slot] = buildRosterItems(roster.data.items.filter(row => row.assigned), evaluations, candidates, assignment, preferredId)
+            .map(item => ({ ...item, scopeContext: context, scopeAssignment: assignment }));
+        } catch (error) { failure = error; }
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(4, scopes.length) }, next));
+    if (failure) throw failure;
+    return results.flat();
+  }
+
   function evaluateSubmissionCommand(commandId, submission) {
     const revision = submission?.official_revision;
     if (
@@ -563,10 +617,48 @@
     const ai = hasAi ? normalizeDecimal(candidate.score, maximum) : '';
     const confirmed = hasOfficial ? normalizeDecimal(official.official_score, maximum) : '';
     const learner = item.learner;
-    return [context.label, assignment.title, label(learner), learner.labels?.management_name || '',
+    const row = [context.label, assignment.title, label(learner), learner.labels?.management_name || '',
       learner.labels?.login || '', learner.labels?.display_name || learner.display_name || '',
       ai, confirmed, maximum, hasOfficial ? '확정' : '검토 대기', evaluation.priority?.review_needed_count ?? 0,
       evaluation.submission.submitted_at_utc || ''];
+    row.rubric = scoreDownloadRubric(detail, hasAi, hasOfficial ? official : null);
+    return row;
+  }
+
+  function scoreDownloadRubric(detail, includeAi, official) {
+    const criteria = new Map();
+    const bindings = Array.isArray(detail.source?.bindings) ? detail.source.bindings : [];
+    const selectedItems = Array.isArray(detail.selected_result?.items) ? detail.selected_result.items : [];
+    const decisions = official?.result_id === detail.selected_result?.id ? official.score_decisions?.value?.items : [];
+    const add = item => {
+      if (typeof item?.binding_key !== 'string' || !item.binding_key) return null;
+      if (!criteria.has(item.binding_key)) {
+        const label = bindingLabel(detail, item);
+        criteria.set(item.binding_key, { key: item.binding_key,
+          label: item.response_id ? `${responseLabel(detail, item)} · ${label}` : label,
+          position: Number(item.position ?? criteria.size), maximum: item.maximum_points, ai: '', official: '' });
+      }
+      return criteria.get(item.binding_key);
+    };
+    // Immutable rubric bindings define columns even when historical scores contain only a total.
+    bindings.forEach(add);
+    for (const item of selectedItems) {
+      if (bindings.length && !criteria.has(item.binding_key)) throw new Error('점수의 루브릭 항목을 확인하지 못했습니다.');
+      const column = add(item);
+      if (column && includeAi && detail.selected_result.provider_status !== 'not_requested'
+        && item.decision !== 'abstain' && item.candidate_points != null && !item.flags?.includes('safety_review_required')) {
+        column.ai = normalizeDecimal(item.candidate_points, column.maximum ?? item.maximum_points);
+      }
+    }
+    for (const item of Array.isArray(decisions) ? decisions : []) {
+      if (bindings.length && !criteria.has(item.binding_key)) throw new Error('확정 점수의 루브릭 항목을 확인하지 못했습니다.');
+      const column = add(item);
+      if (column && item.official_points != null) {
+        const selected = selectedItems.find(value => value.binding_key === item.binding_key);
+        column.official = normalizeDecimal(item.official_points, column.maximum ?? item.maximum_points ?? selected?.maximum_points);
+      }
+    }
+    return [...criteria.values()];
   }
 
   function scoreDownloadCsv(rows) {
@@ -578,7 +670,22 @@
       return '"' + text.replaceAll('"', '""') + '"';
     };
     if (!rows.length || rows.some(row => row.length !== headers.length)) throw new Error('다운로드할 채점 완료 점수가 없습니다.');
-    return [headers, ...rows].map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';
+    const columns = new Map();
+    for (const row of rows) {
+      for (const item of row.rubric || []) {
+        if (!columns.has(item.key)) columns.set(item.key, item);
+      }
+    }
+    const rubricColumns = [...columns.values()].sort((a, b) => a.position - b.position || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+    rubricColumns.forEach((item, index) => {
+      const label = `항목 ${index + 1} · ${item.label}`;
+      headers.push(`${label} · AI 제안 점수`, `${label} · 교사 확정 점수`);
+    });
+    const body = rows.map(row => {
+      const byKey = new Map((row.rubric || []).map(item => [item.key, item]));
+      return [...row, ...rubricColumns.flatMap(({ key }) => [byKey.get(key)?.ai ?? '', byKey.get(key)?.official ?? ''])];
+    });
+    return [headers, ...body].map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';
   }
 
   function nonSubmissionScoreDownloadRow(item, { context, assignment, label }) {
@@ -715,13 +822,111 @@
     return { score: item.candidate.score, maximum, source: 'AI 점수' };
   }
 
+  // D-016: score, feedback and release approvals are separate bulk actions with the standard names.
   const WORKFLOW_BULK = Object.freeze({
-    accept: { label: 'AI 점수 일괄 승인', endpoint: 'review', operation: null, approval: true },
-    teacher: { label: '교사 점수 일괄 승인', endpoint: 'review', operation: null, approval: true },
-    feedback: { label: '피드백 일괄 요청', endpoint: 'generate-feedback', operation: 'feedback_draft' },
-    note: { label: '특기사항 일괄 요청', endpoint: 'generate-student-note', operation: 'special_note_draft' },
-    release: { label: '학생 결과 일괄 공개', endpoint: 'release', release: true },
+    score: { label: '점수 일괄 승인', endpoint: 'review', operation: null, approval: true, stage: 'assessment' },
+    accept: { label: 'AI 점수 일괄 승인', endpoint: 'review', operation: null, approval: true, stage: 'assessment' },
+    teacher: { label: '교사 점수 일괄 승인', endpoint: 'review', operation: null, approval: true, stage: 'assessment' },
+    feedback: { label: '피드백 일괄 요청', endpoint: 'generate-feedback', operation: 'feedback_draft', stage: 'report' },
+    'approve-feedback': { label: '피드백 일괄 승인', endpoint: 'approve-feedback', operation: null, feedbackApproval: true, stage: 'report' },
+    note: { label: '특기사항 일괄 요청', endpoint: 'generate-student-note', operation: 'special_note_draft', stage: 'report' },
+    'approve-note': { label: '특기사항 일괄 승인', endpoint: 'approve', operation: null, noteApproval: true, stage: 'report' },
+    release: { label: '결과 일괄 공개', endpoint: 'release', release: true, stage: 'release' },
+    print: { label: '학생별 보고서 출력', print: true, stage: 'report' },
   });
+
+  // A saved teacher grade for the current result is approved as the teacher grade; otherwise the AI score.
+  function scoreBulkMode(detail) {
+    const resultId = detail?.selected_result?.id;
+    return (detail?.reviews || []).some(review => review.decision === 'draft' && review.result_id === resultId) ? 'teacher' : 'accept';
+  }
+
+  function feedbackDraftPayload(detail, feedback) {
+    const profile = feedbackProfile(feedback);
+    const criteria = Array.isArray(profile?.criterion_feedback) ? profile.criterion_feedback : [];
+    const official = officialFeedbackItems(detail);
+    if (!profile || !official.length || criteria.length !== official.length) throw new Error('기준별 피드백 확인 필요');
+    const byKey = new Map(criteria.map(item => [item?.binding_key, item]));
+    const criterionFeedback = official.map(item => {
+      const value = byKey.get(item.binding_key);
+      const strength = String(value?.strength || '').trim();
+      const nextStep = String(value?.next_step || '').trim();
+      if (!strength || !nextStep || strength.length + nextStep.length > 600) throw new Error('기준별 피드백 확인 필요');
+      return { binding_key: item.binding_key, strength, next_step: nextStep };
+    });
+    const overall = String(profile.overall_feedback || '').trim();
+    if (!overall || overall.length > 2000) throw new Error('종합 의견 확인 필요');
+    const nextSteps = (Array.isArray(profile.next_steps) ? profile.next_steps : []).map(item => String(item || '').trim()).filter(Boolean);
+    if (nextSteps.length > 3 || nextSteps.some(item => item.length > 300)) throw new Error('다음에 해볼 것 확인 필요');
+    return { criterion_feedback: criterionFeedback, next_steps: nextSteps, overall_feedback: overall };
+  }
+
+  function bulkFeedbackApprovalReason(detail) {
+    if (detail.evaluation.state !== 'reviewed' || !officialReview(detail)) return '점수 미승인';
+    if ((detail.runs || []).some(run => run.operation === 'feedback_draft'
+      && ['requested', 'queued', 'leased', 'running', 'retry_wait'].includes(run.state))) return '피드백 생성 중';
+    const latest = latestFeedback(detail);
+    if (!latest) return '피드백 없음';
+    if (latest.state === 'approved') return '이미 피드백 승인됨';
+    if (latest.state === 'stale') return '점수 변경 · 피드백 다시 작성 필요';
+    if (latest.state === 'rejected') return '기각된 피드백';
+    if (!['ai_draft', 'teacher_draft'].includes(latest.state)) return '피드백 상태 확인 필요';
+    if (latest.state === 'ai_draft' && feedbackProfile(latest)?.safety_flags?.length) return 'AI 초안 직접 확인 필요';
+    try {
+      feedbackExpected(detail.review_precondition, latest);
+      if (latest.state === 'ai_draft') feedbackDraftPayload(detail, latest);
+    } catch (error) { return error.message; }
+    return '';
+  }
+
+  function studentNoteNarrative(item, maximum) {
+    const text = String(item?.text || '').trim();
+    const keys = Array.isArray(item?.evidence_keys) ? item.evidence_keys.map(String) : [];
+    if (!text || text.length > maximum || !keys.length) throw new Error('특기사항 내용 확인 필요');
+    return { evidence_keys: keys, text };
+  }
+
+  // An AI student-note draft is saved unchanged as the teacher's draft, exactly as "수정 저장" would.
+  function studentNoteDraftPayload(noteDetail) {
+    const content = studentNoteLatestRevision(noteDetail)?.content;
+    const evidence = Array.isArray(content?.evidence) ? content.evidence.map(item => ({
+      evidence_key: String(item?.evidence_key || ''), observation: String(item?.observation || '') })) : [];
+    if (!evidence.length || evidence.some(item => !item.evidence_key || !item.observation)) throw new Error('특기사항 근거 확인 필요');
+    if (!String(content.summary?.text || '').trim()) throw new Error('특기사항 비어 있음');
+    const strengths = Array.isArray(content.strengths) ? content.strengths : [];
+    const suggestions = Array.isArray(content.support_suggestions) ? content.support_suggestions : [];
+    if (strengths.length > 3 || suggestions.length > 3) throw new Error('특기사항 내용 확인 필요');
+    return {
+      evidence,
+      strengths: strengths.map(item => studentNoteNarrative(item, 500)),
+      summary: studentNoteNarrative(content.summary, 2000),
+      support_suggestions: suggestions.map(item => studentNoteNarrative(item, 500)),
+    };
+  }
+
+  function bulkNoteApprovalReason(detail, noteDetail) {
+    const expected = detail.review_precondition;
+    if (detail.evaluation.state !== 'reviewed' || !officialReview(detail) || !expected.expected_official_review_id) return '점수 미승인';
+    if ((detail.runs || []).some(run => run.operation === 'special_note_draft'
+      && ['requested', 'queued', 'leased', 'running', 'retry_wait'].includes(run.state))) return '특기사항 생성 중';
+    const latest = studentNoteLatestRevision(noteDetail);
+    if (!latest) return '특기사항 없음';
+    if (noteDetail.note?.evaluation?.id !== detail.evaluation.id || noteDetail.precondition?.latest_revision_id !== latest.id
+      || noteDetail.precondition?.latest_state !== latest.state) return '특기사항 상태 확인 필요';
+    if (latest.state === 'approved') return '이미 특기사항 승인됨';
+    if (latest.state === 'superseded') return '점수 변경 · 특기사항 다시 작성 필요';
+    if (latest.state === 'rejected') return '기각된 특기사항';
+    if (!['ai_draft', 'teacher_draft'].includes(latest.state)) return '특기사항 상태 확인 필요';
+    if (latest.source?.official_review_id !== expected.expected_official_review_id
+      || latest.source?.official_review_hash !== expected.expected_official_review_hash) return '점수 변경 · 특기사항 다시 작성 필요';
+    if (latest.content?.safety_flags?.length) return 'AI 초안 직접 확인 필요';
+    if (!String(latest.content?.summary?.text || '').trim()) return '특기사항 비어 있음';
+    if (latest.state === 'ai_draft') {
+      try { studentNoteDraftPayload(noteDetail); }
+      catch (error) { return error.message; }
+    }
+    return '';
+  }
 
   function bulkReleaseReason(detail, options) {
     const evaluation = detail.evaluation;
@@ -769,13 +974,17 @@
     });
   }
 
-  function workflowBulkReason(action, detail, hasNote = false, options = null) {
+  function workflowBulkReason(action, detail, hasNote = false, options = null, noteDetail = null) {
     const evaluation = detail?.evaluation;
     const expected = detail?.review_precondition;
     if (!WORKFLOW_BULK[action] || !evaluation || !expected) return '평가 정보 확인 필요';
     if (evaluation.submission?.is_source_current !== true
       || !['submitted', 'auto_submitted', 'proxy_submitted', 'locked'].includes(evaluation.submission?.state)) return '제출 변경 또는 재제출 중';
     if (action === 'release') return bulkReleaseReason(detail, options);
+    if (action === 'score') return workflowBulkReason(scoreBulkMode(detail), detail, hasNote, options);
+    if (action === 'approve-feedback') return bulkFeedbackApprovalReason(detail);
+    if (action === 'approve-note') return bulkNoteApprovalReason(detail, noteDetail);
+    if (WORKFLOW_BULK[action].print) return '';
     if (WORKFLOW_BULK[action].approval) {
       if (evaluation.state !== 'review_required') return '검토 대기 아님';
       if (expected.expected_official_review_id || evaluation.review?.official_id) return '기존 확정 점수 있음';
@@ -803,8 +1012,26 @@
     return '';
   }
 
-  function workflowBulkCommand(action, detail, commandId, options = null) {
-    if (action === 'release') return releaseResultCommand(commandId, detail, options?.scoreVisibility, options?.feedbackVisibility);
+  function workflowBulkCommand(action, detail, commandId, options = null, noteDetail = null) {
+    if (action === 'release') {
+      const noteRevisionId = options?.specialNote ? releasableNoteRevisionId(detail, noteDetail) : null;
+      return releaseResultCommand(commandId, detail, options?.scoreVisibility, options?.feedbackVisibility, null, null, noteRevisionId);
+    }
+    if (action === 'score') return workflowBulkCommand(scoreBulkMode(detail), detail, commandId, options);
+    if (action === 'approve-feedback') {
+      const latest = latestFeedback(detail);
+      // An AI draft is first saved unchanged as the teacher's draft, then approved by the follow-up command.
+      return latest?.state === 'ai_draft'
+        ? reviewFeedbackCommand(commandId, detail.review_precondition, latest, 'teacher_draft', 'edit', feedbackDraftPayload(detail, latest), null)
+        : approveFeedbackCommand(commandId, detail.review_precondition, latest);
+    }
+    if (action === 'approve-note') {
+      const official = { id: detail.review_precondition.expected_official_review_id, hash: detail.review_precondition.expected_official_review_hash };
+      // Like the individual flow: an AI draft is first saved unchanged as the teacher's draft, then approved.
+      return studentNoteLatestRevision(noteDetail)?.state === 'ai_draft'
+        ? reviewStudentNoteCommand(commandId, official, noteDetail.precondition, 'teacher_draft', 'edit', studentNoteDraftPayload(noteDetail), null)
+        : approveStudentNoteCommand(commandId, official, noteDetail?.precondition);
+    }
     if (action === 'accept') return reviewCommand(commandId, detail.review_precondition, 'accepted');
     if (action === 'teacher') {
       const items = savedTeacherBulkItems(detail);
@@ -820,7 +1047,7 @@
     throw new TypeError('일괄 작업 종류를 확인해 주세요.');
   }
 
-  function workflowBulkReceipt(action, id, body, envelope) {
+  function workflowBulkReceipt(action, id, body, envelope, noteId = null) {
     const data = envelope?.data;
     if (action === 'release') return data?.evaluation_id === id
       && data?.official_review?.id === body.expected.expected_official_review_id
@@ -829,6 +1056,25 @@
       && /^[a-f0-9]{64}$/.test(data?.release?.projection_hash || '')
       && data?.release?.state === 'released' && data?.release?.release_no === 1
       && data?.release?.feedback_revision_id === body.expected.expected_feedback_revision_id;
+    if (action === 'approve-feedback') {
+      const revision = data?.feedback_revision;
+      return data?.evaluation_id === id && data?.official_review?.id === body.expected.expected_official_review_id
+        && data?.official_review?.hash === body.expected.expected_official_review_hash
+        && typeof revision?.id === 'string' && Boolean(revision.id) && /^[a-f0-9]{64}$/.test(revision?.hash || '')
+        && Number.isInteger(revision?.revision_no) && revision.revision_no > body.expected.expected_feedback_revision_no
+        && revision.previous_revision_id === body.expected.expected_feedback_revision_id
+        && revision.state === (body.payload?.decision === 'teacher_draft' ? 'teacher_draft' : 'approved');
+    }
+    if (action === 'approve-note') {
+      const revision = data?.note_revision;
+      return data?.evaluation_id === id && data?.note_id === noteId
+        && data?.official_review?.id === body.expected.expected_official_review_id
+        && data?.official_review?.hash === body.expected.expected_official_review_hash
+        && typeof revision?.id === 'string' && Boolean(revision.id) && /^[a-f0-9]{64}$/.test(revision?.hash || '')
+        && revision.revision_no === body.expected.expected_revision_no + 1
+        && revision.previous_revision_id === body.expected.expected_revision_id && revision.include_in_reports === false
+        && revision.state === (body.payload?.decision === 'teacher_draft' ? 'teacher_draft' : 'approved');
+    }
     if (WORKFLOW_BULK[action].approval) {
       return data?.evaluation?.id === id && data?.result?.id === body.expected.expected_result_id
         && data?.result?.hash === body.expected.expected_result_hash && data?.review?.decision === body.payload.decision
@@ -857,12 +1103,13 @@
           const target = targets[index];
           try {
             if (!pending) {
-              const { detail, hasNote } = await read(target);
+              const { detail, hasNote, note } = await read(target);
               if (stopped) break;
-              const reason = workflowBulkReason(action, detail, hasNote, target.releaseOptions);
-              const currentBody = reason ? null : workflowBulkCommand(action, detail, target.body.command_id, target.releaseOptions);
+              const reason = workflowBulkReason(action, detail, hasNote, target.releaseOptions, note);
+              const currentBody = reason ? null : workflowBulkCommand(action, detail, target.body.command_id, target.releaseOptions, note);
               if (detail?.evaluation?.id !== target.id || detail?.evaluation?.assignment?.id !== target.assignmentId
                 || detail?.evaluation?.submission?.source_revision_id !== target.revisionId
+                || action === 'approve-note' && note?.note?.id !== target.noteId
                 || action === 'release' && (detail.evaluation.context?.type !== context.type
                   || detail.evaluation.context?.id !== context.id || detail.evaluation.context?.revision !== context.revision)
                 || reason || JSON.stringify(currentBody) !== JSON.stringify(target.body)) {
@@ -871,13 +1118,32 @@
                 onProgress();
                 continue;
               }
-              pending = { path: `/submission-evaluations/${encodeURIComponent(target.id)}/commands/${WORKFLOW_BULK[action].endpoint}?${contextQuery(context)}`, body: target.body };
+              const endpoint = action === 'approve-feedback' && target.body.payload?.decision === 'teacher_draft' ? 'review-feedback'
+                : action === 'approve-note' && target.body.payload?.decision === 'teacher_draft' ? 'review' : WORKFLOW_BULK[action].endpoint;
+              pending = { path: action === 'approve-note'
+                ? `/student-notes/${encodeURIComponent(target.noteId)}/commands/${endpoint}?${contextQuery(context)}`
+                : `/submission-evaluations/${encodeURIComponent(target.id)}/commands/${endpoint}?${contextQuery(context)}`, body: target.body };
             }
             // A lost response must replay the original command, not generate a second request.
             const response = await send(pending.path, { method: 'POST', idempotencyKey: pending.body.command_id, body: pending.body });
-            if (!workflowBulkReceipt(action, target.id, pending.body, response)) throw new Error('처리 응답을 확인하지 못했습니다. 이어하기로 확인해 주세요.');
+            if (!workflowBulkReceipt(action, target.id, pending.body, response, target.noteId)) throw new Error('처리 응답을 확인하지 못했습니다. 이어하기로 확인해 주세요.');
+            if (action === 'approve-feedback' && pending.body.payload?.decision === 'teacher_draft') {
+              // The saved draft is approved with a pre-issued command id so a lost response replays exactly.
+              const approveBody = approveFeedbackCommand(target.approveCommandId, pending.body.expected, response.data.feedback_revision);
+              pending = { path: pending.path.replace('/commands/review-feedback?', '/commands/approve-feedback?'), body: approveBody };
+              continue;
+            }
+            if (action === 'approve-note' && pending.body.payload?.decision === 'teacher_draft') {
+              // The saved note draft is approved with a pre-issued command id so a lost response replays exactly.
+              const saved = response.data.note_revision;
+              const approveBody = approveStudentNoteCommand(target.approveCommandId,
+                { id: pending.body.expected.expected_official_review_id, hash: pending.body.expected.expected_official_review_hash },
+                { latest_revision_id: saved.id, latest_revision_hash: saved.hash, latest_revision_no: saved.revision_no });
+              pending = { path: pending.path.replace('/commands/review?', '/commands/approve?'), body: approveBody };
+              continue;
+            }
             const failedRun = Boolean(WORKFLOW_BULK[action].operation) && ['failed', 'cancelled'].includes(response.data.run.state);
-            results.push({ ...target, status: failedRun ? 'failed' : 'succeeded', reason: failedRun ? '생성 작업 실패 또는 취소 · 개별 확인 필요' : action === 'release' ? '공개 완료' : WORKFLOW_BULK[action].approval ? '승인 완료' : '생성 요청 등록' });
+            results.push({ ...target, status: failedRun ? 'failed' : 'succeeded', reason: failedRun ? '생성 작업 실패 또는 취소 · 개별 확인 필요' : action === 'release' ? '공개 완료' : action === 'approve-feedback' ? '피드백 승인 완료' : action === 'approve-note' ? '특기사항 승인 완료' : WORKFLOW_BULK[action].approval ? '승인 완료' : '생성 요청 등록' });
           } catch (error) {
             if (![404, 409, 422].includes(error?.status)) throw error;
             results.push({ ...target, status: 'failed', reason: error.status === 409 ? '변경 충돌 · 개별 확인 필요' : error.status === 404 ? '접근 대상 없음' : '입력·처리 조건 확인 필요' });
@@ -999,13 +1265,81 @@
     return [...issues];
   }
 
+  function sheetPoints(value) {
+    if (value === null || value === undefined || value === '') return null;
+    const number = Number(value);
+    return Number.isFinite(number) ? number : null;
+  }
+
+  // D-016: one printable sheet per learner; the teacher copy includes unreleased content with its status.
+  // D-017: noteDetail undefined = special notes not loaded (no permission); null = no note written.
+  function reportSheetNote(detail, noteDetail) {
+    if (noteDetail === undefined) return { text: null, status: [] };
+    const latest = studentNoteLatestRevision(noteDetail);
+    const usable = ['ai_draft', 'teacher_draft', 'approved', 'superseded'].includes(latest?.state);
+    const status = !latest || latest.state === 'rejected' ? '특기사항 없음' : latest.state === 'approved' ? '특기사항 승인'
+      : latest.state === 'superseded' ? '특기사항 재확인 필요' : '특기사항 미승인';
+    const current = (detail?.releases || []).find(release => release.is_current);
+    const released = ['released', 'corrected'].includes(detail?.evaluation?.release?.state);
+    const included = released && current?.student_projection?.value?.special_note?.visibility === 'shown';
+    return { text: usable ? String(latest.content?.summary?.text || '') : '',
+      status: [status, ...(released ? [included ? '특기사항 공개 포함' : '특기사항 공개 미포함'] : [])] };
+  }
+
+  function reportSheetModel(detail, noteDetail = undefined) {
+    const note = reportSheetNote(detail, noteDetail);
+    const result = detail?.selected_result || {};
+    const official = officialReview(detail);
+    const approved = scoreApproved(detail) && Boolean(official);
+    const latestReview = (detail?.reviews || []).reduce((previous, review) => !previous || review.review_no > previous.review_no ? review : previous, null);
+    const draft = !approved && latestReview?.decision === 'draft' && latestReview.result_id === result.id ? latestReview : null;
+    const decisions = new Map(((approved ? official : draft)?.score_decisions?.value?.items || []).map(item => [item.binding_key, item]));
+    const items = [...(Array.isArray(result.items) ? result.items : [])].sort((a, b) => Number(a.position || 0) - Number(b.position || 0));
+    const rows = items.map(item => {
+      const decided = decisions.get(item.binding_key);
+      const points = sheetPoints(decided ? decided.official_points : item.candidate_points);
+      const level = points === null ? null : (Array.isArray(item.levels) ? item.levels : []).find(entry => sheetPoints(entry.points) === points);
+      return { label: bindingLabel(detail, item), level: level?.label || '-',
+        points: points === null ? '미채점' : `${points.toLocaleString(LOCALE)} / ${Number(item.maximum_points).toLocaleString(LOCALE)}` };
+    });
+    const maximum = sheetPoints(result.maximum_score ?? detail?.evaluation?.candidate?.maximum_score);
+    let total = approved ? sheetPoints(official.official_score) : draft ? sheetPoints(draft.official_score) : null;
+    if (!approved && !draft && items.length && items.every(item => sheetPoints(item.candidate_points) !== null)) {
+      total = items.reduce((sum, item) => sum + sheetPoints(item.candidate_points), 0);
+    }
+    const score = total === null ? '미채점'
+      : `${total.toLocaleString(LOCALE)}${maximum === null ? '' : ` / ${maximum.toLocaleString(LOCALE)}`}${approved ? '' : draft ? ' (저장 · 미승인)' : ' (제안)'}`;
+    const latest = approved ? latestFeedback(detail) : null;
+    const usable = ['ai_draft', 'teacher_draft', 'approved'].includes(latest?.state) ? feedbackProfile(latest) : null;
+    const criteria = Array.isArray(usable?.criterion_feedback) ? usable.criterion_feedback : [];
+    const labelOf = item => bindingLabel(detail, items.find(entry => entry.binding_key === item.binding_key) || item);
+    const releaseState = detail?.evaluation?.release?.state;
+    const feedbackStatus = latest?.state === 'approved' ? '피드백 승인' : latest?.state === 'ai_draft' ? '피드백 AI 초안'
+      : latest?.state === 'teacher_draft' ? '피드백 미승인' : '피드백 없음';
+    return {
+      score,
+      rows,
+      feedback: criteria.filter(item => item?.next_step).map(item => `${labelOf(item)}: ${item.next_step}`),
+      strengths: criteria.filter(item => item?.strength).map(item => `${labelOf(item)}: ${item.strength}`),
+      nextSteps: (Array.isArray(usable?.next_steps) ? usable.next_steps : []).filter(Boolean).map(String),
+      overall: usable?.overall_feedback ? String(usable.overall_feedback) : '',
+      specialNote: note.text,
+      status: [approved ? '점수 승인' : '점수 미승인', feedbackStatus,
+        ['released', 'corrected'].includes(releaseState) ? '공개됨' : releaseState === 'withdrawn' ? '공개 회수' : '미공개', ...note.status].join(' · '),
+    };
+  }
+
   const adapter = Object.freeze({
+    scoreBulkMode,
+    feedbackDraftPayload,
+    reportSheetModel,
     scoreDownloadRow,
     nonSubmissionScoreDownloadRow,
     scoreDownloadCsv,
     scoreDownloadFilename,
     readScoreDownload,
     loadAssignedContexts,
+    loadAssignedParticipants,
     workflowBulkReason,
     workflowBulkCommand,
     createWorkflowBulk,
@@ -1106,6 +1440,7 @@
     studentNoteRejectReason: root.querySelector('[data-student-note-field="reject-reason"]'),
     releaseScoreVisibility: root.querySelector('[data-release-field="score-visibility"]'),
     releaseFeedbackVisibility: root.querySelector('[data-release-field="feedback-visibility"]'),
+    releaseSpecialNote: root.querySelector('[data-release-field="special-note"]'),
     releaseReasonCode: root.querySelector('[data-release-field="reason-code"]'),
     releaseReasonNote: root.querySelector('[data-release-field="reason-note"]'),
   };
@@ -1143,6 +1478,9 @@
   const state = {
     contexts: [],
     assignments: [],
+    assignmentScopes: [],
+    activeScope: null,
+    worksheetChoices: [],
     items: [],
     nextEvaluationCursor: '',
     nextCandidateCursor: '',
@@ -1174,7 +1512,12 @@
   };
 
   const entryParams = new URLSearchParams(window.location?.search || '');
+  // D-015: result publishing is the primary action of the report stage; older "release" links open it.
   const workflowStage = ['report', 'release'].includes(entryParams.get('stage')) ? entryParams.get('stage') : 'assessment';
+  root.dataset.nativeStage = workflowStage;
+  if(workflowStage!=='assessment'&&window.OJAINativeDocuments)root.dataset.nativeDocumentsActive='true';
+  const nativeHeading=root.querySelector('.oj-ai-submission-review__header h1,.oj-ai-submission-review__header h2');if(nativeHeading&&workflowStage!=='assessment')nativeHeading.textContent=workflowStage==='release'?'학생 결과 공개':'학생별 문서';
+  if(!root.querySelector('[data-review-action="toggle-roster"]')){const nav=node('div','oj-ai-native-grade-navigation');const toggle=button('학생 명단 접기','toggle-roster');toggle.setAttribute('aria-expanded','true');elements.list.parentElement.id ||= 'oj-ai-native-roster';toggle.setAttribute('aria-controls',elements.list.parentElement.id);const tabs=node('div');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','채점 작업 영역');for(const [action,label]of[['grade-evidence','학생 제출물'],['grade-rubric','루브릭 채점']]){const tab=button(label,action);tab.dataset.gradeMobileTab='';tab.setAttribute('role','tab');tab.setAttribute('aria-selected',String(action==='grade-evidence'));tab.tabIndex=action==='grade-evidence'?0:-1;tabs.append(tab);}append(nav,toggle,tabs);root.querySelector('.oj-ai-submission-review__filters')?.after(nav);}
   if (fields.submissionStatus) fields.submissionStatus.closest('label').hidden = workflowStage !== 'assessment';
   const requestedWorksheetId = window.OJAIWorkflow?.read().worksheetId || '';
   let assignmentsUnavailable = false;
@@ -1191,7 +1534,9 @@
 
   function node(tag, className = '', text = null) {
     const value = document.createElement(tag);
-    if (className) value.className = className;
+    const primitive = {button:'ojp-button', input:'ojp-input', select:'ojp-select', textarea:'ojp-textarea', table:'ojp-table', dialog:'ojp-dialog'}[tag] || '';
+    const emphasis = tag === 'button' && className.includes('__primary') ? 'ojp-button--primary' : tag === 'button' && className.includes('__danger') ? 'ojp-button--danger' : tag === 'button' && className.includes('__icon-button') ? 'ojp-icon-button ojp-button--plain' : '';
+    value.className = [primitive, emphasis, className].filter(Boolean).join(' ');
     if (text !== null && text !== undefined) value.textContent = String(text);
     return value;
   }
@@ -1210,7 +1555,7 @@
 
   function icon(name) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('class', 'oj-ai-icon');
+    svg.setAttribute('class', 'ojp-icon oj-ai-icon');
     svg.setAttribute('aria-hidden', 'true');
     svg.setAttribute('focusable', 'false');
     const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
@@ -1304,17 +1649,33 @@
     return `${prefix}:${Date.now().toString(36)}:${random}`;
   }
 
-  function currentContext() {
+  function filterContext() {
     if (fields.context.value === '') return null;
     const index = Number(fields.context.value);
     return Number.isInteger(index) && index >= 0 ? state.contexts[index] || null : null;
   }
 
-  function currentAssignment() {
+  function filterAssignment() {
     const raw = String(fields.assignment.value || '');
     if (!raw) return null;
     const index = Number(raw);
     return Number.isInteger(index) && index >= 0 ? state.assignments[index] || null : null;
+  }
+
+  function currentContext() { return state.activeScope?.context || filterContext(); }
+  function currentAssignment() { return state.activeScope?.assignment || filterAssignment(); }
+  function activateItem(item) {
+    state.activeScope = item?.scopeContext ? { context: item.scopeContext, assignment: item.scopeAssignment } : null;
+  }
+
+  function organizeParticipantFilters() {
+    if (!requestedWorksheetId || root.querySelector('[data-participant-filters]')) return;
+    const filters = root.querySelector('.oj-ai-submission-review__filters');
+    const disclosure = node('details'); disclosure.dataset.participantFilters = '';
+    const controls = node('div', 'oj-ai-participant-filter-controls');
+    for (const child of [...filters.children]) if (!child.contains(fields.search)) controls.append(child);
+    append(disclosure, node('summary', '', '그룹·배포·상태 필터'), controls);
+    filters.prepend(disclosure);
   }
 
   function showNotice(message, tone = 'neutral') {
@@ -1585,19 +1946,37 @@
 
   function workflowPermission(action) {
     if (action === 'release') return root.dataset.canPublish === '1';
-    return action === 'note' ? state.canManageStudentNotes : state.canReview;
+    return ['note', 'approve-note'].includes(action) ? state.canManageStudentNotes : state.canReview;
   }
 
   const workflowDisabled = new Map();
   function updateWorkflowBulkButtons() {
+    const record = root.querySelector('[data-report-record-link]');
+    if (record) {
+      const assignment = currentAssignment(), context = currentContext();
+      record.hidden = workflowStage !== 'report' || !assignment || !context || assignmentsUnavailable || !window.OJAIWorkflow;
+      if (!record.hidden) record.href = window.OJAIWorkflow.url('summary', {worksheet_id: assignment.worksheet_id,
+        assignment_id: assignment.id, publication_id: assignment.publication_id, publication_hash: assignment.publication_hash,
+        context_type: context.type, context_id: context.id, context_revision: context.revision, open_record: '1'});
+    }
     root.querySelectorAll('[data-workflow-bulk]').forEach(control => {
       const action = control.dataset.workflowBulk;
-      const stage = action === 'release' ? 'release' : WORKFLOW_BULK[action].approval ? 'assessment' : 'report';
+      const stage = WORKFLOW_BULK[action].stage;
       control.hidden = !workflowPermission(action) || workflowStage !== stage;
       control.disabled = control.hidden || !currentAssignment() || assignmentsUnavailable || !currentContext()
         || state.submitting || workflowBusy() || Boolean(state.batch && !state.batch.controller.snapshot().done);
       control.title = !currentAssignment() ? '배포를 선택하세요.' : WORKFLOW_BULK[action].label;
     });
+    const toolbar = root.querySelector('.ojp-bulk-approve');
+    if (toolbar) {
+      toolbar.hidden = ![...toolbar.querySelectorAll('[data-workflow-bulk]')].some(control => !control.hidden);
+      const count = toolbar.querySelector('[data-review-role="bulk-count"]');
+      const items = state.items || [];
+      // Roster mode lists every learner once; filtered paging only knows the rows loaded so far.
+      if (count) count.textContent = !currentAssignment() || !items.length ? ''
+        : state.activeScope ? `선택한 배포 · ${currentContext().label} · ${currentAssignment().title}`
+          : state.rosterReady ? `전체 ${rosterCounts(items).total}명` : `목록 ${items.length}건`;
+    }
     const locked = workflowBusy();
     root.querySelectorAll('.oj-ai-submission-review__filters input,.oj-ai-submission-review__filters select').forEach(control => {
       if (locked) {
@@ -1611,16 +1990,27 @@
     elements.detail.inert = locked;
   }
 
-  async function readWorkflowTarget(action, target, context) {
+  async function readWorkflowTarget(action, target, context, noteSummaries = null) {
     const envelope = await request(`/submission-evaluations/${encodeURIComponent(target.id)}?${contextQuery(context)}`);
     const detail = envelope.data;
     if (detail?.evaluation?.id !== target.id) throw new Error('평가 응답을 확인할 수 없습니다.');
+    if (action === 'approve-note' || ['release', 'print'].includes(action) && (target.noteId || noteSummaries)) {
+      // The preview lists the deployment's notes once; the run re-reads each note by id for a fresh precondition.
+      const summary = noteSummaries?.get(target.id);
+      // A release only needs approved notes; printing shows every written note with its status.
+      const wanted = action !== 'release' || target.noteId || summary?.latest_revision?.state === 'approved';
+      const noteId = target.noteId || (wanted ? summary?.id : null) || null;
+      const note = noteId ? await loadStudentNoteDetail(noteId, context) : null;
+      return { detail, hasNote: Boolean(note), note };
+    }
     const hasNote = action === 'note' && Boolean(await findStudentNoteSummary(context, target.assignmentId, target.id));
     return { detail, hasNote };
   }
 
   function updateWorkflowSelection() {
     const boxes = [...workflowNode('targets').querySelectorAll('input[type="checkbox"]')];
+    boxes.forEach(box => { box.disabled = state.workflowPreparing; });
+    workflowNode('student-work').disabled = state.workflowPreparing;
     const count = boxes.filter(box => box.checked).length;
     const all = workflowNode('select-all');
     all.checked = Boolean(boxes.length) && count === boxes.length;
@@ -1628,9 +2018,15 @@
     all.disabled = state.workflowPreparing || !boxes.length;
     const confirm = root.querySelector('[data-workflow-control="confirm"]');
     confirm.disabled = state.workflowPreparing || !count || !state.workflowPlan
-      || ((WORKFLOW_BULK[state.workflowPlan.action].approval || state.workflowPlan.action === 'release') && !workflowNode('reviewed').checked);
-    confirm.textContent = state.workflowPlan?.action === 'release' ? `${count}명 공개`
-      : WORKFLOW_BULK[state.workflowPlan?.action]?.approval ? `${count}명 승인` : `${count}명 요청`;
+      || (workflowAttested(state.workflowPlan.action) && !workflowNode('reviewed').checked);
+    const kind = WORKFLOW_BULK[state.workflowPlan?.action] || {};
+    confirm.textContent = kind.release ? `${count}명 공개` : kind.print ? `${count}명 출력`
+      : kind.approval || kind.feedbackApproval || kind.noteApproval ? `${count}명 승인` : `${count}명 요청`;
+  }
+
+  function workflowAttested(action) {
+    const kind = WORKFLOW_BULK[action] || {};
+    return Boolean(kind.approval || kind.feedbackApproval || kind.noteApproval || kind.release);
   }
 
   function renderWorkflowTargets(plan, selected = null) {
@@ -1647,18 +2043,35 @@
   }
 
   function refreshReleasePreview(plan, selected = null) {
-    const options = { scoreVisibility: workflowNode('score-visibility').value, feedbackVisibility: workflowNode('feedback-visibility').value };
+    const scoreVisibility = workflowNode('score-visibility').value;
+    const feedbackChoice = workflowNode('feedback-visibility').value;
+    const noteChoice = Boolean(workflowNode('special-note')?.checked);
     plan.targets = [];
     plan.excluded = [...plan.baseExcluded];
-    for (const { target, detail } of plan.releaseCandidates) {
+    let scoreOnly = 0;
+    let withNotes = 0;
+    for (const { target, detail, note } of plan.releaseCandidates) {
+      // D-016 "auto": approved feedback is released with the score; otherwise only the score is released.
+      const withFeedback = feedbackChoice === 'shown' || feedbackChoice === 'auto' && latestFeedback(detail)?.state === 'approved';
+      // D-017: "특기사항도 공개" adds only approved notes for the current score; others are released without a note.
+      const noteRevisionId = noteChoice ? releasableNoteRevisionId(detail, note) : null;
+      const options = { scoreVisibility, feedbackVisibility: withFeedback ? 'shown' : 'hidden', specialNote: Boolean(noteRevisionId) };
       const reason = workflowBulkReason('release', detail, false, options);
       if (reason) plan.excluded.push({ ...target, reason });
-      else plan.targets.push({ ...target, releaseOptions: options,
-        scoreLabel: officialTotalLabel([officialReview(detail).official_score]),
-        body: workflowBulkCommand('release', detail, target.commandId, options) });
+      else {
+        if (feedbackChoice === 'auto' && !withFeedback) scoreOnly += 1;
+        if (noteRevisionId) withNotes += 1;
+        plan.targets.push({ ...target, releaseOptions: options, noteId: noteRevisionId ? note.note.id : undefined,
+          scoreLabel: `${officialTotalLabel([officialReview(detail).official_score])}${feedbackChoice === 'auto' ? withFeedback ? ' · 피드백 포함' : ' · 점수만(피드백 미승인)' : ''}${noteChoice ? noteRevisionId ? ' · 특기사항 포함' : ' · 특기사항 미포함(미승인)' : ''}`,
+          body: workflowBulkCommand('release', detail, target.commandId, options, note) });
+      }
     }
     workflowNode('reviewed').checked = false;
     renderWorkflowTargets(plan, selected);
+    if (feedbackChoice === 'auto') {
+      workflowNode('preview-status').textContent += ` · 피드백 포함 ${plan.targets.length - scoreOnly}명 · 점수만 ${scoreOnly}명`;
+    }
+    if (noteChoice) workflowNode('preview-status').textContent += ` · 특기사항 포함 ${withNotes}명`;
     updateWorkflowSelection();
   }
 
@@ -1675,19 +2088,32 @@
     workflowNode('title').textContent = WORKFLOW_BULK[action].label;
     workflowNode('scope').textContent = `${context.label} · ${assignment.title} · 배포 전체 (검색·상태 필터와 무관)`;
     workflowNode('policy').textContent = action === 'release'
-      ? '미공개 확정 결과만 공개합니다. 기존 공개·회수 이력은 제외합니다. 피드백 공개 시 승인된 피드백이 필요합니다.' : action === 'teacher'
+      ? '점수 승인된 미공개 결과만 공개합니다. 기존 공개·회수 이력은 제외합니다. 피드백은 승인된 학생에게만 함께 공개되고, 승인되지 않은 학생은 점수만 공개됩니다. 특기사항은 "특기사항도 공개"를 켠 경우에만 승인된 학생에게 함께 공개됩니다.' : action === 'score'
+      ? '저장된 교사 점수가 있으면 교사 점수로, 없으면 AI 점수로 승인합니다. 미채점 항목·반려·판단 보류·개별 확인 대상·기존 승인 점수·변경된 제출은 제외하며 학생에게 공개하지 않습니다.' : action === 'teacher'
       ? '저장된 교사 점수만 확정합니다. 미채점 항목·기존 확정 점수·변경된 제출은 제외하며 학생에게 공개하지 않습니다.'
       : action === 'accept'
       ? '기존 확정 점수·반려·판단 보류·개별 확인 대상 제외. 점수만 확정하며 학생에게 공개하지 않습니다.'
+      : action === 'approve-feedback'
+      ? '점수 승인된 학생의 AI 초안·교사 초안 피드백(피드백·잘한 점·다음에 해볼 것·종합 의견)을 승인합니다. 점수 미승인·피드백 없음·이미 승인·생성 중은 제외하며 학생에게 공개하지 않습니다. 승인 후 내용을 고치려면 승인을 회수해야 하고, 다시 승인해야 합니다.'
+      : action === 'approve-note'
+      ? '점수 승인된 학생의 교사 초안·AI 초안 특기사항을 승인합니다. AI 초안은 내용을 바꾸지 않고 교사 초안으로 저장한 뒤 승인합니다. 특기사항 없음·이미 승인·생성 중·기각·점수 변경으로 다시 작성이 필요한 학생은 제외합니다. 점수·피드백 승인과 공개 상태는 바뀌지 않고 학생에게 공개하지 않으며, 학교생활기록부 최종 입력을 대신하지 않습니다.'
+      : action === 'print'
+      ? '선택한 학생마다 한 장씩 점수·평가 기준·피드백·잘한 점·다음에 해볼 것·종합 의견을 출력합니다. 교사용 출력에는 공개 전 내용도 들어가며 아래쪽에 승인·공개 상태를 표시합니다.'
       : '점수 확정·초안 없는 학생 대상. 기존 초안·승인 기록·생성 중인 작업 제외. 생성 후 개별 검토가 필요하며 자동 승인·공개하지 않습니다.';
-    workflowNode('attestation').hidden = !WORKFLOW_BULK[action].approval && action !== 'release';
+    workflowNode('attestation').hidden = !workflowAttested(action);
     workflowNode('attestation').querySelector('span').textContent = action === 'release'
-      ? '선택한 학생과 점수·피드백 공개 범위를 확인했습니다.' : action === 'teacher'
-      ? '선택한 학생의 저장 점수와 채점 근거를 검토했습니다.' : '선택한 학생의 AI 점수와 채점 근거를 검토했습니다.';
+      ? '선택한 학생과 점수·피드백 공개 범위를 확인했습니다.' : action === 'approve-note'
+      ? '선택한 학생 특기사항의 관찰 근거·명사형 문체·기재 제한 사항을 검토했습니다.' : action === 'approve-feedback'
+      ? '선택한 학생의 피드백 내용을 검토했습니다.' : action === 'teacher'
+      ? '선택한 학생의 저장 점수와 채점 근거를 검토했습니다.' : action === 'score'
+      ? '선택한 학생의 점수와 채점 근거를 검토했습니다.' : '선택한 학생의 AI 점수와 채점 근거를 검토했습니다.';
     workflowNode('reviewed').checked = false;
     workflowNode('release-options').hidden = action !== 'release';
+    workflowNode('print-options').hidden = action !== 'print';
+    workflowNode('student-work').checked = false;
     workflowNode('score-visibility').value = 'total_and_criteria';
-    workflowNode('feedback-visibility').value = 'hidden';
+    workflowNode('feedback-visibility').value = 'auto';
+    if (workflowNode('special-note')) workflowNode('special-note').checked = false;
     workflowNode('release-options').disabled = true;
     workflowNode('targets').replaceChildren();
     workflowNode('exclusions').replaceChildren();
@@ -1701,6 +2127,10 @@
       const evaluations = await window.OJAIWorkflow.allPages(request, `/submission-evaluations?${scope}&limit=100`);
       if (!Array.isArray(roster?.data?.items)) throw new Error('학생 명단을 확인할 수 없습니다.');
       const items = buildRosterItems(roster.data.items, evaluations, [], assignment);
+      const noteSummaries = action === 'approve-note' || ['release', 'print'].includes(action) && state.canManageStudentNotes
+        ? new Map((await window.OJAIWorkflow.allPages(request, `/student-notes?${contextQuery(context, { assignment_id: assignment.id, limit: '50' })}`))
+          .filter(item => item?.evaluation?.id).map(item => [item.evaluation.id, item]))
+        : null;
       for (const item of items) {
         if (requestId !== state.workflowRequest || !elements.workflowDialog.open) return;
         const target = { id: item.id, learner: item.learner, assignmentId: assignment.id, revisionId: item.submission?.source_revision_id };
@@ -1712,16 +2142,31 @@
         }
         if (!reason) {
           try {
-            const { detail, hasNote } = await readWorkflowTarget(action, target, context);
+            const { detail, hasNote, note } = await readWorkflowTarget(action, target, context, noteSummaries);
             if (detail.evaluation.assignment?.id !== assignment.id || detail.evaluation.submission?.source_revision_id !== target.revisionId
+              || action === 'print' && (detail.evaluation.learner?.user_id !== target.learner?.user_id || detail.evaluation.submission?.id !== item.submission?.id)
               || action === 'release' && (detail.evaluation.context?.type !== context.type || detail.evaluation.context?.id !== context.id || detail.evaluation.context?.revision !== context.revision)) reason = '제출 또는 배포 변경';
             else if (action === 'release') {
               target.commandId = token('bulk-release');
-              plan.releaseCandidates.push({ target, detail });
-            } else reason = workflowBulkReason(action, detail, hasNote);
-            if (!reason && action !== 'release') {
-              target.body = workflowBulkCommand(action, detail, token(`bulk-${action}`));
-              if (action === 'teacher') target.scoreLabel = officialTotalLabel(savedTeacherBulkItems(detail).map(item => item.official_points));
+              plan.releaseCandidates.push({ target, detail, note });
+            } else reason = workflowBulkReason(action, detail, hasNote, null, note);
+            if (!reason && WORKFLOW_BULK[action].print) {
+              target.detail = detail;
+              if (noteSummaries) target.note = note || null;
+              target.scoreLabel = reportSheetModel(detail).score;
+            } else if (!reason && action !== 'release') {
+              target.body = workflowBulkCommand(action, detail, token(`bulk-${action}`), null, note);
+              if (action === 'approve-note') {
+                target.noteId = note.note.id;
+                target.approveCommandId = token('bulk-approve-note');
+                target.scoreLabel = STUDENT_NOTE_LABELS[studentNoteLatestRevision(note).state] || '';
+              }
+              if (action === 'approve-feedback') {
+                target.approveCommandId = token('bulk-approve-feedback');
+                target.scoreLabel = FEEDBACK_LABELS[latestFeedback(detail).state] || '';
+              }
+              const mode = action === 'score' ? scoreBulkMode(detail) : action;
+              if (mode === 'teacher') target.scoreLabel = officialTotalLabel(savedTeacherBulkItems(detail).map(item => item.official_points));
             }
           } catch (error) {
             if (![404, 409, 422].includes(error?.status)) throw error;
@@ -1756,7 +2201,7 @@
     const progress = job.controller.snapshot();
     elements.workflowProgress.hidden = false;
     const count = status => progress.results.filter(item => item.status === status).length;
-    workflowNode('progress-status').textContent = `${WORKFLOW_BULK[job.action].label} · ${progress.done ? '처리 완료' : progress.running ? '처리 중' : '중지됨'} · ${progress.results.length}/${progress.total}명 · ${job.action === 'release' ? '공개' : WORKFLOW_BULK[job.action].approval ? '승인' : '요청 등록'} ${count('succeeded')}명 · 제외 ${count('skipped')}명 · 실패 ${count('failed')}명${job.error ? ` · ${job.error}` : ''}`;
+    workflowNode('progress-status').textContent = `${WORKFLOW_BULK[job.action].label} · ${progress.done ? '처리 완료' : progress.running ? '처리 중' : '중지됨'} · ${progress.results.length}/${progress.total}명 · ${job.action === 'release' ? '공개' : WORKFLOW_BULK[job.action].approval || WORKFLOW_BULK[job.action].feedbackApproval || WORKFLOW_BULK[job.action].noteApproval ? '승인' : '요청 등록'} ${count('succeeded')}명 · 제외 ${count('skipped')}명 · 실패 ${count('failed')}명${job.error ? ` · ${job.error}` : ''}`;
     workflowNode('results').replaceChildren(...progress.results.map(item => learnerNameNode('li', item.learner, ` · ${item.reason}`)));
     root.querySelector('[data-workflow-control="resume"]').hidden = progress.running || progress.done || job.blocked;
     root.querySelector('[data-workflow-control="stop"]').hidden = !progress.running;
@@ -1778,7 +2223,7 @@
       job.error = problemMessage(error, '연결을 확인한 뒤 이어서 처리해 주세요.');
       if (error?.status === 403) {
         if (job.action === 'release') root.dataset.canPublish = '0';
-        else if (job.action === 'note') revokeStudentNotePermission(); else revokeReviewPermission();
+        else if (['note', 'approve-note'].includes(job.action)) revokeStudentNotePermission(); else revokeReviewPermission();
       }
     } finally {
       state.submitting = false;
@@ -1790,13 +2235,225 @@
     }
   }
 
+  function reportSheetSection(title, values) {
+    const section = node('section', 'ojp-report-sheet__section');
+    section.appendChild(node('h3', '', title));
+    const list = (Array.isArray(values) ? values : [values]).map(value => String(value || '').trim()).filter(Boolean);
+    if (!list.length) section.appendChild(node('p', 'ojp-report-sheet__empty', '작성하지 않음'));
+    else if (list.length === 1) section.appendChild(node('p', '', list[0]));
+    else {
+      const items = node('ul');
+      list.forEach(value => items.appendChild(node('li', '', value)));
+      section.appendChild(items);
+    }
+    return section;
+  }
+
+  function reportSheet(plan, target) {
+    const model = reportSheetModel(target.detail, target.note);
+    const sheet = node('article', 'ojp-report-sheet');
+    const head = node('header', 'ojp-report-sheet__head');
+    const titles = node('div');
+    append(titles, node('p', 'ojp-report-sheet__meta', `AI 평가 · ${plan.context.label || ''}`), node('h2', '', plan.assignment.title || '활동지 평가'));
+    append(head, titles, learnerNameNode('div', target.learner));
+    head.lastChild.className = 'ojp-report-sheet__student';
+    const score = node('div', 'ojp-report-sheet__score');
+    append(score, node('span', '', '점수'), node('strong', '', model.score));
+    append(sheet, head, score);
+    if (model.rows.length) {
+      const table = node('table');
+      const headRow = node('tr');
+      ['평가 기준', '수준', '점수'].forEach(label => headRow.appendChild(node('th', '', label)));
+      const body = node('tbody');
+      model.rows.forEach(row => {
+        const tr = node('tr');
+        [row.label, row.level, row.points].forEach(value => tr.appendChild(node('td', '', value)));
+        body.appendChild(tr);
+      });
+      append(table, append(node('thead'), headRow), body);
+      sheet.appendChild(table);
+    }
+    append(sheet, reportSheetSection('피드백', model.feedback), reportSheetSection('잘한 점', model.strengths),
+      reportSheetSection('다음에 해볼 것', model.nextSteps), reportSheetSection('종합 의견', model.overall));
+    if (model.specialNote !== null) sheet.appendChild(reportSheetSection('특기사항', model.specialNote));
+    const foot = node('footer', 'ojp-report-sheet__foot');
+    let today = '';
+    try { today = new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); }
+    catch (_error) { today = new Date().toISOString().slice(0, 10); }
+    append(foot, node('span', '', `작성일 ${today}`), node('span', '', model.status));
+    sheet.appendChild(foot);
+    return sheet;
+  }
+
+  // Older platforms have no OJP.printReports; print the same sheets from a separate window instead.
+  const REPORT_PRINT_FALLBACK_CSS = '@page{size:A4;margin:14mm}body{margin:0;font:14px/1.6 system-ui,"Malgun Gothic",sans-serif;color:black;background:white}'
+    + '.ojp-report-sheet{break-after:page;page-break-after:always;break-inside:avoid-page}.ojp-report-sheet:last-child{break-after:auto;page-break-after:auto}'
+    + '.ojp-report-sheet__head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding-bottom:10px;border-bottom:2px solid black}'
+    + '.ojp-report-sheet__head h2{margin:0;font-size:20px}.ojp-report-sheet__meta{margin:0;color:dimgray;font-size:12px}.ojp-report-sheet__student{font-weight:700;font-size:17px}'
+    + '.ojp-report-sheet__score{display:flex;align-items:baseline;gap:8px;margin:14px 0 8px}.ojp-report-sheet__score strong{font-size:28px}'
+    + '.ojp-report-sheet table{width:100%;border-collapse:collapse;margin:8px 0}.ojp-report-sheet th,.ojp-report-sheet td{padding:6px 8px;border:1px solid gray;text-align:start;vertical-align:top}'
+    + '.ojp-report-sheet thead th{background:gainsboro}.ojp-report-sheet__section{margin-top:14px}.ojp-report-sheet__section h3{margin:0 0 4px;font-size:15px}'
+    + '.ojp-report-sheet__section p,.ojp-report-sheet__section ul{margin:0;white-space:pre-wrap}.ojp-report-sheet__empty{color:dimgray}'
+    + '.ojp-report-sheet__foot{display:flex;justify-content:space-between;gap:12px;margin-top:20px;padding-top:8px;border-top:1px solid gray;color:dimgray;font-size:12px}'
+    + '.ojp-report-sheet--student-work{break-inside:auto;page-break-inside:auto;height:auto;max-height:none;overflow:visible}'
+    + '.ojp-report-sheet--student-work .ojp-report-sheet__section{break-inside:auto;page-break-inside:auto}'
+    + '.ojp-report-sheet__student-text{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;tab-size:4;margin:0;max-height:none;overflow:visible}';
+
+  // Only the frozen student-answer containers are read, never surrounding worksheet/reference content.
+  function studentWorkText(value) {
+    if (value.nodeType === 3) return value.nodeValue;
+    if (value.nodeType !== 1 || ['SCRIPT', 'STYLE', 'TEMPLATE', 'IFRAME', 'OBJECT', 'IMG', 'AUDIO', 'VIDEO'].includes(value.tagName)
+      || value.classList.contains('attachments')) return '';
+    if (value.tagName === 'BR') return '\n';
+    if (value.tagName === 'TR') return [...value.children].filter(cell => ['TD', 'TH'].includes(cell.tagName))
+      .map(studentWorkText).join('\t');
+    const children = [...value.childNodes];
+    return children.map((child, index) => studentWorkText(child) + (index < children.length - 1 && child.nodeType === 1
+      && ['P', 'DIV', 'LI', 'PRE', 'BLOCKQUOTE', 'TR', 'THEAD', 'TBODY', 'TFOOT'].includes(child.tagName) ? '\n' : '')).join('');
+  }
+
+  function assertStudentWorkSnapshot(plan, target, detail) {
+    const evaluation = detail?.evaluation;
+    const revision = detail?.source?.submission_revision;
+    const publication = detail?.source?.worksheet_publication;
+    const expected = target.detail.source;
+    if (evaluation?.id !== target.id || evaluation.assignment?.id !== plan.assignment.id || evaluation.learner?.user_id !== target.learner?.user_id
+      || evaluation.submission?.id !== target.detail.evaluation.submission?.id || evaluation.submission?.is_source_current !== true
+      || evaluation.submission?.source_revision_id !== target.revisionId
+      || evaluation.context?.type !== plan.context.type || evaluation.context?.id !== plan.context.id
+      || evaluation.context?.revision !== plan.context.revision || revision?.id !== target.revisionId || revision.is_official !== true
+      || !revision.content_hash || revision.content_hash !== expected?.submission_revision?.content_hash
+      || !publication?.id || publication.id !== expected?.worksheet_publication?.id
+      || !publication.content_hash || publication.content_hash !== expected?.worksheet_publication?.content_hash) {
+      throw new Error('학생·배포 또는 공식 제출본이 변경되었습니다. 새로고침 후 다시 확인해 주세요.');
+    }
+  }
+
+  async function readStudentWork(plan, target) {
+    assertStudentWorkSnapshot(plan, target, target.detail);
+    const evaluation = target.detail.evaluation;
+    const envelope = await request(`/submission-revisions/${encodeURIComponent(target.revisionId)}/view?${contextQuery(plan.context)}`);
+    const view = envelope.data?.submission_view;
+    if (view?.revision_id !== target.revisionId || view?.submission_id !== evaluation.submission.id || typeof view?.html !== 'string') {
+      throw new Error('학생 공식 제출본을 확인하지 못했습니다. 새로고침 후 다시 시도해 주세요.');
+    }
+    // Parse in the template's inert owner document; never adopt original nodes into the live page.
+    const template = document.createElement('template');
+    const range = template.content.ownerDocument.createRange();
+    range.selectNodeContents(template.content);
+    template.content.appendChild(range.createContextualFragment(view.html));
+    const sections = [...template.content.querySelectorAll('main .response')].map(response => {
+      const answer = [...response.children].find(child => child.classList.contains('answer'));
+      const label = [...response.children].find(child => child.tagName === 'H4');
+      if (!answer) throw new Error('학생 작성 내용 형식을 확인하지 못했습니다.');
+      const text = studentWorkText(answer);
+      const media = answer.querySelector('.attachments, img, audio, video, .drawing-answer');
+      return { label: label?.textContent || '작성 내용', text: text.trim() ? text + (media ? '\n첨부 파일·이미지·그림은 텍스트 부록에 포함하지 않습니다.' : '') : media
+        ? '첨부 파일·이미지·그림은 텍스트 부록에 포함하지 않습니다.' : '미작성' };
+    });
+    if (!template.content.querySelector('main')) throw new Error('학생 공식 제출 문서를 확인하지 못했습니다.');
+    return { student: learnerLabels.label(target.learner), activity: plan.assignment.title || '활동지 평가', sections };
+  }
+
+  function studentWorkSheet(options) {
+    if (typeof window.OJP?.reportStudentWork === 'function') return window.OJP.reportStudentWork(options);
+    const sheet = node('article', 'ojp-report-sheet ojp-report-sheet--student-work');
+    // Inline pagination also supports cores that have printReports but not the appendix helper/styles.
+    Object.assign(sheet.style, { breakInside: 'auto', pageBreakInside: 'auto', height: 'auto', maxHeight: 'none', overflow: 'visible' });
+    const head = node('header', 'ojp-report-sheet__head');
+    append(head, append(node('div'), node('p', 'ojp-report-sheet__meta', options.activity), node('h2', '', '학생 작성 내용')),
+      node('div', 'ojp-report-sheet__student', options.student));
+    sheet.appendChild(head);
+    options.sections.forEach(entry => {
+      const section = node('section', 'ojp-report-sheet__section');
+      Object.assign(section.style, { breakInside: 'auto', pageBreakInside: 'auto' });
+      const text = node('pre', 'ojp-report-sheet__student-text', entry.text);
+      Object.assign(text.style, { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', font: 'inherit', breakInside: 'auto', pageBreakInside: 'auto', maxHeight: 'none', overflow: 'visible' });
+      append(section, node('h3', '', entry.label), text);
+      sheet.appendChild(section);
+    });
+    if (!options.sections.length) sheet.appendChild(node('p', 'ojp-report-sheet__empty', '저장된 학생 작성 내용이 없습니다.'));
+    return sheet;
+  }
+
+  function printReportSheets(plan, targets, originals = null, reservedPopup = null) {
+    const sheets = targets.filter(target => target.detail).flatMap(target => {
+      const sheet = reportSheet(plan, target);
+      return originals ? [sheet, studentWorkSheet(originals.get(target.id))] : [sheet];
+    });
+    if (!sheets.length) { showNotice('출력할 학생 보고서가 없습니다.', 'error'); return; }
+    const title = `${plan.assignment.title || '활동지 평가'} 학생별 보고서`;
+    if (typeof window.OJP?.printReports === 'function') {
+      window.OJP.printReports(sheets, { title });
+      return;
+    }
+    const popup = reservedPopup || window.open('', '_blank');
+    if (!popup) { showNotice('출력 창을 열지 못했습니다. 팝업 차단을 해제한 뒤 다시 시도해 주세요.', 'error'); return; }
+    const doc = popup.document;
+    doc.open();
+    doc.write('<!doctype html><html lang="ko"><head><meta charset="utf-8"><title></title><style></style></head><body></body></html>');
+    doc.close();
+    doc.title = title;
+    doc.querySelector('style').textContent = REPORT_PRINT_FALLBACK_CSS;
+    sheets.forEach(sheet => doc.body.appendChild(doc.importNode(sheet, true)));
+    popup.focus();
+    popup.print();
+  }
+
+  async function printWithStudentWork(plan, targets) {
+    const requestId = ++state.workflowRequest;
+    // Reserve the old-core window in the click gesture, before awaiting authorized originals.
+    const popup = typeof window.OJP?.printReports === 'function' ? null : window.open('', '_blank');
+    if (typeof window.OJP?.printReports !== 'function' && !popup) {
+      showNotice('출력 창을 열지 못했습니다. 팝업 차단을 해제한 뒤 다시 시도해 주세요.', 'error'); return;
+    }
+    state.workflowPreparing = true;
+    updateWorkflowSelection();
+    updateBatchButton();
+    const current = () => requestId === state.workflowRequest && state.workflowPlan === plan && elements.workflowDialog.open
+      && plan.assignment === currentAssignment() && plan.context === currentContext();
+    try {
+      const originals = new Map();
+      for (const target of targets) {
+        workflowNode('preview-status').textContent = `학생 작성 내용 확인 중 · ${originals.size}/${targets.length}명`;
+        const original = await readStudentWork(plan, target);
+        if (!current()) { popup?.close(); return; }
+        originals.set(target.id, original);
+      }
+      // Recheck after all originals load so a newer attempt cannot be paired with an old report preview.
+      for (const target of targets) {
+        const fresh = await request(`/submission-evaluations/${encodeURIComponent(target.id)}?${contextQuery(plan.context)}`);
+        if (!current()) { popup?.close(); return; }
+        assertStudentWorkSnapshot(plan, target, fresh.data);
+      }
+      printReportSheets(plan, targets, originals, popup);
+      elements.workflowDialog.close();
+    } catch (error) {
+      popup?.close();
+      if (current()) workflowNode('preview-status').textContent = problemMessage(error, '학생 작성 내용을 불러오지 못했습니다. 출력하지 않았습니다.');
+    } finally {
+      if (requestId === state.workflowRequest) {
+        state.workflowPreparing = false;
+        updateWorkflowSelection();
+        updateBatchButton();
+      }
+    }
+  }
+
   function startWorkflowJob() {
     const plan = state.workflowPlan;
     if (!plan || state.workflowPreparing || state.submitting || workflowBusy() || !workflowPermission(plan.action)
       || plan.assignment !== currentAssignment() || plan.context !== currentContext() || hasDetailChanges()
-      || (WORKFLOW_BULK[plan.action].approval || plan.action === 'release') && !workflowNode('reviewed').checked) return;
+      || workflowAttested(plan.action) && !workflowNode('reviewed').checked) return;
     const targets = [...workflowNode('targets').querySelectorAll('input:checked')].map(box => plan.targets[Number(box.value)]).filter(Boolean);
     if (!targets.length) return;
+    if (WORKFLOW_BULK[plan.action].print) {
+      if (workflowNode('student-work').checked) { printWithStudentWork(plan, targets); return; }
+      elements.workflowDialog.close();
+      state.workflowPlan = null;
+      printReportSheets(plan, targets);
+      return;
+    }
     const job = { ...plan, targets, error: '', blocked: false, controller: null };
     job.controller = createWorkflowBulk({ action: job.action, targets, context: job.context, send: request,
       read: target => readWorkflowTarget(job.action, target, job.context), onProgress: () => renderWorkflowProgress(job) });
@@ -1845,10 +2502,23 @@
 
   function renderList() {
     preserveScrollPosition(elements.list.parentElement, renderListEntries);
+    root.querySelector('[data-native-document-bulk]')?.nativeDocumentRefresh?.();
   }
 
   function renderListEntries() {
     elements.list.replaceChildren();
+    if (state.worksheetChoices.length) {
+      const term = String(fields.search.value || '').trim().toLocaleLowerCase();
+      for (const choice of state.worksheetChoices.filter(item => `${item.title} ${item.groups.join(' ')}`.toLocaleLowerCase().includes(term))) {
+        const target = new URL(window.OJAIWorkflow.url(workflowStage, { worksheet_id:choice.id }), location.href);
+        for (const key of ['assignment_id','publication_id','publication_hash','context_type','context_id','context_revision']) target.searchParams.delete(key);
+      const link = node('a', 'oj-ai-submission-review__list-item ojp-navigation-item');
+        link.dataset.assessmentEntry = choice.id; link.href = target.href;
+        append(link, node('strong', '', choice.title), node('span', 'oj-ai-submission-review__assignment', choice.groups.join(' · ')));
+        elements.list.append(link);
+      }
+      return;
+    }
     const items = visibleItems();
     if (!items.length) {
       elements.list.appendChild(node('div', 'oj-ai-submission-review__empty', state.items.length ? '검색 결과가 없습니다.' : '평가할 제출이 없습니다.'));
@@ -1878,7 +2548,7 @@
       if (displayed) { scoreNode.title = displayed.source; scoreNode.setAttribute('aria-label', `${displayed.source}: ${score}`); }
       append(meta, scoreNode, node('span', '', dateLabel(item.submission?.submitted_at_utc)));
       const attention = priorityLabel(item, state.detail);
-      append(entry, title, node('span', 'oj-ai-submission-review__assignment', item.assignment?.title || '활동지'), meta);
+      append(entry, title, node('span', 'oj-ai-submission-review__assignment', [item.scopeContext?.label, item.assignment?.title || '활동지'].filter(Boolean).join(' · ')), meta);
       if (item.roster && type === 'evaluation') entry.appendChild(badge(labelFor(STATE_LABELS, item.state), toneForState(item.state)));
       if (type === 'roster' && item.roster.non_submission_grade?.status === 'confirmed') entry.appendChild(badge('교사 확정', 'success'));
       if (item.roster?.current_member === false) entry.appendChild(node('span', 'oj-ai-submission-review__assignment', '현재 그룹·수업 명단에서 제외됨'));
@@ -1895,6 +2565,7 @@
   }
 
   function selectRosterItem(item) {
+    activateItem(item);
     scorePoller.stop();
     ++state.detailRequest;
     ++state.draftPollToken;
@@ -1902,6 +2573,11 @@
     state.selectedType = 'roster';
     state.detail = null;
     state.candidateDetail = null;
+    if (workflowStage !== 'assessment' && window.OJAINativeDocuments) {
+      mountNativeDocuments(item);
+      renderList();
+      return;
+    }
     if (workflowStage === 'assessment' && item.submissionStatus === 'not_submitted' && item.roster.grading) {
       renderNonSubmissionGrade(item);
       renderList();
@@ -2206,7 +2882,7 @@
     const approved = scoreApproved(detail);
     badges.appendChild(badge(approved ? '점수 승인 완료' : rejected ? 'AI 점수 반려' : labelFor(STATE_LABELS, evaluation.state), approved ? 'success' : rejected ? 'danger' : toneForState(evaluation.state)));
     if (!evaluation.submission?.is_source_current) badges.appendChild(badge('새 제출 있음', 'attention'));
-    if (workflowStage === 'release' && root.dataset.canPublish === '1' && officialReview(detail)) {
+    if (!window.OJAINativeDocuments && workflowStage === 'release' && root.dataset.canPublish === '1' && officialReview(detail)) {
       const releaseLabel = evaluation.release?.current_id ? '정정 공개' : '결과 공개';
       append(badges, releaseButton(releaseLabel, 'open', 'oj-ai-submission-review__secondary'));
       if (['released', 'corrected'].includes(evaluation.release?.state)) {
@@ -2237,7 +2913,7 @@
       [official ? '검토 상태' : manualScore(detail) ? '채점 필요' : '확인 필요', official ? '승인 완료' : neededCount],
       ['학생 공개', release],
     ];
-    const container = node('div', 'oj-ai-submission-review__metrics');
+    const container = node('dl', 'oj-ai-submission-review__metrics');
     values.forEach(([label, value], index) => {
       const metric = node('div', 'oj-ai-submission-review__metric');
       const control = index === 2 && workflowStage === 'assessment' && attention.length
@@ -2247,7 +2923,7 @@
         control.title = '교사 확인 항목 보기';
         control.setAttribute('aria-label', `교사 확인 항목 ${value}개 보기`);
       }
-      append(metric, node('span', '', label), control);
+      append(metric, node('dt', '', label), append(node('dd'), control));
       container.appendChild(metric);
     });
     return container;
@@ -2494,7 +3170,7 @@
     append(status, node('strong', '', 'AI 평가 전'), node('span', '', '공식 제출본'));
     const controls = node('div');
     if (state.canAssess) {
-      const evaluate = button('AI 평가 시작', 'evaluate-submission', 'oj-ai-submission-review__primary');
+      const evaluate = button('AI 평가 시작', 'evaluate-submission', 'oj-ai-submission-review__secondary');
       evaluate.disabled = state.submitting;
       controls.appendChild(evaluate);
     }
@@ -2511,9 +3187,14 @@
       const criteria = section('점수와 근거', preview.items.length);
       const list = node('div', 'oj-ai-submission-review__criteria');
       preview.items.forEach(item => list.appendChild(renderCriterion(detail, item)));
-      append(criteria, list, reviewActions(detail));
+      append(criteria, list);
+      const footer=reviewActions(detail);if(footer){footer.classList.add('oj-ai-native-grade-footer');criteria.append(footer);}
       fragment.appendChild(criteria);
     }
+    const workspace=node('div','oj-ai-review-grade-workspace'),evidence=node('section','oj-ai-review-evidence'),rubric=node('section','oj-ai-review-rubric');
+    const header=fragment.firstChild;const children=[...fragment.childNodes].slice(1);
+    for(const child of children){if(child.querySelector?.('[data-binding-key],[data-review-action="evaluate-submission"]'))rubric.append(child);else evidence.append(child);}
+    append(workspace,evidence,rubric);fragment.append(workspace);
     replaceDetail(fragment);
     updateOfficialTotal();
   }
@@ -2601,7 +3282,7 @@
   function itemNeedsTeacher(article) {
     const candidate = article.dataset.candidatePoints;
     const points = article.querySelector('[data-review-field="official-points"]')?.value.trim() || '';
-    return article.dataset.safety === '1' || !candidate || Number(points) !== Number(candidate);
+    return article.dataset.selectionSource === 'teacher_assigned' || article.dataset.safety === '1' || !candidate || Number(points) !== Number(candidate);
   }
 
   function updateCriterion(article) {
@@ -2613,6 +3294,7 @@
   function rubricChoices(item, selectedPoints, editable) {
     const group = node('fieldset', 'oj-ai-submission-review__rubric');
     group.appendChild(node('legend', '', editable ? '평가 루브릭 · 최종 선택' : '평가 루브릭 · 확정 결과'));
+    if (editable) {const row=node('label','oj-ai-submission-review__rubric-level'),radio=node('input');radio.type='radio';radio.name=`rubric-${item.binding_key}`;radio.value='';radio.dataset.reviewField='rubric-level';radio.checked=selectedPoints==null;append(row,radio,node('span','','미채점'),node('span','','점수 없음'));group.append(row);}
     [...item.levels].sort((a, b) => Number(b.points) - Number(a.points)).forEach(level => {
       const row = node('label', 'oj-ai-submission-review__rubric-level');
       const radio = node('input');
@@ -2635,6 +3317,7 @@
     const article = node('article', 'oj-ai-submission-review__criterion');
     article.tabIndex = -1;
     article.dataset.bindingKey = item.binding_key;
+    article.dataset.selectionSource = previous?.source || 'teacher_assigned';
     article.dataset.candidatePoints = item.candidate_points ?? '';
     article.dataset.maximumPoints = item.maximum_points;
     article.dataset.safety = item.flags?.includes('safety_review_required') ? '1' : '0';
@@ -2666,7 +3349,7 @@
 
     const editable = state.canReview && !scoreApproved(detail) && !foreignApproval(detail)
       && (detail.is_preview || ['review_required', 'reviewed'].includes(detail.evaluation?.state));
-    const selectedPoints = previous?.official_points ?? item.candidate_points ?? null;
+    const selectedPoints = previous?.official_points ?? null;
     const hasLevels = Array.isArray(item.levels) && item.levels.length;
     if (hasLevels) article.appendChild(rubricChoices(item, selectedPoints, editable));
     if (editable) {
@@ -2726,6 +3409,7 @@
     if (foreignApproval(detail)) return node('p', 'oj-ai-submission-review__official-score', '다른 채점 이력에서 점수가 확정되어 있습니다. 확정된 채점의 승인을 먼저 회수해 주세요.');
     const value = node('div', 'oj-ai-submission-review__review-actions');
     if (scoreApproved(detail)) {
+      value.classList.add('oj-ai-submission-review__review-actions--confirmed');
       const official = officialReview(detail);
       const status = node('div', 'oj-ai-submission-review__official-total');
       append(status, node('strong', '', manualScore(detail) ? '교사 채점 확정 완료' : official?.decision === 'adjusted' ? '조정 점수 확정 완료' : 'AI 점수 승인 완료'),
@@ -2743,8 +3427,10 @@
     accept.disabled = !canAccept(detail);
     const reject = button('반려', 'reject', 'oj-ai-submission-review__danger-link');
     reject.disabled = state.submitting || Boolean(selectedScoreRejection(detail));
-    if (!manualScore(detail)) actions.appendChild(accept);
+    if (!manualScore(detail)) { accept.textContent = 'AI 제안 검토·확정'; actions.appendChild(accept); }
     actions.appendChild(button('채점 저장', 'save-score', 'oj-ai-submission-review__secondary'));
+    actions.appendChild(button('저장 후 다음 학생', 'save-next', 'oj-ai-submission-review__secondary'));
+    if (!manualScore(detail)) actions.appendChild(button('AI 제안을 초안에 채택', 'adopt-proposal', 'oj-ai-submission-review__secondary')); 
     actions.appendChild(button(manualScore(detail) ? '채점 점수 확정' : '선택 점수 확정', 'adjust', 'oj-ai-submission-review__primary'));
     if (!manualScore(detail)) actions.appendChild(reject);
     append(value, total, actions);
@@ -3129,10 +3815,13 @@
     guidance.appendChild(node('summary', '', '학생부 특기사항 작성요령'));
     const list = node('ul', 'oj-ai-submission-review__feedback-next-list');
     [
-      '교사가 수업에서 확인한 근거에 맞춰 활동, 수행 과정, 결과를 연결하고 명사형(~함·~음)으로 종결함.',
-      '분석·비교·근거 선택 등 실제 제출물에서 확인되는 수행을 기술함. 확인되지 않은 발표·협력·성장·태도·내면을 만들지 않음.',
-      '교외 실적, 외부 시험·자격, 논문·특허, 해외 활동, 장학금, 가정 배경 등 기재 제한 사항을 제외함. 특정 기관명 등의 예외와 학교급·항목별 분량은 교사가 확인함.',
-      '지도 참고사항은 학생부 기록과 분리함. AI 문장을 그대로 입력하지 않고 교사가 실제 관찰 근거와 기재요령에 맞게 검토·수정함.',
+      '학생참여형 수업과 수업 연계 수행평가에서 교사가 관찰·평가한 내용만 기록합니다.',
+      '성취기준에 따른 성취 특성, 참여 정도, 자기주도적 학습의 변화와 성장을 근거가 있는 범위에서 서술합니다.',
+      '실제로 이해·수행한 내용과 학습 특성을 적습니다. 보고서의 자기 진술만으로 참여 태도나 성장을 단정하지 않습니다.',
+      '명사형으로 종결합니다. 예: 설명함. 비교하여 분석함. 오류를 찾아 수정함. 문제 해결 과정이 체계적임.',
+      '‘하였음’, ‘할 수 있음’을 일괄 금지하지 않습니다. 실제 관찰·평가 근거가 있어야 합니다.',
+      '한글 표기를 원칙으로 하고 아라비아 숫자를 사용합니다. 총 500자 안에서 이 활동의 분량만 배정합니다.',
+      '교외 실적, 외부 시험·자격, 가정 배경 등 기재 제한 사항은 넣지 않고, 지도 참고사항은 학생부 기록과 분리합니다. AI 초안은 교사가 실제 근거에 맞게 검토·수정합니다.',
     ].forEach((text) => list.appendChild(node('li', '', text)));
     guidance.appendChild(list);
     return guidance;
@@ -3274,10 +3963,30 @@
 
   let detailBaseline = null;
   let detailScrollSelection = '';
-  const detailInputs = () => JSON.stringify([...elements.detail.querySelectorAll('input,textarea,select')].filter(control => !control.closest('[data-answer-history],[data-exception-policy]')).map(control => [control.name, control.type, control.value, control.checked]));
-  const hasDetailChanges = () => (detailBaseline !== null && detailInputs() !== detailBaseline)
+  const gradeDrafts = new Map();
+  const gradeDraftKey = () => `oj-ai-native-grade:${root.dataset.actorId}:${currentContext()?.revision}:${currentAssignment()?.id}:${state.selectedType}:${state.selectedId}`;
+  const gradeBasis = () => JSON.stringify(state.detail?.review_precondition || state.candidateDetail?.submission?.official_revision || {});
+  function preserveGradeDraft() {
+    const controls=[...elements.detail.querySelectorAll('[data-binding-key]')].map(article=>({key:article.dataset.bindingKey,score:article.querySelector('[data-review-field="official-points"]')?.value ?? '',reason:article.querySelector('[data-review-field="reason-code"]')?.value || '',note:article.querySelector('[data-review-field="reason-note"]')?.value || '',source:article.dataset.selectionSource}));
+    if(!controls.length)return;
+    const draft={basis:gradeBasis(),controls};gradeDrafts.set(gradeDraftKey(),draft);
+    try{sessionStorage.setItem(gradeDraftKey(),JSON.stringify(draft));}catch(_){/* Native server save is authoritative. */}
+  }
+  function clearGradeDraft() {gradeDrafts.delete(gradeDraftKey());try{sessionStorage.removeItem(gradeDraftKey());}catch(_){/* No browser persistence available. */}}
+  function restoreGradeDraft() {
+    let draft=gradeDrafts.get(gradeDraftKey());if(!draft){try{draft=JSON.parse(sessionStorage.getItem(gradeDraftKey())||'null');}catch(_){return;}}
+    if(!draft || draft.basis!==gradeBasis())return;
+    for(const saved of draft.controls){const article=[...elements.detail.querySelectorAll('[data-binding-key]')].find(x=>x.dataset.bindingKey===saved.key);if(!article)continue;article.dataset.selectionSource=saved.source||'teacher_assigned';
+      const input=article.querySelector('[data-review-field="official-points"]');if(input&&!input.disabled)input.value=saved.score;
+      for(const radio of article.querySelectorAll('[data-review-field="rubric-level"]'))radio.checked=saved.score!==''&&radio.value===saved.score;
+      const reason=article.querySelector('[data-review-field="reason-code"]'),note=article.querySelector('[data-review-field="reason-note"]');if(reason)reason.value=saved.reason;if(note)note.value=saved.note;updateCriterion(article);}
+  }
+  const nativeDocumentChanges = () => [...elements.detail.querySelectorAll('[data-native-documents]')].some(host=>host.nativeDocumentDirty?.());
+  function preserveDetailDrafts() {preserveGradeDraft();elements.detail.querySelectorAll('[data-native-documents]').forEach(host=>host.nativeDocumentPreserve?.());}
+  const detailInputs = () => JSON.stringify([...elements.detail.querySelectorAll('input,textarea,select')].filter(control => !control.closest('[data-answer-history],[data-exception-policy],[data-native-documents]')).map(control => [control.name, control.type, control.value, control.checked]));
+  const hasDetailChanges = () => nativeDocumentChanges() || (detailBaseline !== null && detailInputs() !== detailBaseline)
     || [...elements.detail.querySelectorAll('[data-exception-policy]')].some(form => policyInputs(form) !== form.dataset.baseline);
-  const canLeaveDetail = () => !state.submitting && (!hasDetailChanges() || window.confirm('저장하지 않은 점수 또는 보고서 변경이 있습니다. 변경 내용을 버리고 이동할까요?'));
+  const canLeaveDetail = () => {if(state.submitting)return false;if(!hasDetailChanges())return true;if(!window.confirm('저장하지 않은 채점 또는 문서 초안이 있습니다. 이 브라우저에 학생별로 보관하고 이동할까요? 서버 저장은 별도입니다.'))return false;preserveDetailDrafts();return true;};
   function replaceDetail(content) {
     const selection = `${state.selectedType}:${state.selectedId}`;
     if (selection !== detailScrollSelection) {
@@ -3287,6 +3996,13 @@
     }
     preserveScrollPosition(elements.detail, () => elements.detail.replaceChildren(content));
     detailBaseline = detailInputs();
+    restoreGradeDraft();
+    scheduleWorkspaceViewport();
+  }
+
+  function scheduleWorkspaceViewport() {
+    // The score body follows page height, including long source answers and rubric text.
+    root.style.removeProperty('--oj-ai-review-height');
   }
   document.addEventListener('ojai:before-navigation', event => {
     if (workflowBusy()) { event.preventDefault(); showNotice('일괄 작업을 중지하고 처리 현황을 닫은 뒤 이동해 주세요.'); return; }
@@ -3311,7 +4027,7 @@
 
   function workflowLink(stage, label) {
     if(window.OJAIWorkflow.canNavigate && !window.OJAIWorkflow.canNavigate(stage))return document.createDocumentFragment();
-    const link = node('a', 'oj-ai-submission-review__secondary', label);
+    const link = node('a', 'oj-ai-submission-review__secondary ojp-action-link', label);
     link.href = window.OJAIWorkflow.url(stage, { evaluation_id: state.detail?.evaluation?.id });
     link.dataset.workflowStep = stage;
     return link;
@@ -3356,6 +4072,66 @@
     return status;
   }
 
+  // Result publishing (결과 공개) lives in the report stage: what students see now next to the confirmed result.
+  function releaseComparison(detail) {
+    const comparison = node('div', 'oj-ai-release-comparison');
+    const published = section('현재 학생에게 공개된 내용');
+    const currentId = detail.evaluation.release?.current_id;
+    const current = detail.releases?.find(row => row.is_current && row.id === currentId);
+    const snapshot = current?.student_projection?.value;
+    if (detail.evaluation.release?.state === 'withdrawn') published.appendChild(node('p', '', '회수된 결과입니다.'));
+    else if (!currentId) published.appendChild(node('p', '', '공개된 결과가 없습니다.'));
+    else if (!snapshot) published.appendChild(node('p', '', '현재 공개본을 확인할 수 없습니다.'));
+    else {
+      published.appendChild(node('p', '', snapshot.score.visibility === 'hidden' ? '점수 비공개' : '공개 점수: ' + snapshot.score.total));
+      if (snapshot.score.visibility === 'total_and_criteria') {
+        for (const row of snapshot.score.criteria) published.appendChild(node('p', '', row.label + ': ' + row.points + ' / ' + row.maximum_points));
+      }
+      published.appendChild(node('p', '', snapshot.feedback.visibility === 'shown' ? snapshot.feedback.overall_feedback : '피드백 비공개'));
+    }
+    const preview = section('새 확정본 · 공개 전');
+    const official = officialReview(detail);
+    preview.appendChild(node('p', '', '확정 점수: ' + scoreLabel(official.official_score, detail.selected_result?.maximum_score)));
+    const feedback = latestFeedback(detail);
+    if (feedback?.state === 'approved') append(preview, renderFeedbackContent(detail, feedback));
+    else preview.appendChild(node('p', '', '승인된 학생 피드백이 없습니다. 피드백을 먼저 승인해 주세요.'));
+    append(comparison, published, preview);
+    return comparison;
+  }
+
+  function documentRoster() {
+    return visibleItems().map(row => ({
+      studentId: Number(row.learner?.user_id),
+      name: row.learner?.management_name || row.learner?.display_name || '학생',
+      assignmentTitle: [row.scopeContext?.label, row.assignment?.title].filter(Boolean).join(' · '),
+      context: { source: 'oj-ai-dashboard', evaluation: 'worksheet:' + row.assignment.id, assignment: 'worksheet:' + row.assignment.id, student: Number(row.learner?.user_id) },
+    }));
+  }
+
+  function mountNativeDocuments(item, detail = null) {
+    root.dataset.nativeDocumentsActive = 'true';
+    const host = node('section', 'oj-ai-native-documents');
+    host.dataset.nativeDocuments = '';
+    replaceDetail(host);
+    const assignment = item.assignment;
+    window.OJAINativeDocuments.mount(host, {
+      context: { source: 'oj-ai-dashboard', evaluation: 'worksheet:' + assignment.id, assignment: 'worksheet:' + assignment.id, student: Number(item.learner.user_id) },
+      request, actorId: root.dataset.actorId,
+      studentName: item.learner.management_name || item.learner.display_name || '학생', title: assignment.title,
+      roster: documentRoster,
+      bulkToolbar: !!root.querySelector('[data-native-document-bulk]'),
+      canReview: state.canReview, canNote: state.canManageStudentNotes, canReport: root.dataset.canReport === '1', canPublish: root.dataset.canPublish === '1', publicationOnly: workflowStage === 'release',
+      legacy: detail ? () => {
+        const dialog = node('dialog', 'oj-ai-native-report-dialog');
+        const close = button('닫기', 'close-legacy-documents', 'oj-ai-submission-review__secondary');
+        close.addEventListener('click', () => dialog.close());
+        append(dialog, node('h2', '', '기존 피드백·특기사항 이력'), close, renderFeedback(detail));
+        const note = renderStudentNote(detail); if (note) dialog.append(note);
+        host.append(dialog); dialog.addEventListener('close', () => dialog.remove(), { once: true }); dialog.showModal();
+      } : undefined,
+    });
+  }
+
   function renderDetail() {
     const detail = state.detail;
     if (!detail?.evaluation) {
@@ -3363,72 +4139,78 @@
       return;
     }
     const fragment = document.createDocumentFragment();
-    fragment.appendChild(detailHeader(detail));
-    fragment.appendChild(metrics(detail));
+    const context = node('header', 'oj-ai-review-context');
+    append(context, detailHeader(detail), metrics(detail));
+    fragment.appendChild(context);
+    if (workflowStage !== 'assessment' && window.OJAINativeDocuments) {
+      mountNativeDocuments(detail.evaluation, detail);
+      return;
+    }
+    delete root.dataset.nativeDocumentsActive;
     if (workflowStage !== 'assessment') {
       if (!officialReview(detail)) {
-        fragment.appendChild(node('p', '', 'AI 평가에서 점수를 먼저 확정해 주세요.'));
-        fragment.appendChild(workflowLink('assessment', '점수 검토'));
-      } else if (workflowStage === 'report') {
-        fragment.appendChild(renderFeedback(detail));
-        const note = renderStudentNote(detail); if (note) fragment.appendChild(note);
-        const actions = node('div', 'oj-ai-submission-review__feedback-actions');
-        append(actions, workflowLink('summary', '보고서'), workflowLink('release', '학생 공개 준비'));
-        fragment.appendChild(actions);
+        append(fragment, node('p', '', '점수를 먼저 확정해 주세요.'), workflowLink('assessment', '점수 검토'));
+      } else if (workflowStage === 'release') {
+        if (root.dataset.canPublish === '1') fragment.appendChild(releaseComparison(detail));
       } else {
-      const preview = section('검토·승인한 내용');
-        const official = officialReview(detail);
-        preview.appendChild(node('p', '', '확정 점수: ' + scoreLabel(official.official_score, detail.selected_result?.maximum_score)));
-        const feedback = latestFeedback(detail);
-        if (feedback?.state === 'approved') append(preview, renderFeedbackContent(detail, feedback));
-        else preview.appendChild(node('p', '', '승인된 학생 피드백이 없습니다. 보고서 작성에서 먼저 승인해 주세요.'));
-        preview.appendChild(workflowLink('report', '보고서 확인'));
-        fragment.appendChild(preview);
+        const outputs = node('div', 'oj-ai-review-output-workspace');
+        outputs.ariaLabel = '피드백과 특기사항';
+        if (state.canReview || state.canManageStudentNotes) {
+          outputs.appendChild(renderFeedback(detail));
+          const note = renderStudentNote(detail);
+          if (note) outputs.appendChild(note);
+          const actions = node('div', 'oj-ai-submission-review__feedback-actions');
+          append(actions, workflowLink('summary', '보고서'));
+          outputs.appendChild(actions);
+        }
+        fragment.appendChild(outputs);
       }
       replaceDetail(fragment);
       return;
     }
     const result = detail.selected_result;
-    if (scoreApproved(detail)) {
-      fragment.appendChild(reviewActions(detail) || node('p', 'oj-ai-submission-review__official-score', '점수 승인 완료'));
-    }
+    if (scoreApproved(detail)) fragment.appendChild(reviewActions(detail) || node('p', 'oj-ai-submission-review__official-score', '점수 승인 완료'));
     const scoreStatus = renderScoreStatus(detail);
     if (scoreStatus) fragment.appendChild(scoreStatus);
-    if (!result) {
-      replaceDetail(fragment);
-      return;
-    }
-    append(fragment, renderReviewAttention(detail));
+    if (!result) { replaceDetail(fragment); return; }
+    const workspace = node('div', 'oj-ai-review-grade-workspace');
+    const evidence = node('section', 'oj-ai-review-evidence');
+    evidence.ariaLabel = '학생 제출과 채점 근거';
+    const rubric = node('section', 'oj-ai-review-rubric');
+    rubric.ariaLabel = '루브릭 점수 검토';
+    const attention=renderReviewAttention(detail);if(attention){const drawer=node('details','oj-ai-native-grade-attention');drawer.append(node('summary','','교사 확인 사항'),attention);rubric.append(drawer);}
     if (!scoreApproved(detail) && !manualScore(detail) && (result.safety_flagged || result.abstained)) {
       const warning = node('div', 'oj-ai-submission-review__warning');
       warning.dataset.tone = result.safety_flagged ? 'danger' : 'attention';
       append(warning, node('strong', '', result.safety_flagged ? '직접 확인이 필요합니다.' : 'AI가 일부 점수를 판단하지 못했습니다.'), node('span', '', '학생 답변과 근거를 확인한 뒤 점수를 입력하세요.'));
-      fragment.appendChild(warning);
-    }
-    if (!manualScore(detail)) {
-      const summary = section('AI 평가 요약');
-      summary.appendChild(node('p', 'oj-ai-submission-review__summary-text', result.summary));
-      fragment.appendChild(summary);
+      rubric.appendChild(warning);
     }
     const responses = section('학생 답변', detail.source?.responses?.length || 0);
     responses.appendChild(renderResponses(detail));
-    fragment.appendChild(responses);
-    if (workflowStage === 'assessment') fragment.appendChild(answerHistoryPanel(detail.evaluation.submission?.id));
+    evidence.appendChild(responses);
+    evidence.appendChild(answerHistoryPanel(detail.evaluation.submission?.id));
+    if (!manualScore(detail)) {
+      const summary = section('AI 평가 요약');
+      summary.appendChild(node('p', 'oj-ai-submission-review__summary-text', result.summary));
+      evidence.appendChild(summary);
+    }
     const criteria = section('점수와 근거', result.items?.length || 0);
     const previous = latestReviewItems(detail);
     const list = node('div', 'oj-ai-submission-review__criteria');
-    (result.items || []).forEach((item) => list.appendChild(renderCriterion(detail, item, previous.get(item.binding_key))));
+    (result.items || []).forEach(item => list.appendChild(renderCriterion(detail, item, previous.get(item.binding_key))));
     criteria.appendChild(list);
     const actions = scoreApproved(detail) ? null : reviewActions(detail);
-    if (actions) criteria.appendChild(actions);
-    fragment.appendChild(criteria);
+    rubric.appendChild(criteria);
+    if(actions){actions.classList.add('oj-ai-native-grade-footer');rubric.appendChild(actions);}
     if (result.limitations?.length) {
       const limitations = section('확인 사항', result.limitations.length);
       const listNode = node('ul', 'oj-ai-submission-review__limitations');
-      result.limitations.forEach((item) => listNode.appendChild(node('li', '', item)));
+      result.limitations.forEach(item => listNode.appendChild(node('li', '', item)));
       limitations.appendChild(listNode);
-      fragment.appendChild(limitations);
+      rubric.appendChild(limitations);
     }
+    append(workspace, evidence, rubric);
+    fragment.appendChild(workspace);
     const history = renderReviewHistory(detail);
     if (history) fragment.appendChild(history);
     if (officialReview(detail)) fragment.appendChild(workflowLink('report', '보고서 작성'));
@@ -3438,6 +4220,8 @@
 
   async function loadDetail(evaluationId) {
     scorePoller.stop();
+    const selectedItem = state.items.find(item => item.id === evaluationId && itemType(item) === 'evaluation');
+    if (selectedItem) activateItem(selectedItem);
     const context = currentContext();
     if (!context || !evaluationId) return;
     const scrollTop = state.selectedType === 'evaluation' && state.selectedId === evaluationId ? elements.detail.scrollTop : 0;
@@ -3464,7 +4248,7 @@
       state.studentNote = null;
       const detailAssignment = state.detail?.evaluation?.assignment;
       const assignment = state.assignments.find((value) => value.id === detailAssignment?.id);
-      if (detailAssignment?.id) window.OJAIWorkflow?.setSelection({
+      if (detailAssignment?.id && !(requestedWorksheetId && state.assignmentScopes.length)) window.OJAIWorkflow?.setSelection({
         assignmentId: detailAssignment.id,
         assignmentTitle: detailAssignment.title,
         context,
@@ -3487,6 +4271,9 @@
 
   async function loadCandidateDetail(submissionId) {
     scorePoller.stop();
+    const selectedItem = state.items.find(item => item.id === submissionId && itemType(item) === 'candidate')
+      || state.items.find(item => item.submission?.id === submissionId);
+    if (selectedItem) activateItem(selectedItem);
     const context = currentContext();
     if (!context || !submissionId) return;
     const scrollTop = state.selectedType === 'candidate' && state.selectedId === submissionId ? elements.detail.scrollTop : 0;
@@ -3498,6 +4285,10 @@
     state.draftPollToken += 1;
     state.pollingOperation = null;
     renderList();
+    if (workflowStage !== 'assessment' && window.OJAINativeDocuments && selectedItem) {
+      mountNativeDocuments(selectedItem);
+      return;
+    }
     const requestId = ++state.detailRequest;
     renderEmptyDetail('불러오는 중', '학생의 공식 제출본을 확인하고 있습니다.');
     try {
@@ -3653,11 +4444,64 @@
     }
   }
 
+  async function loadWorksheetParticipants(preferredId, preferredType) {
+    const requestId = ++state.listRequest;
+    ++state.detailRequest;
+    state.activeScope = null;
+    state.detail = null; state.candidateDetail = null;
+    const context = filterContext(), assignment = filterAssignment();
+    window.OJAIWorkflow?.setSelection({ worksheetId:requestedWorksheetId, context, assignmentId:assignment?.id || '',
+      assignmentTitle:assignment?.title || '', publicationId:assignment?.worksheet_publication_id || '', publicationHash:assignment?.publication_hash || '' });
+    const contextKind = root.querySelector('[data-context-type]')?.value || 'all';
+    const scopes = state.assignmentScopes.filter(scope => (context ? scope.context === context : contextKind === 'all' || scope.context.type === contextKind) && (!assignment || scope.assignment.id === assignment.id));
+    elements.content.hidden = true; elements.loadMore.hidden = true;
+    showNotice('이 평가의 배정 대상과 제출 상태를 불러오는 중입니다.');
+    try {
+      const items = await loadAssignedParticipants(scopes, request, window.OJAIWorkflow.allPages, state.canAssess || state.canReview, preferredId);
+      if (requestId !== state.listRequest) return;
+      state.items = items; state.rosterReady = true;
+      if (workflowStage === 'report' && window.OJAINativeDocuments) {
+        let tools = root.querySelector('[data-native-document-bulk]');
+        if (!tools) { tools = node('section', 'oj-ai-native-documents'); tools.dataset.nativeDocumentBulk = ''; const filters = root.querySelector('.oj-ai-submission-review__filters'); (filters.closest('.oj-ai-native-review-tools') || filters).after(tools); }
+        else { const next = tools.cloneNode(false); tools.replaceWith(next); tools = next; }
+        const scope = scopes[0];
+        if (scope) window.OJAINativeDocuments.mount(tools, {
+          bulkOnly: true, context: { source:'oj-ai-dashboard', evaluation:'worksheet:'+scope.assignment.id, assignment:'worksheet:'+scope.assignment.id, student:0 },
+          request, actorId:root.dataset.actorId, roster:documentRoster,
+          canReview:state.canReview, canNote:state.canManageStudentNotes, canReport:root.dataset.canReport==='1', canPublish:root.dataset.canPublish==='1',
+        });
+        else tools.textContent = '이 평가의 배정 대상이 없습니다. 문서 일괄 생성·승인 대상 0건';
+      }
+      state.nextEvaluationCursor = ''; state.nextCandidateCursor = '';
+      const counts = rosterCounts(items);
+      elements.summary.textContent = `이 평가의 배정 대상 ${counts.total}건 · 제출 ${counts.submitted}건 · 미제출 ${counts.not_submitted}건 · 배포 ${scopes.length}개`;
+      elements.content.hidden = false;
+      showNotice(items.length ? '' : '이 조건에 맞는 배정 대상이 없습니다. 그룹·배포 필터를 확인하세요.');
+      if (items.some(item => item.roster.current_member === null)) showNotice('현재 명단 연동 지연 · 기존 배포 대상만 표시 중입니다.');
+      renderList();
+      const next = visibleItems().find(item => item.id === preferredId && itemType(item) === preferredType) || visibleItems()[0];
+      if (next?.kind === 'roster') selectRosterItem(next);
+      else if (next?.kind === 'candidate') await loadCandidateDetail(next.id);
+      else if (next) await loadDetail(next.id);
+      else {
+        state.selectedId = ''; state.selectedType = '';
+        renderEmptyDetail(items.length ? '조건에 맞는 학생이 없습니다.' : '배정 대상이 없습니다.', '다른 그룹·배포·상태 필터를 선택해 주세요.');
+      }
+    } catch (error) {
+      if (requestId !== state.listRequest) return;
+      state.items = []; state.rosterReady = false;
+      elements.summary.textContent = '배정 목록 확인 불가';
+      showNotice(problemMessage(error, '배정 목록을 불러오지 못했습니다. 새로고침해 주세요.'), 'error');
+    } finally { if (requestId === state.listRequest) updateBatchButton(); }
+  }
+
   async function loadEvaluations(appendItems = false, preferredId = '', preferredType = 'evaluation') {
     state.rosterReady = false;
     updateBatchButton();
     scorePoller.stop();
-    const context = currentContext();
+    if (requestedWorksheetId && state.assignmentScopes.length && !assignmentsUnavailable) return loadWorksheetParticipants(preferredId, preferredType);
+    state.activeScope = null;
+    const context = filterContext();
     if (assignmentsUnavailable || (context && (requestedWorksheetId || workflowStage === 'assessment') && !currentAssignment())) {
       ++state.listRequest; ++state.detailRequest;
       state.items = []; state.selectedId = ''; state.detail = null; state.candidateDetail = null;
@@ -3754,21 +4598,28 @@
     const requestId = ++assignmentRequest;
     assignmentsUnavailable = false;
     state.assignments = [];
-    fields.assignment.replaceChildren(option('', workflowStage === 'assessment' ? '배포 선택' : '전체 활동지'));
+    fields.assignment.replaceChildren(option('', requestedWorksheetId ? '모든 배포' : workflowStage === 'assessment' ? '배포 선택' : '전체 활동지'));
     fields.assignment.value = '';
     fields.assignment.disabled = true;
+    if (!context && requestedWorksheetId) {
+      const kind = root.querySelector('[data-context-type]')?.value || 'all';
+      state.assignments = state.assignmentScopes.filter(scope => kind === 'all' || scope.context.type === kind).map(scope => scope.assignment);
+      state.assignments.forEach((assignment, index) => fields.assignment.appendChild(option(String(index), assignment.title || '활동지')));
+      fields.assignment.disabled = false;
+      return;
+    }
     if (!context) return;
     try {
       const items = prefetched ?? await window.OJAIWorkflow.allPages(request, `/assignments?${contextQuery(context, { limit: '100' })}`);
       if (requestId !== assignmentRequest) return;
       state.assignments = items.filter(item => !requestedWorksheetId || item.worksheet_id === requestedWorksheetId);
-      fields.assignment.replaceChildren(option('', requestedWorksheetId || workflowStage === 'assessment' ? '배포 선택' : '전체 활동지'));
+      fields.assignment.replaceChildren(option('', requestedWorksheetId ? '모든 배포' : workflowStage === 'assessment' ? '배포 선택' : '전체 활동지'));
       state.assignments.forEach((assignment, index) => fields.assignment.appendChild(option(String(index), assignment.title || '활동지')));
       const requestedIndex = preferredAssignmentId
         ? state.assignments.findIndex((assignment) => assignment.id === preferredAssignmentId)
         : -1;
       if (requestedIndex >= 0) fields.assignment.value = String(requestedIndex);
-      else if (!preferredAssignmentId && (requestedWorksheetId || workflowStage === 'assessment') && state.assignments.length === 1) fields.assignment.value = '0';
+      else if (!preferredAssignmentId && !requestedWorksheetId && workflowStage === 'assessment' && state.assignments.length === 1) fields.assignment.value = '0';
       else if (preferredAssignmentId) assignmentsUnavailable = true;
     } catch (_error) {
       if (requestId !== assignmentRequest) return;
@@ -3790,11 +4641,11 @@
     scorePoller.stop();
     ++assignmentRequest; ++state.listRequest; ++state.detailRequest;
     state.rosterReady = false;
-    state.contexts = []; state.assignments = []; state.items = [];
+    state.contexts = []; state.assignments = []; state.items = []; state.assignmentScopes = []; state.activeScope = null; state.worksheetChoices = [];
     state.detail = null; state.candidateDetail = null;
     state.selectedId = ''; state.selectedType = '';
     elements.content.hidden = true; elements.loadMore.hidden = true;
-    window.OJAIWorkflow.contextPicker(fields.context, []);
+    window.OJAIWorkflow.contextPicker(fields.context, [], -1, { allContexts:Boolean(requestedWorksheetId) });
     fields.assignment.replaceChildren(option('', workflowStage === 'assessment' ? '배포 선택' : '전체 활동지'));
     const typePicker = root.querySelector('[data-context-type]');
     const refresh = root.querySelector('[data-review-action="refresh"]');
@@ -3805,9 +4656,29 @@
     showNotice('배포 대상을 불러오는 중입니다.');
     try {
       const contexts = await window.OJAIWorkflow.allPages(request, '/contexts?limit=100');
-      const deployed = workflowStage === 'assessment'
+      const pinned = Boolean(requestedAssignmentId && requestedContextId && requestedContextRevision && selection.assignmentId === requestedAssignmentId && selection.context?.id === requestedContextId);
+      const deployed = requestedWorksheetId || (workflowStage === 'assessment' && !pinned)
         ? await loadAssignedContexts(contexts, requestedWorksheetId, request, window.OJAIWorkflow.allPages) : null;
+      state.assignmentScopes = deployed?.flatMap(scope => scope.assignments.map(assignment => ({ context: scope.context, assignment }))) || [];
       state.contexts = deployed ? deployed.map(item => item.context) : contexts.filter((item) => item.selectable);
+      if (!requestedWorksheetId && !selection.assignmentId && !selection.context?.id && deployed?.length) {
+        const choices = new Map();
+        for (const scope of state.assignmentScopes) {
+          const id = scope.assignment.worksheet_id;
+          if (!id) continue;
+          if (!choices.has(id)) choices.set(id, { id, title:scope.assignment.title || '활동지 평가', groups:[] });
+          if (!choices.get(id).groups.includes(scope.context.label)) choices.get(id).groups.push(scope.context.label);
+        }
+        state.worksheetChoices = [...choices.values()];
+        if (state.worksheetChoices.length) {
+          for (const child of root.querySelector('.oj-ai-submission-review__filters').children) if (!child.contains(fields.search)) child.hidden = true;
+          elements.summary.textContent = `평가 ${state.worksheetChoices.length}개 · 평가를 열면 모든 배정 대상이 표시됩니다.`;
+          elements.content.hidden = false; elements.loadMore.hidden = true;
+          showNotice('평가를 선택하세요. 그룹·배포를 먼저 고르지 않아도 됩니다.');
+          renderList(); renderEmptyDetail('평가를 선택하세요.', '선택한 평가 안에서 그룹·배포는 선택 필터로 사용할 수 있습니다.');
+          return;
+        }
+      }
       if (!state.contexts.length) {
         window.OJAIWorkflow.contextPicker(fields.context, []);
         elements.content.hidden = true;
@@ -3823,10 +4694,47 @@
         && (!selectedContext.type || context.type === selectedContext.type)
         && (!selectedContext.revision || context.revision === selectedContext.revision)
       ));
-      const initialIndex = requestedIndex >= 0 ? requestedIndex : !selectedContext?.id ? window.OJAIWorkflow.preferredContextIndex(state.contexts, Boolean(requestedWorksheetId)) : -1;
+      const initialIndex = requestedIndex >= 0 ? requestedIndex : requestedWorksheetId ? -1 : !selectedContext?.id ? window.OJAIWorkflow.preferredContextIndex(state.contexts, false) : -1;
       window.OJAIWorkflow.contextPicker(fields.context, state.contexts, initialIndex);
+      if (requestedWorksheetId && fields.context.options[0]?.value === '') fields.context.options[0].textContent = '모든 그룹·수업';
+      organizeParticipantFilters();
       const prefetched = deployed?.find(item => item.context === currentContext())?.assignments;
       await loadAssignmentsForContext(currentContext(), selection.assignmentId, prefetched);
+      if (pinned) {
+        if (requestedIndex < 0 || currentAssignment()?.id !== requestedAssignmentId) {
+          elements.content.hidden = true;
+          showNotice('이 배포를 열 수 없습니다. 배포 목록에서 접근 권한과 배포 상태를 확인해 주세요.', 'error');
+          return;
+        }
+        const contextPicker = fields.context.closest('.oj-ai-context-picker');
+        const assignmentLabel = fields.assignment.closest('label');
+        if (contextPicker) contextPicker.hidden = true;
+        if (assignmentLabel) {
+          assignmentLabel.hidden = true;
+          let info = root.querySelector('[data-selected-deployment]');
+          if (!info) {
+            info = document.createElement('span'); info.dataset.selectedDeployment = '';
+            root.querySelector('.oj-ai-submission-review__filters').prepend(info);
+          }
+          info.textContent = [currentContext()?.label, currentAssignment().title].filter(Boolean).join(' · ');
+          if (window.OJAIWorkflow.canNavigate('assignment')) {
+            const back = document.createElement('a'), target = new URL(window.OJAIWorkflow.url('assignment'),location.href);
+            for (const field of ['assignment_id','context_id','context_type','context_revision','publication_id','publication_hash']) target.searchParams.delete(field);
+            back.className = 'ojp-action-link'; back.href = target.href; back.textContent = '다른 배포 보기';
+            info.append(' · ',back);
+          }
+          const filters = assignmentLabel.closest('.oj-ai-submission-review__filters');
+          if (filters && !filters.querySelector('[data-deployment-filters]')) {
+            const more = document.createElement('details'), summary = document.createElement('summary');
+            const controls = document.createElement('div');
+            more.dataset.deploymentFilters = ''; summary.textContent = '상태·표시 설정';
+            for (const field of [fields.submissionStatus,fields.state,root.querySelector('[data-learner-label-mode]')]) {
+              const label = field?.closest('label'); if (label) controls.append(label);
+            }
+            if (controls.children.length) { more.append(summary,controls); filters.append(more); }
+          }
+        }
+      }
       await loadEvaluations(false, selection.evaluationId, selection.evaluationType);
       if (selectedContext?.id && requestedIndex < 0) showNotice('선택한 대상의 배포를 확인할 수 없습니다. 배포 대상을 다시 선택해 주세요.');
     } catch (error) {
@@ -3838,7 +4746,7 @@
     } finally {
       contextsLoading = false;
       fields.context.disabled = false;
-      fields.assignment.disabled = !currentContext();
+      fields.assignment.disabled = !requestedWorksheetId && !filterContext();
       if (typePicker) typePicker.disabled = false;
       if (refresh) refresh.disabled = false;
       updateBatchButton();
@@ -4088,6 +4996,7 @@
         idempotencyKey: commandId,
         body: reviewCommand(commandId, detail.review_precondition, decision, items, reason),
       });
+      clearGradeDraft();
       await loadEvaluations(false, detail.evaluation.id);
       showNotice(decision === 'draft' ? '채점 점수를 저장했습니다. 아직 확정되지 않았습니다.' : decision === 'withdrawn' ? '점수 승인을 회수했습니다. 검토 대기 상태입니다.' : decision === 'rejected' ? '평가를 반려했습니다.' : '점수를 확정했습니다.', 'success');
       return state.detail?.evaluation?.id === detail.evaluation.id;
@@ -4149,6 +5058,7 @@
         method: 'POST', idempotencyKey: commandId,
         body: reviewCommand(commandId, detail.review_precondition, decision, items, null),
       });
+      clearGradeDraft();
       await loadEvaluations(false, detail.evaluation.id);
       showNotice(decision === 'draft' ? '채점 점수를 저장했습니다. 아직 확정되지 않았습니다.' : '점수를 확정했습니다.', 'success');
       return state.detail?.evaluation?.id === detail.evaluation.id;
@@ -4239,6 +5149,11 @@
       if (shownOption) shownOption.disabled = !feedbackApproved;
       fields.releaseFeedbackVisibility.value = feedbackApproved ? 'shown' : 'hidden';
     }
+    if (fields.releaseSpecialNote) {
+      // D-017: off by default; available only for an approved note written for the current score.
+      fields.releaseSpecialNote.checked = false;
+      fields.releaseSpecialNote.disabled = withdraw || !releasableNoteRevisionId(detail, state.studentNote);
+    }
     if (fields.releaseReasonCode) fields.releaseReasonCode.value = '';
     if (fields.releaseReasonNote) fields.releaseReasonNote.value = '';
     if (elements.releaseReasonSection) elements.releaseReasonSection.hidden = !withdraw && mode !== 'correction';
@@ -4262,7 +5177,8 @@
     let body;
     try {
       body = withdraw ? withdrawResultCommand(commandId, detail, reasonCode, reasonNote)
-        : releaseResultCommand(commandId, detail, scoreVisibility, feedbackVisibility, reasonCode, reasonNote);
+        : releaseResultCommand(commandId, detail, scoreVisibility, feedbackVisibility, reasonCode, reasonNote,
+          fields.releaseSpecialNote?.checked && !fields.releaseSpecialNote.disabled ? releasableNoteRevisionId(detail, state.studentNote) : null);
     } catch (error) {
       showNotice(error.message, 'error');
       return;
@@ -4456,9 +5372,18 @@
     }
   }
 
-  root.addEventListener('click', (event) => {
+  root.addEventListener('click', async (event) => {
     const workflowAction = event.target.closest('[data-workflow-bulk]');
-    if (workflowAction) { if (!workflowAction.disabled) openWorkflowBulk(workflowAction.dataset.workflowBulk); return; }
+    if (workflowAction) {
+      if (!workflowAction.disabled) {
+        if (workflowAction.dataset.workflowBulk==='release' && workflowStage==='release' && window.OJAINativeDocuments) {
+          const host=elements.detail.querySelector('[data-native-documents]');
+          if(host?.nativePublicationBulk)host.nativePublicationBulk().catch(error=>showNotice(error.message,'error'));
+          else showNotice('공개 범위를 정하려면 공식 제출이 있는 학생을 먼저 선택하세요.','error');
+        } else openWorkflowBulk(workflowAction.dataset.workflowBulk);
+      }
+      return;
+    }
     const workflowControl = event.target.closest('[data-workflow-control]');
     if (workflowControl) {
       const action = workflowControl.dataset.workflowControl;
@@ -4557,6 +5482,7 @@
     if (action === 'attention-summary' || action === 'attention-item') {
       const destination = action === 'attention-summary' ? elements.detail.querySelector('[data-review-role="attention-summary"]')
         : [...elements.detail.querySelectorAll('[data-binding-key]')].find(item => item.dataset.bindingKey === target.dataset.attentionBinding);
+      const drawer=destination?.closest('details');if(drawer)drawer.open=true;
       destination?.scrollIntoView({ block: 'nearest' });
       destination?.focus({ preventScroll: true });
       return;
@@ -4578,8 +5504,8 @@
     if (action === 'bulk-dismiss' && !state.batch?.controller.snapshot().running) resetBatch();
     if (action === 'refresh') {
       if (workflowStage === 'assessment' && !state.batch?.controller.snapshot().running) loadContexts({
-        context: currentContext() || contextSelection?.context,
-        assignmentId: currentContext() ? currentAssignment()?.id || '' : contextSelection?.assignmentId || '',
+        context: filterContext() || (requestedWorksheetId ? null : contextSelection?.context),
+        assignmentId: filterAssignment()?.id || '',
         evaluationId: state.selectedId, evaluationType: state.selectedType || 'evaluation',
       });
       else loadEvaluations(false, state.selectedId, state.selectedType || 'evaluation');
@@ -4593,11 +5519,24 @@
     if (action === 'select' && !['candidate', 'roster'].includes(target.dataset.itemType)) loadDetail(target.dataset.itemId);
     if (action === 'detail-refresh' && state.selectedType === 'candidate') loadCandidateDetail(state.selectedId);
     if (action === 'detail-refresh' && state.selectedType === 'evaluation') loadDetail(state.selectedId);
-    if (action === 'evaluate-submission') requestAiEvaluation();
+    if (action === 'evaluate-submission' && canLeaveDetail()) requestAiEvaluation();
     if (action === 'manual-assessment' && state.canReview && canLeaveDetail()) {
       loadCandidateDetail(state.candidateDetail?.submission?.id || state.detail?.evaluation?.submission?.id);
     }
-    if (action === 'retry-evaluation') requestAiEvaluation();
+    if (action === 'retry-evaluation' && canLeaveDetail()) requestAiEvaluation();
+    if (action === 'toggle-roster') {
+      const collapsed=root.dataset.rosterCollapsed!=='true';root.dataset.rosterCollapsed=String(collapsed);target.setAttribute('aria-expanded',String(!collapsed));target.textContent=collapsed?'학생 명단 펼치기':'학생 명단 접기';return;
+    }
+    if (action === 'grade-evidence' || action === 'grade-rubric') {root.dataset.gradePanel=action==='grade-evidence'?'evidence':'rubric';root.querySelectorAll('[data-grade-mobile-tab]').forEach(x=>{x.setAttribute('aria-selected',String(x===target));x.tabIndex=x===target?0:-1;});return;}
+    if (action === 'adopt-proposal') {
+      if(hasDetailChanges()&&!window.confirm('현재 학생의 입력한 초안을 AI 제안 점수로 바꿀까요? 확정 점수는 변경하지 않습니다.'))return;
+      for(const article of elements.detail.querySelectorAll('[data-binding-key]')){const value=article.dataset.candidatePoints;if(value==='')continue;const input=article.querySelector('[data-review-field="official-points"]');if(input)input.value=value;article.dataset.selectionSource='ai_accepted';for(const radio of article.querySelectorAll('[data-review-field="rubric-level"]'))radio.checked=radio.value!==''&&Number(radio.value)===Number(value);updateCriterion(article);}preserveGradeDraft();return;
+    }
+    if (action === 'save-next') {
+      try{const selected=state.selectedId;const rows=visibleItems();const index=rows.findIndex(row=>row.id===selected);const next=rows.slice(index+1).find(row=>['evaluation','candidate'].includes(itemType(row)));
+        const saved=await submitReview('draft',collectAdjustedItems(true));if(saved&&next){if(itemType(next)==='candidate')await loadCandidateDetail(next.id);else await loadDetail(next.id);}else if(saved)showNotice('초안을 저장했습니다. 현재 목록의 마지막 학생입니다.','success');
+      }catch(error){showNotice(error.message,'error');}return;
+    }
     if (action === 'save-score') {
       try { submitReview('draft', collectAdjustedItems(true)); }
       catch (error) { showNotice(error.message, 'error'); }
@@ -4625,15 +5564,21 @@
     }
   });
 
+  root.addEventListener('keydown',event=>{
+    const tab=event.target.closest('[data-grade-mobile-tab]');if(!tab||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+    const tabs=[...root.querySelectorAll('[data-grade-mobile-tab]')];const next=event.key==='Home'?tabs[0]:event.key==='End'?tabs.at(-1):tabs[(tabs.indexOf(tab)+(event.key==='ArrowRight'?1:tabs.length-1))%tabs.length];event.preventDefault();next.click();next.focus();
+  });
+  root.addEventListener('input', event=>{if(event.target.matches('[data-review-field="official-points"],[data-review-field="reason-code"],[data-review-field="reason-note"]')){const article=event.target.closest('[data-binding-key]');if(article)article.dataset.selectionSource='teacher_assigned';preserveGradeDraft();}});
   root.addEventListener('change', (event) => {
     if (event.target.matches('[data-review-field="rubric-level"]')) {
       const article = event.target.closest('[data-binding-key]');
       const points = article?.querySelector('[data-review-field="official-points"]');
-      if (points && event.target.checked) { points.value = event.target.value; updateCriterion(article); }
+      if(article)article.dataset.selectionSource='teacher_assigned';
+      if (points && event.target.checked) { points.value = event.target.value; updateCriterion(article); preserveGradeDraft(); }
       return;
     }
     if (elements.workflowDialog?.contains(event.target)) {
-      if (event.target.matches('[data-review-role="workflow-score-visibility"],[data-review-role="workflow-feedback-visibility"]')
+      if (event.target.matches('[data-review-role="workflow-score-visibility"],[data-review-role="workflow-feedback-visibility"],[data-review-role="workflow-special-note"]')
         && state.workflowPlan?.action === 'release' && !state.workflowPreparing) {
         const selected = new Set([...workflowNode('targets').querySelectorAll('input:checked')].map(box => state.workflowPlan.targets[Number(box.value)]?.id));
         refreshReleasePreview(state.workflowPlan, selected);
@@ -4644,17 +5589,19 @@
       return;
     }
     if (event.target === fields.context) {
+      state.activeScope = null;
       resetBatch();
       scorePoller.stop();
-      const context = currentContext();
+      const context = filterContext();
       contextSelection = { context, assignmentId: '' };
       ++state.listRequest; ++state.detailRequest;
       state.items = []; state.detail = null; state.candidateDetail = null;
       elements.content.hidden = true;
       renderEmptyDetail('대상 변경', '배포 대상을 선택해 주세요.');
       window.OJAIWorkflow.setSelection({context,assignmentId:'',assignmentTitle:'',publicationId:'',publicationHash:''});
-      loadAssignmentsForContext(context).then(() => { if (currentContext() === context) loadEvaluations(); });
+      loadAssignmentsForContext(context, '', requestedWorksheetId ? state.assignmentScopes.filter(scope => scope.context === context).map(scope => scope.assignment) : null).then(() => { if (filterContext() === context) loadEvaluations(); });
     } else if (event.target === fields.assignment || event.target === fields.state || event.target === fields.submissionStatus) {
+      if (event.target === fields.assignment) state.activeScope = null;
       if (event.target === fields.assignment) resetBatch();
       if (event.target === fields.assignment && currentAssignment()) assignmentsUnavailable = false;
       loadEvaluations();
@@ -4676,8 +5623,8 @@
   });
 
   if (workflowStage !== 'assessment') {
-    const heading = root.querySelector('.oj-ai-submission-review__header h1');
-    if (heading) heading.textContent = workflowStage === 'report' ? '보고서 작성' : '학생 공개';
+    const heading = root.querySelector('.oj-ai-submission-review__header h1, .oj-ai-submission-review__header h2');
+    if (heading) heading.textContent = '보고서';
     fields.state.value = 'reviewed';
   }
   const scorePoller = createScoreStatusPoller({

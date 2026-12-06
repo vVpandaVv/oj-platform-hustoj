@@ -63,6 +63,9 @@ final class WordPress_Schema_Ledger_Reader implements Schema_Ledger_Reader_Port_
 		}
 		$mode = defined( 'ARRAY_A' ) ? constant( 'ARRAY_A' ) : 'ARRAY_A';
 		$row  = $this->database->get_row( $sql, $mode );
+		if ( '' !== ( $this->database->last_error ?? '' ) ) {
+			throw new RuntimeException( 'schema_ledger_read_failed' );
+		}
 
 		return is_array( $row ) ? $row : null;
 	}
@@ -79,7 +82,7 @@ final class WordPress_Schema_Ledger_Reader implements Schema_Ledger_Reader_Port_
 			'SELECT * FROM `' . self::MIGRATIONS_TABLE . '` ORDER BY migration_id ASC',
 			$mode
 		);
-		if ( ! is_array( $rows ) ) {
+		if ( ! is_array( $rows ) || '' !== ( $this->database->last_error ?? '' ) ) {
 			throw new RuntimeException( 'schema_ledger_read_failed' );
 		}
 

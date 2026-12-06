@@ -61,7 +61,12 @@ final class SubmissionDetailPageHandler implements RouteHandler
             return $this->notFound($request);
         }
         if ($view->access() === SubmissionAccessLevel::ResultOnly) {
-            return HttpResponse::redirect('/submissions');
+            return $this->pages->authenticated('제출 #' . $submissionId,
+                '<header class="ojp-page-header"><div><h1>제출 #' . $submissionId . ' 채점 결과</h1>'
+                . '<p>현재 권한에서는 채점 결과만 볼 수 있습니다.</p></div></header>'
+                . '<section class="ojp-section">' . $this->html->resultBadge($view->summary()->resultCode())
+                . '</section><div class="ojp-page-actions">' . $this->navigationActions($request, null)
+                . '</div>', $request);
         }
         if ($view->detail() === null) {
             return $this->notFound($request);
@@ -120,7 +125,8 @@ final class SubmissionDetailPageHandler implements RouteHandler
             }
         }
         $content = '<div data-oj-submission-complete data-problem-id="'
-            . $summary->problemId() . '"></div>'
+            . $summary->problemId() . '" data-submission-id="' . $submissionId
+            . '" data-class-id="' . ($summary->classId() ?? 0) . '" data-contest-id="' . $summary->contestId() . '"></div>'
             . '<header class="ojp-page-header"><div>'
             . '<p class="ojp-eyebrow">제출 #' . $submissionId . '</p>'
             . '<h1>문제 ' . $summary->problemId() . ' 채점 결과</h1>'
@@ -149,7 +155,7 @@ final class SubmissionDetailPageHandler implements RouteHandler
 
     private function navigationActions(
         HttpRequest $request,
-        int $problemId
+        ?int $problemId
     ): string {
         $navigation = ProblemNavigationContext::fromQueryValues(
             $request->queryString('contest_id'),
@@ -182,6 +188,9 @@ final class SubmissionDetailPageHandler implements RouteHandler
         }
         $actions .= '<a class="ojp-button" href="'
             . $this->html->escape($listUrl) . '">내 제출</a>';
+        if ($problemId === null) {
+            return $actions;
+        }
 
         $resubmitUrl = $navigation->submitUrl($problemId);
         if ($inGroupContext) {

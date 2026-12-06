@@ -22,6 +22,7 @@ final class WordPressUiAssetLocator implements UiAssetLocator
     {
         return $this->versionedUrl('resources/ui/js/oj-ui.js');
     }
+    public function themeScriptUrl(): string { return $this->versionedUrl('resources/ui/js/oj-theme.js'); }
 
     public function mathJaxLoaderUrl(): string
     {
@@ -36,6 +37,14 @@ final class WordPressUiAssetLocator implements UiAssetLocator
     public function faviconUrl(): string
     {
         return $this->versionedUrl('resources/ui/icons/favicon.svg');
+    }
+
+    public function featureUrl(string $feature, string $file): string
+    {
+        if (preg_match('/^[a-z0-9-]+$/D', $feature) !== 1 || preg_match('/^[a-z0-9._-]+\.(css|js)$/D', $file) !== 1) {
+            throw new \InvalidArgumentException('기능 자산 경로를 확인하세요.');
+        }
+        return $this->versionedUrl('resources/features/' . $feature . '/' . $file);
     }
 
     private function versionedUrl(string $path): string

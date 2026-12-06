@@ -1,6 +1,6 @@
-import { spec, port, height, pinWidth, formatSignal, isSequential } from './model.js?v=1.0.2';
-import { routeCircuit } from './router.js?v=1.0.2';
-import { gateSymbol, sequentialSymbol } from './symbols.js?v=1.0.2';
+import { spec, port, height, pinWidth, formatSignal, isSequential } from './model.js?v=1.0.4';
+import { routeCircuit } from './router.js?v=1.0.4';
+import { gateSymbol, sequentialSymbol } from './symbols.js?v=1.0.4';
 const xml = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
 export function schematicSVG(project, engine = null) {
     if (!project.nodes.length) throw new Error('회로에 장치를 추가한 뒤 회로도를 생성하세요.');

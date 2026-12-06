@@ -28,6 +28,13 @@ final class ClassesBundle
         return $this->typedService(ClassService::class);
     }
 
+    public function assessments(): \CodingPanda\OjPlatform\Modules\Classes\Application\ClassProblemAssessment
+    {
+        return $this->typedService(\CodingPanda\OjPlatform\Modules\Classes\Application\ClassProblemAssessment::class);
+    }
+    public function workspace():\CodingPanda\OjPlatform\Modules\Classes\Application\ClassWorkspace
+    {return $this->typedService(\CodingPanda\OjPlatform\Modules\Classes\Application\ClassWorkspace::class);}
+
     public function bindInto(BuildContainer $container): void
     {
         foreach ($this->services as $serviceId => $service) {

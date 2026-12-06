@@ -35,7 +35,10 @@ final class Games_Admin_Controller {
 
     public static function list_games(\WP_REST_Request $request) {
         $games = function_exists('edu_games_registry') ? \edu_games_registry()->catalog(false) : array();
-        $closed_ids = Game_Visibility::closed_ids();
+        // D-013: the value this person edits (school default for its admin,
+        // otherwise their own value in that school; site option on older platforms).
+        $user_id = (int) get_current_user_id();
+        $closed_ids = Game_Visibility::editor_closed_ids($user_id, Game_Visibility::editor_school($user_id, $request->get_param('school')));
 
         return rest_ensure_response(
             array_values(
@@ -70,8 +73,25 @@ final class Games_Admin_Controller {
             ? array_map('sanitize_key', $params['openIds'])
             : array();
 
-        Game_Visibility::save_open_ids($open_ids, $all_ids);
+        $user_id = (int) get_current_user_id();
+        $school = Game_Visibility::editor_school($user_id, is_array($params) ? ($params['school'] ?? null) : null);
+        try {
+            $target = Game_Visibility::save_open_ids($open_ids, $all_ids, $user_id, $school);
+        } catch (\CodingPanda\OjPlatform\AddonApi\V1\AddonSchoolExceptionV1 $error) {
+            $denied = 'addon_access_denied' === $error->problem()->code();
 
-        return rest_ensure_response(array('saved' => true));
+            return new \WP_Error('edu_games_visibility', $denied ? $error->getMessage() : '공개 설정을 저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.', array('status' => $denied ? 403 : 503));
+        }
+        $response = array('saved' => true, 'target' => $target);
+        $schools = \EduGames\Addon\AiModelLab\Runtime_Bridge::schools();
+        if ('teacher' === $target && null !== $schools && null !== $school) {
+            try {
+                $response['bannerHtml'] = $schools->teacherDefaultBannerHtml($user_id, Game_Visibility::SCHOOL_KEY, $school, Game_Visibility::built_in(), \EduGames\Addon\Console_Manage_Page_Handler::return_path($user_id, $school));
+            } catch (\Throwable $error) {
+                $response['bannerHtml'] = '';
+            }
+        }
+
+        return rest_ensure_response($response);
     }
 }

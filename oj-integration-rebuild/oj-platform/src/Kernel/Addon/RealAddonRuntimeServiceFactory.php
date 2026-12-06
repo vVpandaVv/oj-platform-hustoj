@@ -40,8 +40,30 @@ use CodingPanda\OjPlatform\Modules\Submissions\Contract\CodeExecutionEngine;
  *
  * @internal
  */
-final class RealAddonRuntimeServiceFactory implements AddonEditorRuntimeServiceFactory, AddonIntegrationRuntimeServiceFactory, AddonLearningCheckRuntimeServiceFactory, AddonCodeOrderingRuntimeServiceFactory, AddonCodeCompletionRuntimeServiceFactory, AddonCodeExecutionRuntimeServiceFactory, AddonPracticeRuntimeServiceFactory, AddonSubmissionDraftRuntimeServiceFactory
+final class RealAddonRuntimeServiceFactory implements AddonEditorRuntimeServiceFactory, AddonIntegrationRuntimeServiceFactory, AddonLearningCheckRuntimeServiceFactory, AddonCodeOrderingRuntimeServiceFactory, AddonCodeCompletionRuntimeServiceFactory, AddonCodeExecutionRuntimeServiceFactory, AddonPracticeRuntimeServiceFactory, AddonSubmissionDraftRuntimeServiceFactory, AddonSchoolRuntimeServiceFactory, AddonAssessmentWorkflowRuntimeServiceFactory, AddonParticipationRuntimeServiceFactory
 {
+    private ?\CodingPanda\OjPlatform\Modules\AssessmentWorkflow\Application\WorkflowService $assessmentWorkflowService = null;
+    private array $assessmentWorkflowAssets = [];
+
+    public function attachAssessmentWorkflow(\CodingPanda\OjPlatform\Modules\AssessmentWorkflow\Application\WorkflowService $service,array $assets=[]): void
+    {
+        if ($this->assessmentWorkflowService !== null) { throw new \LogicException('Assessment workflow already attached.'); }
+        $this->assessmentWorkflowService = $service;
+        $this->assessmentWorkflowAssets = $assets;
+    }
+
+    public function assessmentWorkflow(string $addonId, ?AddonCatalogEntry $entry): \CodingPanda\OjPlatform\AddonApi\V1\AddonAssessmentWorkflowGatewayV1
+    {
+        return new AddonAssessmentWorkflowGateway($addonId, $entry?->isAccepted() ? $this->assessmentWorkflowService : null,$this->assessmentWorkflowAssets);
+    }
+
+    private ?\CodingPanda\OjPlatform\Modules\AssessmentParticipation\Application\ParticipationService $participationService = null;
+    private array $participationAssets = [];
+    public function attachParticipation(\CodingPanda\OjPlatform\Modules\AssessmentParticipation\Application\ParticipationService $service,array $assets=[]):void
+    { if($this->participationService!==null){throw new \LogicException("Participation already attached.");}$this->participationService=$service;$this->participationAssets=$assets; }
+    public function participation(string $addonId,?AddonCatalogEntry $entry):\CodingPanda\OjPlatform\AddonApi\V1\AddonParticipationGatewayV1
+    {return new AddonParticipationGateway($addonId,$entry?->isAccepted()?$this->participationService:null,$this->participationAssets);}
+
     public function __construct(
         private readonly AddonCorrelationIdFactory $correlations,
         private readonly ClassContextAccess $classContextAccess,
@@ -64,8 +86,17 @@ final class RealAddonRuntimeServiceFactory implements AddonEditorRuntimeServiceF
         private readonly ?\CodingPanda\OjPlatform\Modules\Settings\Contract\AddonAiRequestLedger $requestLedger = null,
         private readonly ?\Closure $executionLanguages = null,
         private readonly ?\Closure $executionIdentityKey = null,
-        private readonly ?\CodingPanda\OjPlatform\Modules\Submissions\Application\SubmissionDraftService $submissionDraftService = null
+        private readonly ?\CodingPanda\OjPlatform\Modules\Submissions\Application\SubmissionDraftService $submissionDraftService = null,
+        private readonly ?AddonSchoolServices $schoolServices = null
     ) {
+    }
+
+    /** D-013 phase 6a: bound to "addon:<namespace>" of the accepted manifest. */
+    public function schools(string $addonId, ?AddonCatalogEntry $entry): \CodingPanda\OjPlatform\AddonApi\V1\AddonSchoolGatewayV1
+    {
+        return $this->schoolServices === null
+            ? new UnavailableAddonSchoolGateway($addonId, $this->correlations)
+            : $this->schoolServices->gatewayFor($addonId, $entry, $this->correlations);
     }
 
     public function editor(): AddonEditorGatewayV1
@@ -99,7 +130,10 @@ final class RealAddonRuntimeServiceFactory implements AddonEditorRuntimeServiceF
             $this->providerSettings,
             $this->correlations,
             $this->actorAiAccess,
-            $this->requestLedger
+            $this->requestLedger,
+            $this->participationService===null?null:function(\CodingPanda\OjPlatform\AddonApi\V1\AddonAiTaskRequestV1 $request):void{
+                $actor=$this->userGateway->currentUser()?->userId()??0;if($actor>0){$mode=$request->input()['mode']??null;$this->participationService->assertAiTask($actor,$request->taskKey(),is_string($mode)?$mode:null);}
+            }
         );
     }
 

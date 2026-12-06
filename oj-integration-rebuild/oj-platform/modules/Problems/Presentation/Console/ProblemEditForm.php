@@ -26,7 +26,8 @@ final class ProblemEditForm
         private readonly ActionUrlProvider $actionUrls,
         private readonly ActionSecurity $security,
         private readonly ProblemHtml $html,
-        private readonly JudgeLanguageCatalog $languages
+        private readonly JudgeLanguageCatalog $languages,
+        private readonly ?\CodingPanda\OjPlatform\Modules\Problems\Presentation\ProblemCategoryView $categories = null
     ) {
     }
 
@@ -36,7 +37,9 @@ final class ProblemEditForm
         int $proposedProblemId,
         bool $canUseAi = false,
         ?array $metadataDraft = null,
-        ?array $authoringDraft = null
+        ?array $authoringDraft = null,
+        ?string $shareScope = null,
+        ?string $shareScopeNote = null
     ): string {
         $problemId = $problem?->id()->value() ?? 0;
         $title = $problem?->title() ?? '';
@@ -56,20 +59,28 @@ final class ProblemEditForm
                 : '')
             . '<form class="ojp-form ojp-problem-editor" method="post" action="'
             . $this->html->escape($this->actionUrls->actionUrl())
-            . '" data-ojp-problem-editor>'
+            . '" data-ojp-problem-editor data-ojp-native-form>'
             . $this->security->hiddenFields('oj_problem_save')
             . '<input type="hidden" name="problem_id" value="' . $problemId . '">'
-            . '<div class="ojp-editor-sticky-bar"><span>문제 번호 <strong>'
-            . ($problemId > 0 ? $problemId : $proposedProblemId)
+            . '<div class="ojp-editor-sticky-bar ojp-authoring-savebar"><span>문제 번호 <strong>'
+            . ($problemId > 0 ? $problemId : ($this->categories?->tree()->all() ? '저장 시 자동 배정' : $proposedProblemId))
             . '</strong></span><div class="ojp-command-group">'
             . '<a class="ojp-button" href="/oj-console/problems">취소</a>'
             . '<button class="ojp-button ojp-button--primary" type="submit">저장</button>'
-            . '</div></div>'
+            . '</div><span data-ojp-form-status role="status"></span></div>'
+            . '<div class="ojp-authoring-layout"><nav class="ojp-authoring-nav" aria-label="문제 작성 구역">'
+            . '<a href="#ojp-authoring-basic">기본 정보</a><a href="#ojp-authoring-content">문제 내용</a>'
+            . '<a href="#ojp-authoring-classification">분류 정보</a><a href="#ojp-authoring-code">코드 제출 조건</a>'
+            . '</nav><div class="ojp-authoring-content">'
             . $this->section(
                 '기본 정보',
                 '<div class="ojp-form-grid">'
                 . $this->input('title', '문제 제목', $title, true)
                 . $this->input('source', '출처', $problem?->source() ?? '')
+                . ($this->categories === null ? '' : ($problemId === 0
+                    ? $this->categories->selector('problem_category_start', '카테고리 · 새 문제 번호 범위', null, '자동 (전체 마지막 번호 다음)')
+                    : '<div class="ojp-field"><span class="ojp-label">카테고리</span><span>'
+                        . $this->html->escape($this->categories->label($problemId)) . '</span></div>'))
                 . $this->number('time_limit', '시간 제한(초)', $problem?->timeLimitSeconds() ?? 1, 1, 3600)
                 . $this->number('memory_limit', '메모리 제한(MB)', $problem?->memoryLimitMegabytes() ?? 128, 1, 1048576)
                 . $this->select(
@@ -78,6 +89,15 @@ final class ProblemEditForm
                     $visibility->value,
                     ['archived' => '보관', 'published' => '공개']
                 )
+                . ($shareScope === null
+                    ? ($shareScopeNote === null ? '' : '<div class="ojp-field"><span class="ojp-label">공개 범위</span><span>'
+                        . $this->html->escape($shareScopeNote) . '</span></div>')
+                    : $this->select(
+                        'share_scope',
+                        '공개 범위',
+                        $shareScope,
+                        ['private' => '나만', 'school' => '학교 내부', 'site' => '사이트 공개']
+                    ) . '<p class="ojp-muted">학교 내부·나만인 문제는 옛 채점 화면과 사이트 순위에 나오지 않고 이 플랫폼에서만 열립니다. 채점은 그대로 됩니다.</p>')
                 . '<label class="ojp-check"><input type="checkbox" name="special_judge" value="1"'
                 . ($problem?->specialJudge() ? ' checked' : '')
                 . '><span>특수 채점기 사용</span></label></div>'
@@ -162,7 +182,7 @@ final class ProblemEditForm
                 . $this->html->escape($schema) . '" data-ojp-completion-schema>'
                 . '</div>'
             )
-            . '<div class="ojp-form-actions"><button class="ojp-button ojp-button--primary"'
+            . '</div></div><div class="ojp-form-actions"><button class="ojp-button ojp-button--primary"'
             . ' type="submit">문제 저장</button></div></form>';
     }
 
@@ -397,7 +417,8 @@ final class ProblemEditForm
 
     private function section(string $title, string $content): string
     {
-        return '<section class="ojp-form-section"><h2>'
+        $key = match ($title) { '기본 정보'=>'basic', '문제 내용'=>'content', '분류 정보'=>'classification', '코드 제출 조건'=>'code', default=>'other' };
+        return '<section class="ojp-form-section" id="ojp-authoring-'.$key.'"><h2>'
             . $this->html->escape($title) . '</h2>' . $content . '</section>';
     }
 

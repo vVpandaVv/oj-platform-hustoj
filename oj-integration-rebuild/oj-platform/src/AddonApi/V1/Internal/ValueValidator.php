@@ -274,6 +274,44 @@ final class ValueValidator
         }
     }
 
+    /** Largest JSON value (bytes) a school default, teacher version or change-log value may hold (API 1.14). */
+    public const SCHOOL_VALUE_BYTES = 262144;
+
+    /** Lower-case storage key such as a school-default key or shared item type (API 1.14). */
+    public static function storageKey(string $value, string $field, int $maximum): void
+    {
+        self::match($value, '/^[a-z][a-z0-9_.-]*$/D', $field, $maximum);
+    }
+
+    /** Any JSON-encodable value (null, scalars, arrays) whose encoding fits $maximumBytes (API 1.14). */
+    public static function jsonEncodable(mixed $value, string $field, int $maximumBytes): void
+    {
+        self::jsonValue($value, $field);
+        try {
+            $encoded = json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        } catch (JsonException) {
+            throw self::invalid($field);
+        }
+        if (strlen($encoded) > $maximumBytes) {
+            throw self::invalid($field);
+        }
+    }
+
+    /** A same-site path to return to after a platform form post, e.g. "/oj-console/edu-games?tab=1" (API 1.14). */
+    public static function sameSitePath(string $value, string $field = 'returnPath'): void
+    {
+        if (
+            strlen($value) > 512
+            || ! str_starts_with($value, '/')
+            || str_starts_with($value, '//')
+            || str_contains($value, '\\')
+            || preg_match('//u', $value) !== 1
+            || preg_match('/[\x00-\x20\x7f]/', $value) === 1
+        ) {
+            throw self::invalid($field);
+        }
+    }
+
     public static function errorCode(string $value, string $field = 'code'): void
     {
         self::oneOf($value, self::ERROR_CODES, $field);

@@ -180,19 +180,21 @@ for (const marker of [
   assert.ok(source.includes(marker), `Student review script marker is missing: ${marker}`);
 }
 assert.ok(!source.includes('.innerHTML'), 'The review UI must not inject HTML from API projections.');
+assert.ok(source.includes('template.content.ownerDocument.createRange()'), 'Original parsing must use the inert template document, not the live document.');
+assert.ok(source.includes('range.selectNodeContents(template.content)'), 'Original parsing must remain in the inert fragment.');
 const candidateLoader = source.slice(source.indexOf('async function loadCandidateDetail('), source.indexOf('async function findStudentNoteSummary('));
 assert.ok(!candidateLoader.includes("method: 'POST'") && !candidateLoader.includes('start-manual-assessment'), 'Opening a student rubric must never start grading or write a review.');
 assert.ok(!source.includes('insertAdjacentHTML'), 'The review UI must not append untrusted HTML.');
 
 for (const marker of [
-  '.oj-ai-assessment-switch',
+  '.oj-ai-assessment-surface',
   '.oj-ai-submission-review__layout',
-  'grid-template-columns: minmax(270px, 320px) minmax(0, 1fr)',
+  'grid-template-columns: 240px minmax(0,1fr)',
   '.oj-ai-submission-review__criterion',
   '.oj-ai-submission-review__evidence',
   '.oj-ai-submission-review__review-actions',
-  '@media (max-width: 760px)',
-  '@media (max-width: 500px)',
+  '@container worksheet-review (max-width: 1099px)',
+  '@container worksheet-review (max-width: 480px)',
   'overflow-wrap: anywhere',
 ]) {
   assert.ok(style.includes(marker), `Student review responsive style marker is missing: ${marker}`);

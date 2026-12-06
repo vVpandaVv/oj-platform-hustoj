@@ -198,10 +198,14 @@ Plugin::connect($runtime);
 RuntimeBridge::connect($runtime);
 (new ReflectionProperty(Plugin::class, 'service'))->setValue(null, $service);
 foreach ([['code_ordering', 200], ['code_completion', 201]] as [$kind, $id]) {
-    $service->saveActivity(['context_type' => 'class', 'context_id' => 'class:5', 'target_problem_id' => 100,
+    $service->saveActivity(['context_type' => 'group', 'context_id' => 'group:6', 'target_problem_id' => 100,
         'support_kind' => $kind, 'support_problem_id' => $id]);
 }
 $check(count($records->activities) === 2, 'Real public runtime data must support teacher activity creation.');
+$groups = $service->creationGroups();
+$lastTeaching = array_values(array_filter($contexts->requests, static fn ($r) => $r instanceof Api\AddonTeachingContextQueryV1));
+$check(array_column($groups, 'id') === ['group:6'] && end($lastTeaching)->types() === ['group'], 'New activity pickers must ask the real query DTO for groups only.');
+$rejects(fn () => $service->saveActivity(['context_type' => 'class', 'context_id' => 'class:5', 'target_problem_id' => 100]), 'New activities must not target a class.');
 $GLOBALS['integration_actor'] = 7;
 $check(RestController::authorize(new WP_REST_Request(), 'student') === true, 'Student REST capability and nonce must pass.');
 $check(RestController::authorize(new WP_REST_Request([], [], 'wrong'), 'student') instanceof WP_Error, 'Invalid nonces must fail.');

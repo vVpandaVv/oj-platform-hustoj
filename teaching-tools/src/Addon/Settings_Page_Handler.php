@@ -18,7 +18,7 @@ final class Settings_Page_Handler implements AddonPageHandlerV1 {
         if (! Capabilities::can_manage_settings()) {
             $body = '<div class="htt-console"><div class="ojp-empty-state"><div><strong>'
                 . esc_html__('설정 권한이 필요합니다', 'teaching-tools') . '</strong><p>'
-                . esc_html__('사이트 관리자나 교실 도구 설정 권한을 받은 교사만 실시간 서버를 설정할 수 있습니다.', 'teaching-tools')
+                . esc_html__('애드온 권한 화면에서 교실 도구 관리 단계를 받은 역할만 실시간 서버를 설정할 수 있습니다.', 'teaching-tools')
                 . '</p></div></div></div>';
 
             return Ui::page($title, $body, 'standard', true);
@@ -43,18 +43,19 @@ final class Settings_Page_Handler implements AddonPageHandlerV1 {
 
         ob_start();
         ?>
-        <div class="htt-console htt-realtime-settings" data-htt-host data-htt-realtime-settings data-config="<?php echo esc_attr((string) wp_json_encode($config)); ?>">
-            <header class="ojp-page-header htt-page-header">
-                <div>
-                    <p class="ojp-eyebrow"><?php esc_html_e('교실 도구', 'teaching-tools'); ?></p>
-                    <h1><?php esc_html_e('실시간 전송', 'teaching-tools'); ?></h1>
-                    <p><?php esc_html_e('판서 좌표를 WebSocket으로 즉시 전송하고, 연결이 끊기면 기존 방식으로 자동 전환합니다.', 'teaching-tools'); ?></p>
-                </div>
+        <div class="htt-console htt-realtime-settings htt-workspace ojp-workspace ojp-workspace--editor" data-htt-host data-htt-realtime-settings data-config="<?php echo esc_attr((string) wp_json_encode($config)); ?>">
+            <header class="ojp-workspace__header htt-page-header" data-ojp-workbar><div class="ojp-workspace__identity">
+                <?php echo Ui::back(); ?>
+                <h1><?php esc_html_e('설정', 'teaching-tools'); ?></h1>
+                </div><div class="ojp-workspace__actions"><button type="submit" form="htt-settings-form" class="ojp-button ojp-button--primary"><?php esc_html_e('설정 저장', 'teaching-tools'); ?></button></div>
             </header>
 
             <?php if ($saved) : ?>
                 <div class="ojp-notice ojp-notice--success" role="status"><strong><?php esc_html_e('설정을 저장했습니다.', 'teaching-tools'); ?></strong></div>
             <?php endif; ?>
+
+            <h2 id="htt-realtime-title"><?php esc_html_e('실시간 전송', 'teaching-tools'); ?></h2>
+            <p><?php esc_html_e('판서 좌표를 WebSocket으로 즉시 전송하고, 연결이 끊기면 기존 방식으로 자동 전환합니다.', 'teaching-tools'); ?></p>
 
             <section class="htt-section" aria-labelledby="htt-version-title">
                 <h2 id="htt-version-title"><?php esc_html_e('설치 버전', 'teaching-tools'); ?></h2>
@@ -69,14 +70,14 @@ final class Settings_Page_Handler implements AddonPageHandlerV1 {
                 <p data-htt-update-needed hidden>서버 업데이트가 필요합니다. 아래 <a href="#htt-update-command">기존 설정 유지 업데이트 명령</a>을 서버 SSH에서 실행한 뒤 다시 확인하세요.</p>
             </section>
 
-            <form class="ojp-form-stack" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
-                <input type="hidden" name="action" value="teaching_tools_realtime_save">
+            <form id="htt-settings-form" class="ojp-form-stack htt-settings-form" data-ojp-native-form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                <input class="ojp-input" type="hidden" name="action" value="teaching_tools_realtime_save">
                 <?php wp_nonce_field('teaching_tools_realtime_save'); ?>
 
                 <fieldset class="ojp-fieldset">
                     <legend><?php esc_html_e('실시간 연결', 'teaching-tools'); ?></legend>
                     <label class="ojp-toggle-row">
-                        <input type="checkbox" name="enabled" value="1" <?php checked($settings['enabled']); ?>>
+                        <input class="ojp-input" type="checkbox" name="enabled" value="1" <?php checked($settings['enabled']); ?>>
                         <span><?php esc_html_e('WebSocket 실시간 전송 사용', 'teaching-tools'); ?></span>
                     </label>
                     <div class="ojp-field">
@@ -85,7 +86,7 @@ final class Settings_Page_Handler implements AddonPageHandlerV1 {
                         <p class="ojp-field-help"><?php esc_html_e('HTTPS 사이트에서는 wss:// 주소를 사용합니다. 기본값을 그대로 사용해도 됩니다.', 'teaching-tools'); ?></p>
                     </div>
                     <label class="ojp-toggle-row">
-                        <input type="checkbox" name="new_secret" value="1">
+                        <input class="ojp-input" type="checkbox" name="new_secret" value="1">
                         <span><?php esc_html_e('저장할 때 새 비밀키 만들기 (서버도 다시 설치해야 합니다)', 'teaching-tools'); ?></span>
                     </label>
                 </fieldset>
@@ -104,9 +105,6 @@ final class Settings_Page_Handler implements AddonPageHandlerV1 {
                     </div>
                 </fieldset>
 
-                <div>
-                    <button type="submit" class="ojp-button ojp-button--primary"><?php esc_html_e('설정 저장', 'teaching-tools'); ?></button>
-                </div>
             </form>
 
             <section class="htt-section">

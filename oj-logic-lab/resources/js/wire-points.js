@@ -1,6 +1,6 @@
-import { GRID } from './model.js?v=1.0.2';
-import { routeCircuit } from './router.js?v=1.0.2';
-import { compactPath, routeEditPath } from './wire-move.js?v=1.0.2';
+import { GRID } from './model.js?v=1.0.4';
+import { routeCircuit } from './router.js?v=1.0.4';
+import { compactPath, routeEditPath } from './wire-move.js?v=1.0.4';
 
 const pk = p => `${p.x},${p.y}`;
 const same = (a, b) => a.x === b.x && a.y === b.y;

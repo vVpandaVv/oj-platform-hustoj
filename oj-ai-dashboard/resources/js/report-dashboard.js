@@ -171,7 +171,7 @@
   const all = (selector) => Array.from(root.querySelectorAll(selector));
   const create = (tag, className = '', text = '') => {
     const node = document.createElement(tag);
-    if (className) node.className = className;
+    const primitive = {button:'ojp-button',input:'ojp-input',select:'ojp-select',textarea:'ojp-textarea',table:'ojp-table',dialog:'ojp-dialog'}[tag]; node.className = [primitive,className,/(__primary|student-primary)/.test(className) ? 'ojp-button--primary' : ''].filter(Boolean).join(' ');
     if (text !== '') node.textContent = String(text);
     return node;
   };
@@ -268,6 +268,7 @@
   let activeReport = null;
   let snapshotSourceReport = null;
   let exportBusy = false;
+  let openRecordOnEntry = new URLSearchParams(window.location.search).get('open_record') === '1';
   let nextCursor = '';
   let requestSequence = 0;
 
@@ -354,6 +355,8 @@
   };
 
   const clearRendered = () => {
+    const dialog = find('[data-role="assignment-record"]');
+    if (dialog?.open) dialog.close();
     activeItems = [];
     activeReport = null;
     snapshotSourceReport = null;
@@ -551,11 +554,129 @@
       setBusy(false);
       setNotice(activeItems.length ? '' : '표시할 결과가 없습니다.');
       root.dataset.access = 'allowed';
+      if (openRecordOnEntry && state.view === 'students' && state.assignment?.id === workflowEntry.assignmentId) {
+        openRecordOnEntry = false;
+        find('[data-action="assignment-record"]')?.click();
+      }
       if (restoreScroll) window.requestAnimationFrame(() => window.scrollTo(0, state.scrollY));
     } catch (error) {
       if (sequence === requestSequence) handleError(error);
     }
   };
+
+  const recordDialog = find('[data-role="assignment-record"]');
+  if (recordDialog) {
+    let path, scope, saved, source, dirty, busy, epoch = 0;
+    const status = recordDialog.querySelector('[data-record-status]');
+    const fields = [...recordDialog.querySelectorAll('textarea')];
+    const control = name => recordDialog.querySelector('[data-record="' + name + '"]');
+    const confirmation = recordDialog.querySelector('[data-record-confirm]');
+    const group = recordDialog.querySelector('fieldset');
+    const setting = recordDialog.querySelector('[data-record-setting]');
+    let automation;
+    const showAutomation = value => {
+      automation = value;
+      if (!setting) return;
+      setting.hidden = !value;
+      if (!value) { setting.open = false; return; }
+      setting.querySelector('[data-auto-state]').textContent = value.paused ? '대기 · AI 배정·동의 확인' : value.enabled ? '켜짐' : '꺼짐';
+      control('enable').hidden = value.enabled;
+      control('disable').hidden = control('retry').hidden = !value.enabled;
+    };
+    let pending = null;
+    const resetConfirmation = (restoreFocus = true) => {
+      const trigger = pending;
+      pending = null; confirmation.hidden = true; group.disabled = false;
+      if (restoreFocus && trigger) control(trigger).focus();
+    };
+    const ask = (mode, message, label) => {
+      pending = mode; group.disabled = true; confirmation.hidden = false;
+      confirmation.querySelector('p').textContent = message;
+      control('proceed').textContent = label; control('keep').focus();
+    };
+    const choose = mode => {
+      if (busy) return;
+      if (mode === 'keep') return resetConfirmation();
+      if (mode === 'proceed' && pending) {
+        mode = pending; resetConfirmation();
+      } else if (pending) return;
+      else if (mode === 'enable') return ask(mode, '이 배포가 마감되고 평가를 확정하면 공식 제출 근거를 현재 동의한 AI 프로필로 보내 피드백·세특 초안을 준비합니다. 학생에게 공개하지 않습니다.', '자동 준비 켜기');
+      else if (mode === 'retry') return ask(mode, '현재 동의한 AI 프로필로 실패한 초안을 다시 요청합니다. 작성된 기록은 유지합니다.', '재시도 확인');
+      else if (mode === 'close' && dirty) return ask(mode, '저장하지 않은 배포 기록이 있습니다.', '변경 내용 버리고 닫기');
+      else if (mode === 'draft' && fields[0].value) return ask(mode, '활동 결과와 근거만 현재 제출 기록으로 바꿉니다.', '근거 교체');
+      else if (mode === 'reload' && dirty) return ask(mode, '작성 중인 세 항목을 서버 저장본으로 바꿉니다.', '저장본 다시 열기');
+      if (mode === 'close') recordDialog.close();
+      else task(mode);
+    };
+    const task = async mode => {
+      if (busy || !recordDialog.open) return;
+      const run = epoch;
+      busy = true;
+      group.disabled = true;
+      status.textContent = mode === 'save' ? '저장 중…' : '불러오는 중…';
+      try {
+        const params = new URLSearchParams(scope);
+        if (mode === 'download') params.set('expected_id', saved.id);
+        const configuring = ['enable','disable','retry'].includes(mode);
+        const options = configuring ? { method: 'POST', idempotencyKey: 'assignment-draft-' + publicId(), body: {action: mode, version: automation.version} }
+          : mode === 'save' ? { method: 'POST', idempotencyKey: 'assignment-report-' + publicId(),
+          body: {expected_id: saved?.id || null, source, fields: Object.fromEntries(fields.map(field => [field.name, field.value]))} } : {};
+        const {data} = await request(path + (configuring ? 'automation' : mode === 'reload' ? 'record' : mode) + '?' + params, options);
+        if (epoch !== run || !recordDialog.open) return;
+        if (data.automation) showAutomation(data.automation);
+        if (configuring) {
+          status.textContent = mode === 'retry' ? '다음 마감 점검에서 실패한 초안을 다시 요청합니다.' : '배포의 자동 준비 설정을 저장했습니다.';
+          setting.querySelector('summary').focus();
+        } else if (mode === 'download') {
+          const url = URL.createObjectURL(new Blob([data.text], {type: 'text/plain;charset=utf-8'}));
+          const link = document.createElement('a');
+          link.href = url; link.download = data.filename; link.click();
+          window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          status.textContent = '서버 저장본을 내려받았습니다.';
+        } else if (mode === 'draft') {
+          fields[0].value = data.draft; source = data.source; dirty = true;
+          status.textContent = '활동 근거를 채웠습니다. 아직 저장하지 않았습니다.';
+        } else {
+          saved = data.saved; source = null; dirty = false;
+          fields.forEach(field => { field.value = saved?.fields[field.name] || ''; });
+          control('reload').hidden = true;
+          status.textContent = saved ? '교사용 저장본 · ' + utcDate(saved.saved_at) : '저장된 교사용 기록이 없습니다.';
+        }
+      } catch (error) {
+        if (run !== epoch) return;
+        if ([401,403,404].includes(error.status)) {
+          recordDialog.close(); handleError(error); return;
+        }
+        control('reload').hidden = false;
+        status.textContent = error.code === 'assignment_draft_consent_required' ? '학생 제출 평가의 AI 작업 배정과 현재 프로필의 전송 동의를 확인하세요.'
+          : error.status === 409 ? '저장본, 자동 준비 설정 또는 활동 근거가 바뀌었습니다. 작성한 내용은 유지됩니다. 최신 저장본과 근거를 확인하세요.'
+          : error.status === 422 ? '빈 보고서이거나 입력 한도를 넘었습니다.' : '요청을 완료하지 못했습니다. 다시 시도해 주세요.';
+      } finally {
+        if (epoch === run) {
+          busy = false; group.disabled = false;
+          if (control('download')) control('download').disabled = !saved;
+        }
+      }
+    };
+    find('[data-action="assignment-record"]').addEventListener('click', () => {
+      if (!state.assignment || state.view !== 'students') return;
+      ++epoch; saved = null; source = null; dirty = false; busy = false;
+      showAutomation(null);
+      resetConfirmation(false);
+      path = '/reports/assignments/' + encodeURIComponent(state.assignment.id) + '/';
+      scope = {context_type: state.context.type, context_id: state.context.id, context_revision: state.context.revision};
+      recordDialog.querySelector('h2').textContent = state.assignment.title + ' · 배포 보고서';
+      fields.forEach(field => { field.value = ''; });
+      recordDialog.showModal(); task('record');
+    });
+    recordDialog.addEventListener('input', () => { dirty = true; });
+    recordDialog.addEventListener('cancel', event => { event.preventDefault(); choose(pending ? 'keep' : 'close'); });
+    recordDialog.addEventListener('close', () => { ++epoch; fields.forEach(field => { field.value = ''; }); saved = null; });
+    recordDialog.addEventListener('click', event => {
+      const mode = event.target.closest('[data-record]')?.dataset.record;
+      if (mode) choose(mode);
+    });
+  }
 
   const loadMore = async (button) => {
     if (!nextCursor || state.pageCursors.length >= MAX_PAGE_COUNT) return;
@@ -602,6 +723,7 @@
 
   const table = (headers) => {
     const wrap = create('div', 'oj-ai-report__table-wrap');
+    wrap.dataset.internalScroll=''; wrap.setAttribute('role','region'); wrap.tabIndex=0; wrap.setAttribute('aria-label','평가 집계 표');
     const value = create('table', 'oj-ai-report__table');
     const head = create('thead');
     const row = create('tr');
@@ -811,7 +933,7 @@
     target.replaceChildren();
     if (workflowEntry.worksheetId) {
       const overview = create('li');
-      const link = create('a', '', '대상 전체 집계');
+      const link = create('a', 'ojp-action-link', '대상 전체 집계');
       link.href = window.OJAIWorkflow.overviewUrl('reports');
       overview.append(link);
       target.append(overview);
@@ -876,6 +998,8 @@
 
   const render = () => {
     if (!activeReport) return;
+    const openRecord = find('[data-action="assignment-record"]');
+    if (openRecord) openRecord.hidden = state.view !== 'students' || !state.assignment;
     const context = contextForState();
     const detail = activeReport.detail || {};
     const isStudentLens = state.lens === 'student';

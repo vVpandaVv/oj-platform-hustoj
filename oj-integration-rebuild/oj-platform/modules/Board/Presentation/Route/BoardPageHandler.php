@@ -87,29 +87,23 @@ final class BoardPageHandler implements RouteHandler
             static fn ($choice): bool =>
                 $choice->canPost() || $choice->canModerate()
         ) !== [];
-        $filters = '<form class="ojp-filter-bar" method="get" action="/board">'
-            . '<input class="ojp-input" type="search" name="search" placeholder="제목과 본문 검색" value="'
+        $filters = '<div data-ojp-community-controls><form class="ojp-filter-bar" method="get" action="/board">'
+            . '<input class="ojp-input" type="search" name="search" aria-label="제목과 본문 검색" placeholder="제목과 본문 검색" value="'
             . $this->html->escape($keyword) . '">'
             . $this->html->contextSelect(
                 $contextChoices,
                 $contextKey,
                 true
             )
-            . '<select class="ojp-select" name="answer">'
+            . '<select class="ojp-select" name="answer" aria-label="답변 상태">'
             . $this->option('all', '모든 답변 상태', $answerState)
             . $this->option('answered', '답변 있음', $answerState)
             . $this->option('unanswered', '답변 대기', $answerState)
             . '</select><button class="ojp-button" type="submit">검색</button></form>'
-            . $this->html->problemSearchForm('/board');
-        $content = '<header class="ojp-page-header"><div><p class="ojp-eyebrow">커뮤니티</p>'
-            . '<h1>게시판</h1><p>질문을 찾거나 접근 가능한 학습 공간에 새 글을 작성하세요.</p></div>'
-            . '<div class="ojp-command-group">'
-            . ($this->features->noticesEnabled()
-                ? '<a class="ojp-button" href="/notices">공지</a>'
-                : '')
-            . ($canCreate
-                ? '<a class="ojp-button ojp-button--primary" href="/board/new">글쓰기</a>'
-                : '')
+            . $this->html->problemSearchForm('/board') . '</div>';
+        $content = '<section data-ojp-community-list="board"><header class="ojp-page-header"><div><h1>게시판</h1></div><div class="ojp-heading-actions">'
+            . ($this->features->noticesEnabled() ? '<a class="ojp-button" href="/notices">공지</a>' : '')
+            . ($canCreate ? '<a class="ojp-button ojp-button--primary" href="/board/new">글쓰기</a>' : '')
             . '</div></header>' . $filters
             . '<section class="ojp-section">'
             . $this->html->listing(
@@ -121,7 +115,7 @@ final class BoardPageHandler implements RouteHandler
                 'search' => $keyword,
                 'context_key' => $contextKey,
                 'answer' => $answerState,
-            ]) . '</section>';
+            ]) . '</section></section>';
 
         return $this->pages->authenticated('게시판', $content, $request);
     }

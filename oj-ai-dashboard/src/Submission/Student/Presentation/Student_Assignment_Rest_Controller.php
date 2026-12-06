@@ -61,6 +61,7 @@ final class Student_Assignment_Rest_Controller {
 	public const ROUTE_DETAIL                 = '/me/assignments/(?P<assignment_id>[0-9A-HJKMNP-TV-Z]{26})';
 	public const ROUTE_SUBMISSION             = '/me/submissions/(?P<submission_id>[0-9A-HJKMNP-TV-Z]{26})';
 	public const ROUTE_START                  = '/me/assignments/(?P<assignment_id>[0-9A-HJKMNP-TV-Z]{26})/commands/start';
+	public const ROUTE_PARTICIPATION_START    = '/me/assignments/(?P<assignment_id>[0-9A-HJKMNP-TV-Z]{26})/commands/participation-start';
 	public const ROUTE_AUTOSAVE               = '/me/submissions/(?P<submission_id>[0-9A-HJKMNP-TV-Z]{26})/commands/autosave';
 	public const ROUTE_SUBMIT                 = '/me/submissions/(?P<submission_id>[0-9A-HJKMNP-TV-Z]{26})/commands/submit';
 	public const ROUTE_EXPORT_PDF             = '/me/assignments/(?P<assignment_id>[0-9A-HJKMNP-TV-Z]{26})/commands/export-pdf';
@@ -96,23 +97,24 @@ final class Student_Assignment_Rest_Controller {
 	/**
 	 * Initialize student assignment rest controller dependencies and state.
 	 *
-	 * @param Rest_Permission_Handoff                                           $permissions Permissions.
-	 * @param Current_Actor_Port_Interface                                      $current_actor Current actor.
-	 * @param Student_Assignment_Access_Port_Interface                          $access Access.
-	 * @param Read_Student_Assignments                                          $read_assignments Read assignments.
-	 * @param Read_Own_Submission                                               $read_submission Read submission.
-	 * @param Start_Own_Submission                                              $start_submission Start submission.
-	 * @param Autosave_Own_Submission                                           $autosave_submission Autosave submission.
-	 * @param Submit_Own_Submission                                             $submit_submission Submit submission.
-	 * @param Stage_Own_Attachment                                              $stage_attachment Stage attachment.
-	 * @param Remove_Own_Staged_Attachment                                      $remove_attachment Remove attachment.
-	 * @param Canonical_Json                                                    $canonical Canonical JSON encoder used for stable digests.
-	 * @param Enqueue_Own_Worksheet_Pdf                                         $enqueue_worksheet_pdf Enqueue worksheet pdf.
-	 * @param Enqueue_Own_Submission_Pdf                                        $enqueue_submission_pdf Enqueue submission pdf.
-	 * @param Rest_Envelope_Factory                                             $envelopes Envelopes.
-	 * @param Correlation_Id_Factory                                            $correlations Correlations.
-	 * @param Read_Student_File_Content|null                                    $read_files Read files.
-	 * @param \OJAI\Dashboard\Rest\Port\Rest_Nonce_Verifier_Port_Interface|null $file_nonces File nonces.
+	 * @param Rest_Permission_Handoff                                                             $permissions Permissions.
+	 * @param Current_Actor_Port_Interface                                                        $current_actor Current actor.
+	 * @param Student_Assignment_Access_Port_Interface                                            $access Access.
+	 * @param Read_Student_Assignments                                                            $read_assignments Read assignments.
+	 * @param Read_Own_Submission                                                                 $read_submission Read submission.
+	 * @param Start_Own_Submission                                                                $start_submission Start submission.
+	 * @param Autosave_Own_Submission                                                             $autosave_submission Autosave submission.
+	 * @param Submit_Own_Submission                                                               $submit_submission Submit submission.
+	 * @param Stage_Own_Attachment                                                                $stage_attachment Stage attachment.
+	 * @param Remove_Own_Staged_Attachment                                                        $remove_attachment Remove attachment.
+	 * @param Canonical_Json                                                                      $canonical Canonical JSON encoder used for stable digests.
+	 * @param Enqueue_Own_Worksheet_Pdf                                                           $enqueue_worksheet_pdf Enqueue worksheet pdf.
+	 * @param Enqueue_Own_Submission_Pdf                                                          $enqueue_submission_pdf Enqueue submission pdf.
+	 * @param Rest_Envelope_Factory                                                               $envelopes Envelopes.
+	 * @param Correlation_Id_Factory                                                              $correlations Correlations.
+	 * @param Read_Student_File_Content|null                                                      $read_files Read files.
+	 * @param \OJAI\Dashboard\Rest\Port\Rest_Nonce_Verifier_Port_Interface|null                   $file_nonces File nonces.
+	 * @param \OJAI\Dashboard\Submission\Student\Port\Participation_Lifecycle_Port_Interface|null $participation Optional native participation lifecycle.
 	 */
 	public function __construct(
 		private Rest_Permission_Handoff $permissions,
@@ -131,7 +133,8 @@ final class Student_Assignment_Rest_Controller {
 		private Rest_Envelope_Factory $envelopes,
 		private Correlation_Id_Factory $correlations,
 		private ?Read_Student_File_Content $read_files = null,
-		private ?\OJAI\Dashboard\Rest\Port\Rest_Nonce_Verifier_Port_Interface $file_nonces = null
+		private ?\OJAI\Dashboard\Rest\Port\Rest_Nonce_Verifier_Port_Interface $file_nonces = null,
+		private ?\OJAI\Dashboard\Submission\Student\Port\Participation_Lifecycle_Port_Interface $participation = null
 	) {
 	}
 
@@ -149,6 +152,15 @@ final class Student_Assignment_Rest_Controller {
 			throw new LogicException( 'WordPress REST route registration is unavailable.' );
 		}
 		$this->registered = true;
+		register_rest_route(
+			self::REST_NAMESPACE,
+			self::ROUTE_PARTICIPATION_START,
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'participation_start' ),
+				'permission_callback' => array( $this, 'permissions_show' ),
+			)
+		);
 		register_rest_route(
 			self::REST_NAMESPACE,
 			self::ROUTE_LIST,
@@ -853,6 +865,28 @@ final class Student_Assignment_Rest_Controller {
 			);
 	}
 
+	/** Explicitly continue the current native generation with the original self ACL and nonce.
+	 *
+	 * @param object $request Current authenticated server request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function participation_start( object $request ) {
+		$grant = $this->permissions->take( $request );
+		if ( null === $grant || null === $this->participation ) {
+			return $this->problem( 503, $this->correlations->create() ); }
+		$correlation = $grant->authorization()->correlation_id();
+		try {
+			$body = $request->get_json_params();
+			if ( ! is_array( $body ) || array( 'request_id' ) !== array_keys( $body ) || ! is_string( $body['request_id'] ) || ! preg_match( '/^[A-Za-z0-9_-]{8,64}$/D', $body['request_id'] ) ) {
+				return $this->problem( 422, $correlation ); }
+			$this->participation->resume_current( $grant->metadata()->actor_user_id(), $this->path_id( $request ), $body['request_id'] );
+			return $this->envelopes->success( array( 'participation_ready' => true ), $correlation, 200 );
+		} catch ( \DomainException $error ) {
+			return $this->participation_problem( $error, $correlation );
+		} catch ( Throwable ) {
+			return $this->problem( 503, $correlation ); }
+	}
+
 	/**
 	 * Export pdf.
 	 *
@@ -1357,7 +1391,7 @@ final class Student_Assignment_Rest_Controller {
 				return $this->problem( 404, $this->correlations->create() );
 			}
 
-			return $this->permissions->check(
+			$allowed = $this->permissions->check(
 				$request,
 				Access_Policy_Request::SHELL_PUBLIC,
 				$action_key,
@@ -1377,6 +1411,27 @@ final class Student_Assignment_Rest_Controller {
 					$expected_state
 				)
 			);
+		if ( true === $allowed && in_array( $object_action, array( 'autosave', 'submit', 'stage_attachment', 'remove_attachment' ), true ) && $this->participation ) {
+			try {
+				$this->participation->assert_editing( $actor_user_id, $snapshot['assignment_id'] ); } catch ( \DomainException $error ) {
+				return $this->participation_problem( $error, $this->correlations->create() ); } catch ( Throwable ) {
+					return $this->problem( 503, $this->correlations->create() ); }
+		}
+			return $allowed;
+	}
+
+	/** Map participation failures onto the original activity REST status contract.
+	 *
+	 * @param \DomainException $error Authorized participation failure.
+	 * @param string           $correlation_id Current server correlation identifier.
+	 * @return \WP_Error
+	 */
+	private function participation_problem( \DomainException $error, string $correlation_id ) {
+		$status = match ( $error->getCode() ) {
+			403 => 403, 409, 423 => 409, default => 503 };
+		$message = match ( $status ) {
+			403 => '현재 평가의 응시 권한을 확인하세요.', 409 => '평가 화면에서 작성 계속을 눌러 현재 회차를 연결한 뒤 다시 시도하세요.', default => '평가 연결을 확인하지 못했습니다. 답안은 유지했습니다.' };
+		return $this->envelopes->problem( Rest_Problem::operation( $status, 'submission_participation_' . $status, $message, $correlation_id ) );
 	}
 
 	/**

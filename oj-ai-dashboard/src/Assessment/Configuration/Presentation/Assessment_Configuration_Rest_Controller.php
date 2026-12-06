@@ -14,6 +14,7 @@ use LogicException;
 use OJAI\Dashboard\Assessment\Configuration\Application\Assessment_Configuration_Failure;
 use OJAI\Dashboard\Assessment\Configuration\Application\Manage_Assessment_Configuration;
 use OJAI\Dashboard\Assessment\Configuration\Domain\Assessment_Configuration_Profile;
+use OJAI\Dashboard\Platform\Site_Change_Log;
 use OJAI\Dashboard\Rest\Correlation_Id_Factory;
 use OJAI\Dashboard\Rest\Rest_Envelope_Factory;
 use OJAI\Dashboard\Rest\Rest_Permission_Handoff;
@@ -398,6 +399,7 @@ final class Assessment_Configuration_Rest_Controller {
 		} catch ( Throwable ) {
 			return $this->problem( 503, $correlation_id );
 		}
+		Site_Change_Log::record_configuration( $resource_type, $grant->metadata()->actor_user_id(), $result );
 		return $this->command_success( $result, $correlation_id, 201 );
 	}
 
@@ -438,6 +440,7 @@ final class Assessment_Configuration_Rest_Controller {
 		} catch ( Throwable ) {
 			return $this->problem( 503, $correlation_id );
 		}
+		Site_Change_Log::record_configuration( $resource_type, $grant->metadata()->actor_user_id(), $result );
 		return $this->command_success( $result, $correlation_id, 200 );
 	}
 

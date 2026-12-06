@@ -233,6 +233,8 @@ learningUiAssert(
         'class_enrollments',
         'class_group_links',
         'class_problem_links',
+        'class_assessment_results',
+        'class_assessment_history',
         'contest_settings',
         'contest_problem_settings',
         'contest_managers',
@@ -242,8 +244,12 @@ learningUiAssert(
         'learning_groups',
         'group_managers',
         'group_memberships',
+        'group_assessment_manual',
+        'group_assessment_marks',
+        'group_assessment_reports',
+        'group_assessment_events',
     ],
-    'R-07 소유 테이블 14개가 설계 순서와 일치해야 합니다.'
+    'R-07 소유 테이블이 설계 순서와 일치해야 합니다.'
 );
 $contestColumns = array_column(
     $schemasByName['contest_settings']['columns'],
@@ -387,8 +393,9 @@ foreach ($sourceExpectations as $relativePath => $terms) {
         'R-07 한글 문구에 유니코드 이스케이프를 사용할 수 없습니다: '
             . $relativePath
     );
+    // D-013: the school choice on create forms is the only school wording allowed.
     learningUiAssert(
-        ! str_contains($source, '학교'),
+        ! str_contains(str_replace('<span class="ojp-label">학교</span>', '', $source), '학교'),
         '일반 학습용 채점 시스템 화면에 학교 전용 문구를 사용할 수 없습니다: '
             . $relativePath
     );

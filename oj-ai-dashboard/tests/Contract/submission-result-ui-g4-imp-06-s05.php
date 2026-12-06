@@ -209,7 +209,7 @@ $response   = $handler->handle( $request );
 $body       = (string) $response->body();
 g4_s05_same( 'html', $response->kind(), 'S05 result Page must render through AddonPageResponseV1.' );
 g4_s05_same( 200, $response->status(), 'S05 authorized result Page status drifted.' );
-g4_s05_same( '활동지 결과', $response->title(), 'S05 result Page title drifted.' );
+g4_s05_same( '내 결과', $response->title(), 'S05 result Page title drifted.' );
 g4_s05_assert( str_contains( $body, 'id="oj-ai-student-result-app"' ), 'S05 result application root is missing.' );
 g4_s05_assert( str_contains( $body, 'data-release-id="' . $release_id . '"' ), 'S05 result shell omitted the exact release ID.' );
 g4_s05_assert( str_contains( $body, '활동지 목록' ) && str_contains( $body, '불러오는 중...' ), 'S05 direct navigation or loading state is missing.' );

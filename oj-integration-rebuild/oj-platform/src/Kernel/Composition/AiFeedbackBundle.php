@@ -33,6 +33,8 @@ final class AiFeedbackBundle
     {
         return $this->typedService(\CodingPanda\OjPlatform\Modules\AI\Application\SubmissionFeedbackJobService::class);
     }
+    public function learningChat():\CodingPanda\OjPlatform\Modules\AI\Application\LearningChatService
+    {return $this->typedService(\CodingPanda\OjPlatform\Modules\AI\Application\LearningChatService::class);}
 
     public function jobAccessRule(): AiFeedbackJobAccessRule
     {

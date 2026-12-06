@@ -91,6 +91,22 @@ final class Schema_Runtime_Readiness_Verifier implements Schema_Runtime_Readines
 	 * @return Schema_Runtime_Readiness_Result
 	 */
 	public function verify(): Schema_Runtime_Readiness_Result {
+		return $this->inspect( true );
+	}
+
+	/** Reject an incomplete/unowned registration without authorizing runtime access. */
+	public function registration_failure(): ?Schema_Runtime_Readiness_Result {
+		$result = $this->inspect( false );
+		return $result->is_ready() ? null : $result;
+	}
+
+	/**
+	 * Inspect the installation and migration ledger, optionally verifying physical postconditions.
+	 *
+	 * @param bool $physical Whether the caller needs full runtime verification.
+	 * @return Schema_Runtime_Readiness_Result
+	 */
+	private function inspect( bool $physical ): Schema_Runtime_Readiness_Result {
 		try {
 			$names        = $this->inspector->literal_table_names();
 			$installation = in_array( 'oj_ai_installations', $names, true )
@@ -117,15 +133,11 @@ final class Schema_Runtime_Readiness_Verifier implements Schema_Runtime_Readines
 				return $this->unavailable( 'schema_installation_not_ready', array( 'installation_state_' . $this->safe_state( $installation_state ) ) );
 			}
 
-			$postcondition = $this->postconditions->verify_catalog();
-			if (
-				! $postcondition->passed()
-				|| $postcondition->verified_fingerprint() !== $this->catalog->fingerprint()
-			) {
-				return $this->unavailable(
-					'schema_catalog_drift',
-					$this->issue_codes( $postcondition->issues() )
-				);
+			if ( $physical ) {
+				$postcondition = $this->postconditions->verify_catalog();
+				if ( ! $postcondition->passed() || $postcondition->verified_fingerprint() !== $this->catalog->fingerprint() ) {
+					return $this->unavailable( 'schema_catalog_drift', $this->issue_codes( $postcondition->issues() ) );
+				}
 			}
 
 			$ledger_issues = $this->ledger_issues( $this->ledger->all_migrations() );

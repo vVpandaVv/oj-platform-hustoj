@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Copy, Eye, FolderOpen, Pause, Play, RefreshCw, Square } from "lucide-react";
 import { request } from "./api";
+import { ImportTitleOptions } from "./ImportTitleOptions";
 import type { ContentImportLessonConflictPolicy as Policy, PackageImportPreviewResult, PackageImportResult } from "./types";
 
 type Job = {
@@ -36,6 +37,7 @@ export function ServerImportPanel({ disabled, onBeforeStart, onComplete, onActiv
   const [policy, setPolicy] = React.useState<Policy>("skip");
   const [policies, setPolicies] = React.useState<Record<string, Policy>>({});
   const [replaceConfirmed, setReplaceConfirmed] = React.useState(false);
+  const [updateContainerTitles, setUpdateContainerTitles] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [running, setRunning] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -71,7 +73,7 @@ export function ServerImportPanel({ disabled, onBeforeStart, onComplete, onActiv
 
   async function inspectFile() {
     if (!file || disabled || active) return;
-    setBusy(true); setError(null); setPreview(null); setReplaceConfirmed(false);
+    setBusy(true); setError(null); setPreview(null); setReplaceConfirmed(false); setUpdateContainerTitles(false);
     try {
       if (!await onBeforeStart()) throw new Error("현재 레슨을 저장한 뒤 다시 시도해 주세요.");
       const next = await post<Preview>("/packages/server/preview", { fileName: file });
@@ -109,7 +111,7 @@ export function ServerImportPanel({ disabled, onBeforeStart, onComplete, onActiv
       if (!await onBeforeStart()) throw new Error("현재 레슨을 저장한 뒤 다시 시도해 주세요.");
       const next = await post<Job>("/packages/server/start", {
         fileName: preview.fileName, fingerprint: preview.fingerprint, requestId: requestId.current,
-        options: { lessonConflictPolicy: policy, lessonConflictPolicyBySourceId: policies },
+        options: { lessonConflictPolicy: policy, lessonConflictPolicyBySourceId: policies, updateContainerTitles },
       });
       receiveJob(next); setPreview(null);
       await execute(next);
@@ -161,6 +163,7 @@ export function ServerImportPanel({ disabled, onBeforeStart, onComplete, onActiv
     {preview ? <div className="space-y-3 border-t border-slate-200 pt-3">
       <p className="break-all text-sm font-semibold text-slate-950">{preview.fileName}</p>
       <p className="text-sm text-slate-600">레슨 {preview.preview.created.lessons + preview.preview.conflicts.length}개 · 이미지 {preview.preview.assetsDetected ?? 0}개 · 중복 {preview.preview.conflicts.length}개</p>
+      <ImportTitleOptions preview={preview.preview} checked={updateContainerTitles} disabled={busy} onChange={setUpdateContainerTitles} />
       <label className="block space-y-1 text-sm font-medium">중복 레슨 처리
         <select className={`${inputClass} block w-full`} aria-label="중복 레슨 처리" value={policy} disabled={busy} onChange={event => { setPolicy(event.target.value as Policy); setPolicies({}); setReplaceConfirmed(false); }}><Policies /></select>
       </label>

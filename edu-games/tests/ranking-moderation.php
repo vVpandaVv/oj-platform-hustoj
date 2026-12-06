@@ -20,6 +20,8 @@ check(!Record_Moderation::allowed(),'teacher management alone does not permit de
 check(Delete_API::delete(new Delete_Request('binary-conversion','score',1))->data['status']===403,'non-admin rejected in handler too');
 check(!isset(Rankings::page('binary-conversion')['leaderboard'][0]['deleteUrl']),'student and teacher have no delete metadata');
 $GLOBALS['caps']=array('manage_options');
+check(!Record_Moderation::allowed(),'WordPress administrator capability alone does not permit deletion (D-012)');
+$GLOBALS['caps']=array('edu_games_admin');
 check(Delete_API::delete(new Delete_Request('binary-conversion','score',1,''))->data['status']===403,'missing nonce rejected');
 check(Delete_API::delete(new Delete_Request('binary-conversion','score',1,'expired'))->data['status']===403,'expired nonce rejected');
 $p=Rankings::page('binary-conversion');

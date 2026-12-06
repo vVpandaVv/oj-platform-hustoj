@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="ko">
 <head>
+  <link rel="stylesheet" href="../../../oj-integration-rebuild/oj-platform/resources/ui/css/oj-ui-system.css">
+  <script defer src="../../../oj-integration-rebuild/oj-platform/resources/ui/js/oj-ui.js"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>활동지</title>
@@ -14,7 +16,7 @@
     @media (max-width: 700px) { body { padding: 0; } .oj-ai-student-page { padding: 0 16px 28px; } }
   </style>
 </head>
-<body>
+<body class="ojp-app">
   <section class="oj-ai-student-page" data-oj-ai-route="addon.oj_ai_dashboard.public.worksheets">
     <header class="oj-ai-student-page__header"><h1>활동지</h1></header>
     <div id="oj-ai-student-assignment-app" data-mode="list" data-rest-root="https://example.test/wp-json/oj-ai/v1" data-rest-nonce="nonce-g3-student" data-autosave-delay="20">

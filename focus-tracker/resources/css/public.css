@@ -1,3 +1,5 @@
+.ftk-self-view .ftk-workbar { display:flex; flex-flow:row wrap; align-items:center; gap:4px 12px; min-height:48px; margin:0 0 8px; padding:4px 0; }
+.ftk-self-view .ftk-workbar h1 { flex:1; min-width:0; margin:0; font-size:18px; overflow-wrap:anywhere; }
 /*
  * 내 집중도 요약(학생 화면). 머리말·지표·빈 상태는 OJ Platform 공용 부품(ojp-*)을 쓰고,
  * 여기에는 배치만 둔다. 색은 --ojp-* 토큰만 쓴다.

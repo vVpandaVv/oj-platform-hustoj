@@ -12,6 +12,7 @@ namespace OJAI\Dashboard\Submission\Assessment\Application;
 use Closure;
 use InvalidArgumentException;
 use OJAI\Dashboard\Platform\Addon_Manifest;
+use OJAI\Dashboard\Platform\Site_Change_Log;
 use OJAI\Dashboard\Worksheet\Authoring\Domain\Canonical_Json;
 use OJAI\Dashboard\Submission\Assessment\Domain\Submission_External_Ai_Consent_Record;
 use OJAI\Dashboard\Submission\Assessment\Domain\Submission_Evaluation_Routing_Snapshot;
@@ -118,6 +119,8 @@ final class Manage_Submission_External_Ai_Consent {
 			$command->correlation_id()
 		);
 
+		Site_Change_Log::record_consent( 'submission', $command->actor_user_id(), 'approve', null === $current ? null : $current->consent_hash(), $record->consent_hash(), (bool) $stored['replayed'] );
+
 		return new Submission_External_Ai_Consent_Command_Result(
 			$this->project( $this->stored_record( $stored['record'] ), $routing ),
 			'approve',
@@ -165,6 +168,8 @@ final class Manage_Submission_External_Ai_Consent {
 			$occurred_at_utc,
 			$command->correlation_id()
 		);
+
+		Site_Change_Log::record_consent( 'submission', $command->actor_user_id(), 'revoke', null === $current ? null : $current->consent_hash(), null, (bool) $stored['replayed'] );
 
 		return new Submission_External_Ai_Consent_Command_Result(
 			$this->project( $this->stored_record( $stored['record'] ), $routing ),

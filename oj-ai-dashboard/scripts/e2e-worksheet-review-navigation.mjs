@@ -1,3 +1,4 @@
+import {servePlatformUi} from './lib/platform-ui-fixture.mjs';
 import assert from 'node:assert/strict';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -14,6 +15,7 @@ const fixture = (await readFile(path.join(root, 'tests/fixtures/worksheet-evalua
   .replace('data-edit-url-template="#worksheets/{worksheet_id}"', `data-edit-url-template="${prefix}worksheets/{worksheet_id}"`);
 const navigation = worksheetId => `<nav data-oj-ai-workflow data-workflow-base="${prefix}" data-workflow-worksheet="${worksheetId}" data-current-step="criteria"><a data-workflow-step="author">활동지 작성</a></nav>`;
 const server = createServer(async (req, res) => {
+  if(await servePlatformUi(new URL(req.url,'http://fixture.local'),res))return;
   try {
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname.startsWith(prefix)) {

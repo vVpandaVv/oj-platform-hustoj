@@ -15,7 +15,7 @@ final class Ranking_Records_Controller {
     }
 
     public static function allowed(\WP_REST_Request $request): bool|\WP_Error {
-        if (!Record_Moderation::allowed()) return new \WP_Error('edu_games_admin_only', '사이트 관리자만 기록을 삭제할 수 있습니다.', array('status'=>403));
+        if (!Record_Moderation::allowed()) return new \WP_Error('edu_games_admin_only', '교육 게임 관리 권한이 있어야 기록을 삭제할 수 있습니다.', array('status'=>403));
         if (!wp_verify_nonce($request->get_header('X-WP-Nonce'), 'wp_rest')) return new \WP_Error('edu_games_nonce', '페이지를 새로고침한 뒤 다시 시도하세요.', array('status'=>403));
         return true;
     }
@@ -32,7 +32,7 @@ final class Ranking_Records_Controller {
         $finished = $store === 'run' ? ' AND completed_at IS NOT NULL' : '';
         // Bind both the ID and game; an unfinished run must never be removed here.
         $removed = $store==='typing'
-            ? $wpdb->query($wpdb->prepare('DELETE FROM '.\EduGames\Typing\Repository::table('runs')." WHERE id=%d AND evaluation_id=0 AND status='finished' AND version IN (%s,%s)",$id,\EduGames\Typing\Rules::VERSION,\EduGames\Typing\Rules::LEGACY_VERSION))
+            ? \EduGames\Typing\Repository::delete_solo($id)
             : $wpdb->query($wpdb->prepare("DELETE FROM {$table} WHERE id=%d AND game_slug=%s{$finished}", $id, $game));
         if ($removed === false) return new \WP_Error('edu_games_delete_failed', '기록을 삭제하지 못했습니다. 잠시 후 다시 시도하세요.', array('status'=>500));
         if ($removed !== 1) return new \WP_Error('edu_games_record_missing', '이미 삭제되었거나 삭제할 수 없는 기록입니다. 순위를 새로고침하세요.', array('status'=>404));

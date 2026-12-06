@@ -25,6 +25,8 @@ final class GroupConsoleMenuAccessRule implements ConsoleMenuAccessRule
 
     public function allows(int $userId, MenuDefinition $menu): bool
     {
-        return $this->groups->managedBy($userId) !== [];
+        // D-013: school admins and school-wide managers see the list even before it has entries.
+        return $this->groups->managesWholeSchool($userId)
+            || $this->groups->managedBy($userId) !== [];
     }
 }

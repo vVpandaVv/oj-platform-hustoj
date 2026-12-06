@@ -44,7 +44,7 @@ $gateway = new class implements Api\AddonLearningContextGatewayV1 {
 };
 Runtime_Bridge::connect(new class($gateway) implements Api\AddonRuntimeContextV1 {
     public function __construct(private Api\AddonContextGatewayV1 $gateway) {}
-    public function snapshot(): Api\AddonRuntimeSnapshotV1 { return new Api\AddonRuntimeSnapshotV1('focus-tracker', FOCUS_TRACKER_VERSION, '^2.3', '2.3.22', '^1.4', '1.4.0', 'accepted', '', 'gate-catalog', array(), 'gate-runtime'); }
+    public function snapshot(): Api\AddonRuntimeSnapshotV1 { return new Api\AddonRuntimeSnapshotV1('focus-tracker', FOCUS_TRACKER_VERSION, '^2.16.0', platform_fixture_core_version(), '^1.16', '1.16.0', 'accepted', '', 'gate-catalog', array(), 'gate-runtime'); }
     public function contexts(): Api\AddonContextGatewayV1 { return $this->gateway; }
     public function aiTasks(): Api\AddonAiTaskGatewayV1 { throw new LogicException('unused'); }
 });

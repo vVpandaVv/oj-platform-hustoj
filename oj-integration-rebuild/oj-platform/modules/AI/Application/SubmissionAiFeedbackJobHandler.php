@@ -78,6 +78,7 @@ final class SubmissionAiFeedbackJobHandler implements JobHandler
                 );
             }
             $this->feedbackJobs->assertCanGenerate($submission);
+            $this->feedbackJobs->assertParticipation($actor->userId(),$submission);
             $problem = $this->problems->findForUser(
                 $actor->userId(),
                 $submission->problemId()
@@ -162,6 +163,7 @@ final class SubmissionAiFeedbackJobHandler implements JobHandler
                 )
             );
             $content = $this->outputs->validate($response->output());
+            $this->feedbackJobs->assertParticipation($actor->userId(),$submission);
             if ($research !== null && strlen(json_encode($content, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)) > 8000) {
                 throw new DomainException('연구 피드백의 공통 응답 길이 상한을 넘었습니다.');
             }

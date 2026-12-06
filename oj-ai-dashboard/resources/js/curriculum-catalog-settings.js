@@ -172,7 +172,7 @@
       controls.className = 'oj-ai-catalog__row-actions';
       const edit = document.createElement('button');
       edit.type = 'button';
-      edit.className = 'oj-ai-catalog__icon-button';
+      edit.className = 'ojp-button ojp-button--plain oj-ai-catalog__icon-button';
       edit.dataset.catalogAction = 'standard-edit';
       edit.dataset.standardId = standard.standard_public_id;
       edit.setAttribute('aria-label', '성취기준 수정');

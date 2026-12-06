@@ -15,6 +15,7 @@ final class ResearchRuntimeV1
         public readonly \CodingPanda\OjPlatform\Modules\Problems\Contract\ProblemDetailSectionProvider $problemSection,
         public readonly array $routes,
         public readonly array $actions,
-        public readonly array $publicMenus = []
+        public readonly array $publicMenus = [],
+        public readonly ?\Closure $workspace = null
     ) {}
 }

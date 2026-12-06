@@ -72,6 +72,12 @@ $policy = new class() implements Access_Policy_Port_Interface {
 	 * @return Access_Policy_Decision
 	 */
 	public function authorize( Access_Policy_Request $request ): Access_Policy_Decision {
+		if ( '1' === getenv( 'OJAI_DOCUMENT_ONLY' ) && array_diff( $request->required_capabilities(), array( \OJAI\Dashboard\Security\Addon_Capabilities::VIEW_WORKSPACE, \OJAI\Dashboard\Security\Addon_Capabilities::VIEW_REPORTS ) ) ) {
+			return Access_Policy_Decision::denied( 403, 'capability_denied', $request->correlation_id() );
+		}
+		if ( '1' === getenv( 'OJAI_DEPLOY_ONLY' ) && array_diff( $request->required_capabilities(), array( \OJAI\Dashboard\Security\Addon_Capabilities::VIEW_WORKSPACE, \OJAI\Dashboard\Security\Addon_Capabilities::ASSIGN_WORKSHEETS ) ) ) {
+			return Access_Policy_Decision::denied( 403, 'capability_denied', $request->correlation_id() );
+		}
 		return Access_Policy_Decision::allowed( $request->correlation_id() );
 	}
 };
@@ -104,5 +110,9 @@ if ( '1' === getenv( 'OJAI_SCREEN_MODE' ) && ! $response->supportsDarkMode() ) {
 	throw new RuntimeException( 'Page did not opt into the platform color scheme.' );
 }
 	// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- Browser fixture intentionally renders the complete escaped PageResponse HTML.
+// This fragment fixture has no platform shell. Supply its existing permission-aware navigation only when requested by the host-navigation test.
+if ( '1' === getenv( 'OJAI_FIXTURE_HOST_NAV' ) && 'projects' === $page && empty( $query['project_id'] ) ) {
+	echo \OJAI\Dashboard\Platform\Worksheet_Workflow::workspace( new AddonPageRequestV1( $route, 41, array(), $query, 'ko_KR', 'workflow-page' ), $policy, true );
+}
 echo $response->body();
 // phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped

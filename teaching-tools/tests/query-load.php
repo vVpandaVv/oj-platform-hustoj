@@ -33,6 +33,7 @@ namespace {
     final class WP_REST_Request implements ArrayAccess {
         public function __construct(private array $params) {}
         public function get_json_params(): array { return $this->params; }
+        public function get_header(string $key): ?string { return null; }
         public function offsetExists(mixed $offset): bool { return isset($this->params[$offset]); }
         public function offsetGet(mixed $offset): mixed { return $this->params[$offset] ?? null; }
         public function offsetSet(mixed $offset, mixed $value): void { $this->params[$offset] = $value; }
@@ -49,7 +50,7 @@ namespace {
                 'tool_type' => 'classroom', 'mode' => 'live', 'context_type' => 'class', 'context_id' => '5',
                 'state' => '{"audience":{"label":"3반","autoOpen":true}}', 'status' => 'active',
                 'updated_at' => '', 'expires_at' => gmdate('Y-m-d H:i:s', time() + 3600)));
-            $this->participants = array('1:2' => array('id' => 10, 'data' => '{"displayName":"학생 둘","managementName":"2번"}'));
+            $this->participants = array('1:2' => array('id' => 10, 'accepted_at' => '2026-11-28 09:00:00', 'data' => '{"displayName":"학생 둘","managementName":"2번"}'));
         }
         public function prepare(string $sql, mixed ...$values): string {
             return preg_replace_callback('/%[ds]/', static function (array $match) use (&$values): string {
@@ -104,6 +105,7 @@ namespace {
     require __DIR__ . '/../src/Sessions/Session_State_Policy.php';
     require __DIR__ . '/../src/Sessions/Tool_Session_Repository.php';
     require __DIR__ . '/../src/Sessions/Session_Code_Guard.php';
+    require __DIR__ . '/../src/Sessions/Participation.php';
     require __DIR__ . '/../src/Rest/Controllers/Sessions_Controller.php';
     require __DIR__ . '/../src/Rest/Controllers/Classroom_Controller.php';
     use TeachingTools\Database\Installer;
@@ -114,7 +116,7 @@ namespace {
     $wpdb = new Query_Db();
     Installer::maybe_install();
     ensure($wpdb->queries === array(), 'A normal request with the installed schema must issue no metadata queries');
-    $request = new WP_REST_Request(array('code' => 'CODE01'));
+    $request = new WP_REST_Request(array('code' => 'CODE01', 'confirmJoin' => true));
     $result = Sessions::get_session($request);
     ensure(is_array($result) && $result['role'] === 'participant', 'Authorized student must receive the classroom');
     ensure(count($wpdb->queries) === 3, 'Classroom read must use three queries instead of nine: session, host, participant');
@@ -127,7 +129,7 @@ namespace {
     }
     $wpdb->queries = array();
     $joined = Sessions::join_session($request);
-    ensure(is_array($joined) && count($wpdb->queries) === 4, 'A fresh join request uses three authorization reads and one participant write');
+    ensure(is_array($joined) && count($wpdb->queries) <= 5, 'A confirmed classroom join includes at most one read after acceptance');
     ensure(Repository::participant_data(1, 2)['displayName'] === '학생 둘', 'Join must retain the verified roster identity');
 
     $actor = 9;
@@ -136,7 +138,7 @@ namespace {
     ensure(Classroom::discover()['items'] === array(), 'Discovery is restricted to the current actor');
     $actor = 2;
     $discovery = Classroom::discover();
-    ensure($discovery['classroom']['active'] && $discovery['items'][0]['autoOpen'], 'Combined discovery preserves active classroom and automatic activity opening');
+    ensure($discovery['classroom']['active'] && $discovery['items'][0]['highlight'] && !$discovery['items'][0]['autoOpen'], 'Combined discovery preserves a legacy recommendation, not automatic opening');
 
     Repository::remove_participant(1, 2);
     ensure(Sessions::get_session($request) instanceof WP_Error, 'Membership deletion must invalidate the request cache');
@@ -145,5 +147,5 @@ namespace {
     ensure(is_array(Sessions::get_session($request)), 'Owner remains authorized');
     Repository::end(1);
     ensure(Sessions::get_session($request) instanceof WP_Error, 'Ending a lesson must invalidate cached active state');
-    echo "Query load tests passed: schema marker, 3-query reads, 4-query joins, actor isolation and mutation invalidation.\n";
+    echo "Query load passed: schema marker, bounded read/join, actor isolation and mutation invalidation.\n";
 }

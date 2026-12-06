@@ -52,7 +52,7 @@ final class Privacy_Tools {
         $data = array();
 
         $participant_rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT p.id AS participant_id, p.joined_at, p.data, s.* FROM {$participants} p"
+            "SELECT p.id AS participant_id, p.joined_at, p.accepted_at, p.data, s.* FROM {$participants} p"
                 . " INNER JOIN {$sessions} s ON s.id = p.session_id WHERE p.user_id = %d"
                 . ' ORDER BY s.created_at DESC LIMIT 500',
             $user_id
@@ -69,7 +69,8 @@ final class Privacy_Tools {
                 array(
                     __('도구', 'teaching-tools') => (string) $row['tool_type'],
                     __('참여 코드', 'teaching-tools') => (string) $row['join_code'],
-                    __('참여 시각', 'teaching-tools') => (string) $row['joined_at'],
+                    __('명단 등록 시각', 'teaching-tools') => (string) $row['joined_at'],
+                    __('참여 확인 시각', 'teaching-tools') => (string) ($row['accepted_at'] ?? ''),
                     __('세션 상태', 'teaching-tools') => (string) $row['status'],
                     __('개인 참여 데이터', 'teaching-tools') => (string) wp_json_encode(array(
                         'participant' => json_decode((string) ($row['data'] ?? '{}'), true),

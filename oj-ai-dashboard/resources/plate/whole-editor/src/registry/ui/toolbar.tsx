@@ -1,5 +1,6 @@
 'use client';
 
+import { editorPortalContainer } from '@/lib/editor-scope';
 import * as React from 'react';
 
 import * as ToolbarPrimitive from '@radix-ui/react-toolbar';
@@ -359,7 +360,7 @@ function TooltipContent({
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Content>) {
   return (
-    <TooltipPrimitive.Portal>
+    <TooltipPrimitive.Portal container={editorPortalContainer()}>
       <TooltipPrimitive.Content
         className={cn(
           'z-[100000] w-fit origin-(--radix-tooltip-content-transform-origin) text-balance rounded-md bg-primary px-3 py-1.5 text-primary-foreground text-xs',

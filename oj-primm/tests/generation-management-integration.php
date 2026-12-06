@@ -82,7 +82,7 @@ $factory = static function (array $job, array $lesson, array $quality) use ($man
     return $manager->acceptGenerated($job, $lesson, $quality);
 };
 $generation = new GenerationService($jobs, $records, $platform, $generator, $executor, $settings, $factory);
-$input = static fn (string $title): array => ['context_type' => 'class', 'context_id' => 'class:7', 'target_problem_id' => 100,
+$input = static fn (string $title): array => ['context_type' => 'group', 'context_id' => 'group:7', 'target_problem_id' => 100,
     'title' => $title, 'request_key' => 'integrated:' . hash('sha256', $title)];
 $count = static fn (): int => (int) $db->get_var('SELECT COUNT(*) FROM test_oj_primm_activities');
 
@@ -105,7 +105,7 @@ $review = finishIntegrated($generation, $generation->start($input('quality-revie
 integrationCheck($review['activity_status'] === 'review' && $review['quality_summary']['reasons'] !== [] && $records->findActivity($review['activity_id'])['lesson']['verification']['status'] === 'verified', 'Execution success with insufficient semantic evidence is retained as a verified teacher-review activity.');
 integrationRejects(fn () => $manager->publish($review['activity_id'], ['expected_revision' => 1]), 'Semantic review requires explicit acknowledgement before publishing.');
 $generator->oneTest = false;
-$settings->save('class', 'class:7', ['auto_publish' => false]);
+$settings->save('group', 'group:7', ['auto_publish' => false]);
 $private = finishIntegrated($generation, $generation->start($input('verified-private'))['id']);
 integrationCheck($private['activity_status'] === 'draft' && $private['quality_summary']['status'] === 'passed', 'An explicit auto_publish=false class setting keeps otherwise suitable verified material private.');
 
@@ -118,7 +118,7 @@ $validated = finishIntegrated($generation, $validation['id']); $updatedDraft = $
 integrationCheck($validated['activity_id'] === $draftId && $count() === $beforeValidationCount && $updatedDraft['revision'] === 2, 'Revalidation updates the same draft atomically rather than creating an unrelated content version.');
 integrationCheck($generator->calls === $beforeValidationAi && $updatedDraft['lesson']['verification']['status'] === 'verified' && $updatedDraft['status'] === 'draft', 'Manual revalidation calls no AI and respects the class publication setting.');
 integrationCheck($records->findActivity($original['id']) === $original, 'Draft revalidation never changes the original published version or its proof.');
-$settings->save('class', 'class:7', ['auto_publish' => true]);
+$settings->save('group', 'group:7', ['auto_publish' => true]);
 $publishValidation = $generation->validateActivity($draftId, ['request_key' => 'integrated-validation-0002']);
 $publishedDraft = finishIntegrated($generation, $publishValidation['id']);
 integrationCheck($publishedDraft['activity_id'] === $draftId && $publishedDraft['activity_status'] === 'active' && $records->findActivity($draftId)['revision'] === 3, 'A later successful validation may publish that same draft under the updated class policy.');
@@ -159,14 +159,16 @@ integrationCheck($generation->processForTeacher($staleValidation['id'])['status'
     && $records->findActivity($staleDraft['activity']['id'])['lesson']['verification']['status'] === 'not_executed', 'A draft changed during validation cannot receive stale proof or spawn an orphan activity.');
 integrationRejects(fn () => $generation->start($input('unsupported-template') + ['language' => 'java', 'use_template' => true]), 'Template validation still respects the OJ supported-language set.');
 
+$settings->save('group', 'group:7', ['auto_prepare' => true]);
 $settings->save('class', 'class:7', ['auto_prepare' => true]);
 $automation = new ProblemPreparationAutomation($settings, $generation, $platform);
-integrationCheck($automation->handleAssignment(['class_id' => 7, 'actor_user_id' => 11, 'problem_ids' => [100]]) === [], 'Class-assignment automation rejects a forged actor rather than impersonating the teacher.');
-integrationCheck($automation->handleAssignment(['class_id' => 8, 'actor_user_id' => 10, 'problem_ids' => [100]]) === [], 'Class assignment retries only a class that enabled automatic preparation.');
-$prepared = $automation->handleAssignment(['class_id' => 7, 'actor_user_id' => 10, 'problem_ids' => [100, 100], 'changed_at' => '2026-10-25 01:00:00']);
-integrationCheck(count($prepared) === 1 && $jobs->find($prepared[0]['id'])['context_id'] === 'class:7', 'The assignment hook prepares each problem once in the assigned class.');
-$samePrepared = $automation->handleAssignment(['class_id' => 7, 'actor_user_id' => 10, 'problem_ids' => [100], 'changed_at' => '2026-10-25 02:00:00']);
-integrationCheck($samePrepared[0]['id'] === $prepared[0]['id'], 'Repeated assignment events converge on the same problem-content fingerprint.');
+integrationCheck($automation->handleAssignment(['class_id' => 7, 'actor_user_id' => 10, 'problem_ids' => [100]]) === [], 'Saving a class problem bundle never deploys PRIMM activities by itself (1.2.0: groups only).');
+integrationCheck(array_column($settings->automaticContexts(), 'id') === ['group:7'], 'Automatic preparation covers groups only, even if an older class kept auto_prepare.');
+integrationCheck($automation->handle(['problem_id' => 100, 'actor_user_id' => 11]) === [], 'Problem-save automation rejects a forged actor rather than impersonating the teacher.');
+$prepared = $automation->handle(['problem_id' => 100, 'actor_user_id' => 10, 'changed_at' => '2026-10-25 01:00:00']);
+integrationCheck(count($prepared) === 1 && $jobs->find($prepared[0]['id'])['context_id'] === 'group:7', 'The problem-save hook prepares the problem once in the group that enabled automatic preparation.');
+$samePrepared = $automation->handle(['problem_id' => 100, 'actor_user_id' => 10, 'changed_at' => '2026-10-25 02:00:00']);
+integrationCheck($samePrepared[0]['id'] === $prepared[0]['id'], 'Repeated save events converge on the same problem-content fingerprint.');
 $log = get_option(ProblemPreparationAutomation::LOG_OPTION, []);
 integrationCheck(($log['counts']['auto_prepare_enqueued'] ?? 0) >= 2 && !str_contains(json_encode($log, JSON_THROW_ON_ERROR), 'actor_user_id'), 'Automation logs contain safe code/count/time summaries rather than people or teaching content.');
 
@@ -206,7 +208,7 @@ $callsBeforeExpiry = $generator->calls; $factoryBeforeExpiry = $factoryCalls;
 $expired = $generation->processForTeacher($expiredJob['id']);
 integrationCheck($expired['status'] === 'failed' && $expired['error_code'] === 'generation_expired' && $expired['is_expired'] && !$expired['can_retry']
     && !$expired['can_resume'] && $generator->calls === $callsBeforeExpiry && $factoryCalls === $factoryBeforeExpiry, 'A job older than 24 hours is fenced before any AI call or publication and cannot advertise remote retries.');
-integrationCheck($expired['new_request']['kind'] === 'create' && $expired['new_request']['context_id'] === 'class:7' && $expired['new_request']['target_problem_id'] === 100,
+integrationCheck($expired['new_request']['kind'] === 'create' && $expired['new_request']['context_id'] === 'group:7' && $expired['new_request']['target_problem_id'] === 100,
     'The expired owner receives only safe inputs for an explicit new request after page reload.');
 integrationRejects(fn () => $generation->retry($expiredJob['id']), 'Manual retry cannot reuse an expired AI ledger key.');
 integrationRejects(fn () => $generation->resume($expiredJob['id']), 'Resume cannot reactivate an expired generation pipeline.');
@@ -223,7 +225,7 @@ $db->update('test_oj_primm_generations', ['created_at' => gmdate('Y-m-d H:i:s', 
 integrationCheck($generation->processForTeacher($active['id'])['status'] === 'ready' && $generator->calls === $callsBeforeExpiry,
     'Completed cached material remains readable without re-executing an expired remote request.');
 
-$settings->save('class', 'class:7', ['auto_publish' => true]);
+$settings->save('group', 'group:7', ['auto_publish' => true]);
 $aiBeforeTemplate = $generator->calls;
 $templateJob = $generation->start($input('template-provenance') + ['use_template' => true, 'template_origin' => false]);
 $templateReady = finishIntegrated($generation, $templateJob['id']); $templateActivity = $records->findActivity($templateReady['activity_id']);
@@ -245,7 +247,7 @@ $acknowledgedDraft = $manager->edit($templateActivity['id'], ['expected_revision
 $acknowledgedValidation = finishIntegrated($generation, $generation->validateActivity($acknowledgedDraft['activity']['id'], ['request_key' => 'template-acknowledged-validation'])['id']);
 integrationCheck($acknowledgedValidation['activity_status'] === 'review' && $generator->calls === $aiBeforeTemplate,
     'Acknowledging an older published version does not acknowledge the next edited template version.');
-$templateClone = $manager->cloneActivity($templateActivity['id'], ['context_type' => 'class', 'context_id' => 'class:7', 'title' => '재사용한 기본 예제', 'request_key' => 'template-provenance-clone']);
+$templateClone = $manager->cloneActivity($templateActivity['id'], ['context_type' => 'group', 'context_id' => 'group:7', 'title' => '재사용한 기본 예제', 'request_key' => 'template-provenance-clone']);
 integrationCheck($templateClone['activity']['template_origin'] === true && $templateClone['activity']['quality']['status'] === 'needs_review', 'Reusing a template copies its review provenance into the new draft.');
 
 foreach (['predict', 'modify'] as $scope) {
@@ -310,11 +312,11 @@ integrationCheck($publicLearner->activity($original['id'])['activity']['generati
 // Preserve the actual pre-fix state: a legacy validation descendant had been automatically published with no origin metadata.
 $managementStore->update($legacyChild['id'], 1, ['status' => 'active']);
 integrationCheck($publicLearner->activity($legacyChild['id'])['activity']['generation_kind'] === 'template', 'An already-published 1.0.0 descendant restores its template label from the ledger and parent chain during student reads.');
-$teacherActivityList = array_column($publicTeacher->teacherActivities('class', 'class:7', '', 100)['activities'], null, 'id');
+$teacherActivityList = array_column($publicTeacher->teacherActivities('group', 'group:7', '', 100)['activities'], null, 'id');
 $studentActivityList = array_column($publicLearner->studentActivities(), null, 'id');
 integrationCheck($teacherActivityList[$legacyChild['id']]['generation_kind'] === 'template'
     && $studentActivityList[$legacyChild['id']]['generation_kind'] === 'template'
     && $studentActivityList[$original['id']]['generation_kind'] === 'ai', 'Teacher and student summary lists use the same recovered public authoring provenance as the activity page.');
-$manualActivity = $publicTeacher->saveActivity(['context_type' => 'class', 'context_id' => 'class:7', 'target_problem_id' => 100, 'demo_code' => 'condition']);
+$manualActivity = $publicTeacher->saveActivity(['context_type' => 'group', 'context_id' => 'group:7', 'target_problem_id' => 100, 'demo_code' => 'condition']);
 integrationCheck($publicLearner->activity($manualActivity['id'])['activity']['generation_kind'] === 'template', 'The older fixed introductory examples are also labelled template without claiming AI authorship.');
 fwrite(STDOUT, 'PRIMM generation-management integration: ' . $checks . " checks passed (production repositories over SQLite; fake AI/OJ).\n");

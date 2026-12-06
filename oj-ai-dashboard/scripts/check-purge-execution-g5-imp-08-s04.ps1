@@ -124,12 +124,15 @@ Assert-Markers 'src\Operations\Purge\Presentation\Purge_Control_Rest_Controller.
     '/purge-jobs/(?P<job_id>[0-9A-HJKMNP-TV-Z]{26})/commands/execute'
     '/purge-jobs/(?P<job_id>[0-9A-HJKMNP-TV-Z]{26})/commands/cancel'
     'Addon_Capabilities::MANAGE_MIGRATIONS'
-    'Access_Policy_Request::CORE_DELETE_PLUGINS'
     '$status = 202;'
     '$status = 200;'
     "array( 'command_id', 'expected', 'payload' )"
     "array( 'preview_hash', 'state' )"
 ) 'C73 and C74 REST contract'
+# D-012: purge execution needs only the granted manage_migrations operator capability.
+if ((Get-Content -LiteralPath (Join-Path $root 'src\Operations\Purge\Presentation\Purge_Control_Rest_Controller.php') -Raw -Encoding UTF8).Contains('CORE_DELETE_PLUGINS')) {
+    throw 'G5-IMP-08-S04 C73 must not require a WordPress core capability (D-012).'
+}
 Assert-Markers 'src\Core\Composition_Root.php' @(
     'Purge_Control_Rest_Controller'
     'Purge_Control_Rest_Module'
@@ -144,7 +147,7 @@ Assert-Markers 'tests\Contract\purge-execution-cancel-g5-imp-08-s04.php' @(
     'C73 target row count included protected ledgers.'
     'C73 did not delete private bytes before metadata purge.'
     'Retryable C73 failure did not wake recovery.'
-    'C73 delete_plugins AND gate drifted.'
+    'C73 must not require a WordPress core capability (D-012).'
     'C74 did not cancel at the batch boundary.'
     'C73 exact approval delta'
 ) 'contract fixture'

@@ -19,7 +19,9 @@ final class AiFeedbackSubmission
         private readonly string $compileError,
         private readonly string $runtimeError,
         private readonly bool $valid,
-        private readonly bool $processing
+        private readonly bool $processing,
+        private readonly int $contestId = 0,
+        private readonly ?int $classId = null
     ) {
     }
 
@@ -92,4 +94,7 @@ final class AiFeedbackSubmission
     {
         return hash('sha256', $this->source);
     }
+
+    public function contestId(): int { return $this->contestId; }
+    public function classId(): ?int { return $this->classId; }
 }

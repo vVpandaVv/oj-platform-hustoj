@@ -18,6 +18,12 @@ final class PublicShell
 {
     private ?\CodingPanda\OjPlatform\Modules\PublicUi\Contract\MessageNotificationProvider $messageNotifications = null;
     private bool $notificationsAvailable = false;
+    private ?\CodingPanda\OjPlatform\Modules\PublicUi\Contract\LearningAssistanceWidgetProvider $learningAssistance = null;
+
+    public function attachLearningAssistance(\CodingPanda\OjPlatform\Modules\PublicUi\Contract\LearningAssistanceWidgetProvider $provider): void
+    {
+        $this->learningAssistance = $provider;
+    }
 
     public function attachMessageNotifications(\CodingPanda\OjPlatform\Modules\PublicUi\Contract\MessageNotificationProvider $provider): void
     {
@@ -35,14 +41,14 @@ final class PublicShell
     public function guest(string $title, string $content): string
     {
         $body = '<a class="ojp-skip-link" href="#ojp-main">본문으로 건너뛰기</a>'
-            . '<div class="ojp-public-shell">'
+            . '<div class="ojp-public-shell" data-ojp-workspace-shell="guest">'
             . '<header class="ojp-public-header">'
             . '<div class="ojp-public-header__inner">'
             . $this->renderBrand('/login')
             . '<nav class="ojp-guest-nav" aria-label="비로그인 메뉴">'
-            . '<a href="/login">로그인</a>'
+            . '<a class="ojp-nav-link" href="/login">로그인</a>'
             . ($this->registrationPolicy->current()->isEnabled()
-                ? '<a href="/register">회원가입</a>'
+                ? '<a class="ojp-nav-link" href="/register">회원가입</a>'
                 : '')
             . '</nav></div></header>'
             . '<main class="ojp-guest-main" id="ojp-main">'
@@ -73,13 +79,14 @@ final class PublicShell
         }
         catch (\Throwable) { /* Messaging outages must not prevent navigation. */ }
         $body = '<a class="ojp-skip-link" href="#ojp-main">본문으로 건너뛰기</a>'
-            . '<div class="ojp-public-shell">'
+            . '<div class="ojp-public-shell" data-ojp-workspace-shell="learner">'
             . '<header class="ojp-public-header">'
             . '<div class="ojp-public-header__inner">'
             . $this->renderBrand('/')
+            . '<div class="ojp-public-destinations">'
             . '<nav class="ojp-public-nav" aria-label="사용자 메뉴">'
             . $this->renderMenu($menu, $currentPath)
-            . '</nav>'
+            . '</nav></div>'
             . (! $this->notificationsAvailable ? '' : '<a class="ojp-message-notification" href="/messages" title="쪽지함"'
             . ' aria-label="쪽지함, 읽지 않은 쪽지 ' . $unread . '개" data-ojp-message-notification>'
             . $this->documents->icon('mail')
@@ -103,6 +110,8 @@ final class PublicShell
             )
             . '</div>';
 
+        try { $body .= $this->learningAssistance?->render($currentPath) ?? ''; }
+        catch (\Throwable) { /* Optional learning assistance must not block the page. */ }
         return $this->documents->render($title, $body, 'ojp-app', $user->userId());
     }
 
@@ -142,7 +151,7 @@ final class PublicShell
         }
 
         return '<footer class="ojp-public-footer"><div class="ojp-public-footer__inner">'
-            . ($links === '' ? '' : '<nav aria-label="약관 및 정책 문서">' . $links . '</nav>')
+            . ($links === '' ? '' : '<nav class="ojp-public-footer__links" aria-label="약관 및 정책 문서">' . $links . '</nav>')
             . ($meta === '' ? '' : '<div class="ojp-public-footer__meta">' . $meta . '</div>')
             . '</div></footer>';
     }
@@ -169,12 +178,13 @@ final class PublicShell
                     . ' data-ojp-menu-toggle="' . $menuId . '">'
                     . '<span>' . $this->escape($item->label()) . '</span>'
                     . $this->documents->icon('chevron-down') . '</button>'
-                    . '<div class="ojp-nav-submenu" id="' . $menuId
+                    . '<div class="ojp-popover-menu ojp-nav-submenu" id="' . $menuId
                     . '" data-ojp-menu hidden>';
+                $currentChild = $this->currentItem($item->children(), $currentPath);
                 foreach ($item->children() as $child) {
                     $html .= $this->link(
                         $child,
-                        $this->isCurrent($child, $currentPath)
+                        $child === $currentChild
                     );
                 }
                 $html .= '</div>';
@@ -341,7 +351,8 @@ final class PublicShell
                 $panels .= $this->mobilePanel(
                     $panelId,
                     $item->label(),
-                    $item->children()
+                    $item->children(),
+                    $currentPath
                 );
             } else {
                 $navigation .= '<a href="' . $this->escape($item->url()) . '"'
@@ -364,15 +375,23 @@ final class PublicShell
                 continue;
             }
             if ($item->children() === []) {
-                $moreLinks .= $this->mobileLink($item);
+                $moreLinks .= $this->mobileLink($item, $this->isCurrent($item, $currentPath));
                 continue;
             }
+            $currentChild = $this->currentItem($item->children(), $currentPath);
+            $moreLinks .= '<h3 class="ojp-mobile-menu__group-title">'
+                . $this->escape($item->label()) . '</h3>';
             foreach ($item->children() as $child) {
-                $moreLinks .= $this->mobileLink($child);
+                $moreLinks .= $this->mobileLink($child, $child === $currentChild);
             }
         }
+        $currentAccountItem = $this->currentItem($accountItems, $currentPath);
+        if ($accountItems !== []) {
+            $moreLinks .= '<h3 class="ojp-mobile-menu__group-title">'
+                . $this->escape(isset($itemsByKey['account']) ? $itemsByKey['account']->label() : '내 정보') . '</h3>';
+        }
         foreach ($accountItems as $item) {
-            $moreLinks .= $this->mobileLink($item);
+            $moreLinks .= $this->mobileLink($item, $item === $currentAccountItem);
         }
         if ($canAccessConsole) {
             $moreLinks .= '<a href="/oj-console">'
@@ -380,7 +399,7 @@ final class PublicShell
                 . '<span><strong>관리자 화면</strong>'
                 . '<small>운영 화면으로 이동</small></span></a>';
         }
-        $panels .= '<div class="ojp-mobile-menu" id="' . $moreId
+        $panels .= '<div class="ojp-popover-menu ojp-mobile-menu" id="' . $moreId
             . '" data-ojp-menu hidden>'
             . '<div class="ojp-mobile-menu__heading">'
             . '<strong>더보기</strong><span>메뉴</span></div>'
@@ -392,14 +411,15 @@ final class PublicShell
     }
 
     /** @param list<PublicMenuItem> $items */
-    private function mobilePanel(string $id, string $label, array $items): string
+    private function mobilePanel(string $id, string $label, array $items, string $currentPath): string
     {
         $links = '';
+        $current = $this->currentItem($items, $currentPath);
         foreach ($items as $item) {
-            $links .= $this->mobileLink($item);
+            $links .= $this->mobileLink($item, $item === $current);
         }
 
-        return '<div class="ojp-mobile-menu" id="' . $this->escape($id)
+        return '<div class="ojp-popover-menu ojp-mobile-menu" id="' . $this->escape($id)
             . '" data-ojp-menu hidden>'
             . '<div class="ojp-mobile-menu__heading"><strong>'
             . $this->escape($label)
@@ -407,37 +427,61 @@ final class PublicShell
             . $links . '</div>';
     }
 
-    private function mobileLink(PublicMenuItem $item): string
+    private function mobileLink(PublicMenuItem $item, bool $current = false): string
     {
         return '<a href="' . $this->escape($item->url()) . '"'
+            . ($current ? ' aria-current="page"' : '')
             . ($item->isExternal()
                 ? ' target="_blank" rel="noopener noreferrer"'
                 : '')
             . '><span><strong>' . $this->escape($item->label())
             . '</strong><small>'
-            . ($item->isExternal() ? '외부 페이지 · 새 창' : '페이지 열기')
+            . ($current ? '현재 페이지' : ($item->isExternal() ? '외부 페이지 · 새 창' : '페이지 열기'))
             . '</small></span></a>';
     }
 
     private function isCurrent(PublicMenuItem $item, string $currentPath): bool
     {
-        foreach ($item->children() as $child) {
-            if ($this->isCurrent($child, $currentPath)) {
-                return true;
+        return $this->currentMatchLength($item, $currentPath) > 0;
+    }
+
+    /** @param list<PublicMenuItem> $items */
+    private function currentItem(array $items, string $currentPath): ?PublicMenuItem
+    {
+        $current = null;
+        $longest = 0;
+        foreach ($items as $item) {
+            $length = $this->currentMatchLength($item, $currentPath);
+            if ($length > $longest) {
+                $current = $item;
+                $longest = $length;
             }
         }
+
+        return $current;
+    }
+
+    private function currentMatchLength(PublicMenuItem $item, string $currentPath): int
+    {
+        $longest = 0;
+        foreach ($item->children() as $child) {
+            $longest = max($longest, $this->currentMatchLength($child, $currentPath));
+        }
         if ($item->isExternal()) {
-            return false;
+            return $longest;
         }
         $itemPath = parse_url($item->url(), PHP_URL_PATH);
         $itemPath = is_string($itemPath) ? rtrim($itemPath, '/') : '';
-        $path = rtrim($currentPath, '/');
+        $path = parse_url($currentPath, PHP_URL_PATH);
+        $path = is_string($path) ? rtrim($path, '/') : '';
         $itemPath = $itemPath === '' ? '/' : $itemPath;
         $path = $path === '' ? '/' : $path;
 
-        return $path === $itemPath
+        $matches = $path === $itemPath
             || ($itemPath !== '/'
                 && str_starts_with($path, $itemPath . '/'));
+
+        return max($longest, $matches ? strlen($itemPath) : 0);
     }
 
     private function menuIcon(string $key): string
@@ -456,6 +500,8 @@ final class PublicShell
             'home' => 'home',
             'problems', 'quizzes', 'problem_books' => 'book-open',
             'submissions' => 'send',
+            'learning_support' => 'puzzle',
+            'practice' => 'monitor',
             'learning', 'classes', 'contests', 'groups',
             'learning_dashboard' => 'graduation-cap',
             'community', 'board', 'notices', 'messaging' => 'message-square',

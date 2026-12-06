@@ -17,7 +17,7 @@ try {
     fixture.search = '?roster&missing_grade&membership_unavailable';
     await page.goto(fixture.href);
     await page.locator('[data-review-role="content"]').waitFor({ state: 'visible' });
-    assert.match(await page.locator('[data-role="submission-summary"]').innerText(), /기존 배포 기록 5명/);
+    assert.match(await page.locator('[data-role="submission-summary"]').innerText(), /배정 대상 5건/);
     assert.match(await page.locator('[data-review-role="notice"]').innerText(), /현재 명단 연동 지연/);
     assert.equal(await page.locator('[data-item-id]').count(), 5);
     assert.equal(await page.getByText('현재 그룹·수업 명단에서 제외됨', { exact: true }).count(), 0);
@@ -30,6 +30,7 @@ try {
     await form.locator('input[name="category"][value="not_submitted"]').check();
     assert.equal(await form.locator('[name="score"]').inputValue(), '0');
     assert.equal(await page.evaluate(() => window.__targetGradeRequests.length + window.__evaluationRequests.length), 0, 'Opening recovery views must not grade or enqueue AI.');
+    await page.locator('[data-participant-filters]>summary').click();
     await page.locator('[data-review-field="submission-status"]').selectOption('not_submitted');
     await page.waitForFunction(() => document.querySelectorAll('[data-item-id]').length === 2);
     assert.equal(await page.locator('[data-item-id]').count(), 2);

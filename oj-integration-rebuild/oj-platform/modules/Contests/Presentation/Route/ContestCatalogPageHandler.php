@@ -135,6 +135,7 @@ final class ContestCatalogPageHandler implements RouteHandler
                 $canConfigure,
                 $settings->requiresApproval()
             )
+            . ($canViewProblems?$this->contests->assessmentParticipationPanel($userId,$contestId):'')
             . '<div class="ojp-table-wrap"><table class="ojp-table"><thead><tr>'
             . '<th>번호</th><th>문제</th><th>배점</th><th>작업</th>'
             . '</tr></thead><tbody>' . $rows . '</tbody></table></div>';

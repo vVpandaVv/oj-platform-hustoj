@@ -25,8 +25,13 @@ researchAssert(C::is($cs())&&$cs()['data']['protocol']['pretest']===[],'Default 
 researchAssert(count($cs()['data']['protocol']['before_items'])===3&&count($cs()['data']['protocol']['survey_items'])===7,'Before and after survey defaults stored');
 researchDenied(fn()=>$actions->handle(1,new HttpRequest('POST','/',[],['operation'=>'pilot.enroll','study_id'=>$cid,'revision'=>$cv(),'participants'=>[10,14]])),'Consent confirmation required by action');
 $snapshot('draft',$ui->show(1,$cid));
+$settings=$ui->show(1,$cid,'settings');
+researchAssert(substr_count($settings,'data-oj-workbar')===1 && substr_count($settings,'id="ojr-settings"')===1 && str_contains($settings,'form="ojr-settings"'),'Draft settings have one workbar and one associated save form');
+researchAssert(str_contains($settings,'대상 2개 그룹') && str_contains($settings,'?tab=settings" aria-current="page"'),'Menu preserves the study, active destination and selected scope');
 $pilot->enroll(1,$cid,$cv(),[10,11,14,15]);$baseline=array_column($store->participants($cid),'baseline','id');
 $snapshot('survey-before',$ui->learner(10));
+$studentScreen=$ui->learner(10);
+researchAssert(substr_count($studentScreen,'data-oj-workbar')===1 && str_contains($studentScreen,'참여·자료 수집 동의 확인됨') && str_contains($studentScreen,'참여 철회') && !str_contains($studentScreen,'aria-label="연구 관리"'),'Assigned learner sees consent, withdrawal and no management menu');
 researchDenied(fn()=>$pilot->classroomSurvey(99,$cid,$cv(),'before',[1,2,3]),'Nonparticipant survey denied');
 researchDenied(fn()=>$pilot->classroomSurvey(10,$id,$cv(),'before',[1,2,3]),'Cross-study survey denied');
 researchDenied(fn()=>$pilot->classroomSurvey(10,$cid,$cv(),'after',[1,2,3,4,5]),'End survey cannot be submitted early');

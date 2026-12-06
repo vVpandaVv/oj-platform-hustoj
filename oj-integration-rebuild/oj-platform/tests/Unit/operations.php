@@ -199,9 +199,12 @@ if (! function_exists('wp_remote_request')) {
                 $callback(new stdClass());
             }
         }
+        foreach ($GLOBALS['operationsStreamChunks'] ?? [] as $chunk) {
+            if (($GLOBALS['operationsStreamWrite'])(new stdClass(), $chunk) === 0) { break; }
+        }
 
         return [
-            'response' => ['code' => 200],
+            'response' => ['code' => $GLOBALS['operationsStreamStatus'] ?? 200],
             'headers' => ['content-type' => 'application/json'],
             'body' => '{}',
         ];
@@ -477,9 +480,9 @@ operationsSame(
     'Gemini 인증 방식은 X-API-Key로 제한해야 합니다.'
 );
 operationsSame(
-    5,
+    11,
     count(AiProviderCatalog::TASK_TYPES),
-    '합성 프롬프트 검증을 포함한 AI 작업 유형은 5종이어야 합니다.'
+    '평가·학습 챗봇을 포함한 AI 작업 유형은 11종이어야 합니다.'
 );
 
 $resolver = new OperationsHostResolver([
@@ -1275,6 +1278,12 @@ fwrite(
 }
 
 namespace CodingPanda\OjPlatform\Modules\Settings\Infrastructure\WordPress {
+    function curl_setopt(mixed $handle, int $option, mixed $value): bool
+    {
+        $GLOBALS['operationsStreamWrite'] = $value;
+        return true;
+    }
+    function curl_getinfo(mixed $handle, int $option): mixed { return $GLOBALS['operationsStreamStatus'] ?? 200; }
     function curl_setopt_array(mixed $handle, array $options): bool
     {
         unset($handle);

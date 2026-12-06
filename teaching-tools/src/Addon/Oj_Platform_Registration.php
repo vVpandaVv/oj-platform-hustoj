@@ -52,19 +52,24 @@ final class Oj_Platform_Registration {
     }
 
     public static function manifest(AddonManifestBuilderV1 $addon): void {
+        if(method_exists($addon,'registerAssessmentWorkflowSource')){$addon->registerAssessmentWorkflowSource([Workflow_Source::class,'load']);}
+        if(method_exists($addon,'registerParticipationSource'))$addon->registerParticipationSource([\TeachingTools\Sessions\Participation::class,'authorize']);
+        if (method_exists($addon, 'registerLearningWorkspace')) {
+            $addon->registerLearningWorkspace('교실 도구', [Workspace_Provider::class, 'query']);
+        }
         $addon->manifest(
             namespace: 'teaching_tools',
             version: TEACHING_TOOLS_VERSION,
             pluginFile: TEACHING_TOOLS_FILE,
-            requiresPlatform: '>=2.3.0 <3.0.0',
-            requiresAddonApi: '^1.4',
+            requiresPlatform: '>=2.18.0 <3.0.0',
+            requiresAddonApi: '^1.17',
             diagnosticLabel: '교실 도구 애드온',
             supportReference: 'teaching-tools/addon-api-v1'
         );
 
         $addon->capability(new AddonCapabilityDefinitionV1(Capabilities::HOST, '교실 도구 진행', 'educator'));
         $addon->capability(new AddonCapabilityDefinitionV1(Capabilities::JOIN, '교실 도구 참여', 'learner'));
-        $addon->capability(new AddonCapabilityDefinitionV1(Capabilities::SETTINGS, '교실 도구 설정', 'educator'));
+        $addon->capability(new AddonCapabilityDefinitionV1(Capabilities::SETTINGS, '교실 도구 관리', 'operator'));
 
         self::register_console($addon);
         self::register_public_join($addon);
@@ -82,8 +87,8 @@ final class Oj_Platform_Registration {
         $addon->assetBundle(new AddonAssetBundleDefinitionV1(
             'addon.teaching_tools.console_assets',
             'teaching-tools-console',
-            array('resources/css/console.css'),
-            array(),
+            array('resources/css/workspace.css'),
+            array('resources/js/hub.js'),
             array(),
             TEACHING_TOOLS_VERSION
         ));
@@ -91,8 +96,8 @@ final class Oj_Platform_Registration {
         $addon->assetBundle(new AddonAssetBundleDefinitionV1(
             'addon.teaching_tools.timer_host_assets',
             'teaching-tools-timer-host',
-            array('resources/css/console.css'),
-            array('resources/js/host-audience.js', 'resources/js/usage-modal.js', 'resources/js/timer-sound.js', 'resources/js/host-timer.js'),
+            array('resources/css/workspace.css'),
+            array('resources/js/assessment-workspace.js', 'resources/js/host-audience.js', 'resources/js/usage-modal.js', 'resources/js/timer-sound.js', 'resources/js/host-timer.js'),
             array(),
             TEACHING_TOOLS_VERSION
         ));
@@ -125,8 +130,8 @@ final class Oj_Platform_Registration {
         $addon->assetBundle(new AddonAssetBundleDefinitionV1(
             'addon.teaching_tools.seating_host_assets',
             'teaching-tools-seating-host',
-            array('resources/css/console.css', 'resources/css/seating.css'),
-            array('resources/js/host-audience.js', 'resources/js/usage-modal.js', 'resources/js/student-identities.js', 'resources/js/seating-engine.js', 'resources/js/host-seating.js'),
+            array('resources/css/workspace.css', 'resources/css/seating.css'),
+            array('resources/js/assessment-workspace.js', 'resources/js/host-audience.js', 'resources/js/usage-modal.js', 'resources/js/student-identities.js', 'resources/js/seating-engine.js', 'resources/js/host-seating.js'),
             array(),
             TEACHING_TOOLS_VERSION
         ));
@@ -142,8 +147,8 @@ final class Oj_Platform_Registration {
         $addon->assetBundle(new AddonAssetBundleDefinitionV1(
             'addon.teaching_tools.picker_host_assets',
             'teaching-tools-picker-host',
-            array('resources/css/console.css', 'resources/css/picker.css'),
-            array('resources/js/host-audience.js', 'resources/js/usage-modal.js', 'resources/js/student-identities.js', 'resources/js/picker-engine.js', 'resources/js/host-picker.js'),
+            array('resources/css/workspace.css', 'resources/css/picker.css'),
+            array('resources/js/assessment-workspace.js', 'resources/js/host-audience.js', 'resources/js/usage-modal.js', 'resources/js/student-identities.js', 'resources/js/picker-engine.js', 'resources/js/host-picker.js'),
             array(),
             TEACHING_TOOLS_VERSION
         ));
@@ -159,8 +164,8 @@ final class Oj_Platform_Registration {
         $addon->assetBundle(new AddonAssetBundleDefinitionV1(
             'addon.teaching_tools.ladder_host_assets',
             'teaching-tools-ladder-host',
-            array('resources/css/console.css', 'resources/css/ladder.css'),
-            array('resources/js/host-audience.js', 'resources/js/usage-modal.js', 'resources/js/ladder-engine.js', 'resources/js/ladder-render.js', 'resources/js/host-ladder.js'),
+            array('resources/css/workspace.css', 'resources/css/ladder.css'),
+            array('resources/js/assessment-workspace.js', 'resources/js/host-audience.js', 'resources/js/usage-modal.js', 'resources/js/ladder-engine.js', 'resources/js/ladder-render.js', 'resources/js/host-ladder.js'),
             array(),
             TEACHING_TOOLS_VERSION
         ));
@@ -176,8 +181,8 @@ final class Oj_Platform_Registration {
         $addon->assetBundle(new AddonAssetBundleDefinitionV1(
             'addon.teaching_tools.whiteboard_host_assets',
             'teaching-tools-whiteboard-host',
-            array('resources/css/console.css', 'resources/css/whiteboard.css'),
-            array('resources/js/host-audience.js', 'resources/js/usage-modal.js', 'resources/js/pdf-pages.js', 'resources/js/whiteboard-render.js', 'resources/js/realtime-client.js', 'resources/js/host-whiteboard.js'),
+            array('resources/css/workspace.css', 'resources/css/whiteboard.css'),
+            array('resources/js/assessment-workspace.js', 'resources/js/host-audience.js', 'resources/js/usage-modal.js', 'resources/js/pdf-pages.js', 'resources/js/whiteboard-render.js', 'resources/js/realtime-client.js', 'resources/js/host-whiteboard.js'),
             array(),
             TEACHING_TOOLS_VERSION
         ));
@@ -193,8 +198,8 @@ final class Oj_Platform_Registration {
         $addon->assetBundle(new AddonAssetBundleDefinitionV1(
             'addon.teaching_tools.quickboard_host_assets',
             'teaching-tools-quickboard-host',
-            array('resources/css/console.css', 'resources/css/quickboard.css'),
-            array('resources/js/host-audience.js', 'resources/js/usage-modal.js', 'resources/js/whiteboard-render.js', 'resources/js/realtime-client.js', 'resources/js/host-quickboard.js'),
+            array('resources/css/workspace.css', 'resources/css/quickboard.css'),
+            array('resources/js/assessment-workspace.js', 'resources/js/host-audience.js', 'resources/js/usage-modal.js', 'resources/js/whiteboard-render.js', 'resources/js/realtime-client.js', 'resources/js/host-quickboard.js'),
             array(),
             TEACHING_TOOLS_VERSION
         ));
@@ -210,8 +215,8 @@ final class Oj_Platform_Registration {
         $addon->assetBundle(new AddonAssetBundleDefinitionV1(
             'addon.teaching_tools.quiz_host_assets',
             'teaching-tools-quiz-host',
-            array('resources/css/console.css', 'resources/css/quiz.css'),
-            array('resources/js/host-audience.js', 'resources/js/usage-modal.js', 'resources/js/host-quiz.js'),
+            array('resources/css/workspace.css', 'resources/css/quiz.css'),
+            array('resources/js/assessment-workspace.js', 'resources/js/host-audience.js', 'resources/js/usage-modal.js', 'resources/js/assessment-design.js', 'resources/js/host-quiz.js'),
             array(),
             TEACHING_TOOLS_VERSION
         ));
@@ -227,8 +232,8 @@ final class Oj_Platform_Registration {
         $addon->assetBundle(new AddonAssetBundleDefinitionV1(
             'addon.teaching_tools.grouping_host_assets',
             'teaching-tools-grouping-host',
-            array('resources/css/console.css', 'resources/css/grouping.css'),
-            array('resources/js/host-audience.js', 'resources/js/usage-modal.js', 'resources/js/student-identities.js', 'resources/js/grouping-engine.js', 'resources/js/host-grouping.js'),
+            array('resources/css/workspace.css', 'resources/css/grouping.css'),
+            array('resources/js/assessment-workspace.js', 'resources/js/host-audience.js', 'resources/js/usage-modal.js', 'resources/js/student-identities.js', 'resources/js/grouping-engine.js', 'resources/js/host-grouping.js'),
             array(),
             TEACHING_TOOLS_VERSION
         ));
@@ -244,8 +249,8 @@ final class Oj_Platform_Registration {
         $addon->assetBundle(new AddonAssetBundleDefinitionV1(
             'addon.teaching_tools.timeattack_host_assets',
             'teaching-tools-timeattack-host',
-            array('resources/css/console.css', 'resources/css/timeattack.css'),
-            array('resources/js/host-audience.js', 'resources/js/usage-modal.js', 'resources/js/student-identities.js', 'resources/js/host-timeattack.js'),
+            array('resources/css/workspace.css', 'resources/css/timeattack.css'),
+            array('resources/js/assessment-workspace.js', 'resources/js/host-audience.js', 'resources/js/usage-modal.js', 'resources/js/student-identities.js', 'resources/js/assessment-design.js', 'resources/js/host-timeattack.js'),
             array(),
             TEACHING_TOOLS_VERSION
         ));
@@ -261,8 +266,8 @@ final class Oj_Platform_Registration {
         $addon->assetBundle(new AddonAssetBundleDefinitionV1(
             'addon.teaching_tools.classroom_host_assets',
             'teaching-tools-classroom-host',
-            array('resources/css/console.css', 'resources/css/classroom.css'),
-            array('resources/js/usage-modal.js', 'resources/js/student-identities.js', 'resources/js/realtime-client.js', 'resources/js/host-classroom.js'),
+            array('resources/css/workspace.css', 'resources/css/classroom.css'),
+            array('resources/js/assessment-workspace.js', 'resources/js/host-audience.js', 'resources/js/usage-modal.js', 'resources/js/student-identities.js', 'resources/js/realtime-client.js', 'resources/js/host-classroom.js'),
             array(),
             TEACHING_TOOLS_VERSION
         ));
@@ -278,7 +283,7 @@ final class Oj_Platform_Registration {
         $addon->assetBundle(new AddonAssetBundleDefinitionV1(
             'addon.teaching_tools.operations_host_assets',
             'teaching-tools-operations-host',
-            array('resources/css/console.css', 'resources/css/operations.css'),
+            array('resources/css/workspace.css', 'resources/css/operations.css'),
             array('resources/js/usage-modal.js', 'resources/js/timer-sound.js', 'resources/js/host-operations.js'),
             array(),
             TEACHING_TOOLS_VERSION
@@ -295,7 +300,7 @@ final class Oj_Platform_Registration {
         $addon->assetBundle(new AddonAssetBundleDefinitionV1(
             'addon.teaching_tools.settings_assets',
             'teaching-tools-settings',
-            array('resources/css/console.css'),
+            array('resources/css/workspace.css'),
             array('resources/js/realtime-settings.js'),
             array(),
             TEACHING_TOOLS_VERSION
@@ -360,13 +365,23 @@ final class Oj_Platform_Registration {
     }
 
     private static function register_public_join(AddonManifestBuilderV1 $addon): void {
-        // Token mapping (console.css) and the join layout load first; a bundle
-        // holds at most eight stylesheets, so the tool styles follow in a second one.
+        if(class_exists(\CodingPanda\OjPlatform\AddonApi\V1\AddonChatContextCallbackV1::class) && $addon instanceof \CodingPanda\OjPlatform\AddonApi\V1\AddonChatContextManifestBuilderV1){
+            $addon->chatContextProvider(new \CodingPanda\OjPlatform\AddonApi\V1\AddonChatContextProviderDefinitionV1('addon.teaching_tools.chat',['addon.teaching_tools.join'],
+                new \CodingPanda\OjPlatform\AddonApi\V1\AddonChatContextCallbackV1(static function ($query) {
+                    $id = filter_var($query->resourceId(), FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]);
+                    if (!$id || $query->resourceType() !== 'workspace' || !\TeachingTools\Sessions\Tool_Session_Repository::can_read_chat_board($id, $query->actorUserId())) { return null; }
+                    return new \CodingPanda\OjPlatform\AddonApi\V1\AddonChatContextV1('workspace', (string)$id, '공유 학습 판서', '1',
+                        [['label'=>'판서 안내','kind'=>'text','content'=>'선택한 경우에만 현재 페이지의 텍스트 도형을 읽습니다. 손글씨·배경 이미지는 포함하지 않습니다.']], 'actor_owned', $query->actorUserId());
+                },[
+                    'text'=>['label'=>'현재 공유 판서 페이지의 텍스트 도형','kind'=>'text'],
+                ])));
+        }
+        // Discovery must load before join.js. Each bundle allows eight scripts and eight styles.
         $addon->assetBundle(new AddonAssetBundleDefinitionV1(
             'addon.teaching_tools.join_base_assets',
             'teaching-tools-join-base',
-            array('resources/css/console.css', 'resources/css/public.css'),
-            array(),
+            array('resources/css/workspace.css', 'resources/css/public.css'),
+            array('resources/js/discovery-client.js'),
             array(),
             TEACHING_TOOLS_VERSION
         ));

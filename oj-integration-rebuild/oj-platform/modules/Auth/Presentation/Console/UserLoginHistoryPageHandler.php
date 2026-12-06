@@ -9,6 +9,7 @@ use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\RouteHandler;
 use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\HttpRequest;
 use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\HttpResponse;
 use CodingPanda\OjPlatform\Modules\AdminConsole\Contract\ConsoleResponder;
+use CodingPanda\OjPlatform\Modules\Auth\Application\CurrentAccountService;
 use CodingPanda\OjPlatform\Modules\Auth\Application\UserDirectoryService;
 use CodingPanda\OjPlatform\Modules\Auth\Contract\UserLoginHistoryRepository;
 use CodingPanda\OjPlatform\Modules\Auth\Domain\UserLoginRecord;
@@ -24,14 +25,20 @@ final class UserLoginHistoryPageHandler implements RouteHandler
         private readonly UserDirectoryService $directory,
         private readonly UserLoginHistoryRepository $loginHistory,
         private readonly PaginationView $pagination,
-        private readonly SiteDateFormatter $dates
+        private readonly SiteDateFormatter $dates,
+        private readonly ?CurrentAccountService $accounts = null
     ) {
     }
 
     public function handle(RouteMatch $route, HttpRequest $request): HttpResponse
     {
         $userId = $this->userId($route);
-        $managed = $this->directory->find($userId);
+        $managed = $this->accounts === null
+            ? $this->directory->find($userId)
+            : $this->directory->findFor(
+                $this->accounts->current()->identity()?->userId() ?? 0,
+                $userId
+            );
         if ($managed === null) {
             return $this->pages->respond(
                 '사용자 없음',

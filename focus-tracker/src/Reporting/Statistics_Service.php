@@ -64,14 +64,25 @@ final class Statistics_Service {
         }
         foreach (array_chunk($days, self::METADATA_CHUNK_DAYS) as $chunk) {
             $prepared = self::prepare_range($user_id, $scope, $chunk, $now);
-            foreach ($chunk as $input) {
+            $calculations = array();
+            $ids = array();
+            foreach ($chunk as $i => $input) {
                 $day = $input['day']; $limit = $input['limit'];
-                $metrics = $limit <= self::ms($day) ? self::empty('no_data', true)
-                    : self::calculate_day($user_id, $scope, $day, $limit, $now, false, false,
-                        $prepared === null ? null : self::day_inputs($prepared, $scope, $day, $limit));
+                if ($limit <= self::ms($day)) { continue; }
+                $calculation = self::calculate_day($user_id, $scope, $day, $limit, $now, false, false,
+                    $prepared === null ? null : self::day_inputs($prepared, $scope, $day, $limit));
+                $calculations[$i] = $calculation;
+                foreach ($calculation->current() ?? array() as $id) { $ids[$id] = $id; }
+            }
+            $batch = Event_Repository::try_report_batch(array_values($ids));
+            Repository::assert_read();
+            foreach ($chunk as $i => $input) {
+                $day = $input['day']; $limit = $input['limit'];
+                $metrics = isset($calculations[$i]) ? self::finish_day($calculations[$i], $batch) : self::empty('no_data', true);
                 unset($metrics['_hasSources'], $metrics['_checksArchived']);
                 $result[] = array_merge(array('date' => $day->format('Y-m-d'), 'provisional' => $limit > self::ms($day) && $limit < self::ms($day->modify('+1 day')), 'isFuture' => $limit <= self::ms($day)), $metrics);
             }
+            unset($batch, $calculations, $calculation);
         }
         return $result;
     }
@@ -113,10 +124,22 @@ final class Statistics_Service {
 
     /** Full-day snapshots are frozen only by the retention guard below. */
     public static function day(int $user_id, array $scope, DateTimeImmutable $day, int $through, int $now, bool $archive, bool $checks_archived = false): array {
-        return self::calculate_day($user_id, $scope, $day, $through, $now, $archive, $checks_archived, null);
+        return self::finish_day(self::calculate_day($user_id, $scope, $day, $through, $now, $archive, $checks_archived, null), null);
     }
 
-    private static function calculate_day(int $user_id, array $scope, DateTimeImmutable $day, int $through, int $now, bool $archive, bool $checks_archived, ?array $prepared): array {
+    private static function finish_day(\Generator $calculation, ?array $batch): array {
+        if ($calculation->valid()) {
+            if ($batch === null) {
+                $batch = Event_Repository::list_for_participations($calculation->current());
+                Repository::assert_read();
+            }
+            $calculation->send($batch);
+        }
+        return $calculation->getReturn();
+    }
+
+    /** Return daily metrics, yielding eligible IDs only if the day needs raw events. */
+    private static function calculate_day(int $user_id, array $scope, DateTimeImmutable $day, int $through, int $now, bool $archive, bool $checks_archived, ?array $prepared): \Generator {
         $retention_boundary = Settings::aggregate_cutoff($now);
         if (! $archive && $retention_boundary !== null && self::ms($day->modify('+1 day')) <= self::ms($retention_boundary)) {
             return self::empty('unavailable', false);
@@ -183,8 +206,7 @@ final class Statistics_Service {
         }
         if ($expired) { return self::empty('unavailable', false); }
         if ($frozen_check_counts === null && (($prepared['archivedCheckOverlap'] ?? null) ?? Repository::has_archived_check_overlap($user_id, $start, $end))) { $unknown_check_counts = true; }
-        $events = Event_Repository::list_for_participations(array_column($sessions, 'id'));
-        Repository::assert_read();
+        $events = yield array_column($sessions, 'id');
         $checks = array_values(array_filter($prepared === null ? Repository::checks($user_id, $start, $end, $archive) : $prepared['checks'], static fn (array $check): bool => self::eligible_check($check, $activities, $scope)));
         if (empty($sessions) && empty($checks)) {
             $old = $start < self::coverage_since($now);

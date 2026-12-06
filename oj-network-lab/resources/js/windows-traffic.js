@@ -1,6 +1,6 @@
-import {contains, cidr} from './model.js?ver=1.4.0-rc.4';
-import {winAdapter, winAlias} from './windows-config.js?ver=1.4.0-rc.4';
-import {formatWindows} from './windows-format.js?ver=1.4.0-rc.4';
+import {contains, cidr} from './model.js?ver=2.0.0-rc.5';
+import {winAdapter, winAlias} from './windows-config.js?ver=2.0.0-rc.5';
+import {formatWindows} from './windows-format.js?ver=2.0.0-rc.5';
 const tuple = p => `${p.protocol}/${p.src}/${p.sport || 0}/${p.dst}/${p.dport || 0}`;
 const back = p => tuple({...p, src: p.dst, dst: p.src, sport: p.dport, dport: p.sport});
 export function windowsFirewall(e, n, hook, p, ingress, egress) {
@@ -44,7 +44,7 @@ export function finishWindowsJob(e, n, j) {
         const end = j.results.find(r => r.ok)?.probe || j.count;
         output = Array.from({length: end}, (_, i) => { const r = j.results.find(r => r.probe === i + 1); return `${i + 1}  ${r ? `${r.time} ms  ${r.ip}` : '*  Request timed out.'}`; }).join('\n') + '\nTrace complete. (가상)';
     } else if (mode === 'cmd-dns') output = `Server: ${j.dest}\nAddress: ${j.dest}\n\n${j.value ? `Name: ${j.name}\nAddress: ${j.value}` : j.answered ? `Non-existent domain: ${j.name}` : 'DNS request timed out.'}`;
-    else if (mode === 'ps-dns') output = j.value ? formatWindows([{Name: j.name, Type: 'A', TTL: 60, IPAddress: j.value}]) : j.answered ? `Resolve-DnsName: ${j.name} : DNS name does not exist` : `Resolve-DnsName: ${j.name} : DNS request timed out`;
+    else if (mode === 'ps-dns') output = j.value ? formatWindows([{Name: j.name, Type:j.queryType||'A',TTL:j.ttl??60, IPAddress: j.value}]) : j.answered ? `Resolve-DnsName: ${j.name} : DNS name does not exist` : `Resolve-DnsName: ${j.name} : DNS request timed out`;
     else if (mode === 'ps-test') {
         const success = j.type === 'tcp' ? j.connected === true : j.results.some(r => r.ok), route = e.route(n, j.dest), f = n.interfaces.find(f => f.name === route?.dev);
         const value = {ComputerName: j.options.computer || j.dest, RemoteAddress: j.dest, ...(j.type === 'tcp' ? {RemotePort: j.port} : {}), InterfaceAlias: j.dest === '127.0.0.1' ? 'Loopback' : f ? winAlias(n, f) : '', SourceAddress: j.dest === '127.0.0.1' ? '127.0.0.1' : f?.address ? cidr(f.address).address : '', [j.type === 'tcp' ? 'TcpTestSucceeded' : 'PingSucceeded']: success, ...(j.type === 'trace' ? {TraceRoute: j.results.map(r => r.ip)} : {})};

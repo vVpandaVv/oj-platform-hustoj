@@ -13,9 +13,11 @@ use InvalidArgumentException;
 
 /** Common assessment input; no source plugin internals or executable content. */
 final class Common_Assessment_Profile extends Assessment_Profile {
-	public const TASK          = 'addon.oj_ai_dashboard.external_submission_assessment';
-	public const CONTRACT      = 'external_submission_assessment.v1';
-	public const EVIDENCE      = 'oj_ai_assessment_evidence.v1';
+	public const TASK     = 'addon.oj_ai_dashboard.external_submission_assessment';
+	public const CONTRACT = 'external_submission_assessment.v1';
+	public const EVIDENCE = 'oj_ai_assessment_evidence.v1';
+	/** Advertised in contracts() when rubric criteria may carry fixed `levels`. */
+	public const LEVELS        = 'oj_ai_assessment_evidence.levels.v1';
 	public const PROMPT_SHA256 = '97f1ffc09918740233e26625dab04af14b2feb658c843bef87d74a9b253b6e9e';
 
 	/**
@@ -72,13 +74,23 @@ final class Common_Assessment_Profile extends Assessment_Profile {
 				throw new InvalidArgumentException( 'assessment_invalid_score_precision' );
 			}
 			$maximum += $score;
-			$rubric[] = array(
+			$item     = array(
 				'id'          => $key,
 				'label'       => self::text( $criterion['label'] ?? null, 800 ),
 				'description' => self::text( $criterion['description'] ?? null, 8000 ),
 				'max_score'   => $score,
 				'answer_ids'  => $targets,
 			);
+			// Optional fixed levels: the model must pick one, validated like the ML path.
+			if ( array_key_exists( 'levels', $criterion ) ) {
+				$item['levels'] = self::levels(
+					array(
+						'levels'    => $criterion['levels'],
+						'max_score' => $score,
+					)
+				);
+			}
+			$rubric[] = $item;
 		}
 		if ( $maximum > 250000 ) {
 			throw new InvalidArgumentException( 'assessment_invalid_rubric' );
@@ -113,13 +125,20 @@ final class Common_Assessment_Profile extends Assessment_Profile {
 	 * @return array
 	 */
 	public static function input( array $snapshot ): array {
-		return array(
+		$input = array(
 			'schema'      => self::CONTRACT,
 			'assignment'  => $snapshot['assignment'],
 			'answers'     => $snapshot['answers'],
 			'rubric'      => $snapshot['rubric'],
 			'limitations' => $snapshot['limitations'],
 		);
+		// Inputs without levels stay byte-identical, so earlier digests remain valid.
+		// With levels, native structured generation is limited to the fixed level
+		// scores and level IDs; output() still rejects any mismatched pair.
+		if ( array() !== array_filter( $snapshot['rubric'], static fn( array $item ): bool => array_key_exists( 'levels', $item ) ) ) {
+			$input['output_contract'] = array( 'json_schema' => self::output_schema( $snapshot['rubric'] ) );
+		}
+		return $input;
 	}
 
 	/**

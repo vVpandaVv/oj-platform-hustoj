@@ -109,6 +109,7 @@ final class GroupManagementPageHandler implements RouteHandler
             . '<div class="ojp-form-grid">'
             . $this->input('name', '그룹 이름', $group?->name() ?? '', true)
             . $this->input('slug', '그룹 주소', $group?->slug() ?? '', true)
+            . ($group === null ? $this->schoolField($actorId) : '')
             . $this->select(
                 'visibility',
                 '공개 범위',
@@ -153,6 +154,25 @@ final class GroupManagementPageHandler implements RouteHandler
                 ? $this->html->lifecycleLink($group)
                 : '')
             . '</div></form>';
+    }
+
+    /** D-013: a teacher in several schools picks the new group's school. */
+    private function schoolField(int $actorId): string
+    {
+        $choices = $this->groups->schoolChoicesFor($actorId);
+        if ($choices === []) {
+            return '';
+        }
+        $selected = $this->groups->homeSchoolKey($actorId);
+        $html = '<label class="ojp-field"><span class="ojp-label">학교</span>'
+            . '<select class="ojp-select" name="school_key">';
+        foreach ($choices as $key => $label) {
+            $html .= '<option value="' . (int) $key . '"'
+                . ((int) $key === $selected ? ' selected' : '') . '>'
+                . $this->html->escape($label) . '</option>';
+        }
+
+        return $html . '</select></label>';
     }
 
     private function deleteForm(?LearningGroup $group): string

@@ -96,6 +96,58 @@ $db->query( "UPDATE oj_ai_assignments SET state = 'open'" );
 
 $get                         = new Late_Target_Request( $id, $context );
 $GLOBALS['oj_ai_rest_actor'] = 42;
+$studio_count                = new Late_Target_Request(
+	'',
+	array(
+		'context_type'     => 'group',
+		'context_id'       => 'group-1',
+		'context_revision' => 'group-r1',
+		'view'             => 'roster_count',
+	)
+);
+$studio_controller           = new Assignment_Rest_Controller( $handoff, new Read_Assignments( $repo ), $group_application, $canonical, $envelopes, $correlations );
+g3_same( true, $studio_controller->permissions_list( $studio_count ), 'Roster count uses the assignment context permission.' );
+g3_same( array( 'target_count' => $group_roster->count() ), $studio_controller->index( $studio_count )->get_data()['data'], 'Preview count contains no learner identity.' );
+$studio_directory = new Late_Target_Request( '', $context + array( 'view' => 'receipt_directory' ) );
+g3_same( true, $studio_controller->permissions_list( $studio_directory ), 'Directory uses existing assignment scope.' );
+$studio_rows = $studio_controller->index( $studio_directory )->get_data()['data']['items'];
+g3_assert( count( $studio_rows ) > 0, 'Fixture includes a deployment.' );
+g3_same( array( 'id', 'title', 'worksheet_id', 'worksheet_publication_id', 'publication_hash', 'target_count', 'progress' ), array_keys( $studio_rows[0] ), 'Deployment directory allowlist.' );
+g3_same( array( 'submitted' ), array_keys( $studio_rows[0]['progress'] ), 'No evaluation metadata in directory.' );
+$check_directory = static function () use ( $db, $id, $studio_controller, $studio_directory ): void {
+	$source        = $db->get_row( $db->prepare( 'SELECT * FROM oj_ai_assignments WHERE public_id = %s', $id ) );
+	$assignment_pk = (int) $source['id'];
+	$targets       = $db->get_results( "SELECT learner_user_id FROM oj_ai_assignment_targets WHERE assignment_id = $assignment_pk ORDER BY id" );
+	unset( $source['id'] );
+	$source['public_id'] = '01K00000000000000000000999';
+	$db->insert( 'oj_ai_assignments', $source );
+	$db->query( "DELETE FROM oj_ai_submissions WHERE assignment_id = $assignment_pk" );
+	$db->query( $db->prepare( 'UPDATE oj_ai_assignment_targets SET state = %s WHERE assignment_id = %d AND learner_user_id = %d', 'withdrawn', $assignment_pk, $targets[0]['learner_user_id'] ) );
+	foreach ( array( array( $targets[0]['learner_user_id'], '01K00000000000000000000998', null ), array( $targets[1]['learner_user_id'], null, '2026-01-01 00:00:00' ), array( 999999, '01K00000000000000000000997', '2026-01-01 00:00:00' ) ) as [ $student, $official, $timestamp ] ) {
+		$db->insert(
+			'oj_ai_submissions',
+			array(
+				'assignment_id'               => $assignment_pk,
+				'learner_user_id'             => $student,
+				'official_revision_public_id' => $official,
+				'submitted_at_utc'            => $timestamp,
+			)
+		);
+	}
+	g3_same( true, $studio_controller->permissions_list( $studio_directory ), 'Authorize scoped directory again.' );
+	$before    = $db->result_reads;
+	$directory = array_column( $studio_controller->index( $studio_directory )->get_data()['data']['items'], null, 'id' );
+	g3_same( 1, $db->result_reads - $before, 'One query for multiple frozen deployments including counts.' );
+	g3_same( count( $targets ), $directory[ $id ]['target_count'], 'Denominator includes historical roster targets.' );
+	g3_same( 1, $directory[ $id ]['progress']['submitted'], 'Only roster members with official pointers count, independent of timestamp.' );
+	g3_same( 0, $directory[ $source['public_id'] ]['progress']['submitted'], 'Another deployment must not inherit receipts.' );
+};
+$db->connection->beginTransaction();
+try {
+	$check_directory();
+} finally {
+	$db->connection->rollBack();
+}
 g3_same( true, $controller->permissions_show( $get ), 'Preview requires assignment view permission.' );
 $preview = $controller->target_candidates( $get );
 g3_assert( $preview instanceof WP_REST_Response, 'Preview is a standard REST response.' );

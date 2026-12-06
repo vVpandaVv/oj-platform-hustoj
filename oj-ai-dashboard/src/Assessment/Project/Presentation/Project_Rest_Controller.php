@@ -11,6 +11,7 @@ namespace OJAI\Dashboard\Assessment\Project\Presentation;
 use OJAI\Dashboard\Assessment\Project\Domain\Project_Configuration;
 use OJAI\Dashboard\Assessment\Project\Domain\Project_Failure;
 use OJAI\Dashboard\Assessment\Project\Domain\Project_Input_Failure;
+use OJAI\Dashboard\Assessment\Project\Infrastructure\Worksheet_Gradebook_Mode;
 use OJAI\Dashboard\Assessment\Project\Port\Project_Repository_Port_Interface;
 use OJAI\Dashboard\Contracts\Module_Interface;
 use OJAI\Dashboard\Rest\Rest_Permission_Handoff;
@@ -80,6 +81,8 @@ final class Project_Rest_Controller implements Module_Interface {
 			array( '/assessment-projects/' . $id . '/worksheets/copy', 'POST', 'copy_worksheet' ),
 			array( '/worksheets/(?P<worksheet_id>[0-9A-HJKMNP-TV-Z]{26})/assessment-project', 'GET', 'worksheet_project' ),
 			array( '/worksheets/(?P<worksheet_id>[0-9A-HJKMNP-TV-Z]{26})/assessment-project', 'POST', 'adopt_worksheet' ),
+			array( '/worksheets/(?P<worksheet_id>[0-9A-HJKMNP-TV-Z]{26})/gradebook-mode', 'GET', 'gradebook_mode' ),
+			array( '/worksheets/(?P<worksheet_id>[0-9A-HJKMNP-TV-Z]{26})/gradebook-mode', 'POST', 'set_gradebook_mode' ),
 		) as [ $route, $method, $operation ] ) {
 			register_rest_route(
 				'oj-ai/v1',
@@ -128,6 +131,15 @@ final class Project_Rest_Controller implements Module_Interface {
 			if ( 'worksheet_project' === $operation ) {
 				return $this->envelopes->success( array( 'project' => $this->projects->for_worksheet( $path['worksheet_id'], null, $actor, true ) ), $correlation );
 			}
+			if ( in_array( $operation, array( 'gradebook_mode', 'set_gradebook_mode' ), true ) ) {
+				$worksheet = $path['worksheet_id'];
+				if ( null === $this->projects->for_worksheet( $worksheet, null, $actor, true ) ) {
+					throw new Project_Failure( 404, '활동지를 찾을 수 없거나 접근 권한이 없습니다.' );
+				}
+				if ( 'gradebook_mode' === $operation ) {
+					return $this->envelopes->success( array( 'mode' => Worksheet_Gradebook_Mode::read( $worksheet ) ), $correlation );
+				}
+			}
 			$input = $request->get_json_params();
 			Project_Configuration::keys( $input, array( 'command_id', 'expected', 'payload' ) );
 			if ( ! is_string( $input['command_id'] ) || ! preg_match( '/^[A-Za-z0-9][A-Za-z0-9_.:@-]{7,127}$/D', $input['command_id'] ) || ! is_array( $input['expected'] ) || ! is_array( $input['payload'] ) ) {
@@ -139,6 +151,15 @@ final class Project_Rest_Controller implements Module_Interface {
 			}
 			$key    = $idempotency->fingerprint();
 			$digest = hash( 'sha256', $this->canonical->encode( $input ) );
+			if ( 'set_gradebook_mode' === $operation ) {
+				Project_Configuration::keys( $input['expected'], array( 'mode' ) );
+				Project_Configuration::keys( $input['payload'], array( 'mode' ) );
+				$current = Worksheet_Gradebook_Mode::read( $path['worksheet_id'] );
+				if ( $current !== $input['expected']['mode'] && $current !== $input['payload']['mode'] ) {
+					throw new Project_Failure( 409, '성적표 구분이 변경됐습니다. 창을 다시 열어 확인해 주세요.' );
+				}
+				return $this->envelopes->success( array( 'mode' => Worksheet_Gradebook_Mode::save( $path['worksheet_id'], $input['payload']['mode'] ) ), $correlation );
+			}
 			if ( 'adopt_worksheet' === $operation ) {
 				Project_Configuration::keys( $input['expected'], array() );
 				Project_Configuration::keys( $input['payload'], array() );

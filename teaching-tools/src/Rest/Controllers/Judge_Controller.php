@@ -240,7 +240,7 @@ final class Judge_Controller {
     private static function invalid_context_error(): WP_Error {
         return new WP_Error(
             'teaching_tools_context_required',
-            __('학급 또는 그룹 명단을 새로 불러온 뒤 다시 시도해 주세요.', 'teaching-tools'),
+            __('그룹 명단을 새로 불러온 뒤 다시 시도해 주세요.', 'teaching-tools'),
             array('status' => 400)
         );
     }

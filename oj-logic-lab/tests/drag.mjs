@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { previewMove } from '../resources/js/move.js?v=1.0.2';
-import { EXAMPLES, example } from '../resources/js/examples.js?v=1.0.2';
-import { port, height, GRID } from '../resources/js/model.js?v=1.0.2';
-import { Engine } from '../resources/js/engine.js?v=1.0.2';
+import { previewMove } from '../resources/js/move.js?v=1.0.4';
+import { EXAMPLES, example } from '../resources/js/examples.js?v=1.0.4';
+import { port, height, GRID, WORLD } from '../resources/js/model.js?v=1.0.4';
+import { Engine } from '../resources/js/engine.js?v=1.0.4';
 for (const [name] of EXAMPLES) {
     const p = example(name), snapshot = structuredClone(p), source = p.nodes[0], engine = new Engine(p); engine.advanceTo(20);
     const beforeSignals = [...engine.outputs], time = engine.now;
@@ -22,6 +22,6 @@ for (const [name] of EXAMPLES) {
         assert.deepEqual(p, snapshot, 'preview must not alter the saved circuit'); assert.equal(engine.now, time); assert.deepEqual([...engine.outputs], beforeSignals, 'moving a node must not reset signals');
     }
     const other = p.nodes[1]; assert.equal(previewMove(p, source.id, other.x, other.y), null, 'overlapping placement is rejected');
-    assert.equal(previewMove(p, source.id, -120, -120), null, 'out-of-bounds placement is rejected');
+    assert.equal(previewMove(p, source.id, WORLD.left - GRID, WORLD.top - GRID), null, 'out-of-bounds placement is rejected');
 }
 console.log('Live drag checks passed: pins follow all 6 examples across grid moves; wires avoid devices and unrelated overlap, invalid positions are rejected, circuit/time/signals remain unchanged.');

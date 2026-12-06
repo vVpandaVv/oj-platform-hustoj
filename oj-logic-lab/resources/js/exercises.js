@@ -1,5 +1,5 @@
-import { emptyProject, makeNode } from './model.js?v=1.0.2';
-import { BeginnerEngine } from './modes.js?v=1.0.2';
+import { emptyProject, makeNode } from './model.js?v=1.0.4';
+import { BeginnerEngine } from './modes.js?v=1.0.4';
 export const EXERCISES = [
     { id: 'and', name: '01 · AND 회로', goal: 'A와 B가 모두 1일 때만 Y가 1이 되게 만드세요.', hints: ['AND 게이트 한 개를 추가하세요.', 'A의 Q → AND의 A, B의 Q → AND의 B를 연결하세요.', 'AND의 Q를 Y의 A에 연결하세요.'] },
     { id: 'xor', name: '02 · XOR 회로', goal: 'A와 B가 서로 다를 때만 Y가 1이 되게 만드세요.', hints: ['입력이 다른지 비교하는 XOR 게이트를 사용하세요.', '두 스위치를 XOR의 A와 B에 연결하세요.', 'XOR의 Q를 Y에 연결하세요.'] },
@@ -51,8 +51,16 @@ export function gradeExercise(project) {
             e.setInput('data', 0); test(e, '클록 전 1 유지', { outY: 1 }); e.pulse(); test(e, '클록에서 0 저장', { outY: 0 });
             e.setInput('data', 1); e.pulse(); e.setInput('reset', 1); test(e, '비동기 리셋', { outY: 0 });
         } else {
-            for (let i = 1; i <= 5; i++) { e.pulse(); test(e, `클록 ${i}회`, { outY: i % 2, outC: Math.floor(i / 2) % 2 }); }
-            e.setInput('reset', 1); test(e, '비동기 리셋', { outY: 0, outC: 0 });
+            for (let i = 1; i <= 4; i++) { e.pulse(); test(e, `클록 ${i}회`, { outY: i % 2, outC: Math.floor(i / 2) % 2 }); }
+            for (const count of [1, 2, 3]) {
+                for (let i = 0; i < count; i++) e.pulse();
+                const bits = count.toString(2).padStart(2, '0');
+                test(e, `리셋 전 ${bits}`, { outY: count % 2, outC: Math.floor(count / 2) });
+                e.setInput('reset', 1);
+                test(e, `${bits}에서 비동기 리셋`, { outY: 0, outC: 0 });
+                e.setInput('reset', 0);
+                test(e, '리셋 해제 후 유지', { outY: 0, outC: 0 });
+            }
         }
     }
     return { passed: !failures.length, checks, failures: failures.slice(0, 12) };

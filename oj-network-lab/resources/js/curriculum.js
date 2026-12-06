@@ -1,4 +1,5 @@
-import {LESSONS} from './scenarios.js?ver=1.4.0-rc.4';
+import {LESSONS} from './scenarios.js?ver=2.0.0-rc.5';
+import {OPERATIONS_COURSES} from './operations-course.js?ver=2.0.0-rc.5';
 
 // The reading-material builder checks this same allowlist before publishing links.
 export const CURRICULUM = [
@@ -28,8 +29,13 @@ export const CURRICULUM = [
 ];
 
 export function resolveLaunch(search) {
-    const params = new URLSearchParams(search), exercises = params.getAll('exercise'), scenarios = params.getAll('scenario');
+    const params = new URLSearchParams(search), exercises = params.getAll('exercise'), scenarios = params.getAll('scenario'), courses = params.getAll('course');
+    if ([exercises, courses, scenarios].some(values => values.length > 1)) return {exercise: null, course: null, lesson: null, invalid: true};
     const exercise = exercises.length === 1 ? CURRICULUM.find(item => item.id === exercises[0]) || null : null;
+    if (!exercise && courses.length) {
+        const course = OPERATIONS_COURSES.find(item => item.id === courses[0]) || null;
+        return {exercise: null, course, lesson: null, invalid: !course || exercises.length > 0};
+    }
     const lesson = LESSONS.find(item => item.id === (exercise?.scenario || (scenarios.length === 1 ? scenarios[0] : ''))) || null;
-    return {exercise, lesson, invalid: exercises.length > 0 && !exercise || !lesson && scenarios.length > 0};
+    return {exercise, course: null, lesson, invalid: exercises.length > 0 && !exercise || !lesson && scenarios.length > 0};
 }

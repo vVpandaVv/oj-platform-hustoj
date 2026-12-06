@@ -34,6 +34,7 @@ final class Game_Module_Registry {
         $this->register(new AI_Classifier_Lab_Module());
         $this->register(new AI_Model_Lab_Module());
         $this->register(new Code_Typing_Module());
+        $this->register(new Modules\Typing_Rhythm\Typing_Rhythm_Module());
         $this->register(new Device_Matching_Module());
         $this->register(new Keyword_Rain_Module());
         $this->register(new Modules\Cipher_Vault\Cipher_Vault_Module());

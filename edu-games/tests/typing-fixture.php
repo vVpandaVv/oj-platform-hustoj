@@ -1,12 +1,14 @@
 <?php
 declare(strict_types=1);
 require __DIR__.'/typing-support.php';
+require __DIR__.'/typing-native-publication-fixture.php';
 use EduGames\Typing\{Repository,Service,Rules};
 use EduGames\Rest\Controllers\Typing_Controller;
+function wp_timezone_string(){return 'Asia/Seoul';}
 $p=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR);
 $file=$p['db']??'';$allowed=realpath(dirname(__DIR__,2).'/_notes/tmp');
 if(!is_string($file)||!$allowed||!str_starts_with(str_replace('\\','/',dirname($file)).'/',str_replace('\\','/',$allowed).'/'))throw new RuntimeException('Fixture DB must be inside _notes/tmp.');
-$wpdb=new Typing_Test_DB($file);$GLOBALS['test_user_id']=(int)($p['actor']??7);$GLOBALS['caps']=$GLOBALS['test_user_id']===1?array('edu_games_play','edu_games_manage'):array('edu_games_play');typing_test_runtime();
+$wpdb=new Typing_Test_DB($file);$GLOBALS['test_user_id']=(int)($p['actor']??7);$GLOBALS['caps']=$GLOBALS['test_user_id']===1?array('edu_games_play','edu_games_manage'):array('edu_games_play');typing_test_runtime();typing_native_publication_fixture();
 $names=array('김하늘','이준서','박지우','최서연','정시우','한유진','윤다은','강지호','신예린','임서준','조수아','송민재','오지안','백도윤','서이현','문가은','홍서진','안유빈','장태오','유수현');
 foreach(range(7,66) as $index=>$user)$GLOBALS['test_user_names'][$user]=$names[$index%count($names)].($index>=count($names)?' '.(intdiv($index,count($names))+1):'');
 function register_rest_route($namespace,$path,$config){$GLOBALS['typing_routes'][]=array($path,$config);}
@@ -17,6 +19,18 @@ final class Typing_Request extends WP_REST_Request {
     public function offsetExists(mixed $key): bool{return isset($this->params[$key]);}
 }
 try{
+    if(($p['action']??'')==='seed-comparison'){
+        if(get_current_user_id()!==1)throw new RuntimeException('Teacher fixture only');
+        $evaluation=Service::owned((int)$p['evaluationId']);if(is_wp_error($evaluation))throw new RuntimeException($evaluation->message);$config=json_decode($evaluation['config_json'],true);
+        foreach([7,8] as $user){
+            $s=Rules::create($config['samples'],(int)$config['durationSeconds'],(float)$config['minAccuracy'],1000,$config['version'],$config['lineEnding']);$at=0;
+            $events=[['start'=>0,'delete'=>0,'text'=>'x','kind'=>'type','at'=>$at++],['start'=>0,'delete'=>1,'text'=>'','kind'=>'delete','at'=>$at++]];
+            foreach(array_chunk(Rules::chars($config['samples'][0]['content']),24) as $chunk){$at+=500;$events[]=['start'=>($offset??0),'delete'=>0,'text'=>implode('',$chunk),'kind'=>'type','at'=>$at];$offset=($offset??0)+count($chunk);}unset($offset);
+            foreach($events as $event)$s=Rules::apply($s,[$event],1000+$event['at']/1000);$s=Rules::apply($s,[],1000+$config['durationSeconds'],true);$m=Rules::metrics($s,1000+$config['durationSeconds']);if($user===8)unset($s['journal']);
+            $wpdb->insert(Repository::table('runs'),['token'=>bin2hex(random_bytes(24)),'user_id'=>$user,'evaluation_id'=>(int)$evaluation['id'],'attempt_no'=>1,'challenge'=>'evaluation-'.$evaluation['id'],'version'=>$s['version'],'status'=>'finished','revision'=>1,'last_request'=>'comparison-fixture-'.$user,'state_json'=>wp_json_encode($s),'metrics_json'=>wp_json_encode($m),'deadline_at'=>gmdate('Y-m-d H:i:s',(int)$s['deadline']),'effective_cpm'=>$m['effectiveCpm'],'input_accuracy'=>$m['inputAccuracy'],'qualified'=>$m['qualified']?1:0,'started_at'=>gmdate('Y-m-d H:i:s',1000),'completed_at'=>gmdate('Y-m-d H:i:s',(int)$s['deadline'])]);
+        }
+        echo json_encode(['ok'=>true]);exit;
+    }
     if(($p['action']??'')==='seed-report'){
         if(get_current_user_id()!==1)throw new RuntimeException('Teacher fixture only');
         $evaluation=Service::owned((int)$p['evaluationId']);if(is_wp_error($evaluation))throw new RuntimeException($evaluation->message);$config=json_decode($evaluation['config_json'],true);
@@ -38,7 +52,7 @@ try{
         echo json_encode(array('ok'=>true));exit;
     }
     if(($p['action']??'')==='expire'){
-        $row=Repository::run($p['token'],get_current_user_id());if(!$row)throw new RuntimeException('No run');$s=Repository::state($row);$s['deadline']=microtime(true)-(!empty($p['settle'])?3:.1);$s['startedAt']=$s['deadline']-$s['durationSeconds'];
+        $row=Repository::run($p['token'],get_current_user_id());if(!$row)throw new RuntimeException('No run');$s=Repository::state($row);$s['deadline']=microtime(true)-(!empty($p['settle'])?Rules::transport_grace($s)+1:.1);$s['startedAt']=$s['deadline']-$s['durationSeconds'];
         $wpdb->db->prepare('UPDATE wp_edu_games_typing_runs SET state_json=? WHERE id=?')->execute(array(json_encode($s),$row['id']));if(!empty($p['settle']))Service::update(array('token'=>$p['token']),true);echo json_encode(array('ok'=>true));exit;
     }
     $path=$p['path'];$query=$p['query']??array();$body=$p['body']??array();$method=$p['method']??'GET';

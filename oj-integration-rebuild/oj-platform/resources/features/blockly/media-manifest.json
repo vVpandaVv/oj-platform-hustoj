@@ -1,0 +1,78 @@
+{
+  "schema": "oj-blockly-local-media-v1",
+  "package": "blockly",
+  "version": "12.5.1",
+  "license": "Apache-2.0",
+  "source": "https://registry.npmjs.org/blockly/12.5.1",
+  "tarball": "https://registry.npmjs.org/blockly/-/blockly-12.5.1.tgz",
+  "registryIntegrity": "sha512-etXLpUtEkcRibHGwIJ4BsvnIzMJJs0C0yPIjE/W0NCtj8ACha/a7Q9n7Ib6+j7N4EzQ0p28YPZMnypi5pNIj1g==",
+  "archiveSha256": "94d5637de31dd262be56a5f3fe6874b2365df1dfc6667b63ad10ebd93ea50783",
+  "integrityVerified": true,
+  "vendorJavaScriptUnmodified": true,
+  "files": {
+    "1x1.gif": {
+      "bytes": 43,
+      "sha256": "a1d88b2c952b790f5f23473c63ef99473327d02e11ebe174799ad912db08f629"
+    },
+    "click.mp3": {
+      "bytes": 2304,
+      "sha256": "1048f2539ac47e4eaa4bd1688968c0d7b9956bd6fef507644ee5131924c6517c"
+    },
+    "delete-icon.svg": {
+      "bytes": 315,
+      "sha256": "3eee02b06f476ce746566808178543389e53cd4e9d7fd32b69e329eff4fc71ef"
+    },
+    "delete.mp3": {
+      "bytes": 3123,
+      "sha256": "6ea0afab062cb3ba5409dc65d7a9fdf85d602b1870d231d80bdf3cc5b32432b6"
+    },
+    "disconnect.mp3": {
+      "bytes": 1586,
+      "sha256": "849465a8968836ab5b24b68a7289ee76ca1a6a50ba87a295a32efe1e507e3451"
+    },
+    "dropdown-arrow.svg": {
+      "bytes": 569,
+      "sha256": "bc3873b086b25a01c417cb3b5fe61fd7eef360b8f7c85c2c7f7b802a2626faf9"
+    },
+    "foldout-icon.svg": {
+      "bytes": 150,
+      "sha256": "0ac7478b56f5e5cc583c26710cb7ee5edcedb563cde65cd2385f4dd3e9e08c64"
+    },
+    "handclosed.cur": {
+      "bytes": 326,
+      "sha256": "4a1637e16f33e1b02f96f699ada695edededfd089530372126d375ad9ed2f0a5"
+    },
+    "handdelete.cur": {
+      "bytes": 766,
+      "sha256": "e53ef200d76fef617bd2e307a100d778834ad49784f80c1abc6da547e50b8040"
+    },
+    "handopen.cur": {
+      "bytes": 198,
+      "sha256": "d2ec9a81d9a76b0f64b7168e5f05ee660ffb6ba7e35695caaf9851e6b01a04fd"
+    },
+    "pilcrow.png": {
+      "bytes": 1010,
+      "sha256": "4e4aa37ce0c162b0239203e538a7ae8eee706554514ff611cfb3a94baaa66167"
+    },
+    "quote0.png": {
+      "bytes": 771,
+      "sha256": "a06f7a05d9c86851266e55357090d3af37ff24e116258c94d52c4f436c614c7c"
+    },
+    "quote1.png": {
+      "bytes": 738,
+      "sha256": "56c52fc75cf7d2926d7502aaa7e95efb46c229aa266306d932795325722aba35"
+    },
+    "resize-handle.svg": {
+      "bytes": 218,
+      "sha256": "c95d07b3fb3aaa088e6665061b01952e7ea9dda462b7032a85e095bf8a12855b"
+    },
+    "sprites.png": {
+      "bytes": 2595,
+      "sha256": "6be49176dc8bef41c97958e02903c77c5e298b8dc26d2a09905851bfb73cc459"
+    },
+    "sprites.svg": {
+      "bytes": 1775,
+      "sha256": "862de0ee081fa9baf504e673736d7446439c15246452258cab964a82566ef40f"
+    }
+  }
+}

@@ -1,0 +1,121 @@
+/* 교재 작업면 본체: 편집 엔진/문서 서식과 공통 OJP 조작부는 각 소유 원본을 따른다. */
+#contents-editor-admin-root .rcis-workspace { min-width: 0; color: var(--ojp-color-ink); background: var(--ojp-color-bg-grouped); }
+#contents-editor-admin-root .rcis-workspace--lesson { display: flex; flex-direction: column; min-height: 0; }
+#contents-editor-admin-root .rcis-workspace-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; padding: 16px 24px; border-bottom: 1px solid var(--ojp-color-line); background: var(--ojp-color-surface); flex-shrink: 0; }
+#contents-editor-admin-root .rcis-workspace-title { display: flex; align-items: center; gap: 16px; min-width: 0; }
+#contents-editor-admin-root .rcis-workspace-title > div { min-width: 0; }
+#contents-editor-admin-root .rcis-workspace-title h1 { margin: 0; font-size: var(--ojp-text-title2,20px); line-height: 28px; font-weight: 600; overflow-wrap: anywhere; }
+#contents-editor-admin-root .rcis-workspace-title p { margin: 4px 0 0; color: var(--ojp-color-muted); font-size: 12px; overflow-wrap: anywhere; }
+#contents-editor-admin-root .rcis-workspace-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#contents-editor-admin-root .rcis-workspace svg { width: 18px; height: 18px; flex-shrink: 0; }
+#contents-editor-admin-root .rcis-context-bar { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; padding: 12px 24px; border-bottom: 1px solid var(--ojp-color-line); background: var(--ojp-color-surface); flex-shrink: 0; }
+#contents-editor-admin-root .rcis-topic-picker { display: grid; gap: 4px; min-width: 0; max-width: 320px; margin-inline-start: auto; font-size: 12px; color: var(--ojp-color-muted); }
+#contents-editor-admin-root .rcis-topic-picker select { width: 100%; max-width: 100%; }
+#contents-editor-admin-root .rcis-save-state { color: var(--ojp-color-muted); font-size: 12px; }
+#contents-editor-admin-root .rcis-save-state:is([data-save-state="error"],[data-save-state="conflict"]) { color: var(--ojp-color-danger); }
+#contents-editor-admin-root .rcis-workspace-notice { padding: 12px 24px; border-bottom: 1px solid var(--ojp-color-line); color: var(--ojp-color-muted); font-size: 14px; overflow-wrap: anywhere; flex-shrink: 0; }
+#contents-editor-admin-root .rcis-workspace-body { min-width: 0; position: relative; }
+#contents-editor-admin-root .rcis-workspace-body--authoring { display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr); gap: 0; align-items: stretch; flex: 1; min-height: 0; overflow: hidden; }
+#contents-editor-admin-root .rcis-workspace-canvas { min-width: 0; padding: 24px; }
+#contents-editor-admin-root .rcis-workspace--lesson .rcis-workspace-canvas { grid-column: 1; grid-row: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+#contents-editor-admin-root .rcis-workspace-content { max-width: 1440px; margin-inline: auto; }
+#contents-editor-admin-root .rcis-lesson-document { display: grid; gap: 16px; max-width: 980px; margin-inline: auto; }
+#contents-editor-admin-root .rcis-document-tools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+#contents-editor-admin-root .rcis-document-tools h2 { margin: 0; color: var(--ojp-color-muted); font-size: 14px; font-weight: 400; }
+#contents-editor-admin-root .rcis-lesson-editor { min-width: 0; background: var(--ojp-color-surface); border: 1px solid var(--ojp-color-line); border-radius: 8px; }
+#contents-editor-admin-root .rcis-workspace-outline { display: none; min-width: 0; min-height: 0; height: 100%; overflow: hidden; border-inline-end: 1px solid var(--ojp-color-line); background: var(--ojp-color-surface); }
+#contents-editor-admin-root .rcis-workspace-outline > header, #contents-editor-admin-root .rcis-workspace-inspector > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--ojp-color-line); }
+#contents-editor-admin-root .rcis-workspace-outline h2, #contents-editor-admin-root .rcis-workspace-inspector h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
+#contents-editor-admin-root .rcis-outline-scroll { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 12px; }
+#contents-editor-admin-root .rcis-outline-desktop-toggle { display: none; }
+#contents-editor-admin-root .rcis-workspace-inspector { grid-column: 1; grid-row: 2; min-width: 0; max-height: 60dvh; overflow-y: auto; border-top: 1px solid var(--ojp-color-line); background: var(--ojp-color-surface); }
+#contents-editor-admin-root .rcis-preview-caption { margin: 12px 16px; color: var(--ojp-color-muted); font-size: 12px; }
+#contents-editor-admin-root .rcis-preview-width { display: grid; gap: 8px; padding: 0 16px 12px; font-size: 12px; }
+#contents-editor-admin-root .rcis-preview-width input { width: 100%; min-width: 0; }
+#contents-editor-admin-root .rcis-preview-frame { width: 100%; height: 65dvh; border: 0; background: var(--ojp-color-surface); }
+#contents-editor-admin-root .rcis-workspace-inspector > a { margin: 12px 16px; }
+#contents-editor-admin-root .rcis-library-toolbar { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: center; padding-bottom: 20px; }
+#contents-editor-admin-root .rcis-library-toolbar > div { display: flex; flex-wrap: wrap; gap: 8px; }
+#contents-editor-admin-root .rcis-library-toolbar > p { color: var(--ojp-color-muted); font-size: 14px; margin: 0; }
+#contents-editor-admin-root .rcis-library-resource { display: grid; grid-template-columns: 32px minmax(0,1fr) auto; gap: 20px; padding: 24px 0; border-block-start: 1px solid var(--ojp-color-line); align-items: start; }
+#contents-editor-admin-root .rcis-library-resource__icon { width: 28px; height: 28px; color: var(--ojp-color-muted); }
+#contents-editor-admin-root .rcis-library-resource__body { min-width: 0; }
+#contents-editor-admin-root .rcis-library-resource h2 { margin: 8px 0; font-size: 20px; line-height: 28px; }
+#contents-editor-admin-root .rcis-library-resource h2 button { text-align: start; color: var(--ojp-color-ink); overflow-wrap: anywhere; }
+#contents-editor-admin-root .rcis-library-resource__counts { display: flex; flex-wrap: wrap; gap: 16px; margin: 8px 0 0; color: var(--ojp-color-muted); font-size: 14px; }
+#contents-editor-admin-root .rcis-library-resource__counts > div { display: flex; gap: 4px; }
+#contents-editor-admin-root .rcis-library-resource__counts dd { margin: 0; color: var(--ojp-color-ink); }
+#contents-editor-admin-root .rcis-library-resource__actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#contents-editor-admin-root .rcis-workspace-dialog { width: min(680px,calc(100vw - 32px)); max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); border: 1px solid var(--ojp-color-line); border-radius: 12px; padding: 0; color: var(--ojp-color-ink); background: var(--ojp-color-surface); }
+#contents-editor-admin-root .rcis-workspace-dialog[open] { display: flex; flex-direction: column; }
+#contents-editor-admin-root .rcis-workspace-dialog::backdrop { background: var(--ojp-color-scrim); }
+#contents-editor-admin-root .rcis-workspace-dialog > header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 20px 24px; border-bottom: 1px solid var(--ojp-color-line); flex-shrink: 0; }
+#contents-editor-admin-root .rcis-workspace-dialog > header h2 { margin: 0; font-size: 20px; line-height: 28px; }
+#contents-editor-admin-root .rcis-workspace-dialog > header p { margin: 4px 0 0; color: var(--ojp-color-muted); font-size: 12px; }
+#contents-editor-admin-root .rcis-workspace-dialog__body { overflow-y: auto; min-height: 0; padding: 24px; overscroll-behavior: contain; }
+#contents-editor-admin-root .rcis-workspace-dialog > footer { padding: 16px 24px; border-top: 1px solid var(--ojp-color-line); }
+#contents-editor-admin-root .rcis-outline-dialog { width: min(400px,calc(100vw - 32px)); }
+#contents-editor-admin-root .rcis-outline-dialog .rcis-workspace-dialog__body { padding: 12px; }
+#contents-editor-admin-root [data-contents-dialog-overlay] { position: fixed; inset: 0; pointer-events: none; z-index: 2147483000; }
+#contents-editor-admin-root [data-contents-dialog-overlay] > * { pointer-events: auto; }
+#contents-editor-admin-root .rcis-workspace [hidden] { display: none; }
+@media (min-width:1024px) {
+ #contents-editor-admin-root .rcis-outline-mobile-toggle { display: none; }
+ #contents-editor-admin-root .rcis-outline-desktop-toggle { display: inline-flex; }
+ #contents-editor-admin-root .rcis-workspace-body--authoring { grid-template-columns: minmax(0,1fr); }
+ #contents-editor-admin-root [data-outline-visible="true"] { grid-template-columns: var(--rcis-outline-width,280px) 12px minmax(0,1fr); }
+ #contents-editor-admin-root [data-outline-visible="true"] > .rcis-workspace-canvas { grid-column: 3; }
+ #contents-editor-admin-root .rcis-workspace-outline { display: flex; flex-direction: column; grid-column: 1; grid-row: 1; }
+ #contents-editor-admin-root .rcis-outline-resize-handle { grid-column: 2; grid-row: 1; }
+ #contents-editor-admin-root [data-inspector-visible="true"] { grid-template-columns: minmax(0,1fr) minmax(260px,var(--rcis-preview-width,320px)); }
+ #contents-editor-admin-root [data-inspector-visible="true"] > .rcis-workspace-inspector { grid-column: 2; grid-row: 1; max-height: none; min-height: 0; border-top: 0; border-inline-start: 1px solid var(--ojp-color-line); }
+ #contents-editor-admin-root [data-outline-visible="true"][data-inspector-visible="true"] { grid-template-columns: var(--rcis-outline-width,280px) 12px minmax(0,1fr) minmax(260px,var(--rcis-preview-width,320px)); }
+ #contents-editor-admin-root [data-outline-visible="true"][data-inspector-visible="true"] > .rcis-workspace-inspector { grid-column: 4; }
+}
+@media (max-width:767px) {
+ #contents-editor-admin-root .rcis-workspace-header { padding: 12px 16px; gap: 12px; }
+ #contents-editor-admin-root .rcis-workspace-title { gap: 8px; }
+ #contents-editor-admin-root .rcis-workspace-title h1 { font-size: 16px; line-height: 24px; }
+ #contents-editor-admin-root .rcis-workspace-title p, #contents-editor-admin-root .rcis-library-link span { display: none; }
+ #contents-editor-admin-root .rcis-context-bar { padding: 12px 16px; }
+ #contents-editor-admin-root .rcis-topic-picker { width: 100%; max-width: none; margin-inline-start: 0; }
+ #contents-editor-admin-root .rcis-workspace-canvas { padding: 16px; }
+ #contents-editor-admin-root .rcis-library-resource { grid-template-columns: 24px minmax(0,1fr); gap: 12px; padding-block: 20px; }
+ #contents-editor-admin-root .rcis-library-resource__actions { grid-column: 2; }
+ #contents-editor-admin-root .rcis-workspace-dialog > header, #contents-editor-admin-root .rcis-workspace-dialog__body { padding: 16px; }
+}
+
+/* The structure editor owns a flat tree, with selection tools next to it. */
+.rcis-outline-heading { display:grid;gap:20px;padding-bottom:20px;border-bottom:1px solid var(--ojp-color-line); }
+.rcis-outline-filters { display:grid;grid-template-columns:minmax(0,1fr) minmax(160px,240px);gap:16px; }
+.rcis-outline-filter { display:grid;gap:8px;min-width:0;font-size:14px; }
+.rcis-outline-tree { min-width:0;overflow-x:auto;padding-block:20px; }
+.rcis-outline-tree [role=treeitem] { min-height:44px; }
+.rcis-choice-input { width:18px;height:18px;accent-color:var(--ojp-color-primary);flex-shrink:0; }
+.rcis-package-channels,.rcis-publication-addresses { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px;margin-top:24px; }
+.rcis-package-channel,.rcis-publication-address { min-width:0;padding-block:20px;border-top:1px solid var(--ojp-color-line); }
+.rcis-package-channel h3,.rcis-publication-address p { margin-top:0; }
+.rcis-archive-workspace { min-width:0;display:grid;gap:16px; }
+@media(max-width:767px) { .rcis-outline-filters,.rcis-package-channels,.rcis-publication-addresses { grid-template-columns:minmax(0,1fr);gap:16px; } }
+
+#contents-editor-admin-root .rcis-editor-tool:is([data-state="on"],[aria-checked="true"]){color:var(--ojp-color-primary);background:var(--ojp-color-accent-bg)}
+
+#contents-editor-admin-root .rcis-topic-tree { min-width:0; }
+#contents-editor-admin-root .rcis-topic-branches { min-width:0; }
+#contents-editor-admin-root .rcis-tree-row { position:relative;min-width:0;border-bottom:1px solid var(--ojp-color-line); }
+#contents-editor-admin-root .rcis-tree-row__main { display:grid;grid-template-columns:32px minmax(0,1fr);align-items:start;gap:4px; }
+#contents-editor-admin-root .rcis-tree-row[data-has-actions=true] { padding-inline-end:40px; }
+#contents-editor-admin-root .rcis-tree-toggle { margin-top:8px; }
+#contents-editor-admin-root .rcis-tree-spacer { width:32px;height:32px; }
+#contents-editor-admin-root .rcis-tree-label { display:grid;justify-content:stretch;align-content:center;gap:4px;padding:12px 8px;min-width:0;width:100%;min-height:44px;white-space:normal;text-align:start; }
+#contents-editor-admin-root .rcis-tree-label__title { display:flex;align-items:baseline;gap:8px;min-width:0; }
+#contents-editor-admin-root .rcis-tree-kind { flex-shrink:0;color:var(--ojp-color-muted);font-size:12px;font-weight:400; }
+#contents-editor-admin-root .rcis-tree-title { min-width:0;overflow-wrap:anywhere;line-height:20px; }
+#contents-editor-admin-root .rcis-tree-meta { color:var(--ojp-color-muted);font-size:12px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+#contents-editor-admin-root .rcis-tree-row.is-selected .rcis-tree-label { color:var(--ojp-color-primary);background:var(--ojp-color-accent-bg); }
+#contents-editor-admin-root .rcis-tree-menu { position:absolute;inset:8px 0 auto auto; }
+
+/* Radix owns placement/keyboard state; only its indicator layout is local. */
+:is(#contents-editor-admin-root,#contents-editor-overlay-root) .rcis-select-trigger { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+:is(#contents-editor-admin-root,#contents-editor-overlay-root) .rcis-menu-check, :is(#contents-editor-admin-root,#contents-editor-overlay-root) .ojp-menu-item[data-inset] { padding-inline-start: 36px; }
+:is(#contents-editor-admin-root,#contents-editor-overlay-root) .rcis-select-item { padding-inline-end: 36px; }

@@ -25,33 +25,19 @@
     line-height: 1.45;
 }
 
-[data-htt-global-classroom] button,
-[data-htt-global-classroom] a {
+[data-htt-global-classroom] .htt-global-classroom-signal {
     font: inherit;
     letter-spacing: 0;
 }
 
 [data-htt-global-classroom] .htt-global-classroom-trigger {
     min-width: 148px;
-    min-height: 46px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 9px 13px;
-    border: 1px solid var(--htt-global-line);
-    border-radius: 8px;
-    background: var(--htt-global-bg);
-    color: var(--htt-global-fg);
     box-shadow: var(--ojp-shadow, 0 10px 28px rgb(0 0 0 / 0.18));
-    cursor: pointer;
-    font-weight: 700;
 }
 
 [data-htt-global-classroom] .htt-global-classroom-trigger:hover,
 [data-htt-global-classroom] .htt-global-classroom-trigger:focus-visible {
     border-color: var(--htt-global-primary);
-    outline: 0;
 }
 
 [data-htt-global-classroom] .htt-global-classroom-dot {
@@ -133,26 +119,7 @@
 }
 
 [data-htt-global-classroom] .htt-global-classroom-close {
-    width: 38px;
-    height: 38px;
-    flex: 0 0 38px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    color: var(--htt-global-muted);
-    cursor: pointer;
-    font-size: 24px;
-}
-
-[data-htt-global-classroom] .htt-global-classroom-close:hover,
-[data-htt-global-classroom] .htt-global-classroom-close:focus-visible {
-    background: var(--htt-global-fill);
-    color: var(--htt-global-fg);
-    outline: 0;
+    flex-shrink: 0;
 }
 
 [data-htt-global-classroom] .htt-global-classroom-status {
@@ -194,26 +161,7 @@
 
 [data-htt-global-classroom] .htt-global-classroom-link,
 [data-htt-global-classroom] .htt-global-classroom-action {
-    min-height: 42px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-    padding: 8px 12px;
-    border: 1px solid var(--htt-global-line);
-    border-radius: 6px;
-    background: var(--htt-global-bg);
-    color: var(--htt-global-fg);
-    text-align: center;
-    text-decoration: none;
-    cursor: pointer;
-    font-weight: 650;
-}
-
-[data-htt-global-classroom] .htt-global-classroom-link {
-    border-color: var(--htt-global-primary);
-    background: var(--htt-global-primary);
-    color: var(--ojp-color-on-accent, Canvas);
+    flex-shrink: 0;
 }
 
 [data-htt-global-classroom] .htt-global-classroom-signal-grid {
@@ -434,9 +382,9 @@
     gap: .5rem;
     width: min(22rem, calc(100vw - 2rem));
     padding: .9rem;
-    color: var(--ojp-text, #172033);
-    background: var(--ojp-surface, #fff);
-    border: 1px solid var(--ojp-border, #d8dee9);
+    color: var(--ojp-color-ink, #172033);
+    background: var(--ojp-color-surface, #fff);
+    border: 1px solid var(--ojp-color-line, #d8dee9);
     border-radius: 8px;
     box-shadow: 0 12px 32px rgba(18, 30, 52, .2);
 }
@@ -446,8 +394,8 @@
     padding: .55rem .7rem;
     text-align: left;
     color: inherit;
-    background: var(--ojp-surface-subtle, #f4f6f9);
-    border: 1px solid var(--ojp-border, #d8dee9);
+    background: var(--ojp-color-subtle, #f4f6f9);
+    border: 1px solid var(--ojp-color-line, #d8dee9);
     border-radius: 6px;
     cursor: pointer;
 }
@@ -470,7 +418,7 @@
     box-sizing: border-box;
 }
 
-.htt-assigned-activities a {
+.htt-assigned-activities button {
     color: var(--ojp-color-primary);
     overflow-wrap: anywhere;
 }

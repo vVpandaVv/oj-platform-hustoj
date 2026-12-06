@@ -1,0 +1,11 @@
+export const labChannels=['serial','display','radio','spi','eeprom'];
+export function validateLab(lab,scenarios,uno){
+ if(lab===undefined)return;if(!lab||lab.enabled!==true||!['none','echo','script','sd'].includes(lab.spi)||!Array.isArray(lab.spiReply)||lab.spiReply.length>256||lab.spiReply.some(b=>!Number.isInteger(b)||b<0||b>255)||!Number.isInteger(lab.chipSelect)||lab.chipSelect<0||lab.chipSelect>(uno?19:20))throw new TypeError('Invalid lab model.');
+ for(const s of scenarios){if(!Array.isArray(s.labInputs||[])||(s.labInputs||[]).length>256||!Array.isArray(s.labAssertions||[])||(s.labAssertions||[]).length>64)throw new TypeError('Invalid lab timeline.');let previous=-1;for(const e of s.labInputs||[]){if(!Number.isInteger(e.atMs)||e.atMs<previous||e.atMs<0||e.atMs>=s.durationMs)throw new TypeError('Invalid lab input time.');previous=e.atMs;validateLabValue(e,uno);}for(const a of s.labAssertions||[]){if(!labChannels.includes(a.channel)||!['contains','equals'].includes(a.match)||typeof a.expected!=='string'||!a.expected.length||Buffer.byteLength(a.expected)>4000||!Number.isInteger(a.afterMs)||!Number.isInteger(a.withinMs)||a.afterMs<0||a.withinMs<1||a.afterMs+a.withinMs>s.durationMs)throw new TypeError('Invalid lab assertion.');}}
+}
+export function validateLabValue(e,uno=false){
+ const ranges={i2cTemperature:[-40,125],temperature:[-40,125],light:[0,255],sound:[0,255],compass:[0,359],accelX:[-2048,2048],accelY:[-2048,2048],accelZ:[-2048,2048],buttonA:[0,1],buttonB:[0,1]};
+ if(['serial','radio'].includes(e.channel)){if(typeof e.value!=='string'||new TextEncoder().encode(e.value).length>2048||uno&&e.channel==='radio')throw new TypeError('Invalid communication input.');}
+ else {const r=ranges[e.channel];if(!r||uno&&e.channel!=='i2cTemperature'||!Number.isInteger(e.value)||e.value<r[0]||e.value>r[1])throw new TypeError('Invalid built-in sensor.');}
+}
+export function evaluateLab(trace,assertions,error){return (assertions||[]).map(a=>{const values=(trace||[]).filter(e=>e.channel===a.channel&&e.atMs>=a.afterMs&&e.atMs<=a.afterMs+a.withinMs).map(e=>e.value),match=text=>a.match==='contains'?text.includes(a.expected):text===a.expected;return {...a,passed:!error&&(['display','radio'].includes(a.channel)?values.some(match):match(values.join('')))};});}

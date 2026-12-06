@@ -18,8 +18,8 @@ $required = @(
     'teaching-tools/resources/vendor/pdfjs/README.md'
 )
 if ($registered -contains 'oj-code-arena') { $required += 'oj-code-arena/LICENSE.txt' }
-if ($registered -contains 'oj-microbit') {
-    $required += @('oj-microbit/LICENSE.txt', 'oj-microbit/resources/vendor/README.md', 'oj-microbit/resources/vendor/THIRD_PARTY_NOTICES.txt')
+if ($registered -contains 'oj-physical-computing') {
+    $required += @('oj-physical-computing/LICENSE.txt', 'oj-physical-computing/resources/vendor/README.md', 'oj-physical-computing/resources/vendor/THIRD_PARTY_NOTICES.txt', 'oj-physical-computing/resources/simulator/AVR8JS_LICENSE.txt', 'oj-physical-computing/docs/PHYSICAL-DEPENDENCIES.txt')
 }
 # The Plate builder replaces this legacy bundle. Keep enforcing its notice
 # in checkouts that still distribute it, without requiring a removed asset.

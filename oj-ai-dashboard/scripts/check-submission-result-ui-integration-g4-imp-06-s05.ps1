@@ -68,7 +68,7 @@ Assert-Markers 'src\Platform\Addon_Manifest.php' @(
 
 Assert-Markers 'src\Core\Composition_Root.php' @(
     'use OJAI\Dashboard\Platform\Student_Result_Page_Handler;'
-    'new Student_Result_Page_Handler( $policy, $submission_result_queries )'
+    'new Student_Result_Page_Handler( $policy, $submission_result_queries, $workflow_publication )'
     'Addon_Manifest::PUBLIC_RESULT => $student_result_page_handler'
 ) 'Composition Root Page injection'
 
@@ -91,9 +91,9 @@ Assert-Markers 'resources\css\student-results.css' @(
     '.oj-ai-student-result-page'
     '.oj-ai-result-score-list__row'
     '.oj-ai-result-feedback-item'
-    '.oj-ai-result-message--withdrawn'
-    '@media (max-width: 700px)'
-    'letter-spacing: 0'
+    '.oj-ai-result-message'
+    '@media (max-width: 767px)'
+    'overflow-wrap: anywhere'
 ) 'responsive result presentation'
 
 Assert-Markers 'tests\Contract\submission-result-ui-g4-imp-06-s05.php' @(

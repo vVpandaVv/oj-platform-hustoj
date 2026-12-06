@@ -316,7 +316,7 @@ final class WordPress_Student_Note_Repository implements Student_Note_Repository
 				$transaction = false;
 				return self::COMMIT_STALE;
 			}
-			if ( ! $this->success_source_matches( $item, $locked ) ) {
+			if ( ! $this->success_source_matches( $item, $locked ) || $locked['auto_draft_conflict'] ) {
 				$this->finish_attempt( $item, 'output_discarded', Submission_Evaluation_Failure::STUDENT_NOTE_SOURCE_STALE, $gateway->correlation_id(), $result->provider_output_digest(), $gateway->duration_ms(), $finished_at_utc );
 				$this->finish_run( $item, 'failed', Submission_Evaluation_Failure::STUDENT_NOTE_SOURCE_STALE, null, null, $finished_at_utc, $finished_at_utc );
 				$this->insert_worker_audit( $item, $audit_public_id, 'student_note.source_stale', Submission_Evaluation_Failure::STUDENT_NOTE_SOURCE_STALE, null, $finished_at_utc );
@@ -921,8 +921,14 @@ final class WordPress_Student_Note_Repository implements Student_Note_Repository
 	 * @return array<string,mixed>|null
 	 */
 	private function success_snapshot( int $run_pk ): ?array {
-		$sql = 'SELECT r.state AS run_state, r.lock_version AS run_lock_version, r.lease_token, r.result_public_id, e.state AS evaluation_state, e.lock_version AS evaluation_lock_version, s.official_review_public_id AS official_review_id, s.official_review_hash, review.id AS review_pk, review.submission_evaluation_id AS review_evaluation_pk, (SELECT COUNT(*) FROM ' . self::TABLE_NOTES . ' counted WHERE counted.submission_evaluation_id = e.id) AS note_count, latest.id AS latest_note_pk, latest.public_id AS latest_note_id, latest.student_note_public_id AS latest_note_root_id, latest.revision_no AS latest_note_no FROM ' . self::TABLE_RUNS . ' r INNER JOIN ' . self::TABLE_EVALUATIONS . ' e ON e.public_id = r.evaluation_public_id INNER JOIN ' . self::TABLE_REVISIONS . ' revision ON revision.public_id = e.submission_revision_public_id INNER JOIN ' . self::TABLE_SUBMISSIONS . ' s ON s.id = revision.submission_id LEFT JOIN ' . self::TABLE_REVIEWS . ' review ON review.public_id = s.official_review_public_id AND review.submission_evaluation_id = e.id LEFT JOIN ' . self::TABLE_NOTES . ' latest ON latest.submission_evaluation_id = e.id AND latest.revision_no = (SELECT MAX(note_revision.revision_no) FROM ' . self::TABLE_NOTES . ' note_revision WHERE note_revision.submission_evaluation_id = e.id) WHERE r.id = %d LIMIT 1 FOR UPDATE';
-		return $this->row( $this->prepare( $sql, array( $run_pk ) ) );
+		$sql = 'SELECT r.state AS run_state, r.lock_version AS run_lock_version, r.lease_token, r.result_public_id, r.correlation_id, e.state AS evaluation_state, e.lock_version AS evaluation_lock_version, s.official_review_public_id AS official_review_id, s.official_review_hash, review.id AS review_pk, review.submission_evaluation_id AS review_evaluation_pk, (SELECT COUNT(*) FROM ' . self::TABLE_NOTES . ' counted WHERE counted.submission_evaluation_id = e.id) AS note_count, latest.id AS latest_note_pk, latest.public_id AS latest_note_id, latest.student_note_public_id AS latest_note_root_id, latest.revision_no AS latest_note_no FROM ' . self::TABLE_RUNS . ' r INNER JOIN ' . self::TABLE_EVALUATIONS . ' e ON e.public_id = r.evaluation_public_id INNER JOIN ' . self::TABLE_REVISIONS . ' revision ON revision.public_id = e.submission_revision_public_id INNER JOIN ' . self::TABLE_SUBMISSIONS . ' s ON s.id = revision.submission_id LEFT JOIN ' . self::TABLE_REVIEWS . ' review ON review.public_id = s.official_review_public_id AND review.submission_evaluation_id = e.id LEFT JOIN ' . self::TABLE_NOTES . ' latest ON latest.submission_evaluation_id = e.id AND latest.revision_no = (SELECT MAX(note_revision.revision_no) FROM ' . self::TABLE_NOTES . ' note_revision WHERE note_revision.submission_evaluation_id = e.id) WHERE r.id = %d LIMIT 1 FOR UPDATE';
+		$row = $this->row( $this->prepare( $sql, array( $run_pk ) ) );
+		if ( null !== $row ) {
+			// Recheck under the evaluation lock: a teacher may have saved during the AI call.
+			$row['auto_draft_conflict'] = str_starts_with( (string) $row['correlation_id'], 'auto-record:' )
+				&& null !== $this->scalar( $this->prepare( 'SELECT id FROM ' . self::TABLE_NOTES . ' WHERE submission_review_id = %d LIMIT 1 FOR UPDATE', array( $row['review_pk'] ) ) );
+		}
+		return $row;
 	}
 
 	/**

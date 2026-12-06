@@ -18,17 +18,18 @@ final class Seating_Host_Page_Handler implements AddonPageHandlerV1 {
 
         ob_start();
         ?>
-        <div class="htt-seating-host" data-htt-seating-host data-htt-host data-config="<?php echo esc_attr((string) wp_json_encode($config)); ?>">
-            <?php echo Ui::tool_header(__('자리배치', 'teaching-tools'), __('학급 명단으로 자리를 무작위 배치합니다.', 'teaching-tools')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?>
+        <div class="htt-seating-host htt-workspace ojp-workspace ojp-workspace--lab" data-htt-seating-host data-htt-host data-config="<?php echo esc_attr((string) wp_json_encode($config)); ?>">
+            <?php echo Ui::tool_header(__('자리배치', 'teaching-tools'), __('그룹 명단으로 자리를 무작위 배치합니다.', 'teaching-tools')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?>
 
-            <div class="htt-seating-setup" data-field="setup">
-                <div class="htt-step">
-                    <span class="htt-step-badge">1</span>
-                    <div class="htt-step-body">
-                        <p class="htt-step-title"><?php esc_html_e('명단 준비', 'teaching-tools'); ?></p>
+            <div class="htt-seating-setup ojp-workspace__body" data-field="setup">
+                <div class="htt-configuration-workspace">
+<section class="htt-configuration-canvas ojp-workspace__main" aria-label="활동 내용"><div class="htt-configuration-section">
+                    
+                    <div class="htt-configuration-fields">
+                        <p class="htt-configuration-title"><?php esc_html_e('명단 준비', 'teaching-tools'); ?></p>
                         <label>
                             <?php esc_html_e('저장된 배치 불러오기', 'teaching-tools'); ?>
-                            <select data-field="layout-select">
+                            <select class="ojp-select" data-field="layout-select">
                                 <option value=""><?php esc_html_e('저장된 배치 선택', 'teaching-tools'); ?></option>
                             </select>
                             <button type="button" class="ojp-button ojp-button--plain" data-action="load-layout"><?php esc_html_e('불러오기', 'teaching-tools'); ?></button>
@@ -37,8 +38,8 @@ final class Seating_Host_Page_Handler implements AddonPageHandlerV1 {
 
                         <label>
                             <?php esc_html_e('명단 가져오기', 'teaching-tools'); ?>
-                            <select data-field="context-select">
-                                <option value=""><?php esc_html_e('학급/그룹 선택', 'teaching-tools'); ?></option>
+                            <select class="ojp-select" data-field="context-select">
+                                <option value=""><?php esc_html_e('그룹 선택', 'teaching-tools'); ?></option>
                             </select>
                             <button type="button" class="ojp-button ojp-button--plain" data-action="load-contexts"><?php esc_html_e('목록 새로고침', 'teaching-tools'); ?></button>
                             <button type="button" class="ojp-button" data-action="load-roster"><?php esc_html_e('명단 불러오기', 'teaching-tools'); ?></button>
@@ -48,26 +49,25 @@ final class Seating_Host_Page_Handler implements AddonPageHandlerV1 {
 
                         <label>
                             <?php esc_html_e('명단 직접 입력 (한 줄에 한 명)', 'teaching-tools'); ?>
-                            <textarea data-field="students"></textarea>
+                            <textarea class="ojp-textarea" data-field="students"></textarea>
                         </label>
                         <label>
                             <?php esc_html_e('배치 이력 그룹 (선택)', 'teaching-tools'); ?>
-                            <input type="text" maxlength="80" data-field="history-group" placeholder="<?php echo esc_attr__('예: 3반', 'teaching-tools'); ?>">
+                            <input class="ojp-input" type="text" maxlength="80" data-field="history-group" placeholder="<?php echo esc_attr__('예: 3반', 'teaching-tools'); ?>">
                         </label>
                     </div>
                 </div>
-
-                <div class="htt-step">
-                    <span class="htt-step-badge">2</span>
-                    <div class="htt-step-body">
-                        <p class="htt-step-title"><?php esc_html_e('배치 설정', 'teaching-tools'); ?></p>
+<div class="htt-configuration-section">
+                    
+                    <div class="htt-configuration-fields">
+                        <p class="htt-configuration-title"><?php esc_html_e('배치 설정', 'teaching-tools'); ?></p>
                         <label>
                             <?php esc_html_e('가로 줄 수 (칠판 앞 기준 rows)', 'teaching-tools'); ?>
-                            <input type="number" min="1" max="20" value="5" data-field="rows">
+                            <input class="ojp-input" type="number" min="1" max="20" value="5" data-field="rows">
                         </label>
                         <label>
                             <?php esc_html_e('세로 칸 수 (cols)', 'teaching-tools'); ?>
-                            <input type="number" min="1" max="20" value="6" data-field="cols">
+                            <input class="ojp-input" type="number" min="1" max="20" value="6" data-field="cols">
                         </label>
 
                         <div>
@@ -80,35 +80,34 @@ final class Seating_Host_Page_Handler implements AddonPageHandlerV1 {
                             <p class="htt-condition-help"><?php esc_html_e('명단의 이름, 관리용 이름 또는 #학생ID를 입력할 수 있습니다. 동명이인은 명단에 표시된 구분 이름이나 #학생ID를 사용하세요.', 'teaching-tools'); ?></p>
                             <label>
                                 <?php esc_html_e('앞자리 배치: 1~2행 (한 줄에 한 명 — 이름·관리용 이름·#학생ID)', 'teaching-tools'); ?>
-                                <textarea data-field="front-names"></textarea>
+                                <textarea class="ojp-textarea" data-field="front-names"></textarea>
                             </label>
                             <label>
                                 <?php esc_html_e('떨어뜨려 앉히기 (한 줄에 두 명, 쉼표로 구분)', 'teaching-tools'); ?>
-                                <textarea data-field="apart-pairs"></textarea>
+                                <textarea class="ojp-textarea" data-field="apart-pairs"></textarea>
                             </label>
                             <label>
                                 <?php esc_html_e('최소 간격', 'teaching-tools'); ?>
-                                <input type="number" min="1" max="10" value="2" data-field="apart-gap">
+                                <input class="ojp-input" type="number" min="1" max="10" value="2" data-field="apart-gap">
                             </label>
                             <label>
-                                <input type="checkbox" data-field="diagonal" checked>
+                                <input class="ojp-input" type="checkbox" data-field="diagonal" checked>
                                 <?php esc_html_e('대각선도 가깝다고 간주', 'teaching-tools'); ?>
                             </label>
                             <label>
                                 <?php esc_html_e('짝 지어 앉히기 (한 줄에 두 명, 쉼표로 구분 — 같은 책상 좌우 자리로만 붙입니다)', 'teaching-tools'); ?>
-                                <textarea data-field="buddy-pairs"></textarea>
+                                <textarea class="ojp-textarea" data-field="buddy-pairs"></textarea>
                             </label>
                         </details>
                     </div>
-                </div>
-
-                <div class="htt-step">
-                    <span class="htt-step-badge">3</span>
-                    <div class="htt-step-body">
-                        <p class="htt-step-title"><?php esc_html_e('진행 방식', 'teaching-tools'); ?></p>
+                </div></section>
+<aside class="htt-configuration-inspector ojp-workspace__inspector" aria-label="진행 설정"><div class="htt-configuration-section">
+                    
+                    <div class="htt-configuration-fields">
+                        <p class="htt-configuration-title"><?php esc_html_e('진행 방식', 'teaching-tools'); ?></p>
                         <div class="htt-mode-toggle">
                             <label>
-                                <input type="radio" name="htt-seating-mode" value="solo" checked>
+                                <input class="ojp-input" type="radio" name="htt-seating-mode" value="solo" checked>
                                 <span class="htt-mode-toggle-icon" aria-hidden="true"><?php echo Ui::icon('user', 22); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
                                 <span class="htt-mode-toggle-text">
                                     <strong><?php esc_html_e('교사 화면만', 'teaching-tools'); ?></strong>
@@ -116,23 +115,25 @@ final class Seating_Host_Page_Handler implements AddonPageHandlerV1 {
                                 </span>
                             </label>
                             <label>
-                                <input type="radio" name="htt-seating-mode" value="live" data-field="live-mode-input" disabled>
+                                <input class="ojp-input" type="radio" name="htt-seating-mode" value="live" data-field="live-mode-input" disabled>
                                 <span class="htt-mode-toggle-icon" aria-hidden="true"><?php echo Ui::icon('users', 22); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
                                 <span class="htt-mode-toggle-text">
                                     <strong><?php esc_html_e('학생이 "내 자리 찾기"로 참여', 'teaching-tools'); ?></strong>
-                                    <span><?php esc_html_e('학급 명단 필요', 'teaching-tools'); ?></span>
+                                    <span><?php esc_html_e('그룹 명단 필요', 'teaching-tools'); ?></span>
                                 </span>
                             </label>
                         </div>
                         <label class="htt-option-toggle">
-                            <input type="checkbox" data-field="reveal-mode">
+                            <input class="ojp-input" type="checkbox" data-field="reveal-mode">
                             <span><?php esc_html_e('결과를 가린 뒤 자리를 클릭해 한 명씩 공개', 'teaching-tools'); ?></span>
                         </label>
                     </div>
-                </div>
+                </div></aside></div>
+<div class="htt-configuration-submit ojp-workspace__footer">
 
                 <button type="button" class="ojp-button ojp-button--primary ojp-button--large htt-primary-action" data-action="arrange"><?php esc_html_e('자리 배치 실행', 'teaching-tools'); ?></button>
             </div>
+</div>
 
             <div class="htt-seating-messages" data-field="messages"></div>
 
@@ -164,7 +165,7 @@ final class Seating_Host_Page_Handler implements AddonPageHandlerV1 {
 
                 <label>
                     <?php esc_html_e('배치 이름', 'teaching-tools'); ?>
-                    <input type="text" data-field="layout-name" placeholder="<?php echo esc_attr__('예: 3반 2학기 좌석', 'teaching-tools'); ?>">
+                    <input class="ojp-input" type="text" data-field="layout-name" placeholder="<?php echo esc_attr__('예: 3반 2학기 좌석', 'teaching-tools'); ?>">
                 </label>
                 <button type="button" class="ojp-button ojp-button--plain" data-action="save-layout"><?php esc_html_e('이 배치 저장', 'teaching-tools'); ?></button>
                 <span data-field="save-layout-status"></span>

@@ -164,7 +164,7 @@ g6_imp02_same( 12, count( $browser_evidence ), 'The frozen desktop/mobile browse
 
 $accessibility_markers = array(
 	'scripts/e2e-assignment-workbench.mjs'              => array( "keyboard.press('Escape')", 'document.activeElement', 'return focus' ),
-	'scripts/e2e-student-assignments.mjs'               => array( "press('ArrowRight')", 'aria-live', 'document.activeElement' ),
+	'scripts/e2e-student-assignments.mjs'               => array( "press('Enter')", 'aria-pressed', 'aria-live', 'document.activeElement' ),
 	'scripts/e2e-submission-evaluation-review-workbench.mjs' => array( "keyboard.press('Escape')", 'getByRole' ),
 	'scripts/e2e-submission-feedback-workbench.mjs'     => array( "keyboard.press('Escape')", 'document.activeElement', 'return focus' ),
 	'scripts/e2e-operations-diagnostics.mjs'            => array( 'document.activeElement', 'did not focus' ),
@@ -206,8 +206,9 @@ foreach ( array( 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'tabIndex', '.focus()
 	g6_imp02_assert( str_contains( $configuration_source, $marker ), 'Settings keyboard contract is missing: ' . $marker );
 	g6_imp02_assert( str_contains( $consent_source, $marker ), 'Consent keyboard contract is missing: ' . $marker );
 }
-g6_imp02_assert( str_contains( $configuration_styles, ':focus-visible' ), 'Settings focus indicator is missing.' );
-g6_imp02_assert( str_contains( $consent_styles, ':focus-visible' ), 'Consent focus indicator is missing.' );
+$host_styles = file_get_contents( dirname( $root ) . '/oj-integration-rebuild/oj-platform/resources/ui/css/oj-ui-system.css' );
+g6_imp02_assert( is_string( $host_styles ) && str_contains( $host_styles, '.ojp-app :focus-visible' ), 'Shared settings and consent focus selector is missing.' );
+g6_imp02_assert( 1 === preg_match( '/outline:\s*2px solid var\(--ojp-color-focus\)/', $host_styles ), 'Shared settings and consent focus indicator is missing.' );
 
 $runtime_files = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $root . '/src', FilesystemIterator::SKIP_DOTS ) );
 foreach ( $runtime_files as $file ) {

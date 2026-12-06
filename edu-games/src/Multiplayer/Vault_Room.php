@@ -5,13 +5,21 @@ use EduGames\Arcade\Vault_Rules;
 final class Vault_Room {
     public const RULESET='vault-team-v1', CLAIM_MS=30000;
     public const COSTS=['shuffle'=>3,'erase'=>4,'key'=>5,'shield'=>2,'wrench'=>2];
-    public static function create(string $code,array $actor,array $config,int $now,string $seed): array {return Room_Lobby::create($code,$actor,$config+['title'=>'암호 금고 팀전'],$now,$seed)+['game'=>'cipher-vault'];}
+    public static function create(string $code,array $actor,array $config,int $now,string $seed): array {
+        $format=$config['vaultFormat']??'shared';$items=$config['itemMode']??'items';if(!in_array($format,['shared','race'],true)||!in_array($items,['items','speed'],true))throw new Failure('금고 경기 방식을 확인하세요.',422);
+        $s=Room_Lobby::create($code,$actor,$config+['title'=>'암호 금고 대결'],$now,$seed,$format==='race');$s['game']='cipher-vault';$s['config']+=['vaultFormat'=>$format,'itemMode'=>$items];return $s;
+    }
     public static function command(array $s,array $actor,array $c,int $now): array {
-        $type=$c['type']??'';$handled=Room_Lobby::command($s,$actor,$c,$now);
+        $type=$c['type']??'';
+        if($type==='rematch'&&isset($s['raceLobby'])){$s['config']['teams']=$s['raceLobby']['teams'];$s['config']['capacity']=$s['raceLobby']['capacity'];foreach($s['players'] as $id=>&$p)$p['team']=$s['raceLobby']['assignments'][$id]??1;unset($p,$s['raceLobby'],$s['vaultTemplate']);}
+        $handled=Room_Lobby::command($s,$actor,$c,$now);
         if($handled!==null){$s=$handled;if(in_array($type,['start','practice-start'],true)){
+            $race=($s['config']['vaultFormat']??'shared')==='race';
+            if($race){$s['raceLobby']=['teams'=>$s['config']['teams'],'capacity'=>$s['config']['capacity'],'assignments'=>array_column($s['players'],'team','id')];$n=0;foreach($s['players'] as &$p)$p['team']=++$n;unset($p);$s['config']['teams']=$n;$s['config']['capacity']=1;$s['vaultTemplate']=Vault_Rules::vaults($s['seed'],'challenge',24);if($s['config']['difficulty']==='challenge')foreach($s['vaultTemplate'] as &$v){$v['text'].=' '.($v['id']%10);$v['order']=range(0,strlen($v['text'])-1);}unset($v);}
             $counts=array_fill(1,$s['config']['teams'],0);foreach($s['players'] as $p)$counts[$p['team']]++;
-            foreach($counts as $team=>$size){$vaults=Vault_Rules::vaults($s['seed'],'challenge',max(24,$size*8));if($s['config']['difficulty']==='challenge')foreach($vaults as &$v){$v['text'].=' '.($v['id']%10);$v['order']=range(0,strlen($v['text'])-1);}unset($v);
+            foreach($counts as $team=>$size){$vaults=$race?$s['vaultTemplate']:Vault_Rules::vaults($s['seed'],'challenge',max(24,$size*8));if(!$race&&$s['config']['difficulty']==='challenge')foreach($vaults as &$v){$v['text'].=' '.($v['id']%10);$v['order']=range(0,strlen($v['text'])-1);}unset($v);
                 $s['boards'][$team]=['team'=>$team,'size'=>$size,'score'=>0,'correct'=>0,'wrong'=>0,'combo'=>0,'stage'=>1,'stageCorrect'=>0,'pairs'=>count($vaults),'endedAt'=>null,'vaults'=>$vaults,'coins'=>0,'shield'=>false,'items'=>['shuffle'=>1,'erase'=>1,'key'=>0,'shield'=>0,'wrench'=>1],'event'=>null,'eventId'=>0];}
+            if(($s['config']['itemMode']??'items')==='speed')foreach($s['boards'] as &$b)$b['items']=array_fill_keys(array_keys(self::COSTS),0);unset($b);
         }return $s;}
         if(in_array($type,['pause','resume','stop'],true)){
             if(!Room_Policy::controls($s,$actor))throw new Failure('방장만 사용할 수 있습니다.',403);
@@ -20,8 +28,9 @@ final class Vault_Room {
             if(!in_array($s['status'],['playing','paused'],true))throw new Failure('진행 중인 경기가 없습니다.');if($s['status']==='paused')$s=self::shift($s,$now-$s['pausedAt']);return self::finish($s,$now,'host');
         }
         Room_Lobby::phase($s,'playing');if($now<$s['startedAt'])throw new Failure('카운트다운이 끝나면 시작합니다.');$uid=(int)$actor['id'];$key=(string)$uid;
+        if(($s['config']['itemMode']??'items')==='speed'&&in_array($type,['buy','item'],true))throw new Failure('스피드전에서는 아이템을 사용할 수 없습니다.',403);
         if(!isset($s['players'][$key]))throw new Failure('관전 중에는 조작할 수 없습니다.',403);$team=$s['players'][$key]['team'];$b=&$s['boards'][$team];
-        if($type==='close'){foreach($b['vaults'] as &$v)if($v['owner']===$uid){$v['owner']=0;$v['leaseUntil']=0;}unset($v);return $s;}
+        if(in_array($type,['close','release-vault'],true)){foreach($b['vaults'] as &$v)if($v['owner']===$uid){$v['owner']=0;$v['leaseUntil']=0;}unset($v);return $s;}
         if($type==='buy'){$item=$c['item']??'';$cost=self::COSTS[$item]??0;if(!$cost||$b['coins']<$cost)throw new Failure('아이템과 동전을 확인하세요.');$b['coins']-=$cost;$b['items'][$item]++;return $s;}
         if($type==='item')return self::item($s,$uid,$team,$c,$now);
         $id=$c['vault']??null;if(!is_int($id)||!isset($b['vaults'][$id]))throw new Failure('금고를 확인하세요.',422);
@@ -54,7 +63,9 @@ final class Vault_Room {
     }
     private static function unlock(array $s,int $team,int $id,int $now,bool $key): array {
         $b=&$s['boards'][$team];$v=&$b['vaults'][$id];if($v['opened'])return $s;$v['opened']=true;$v['owner']=0;$v['leaseUntil']=0;$v['points']=$key?50:$v['tier']*100;$b['score']+=$v['points'];$coins=$key?1:$v['tier']+1;$b['coins']+=$coins;$b['stageCorrect']++;
-        if(!$key){$b['correct']++;$b['combo']++;$drop=['shuffle','erase','shield','key','wrench'][$id%5];$b['items'][$drop]++;}
+        if(!$key){$b['correct']++;$b['combo']++;if(($s['config']['itemMode']??'items')==='items'){$drop=['shuffle','erase','shield','key','wrench'][$id%5];$b['items'][$drop]++;}}
+        if(($s['config']['itemMode']??'items')==='speed'){$b['coins']=0;$b['items']=array_fill_keys(array_keys(self::COSTS),0);}
+        if($b['stageCorrect']===$b['pairs'])$b['clearedAt']=$now;
         $b['event']=['id'=>++$b['eventId'],'type'=>'open','text'=>($id+1).'번 열림 · +'.$v['points'].'점 · 동전 +'.$coins.($key?' · 열쇠 사용':' · 아이템 획득')];
         return $b['stageCorrect']===$b['pairs']?self::finish($s,$now,'cleared'):$s;
     }
@@ -75,12 +86,13 @@ final class Vault_Room {
         foreach($s['boards'] as &$b)foreach($b['vaults'] as &$v)if($v['owner']&&$v['leaseUntil']<=$now){$v['owner']=0;$v['leaseUntil']=0;}unset($v,$b);return $s;
     }
     public static function view(array $s,array $actor,int $now,int $watch=0): array {
-        $v=Room_Lobby::view($s,$actor,$now,$watch);$b=$v['board'];if(!$b)return $v;$uid=(int)$actor['id'];$active=null;$problem=null;
+        $v=Vault_State::decorate(Room_Lobby::view($s,$actor,$now,$watch));$b=$v['board'];if(!$b)return $v;$uid=(int)$actor['id'];$active=null;$problem=null;
         foreach($b['vaults'] as $x)if($x['owner']===$uid&&!$x['opened']&&$x['leaseUntil']>$now){$active=$x['id'];$problem=Vault_Rules::problem($x);break;}
         $b['vaults']=array_map(static fn($x)=>array_intersect_key($x,array_flip(['id','tier','mode','opened','points','owner','effect'])),$b['vaults']);$b['active']=$active;$b['problem']=$problem;$v['board']=$b;$v['codebook']=Vault_Rules::codebook();$v['targets']=[];
-        foreach($s['boards'] as $team=>$other)if($team!==$b['team'])foreach($other['vaults'] as $x)if(!$x['opened']&&!$x['owner']&&!$x['effect']&&$x['mode']==='decode'&&($x['attackProtectUntil']??0)<=$now)$v['targets'][]=['team'=>$team,'vault'=>$x['id']];
+        $race=($s['config']['vaultFormat']??'shared')==='race';
+        foreach($s['boards'] as $team=>$other)if($team!==$b['team'])foreach($other['vaults'] as $x)if(!$x['opened']&&!$x['owner']&&!$x['effect']&&$x['mode']==='decode'&&($x['attackProtectUntil']??0)<=$now){$v['targets'][]=['team'=>$team,'vault'=>$x['id']];if($race)break;}
         return $v;
     }
     private static function shift(array $s,int $ms): array {$s['startedAt']+=$ms;$s['endsAt']+=$ms;$s['pausedMs']+=$ms;foreach($s['boards'] as &$b)foreach($b['vaults'] as &$v){foreach(['leaseUntil','cooldownUntil','attackProtectUntil','startedAt'] as $key)if(!empty($v[$key]))$v[$key]+=$ms;}unset($v,$b);return $s;}
-    private static function finish(array $s,int $at,string $reason): array {$s['status']='finished';$s['finishedAt']=$at;foreach($s['boards'] as &$b)foreach($b['vaults'] as &$v){$v['owner']=0;$v['leaseUntil']=0;}unset($v,$b);$s['summary']=Room_Lobby::summary($s,$at,$reason,self::RULESET);return $s;}
+    private static function finish(array $s,int $at,string $reason): array {$s['status']='finished';$s['finishedAt']=$at;foreach($s['boards'] as &$b)foreach($b['vaults'] as &$v){$v['owner']=0;$v['leaseUntil']=0;}unset($v,$b);$ruleset=($s['config']['vaultFormat']??'shared')==='race'?'vault-race-'.($s['config']['itemMode']??'items').'-v1':(($s['config']['itemMode']??'items')==='speed'?'vault-team-speed-v1':self::RULESET);$s['summary']=Vault_State::result(Room_Lobby::summary($s,$at,$reason,$ruleset),$s['boards']);return $s;}
 }

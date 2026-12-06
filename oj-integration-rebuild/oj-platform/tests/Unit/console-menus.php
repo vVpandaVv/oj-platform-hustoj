@@ -3,6 +3,11 @@
 declare(strict_types=1);
 
 use CodingPanda\OjPlatform\Modules\Auth\Contract\UserIdentity;
+use CodingPanda\OjPlatform\Modules\Auth\Contract\CurrentAccount;
+use CodingPanda\OjPlatform\Modules\Auth\Contract\CurrentAccountProvider;
+use CodingPanda\OjPlatform\Modules\AdminConsole\Dashboard\CapabilityShortcutDashboardProvider;
+use CodingPanda\OjPlatform\Modules\AdminConsole\Domain\DashboardContext;
+use CodingPanda\OjPlatform\Modules\AdminConsole\Presentation\Console\CommunityHubPageHandler;
 use CodingPanda\OjPlatform\Modules\PublicUi\Contract\AccountLinkProvider;
 use CodingPanda\OjPlatform\Modules\Settings\Contract\SiteBrandingProvider;
 use CodingPanda\OjPlatform\Ui\Asset\UiAssetLocator;
@@ -498,13 +503,42 @@ menuAssert(
     '세그먼트는 페이지 머리말 바로 아래에 그려야 합니다.'
 );
 menuAssert(
-    str_contains($foldedHtml, 'href="/oj-console/users/deleted" class="is-current" aria-current="true">삭제됨</a>'),
+    str_contains($foldedHtml, 'href="/oj-console/users/deleted" class="is-current" aria-current="page">삭제됨</a>'),
     '현재 화면의 세그먼트가 선택돼야 합니다.'
 );
 menuAssert(
     str_contains($foldedHtml, 'href="/oj-console/users/new"><svg')
     && str_contains($foldedHtml, '<span>사용자 추가</span>'),
     '화면에 없는 작업은 버튼으로 보여야 합니다.'
+);
+menuAssert(
+    preg_match('#<header class="ojp-page-header"><div><h1>삭제된 사용자</h1></div><div class="ojp-heading-actions">.*사용자 추가.*</div></header><div class="ojp-local-nav-bar"><nav#s', $foldedHtml) === 1
+        && ! str_contains($foldedHtml, 'ojp-local-nav-bar__actions'),
+    '작업 버튼은 페이지 머리말의 작업 영역에 있어야 합니다(D-011).'
+);
+$itemHtml = $shellForFold->render(
+    '삭제된 사용자',
+    '<header class="ojp-page-header"><div><h1>홍길동</h1></div></header><nav class="ojp-tabs" data-ojp-item-nav><a class="ojp-tab is-active" href="#">정보</a></nav>',
+    'users.deleted',
+    new UserIdentity(1, 'admin', 'admin@example.test', '관리자'),
+    $userManagerMenu
+);
+menuAssert(
+    ! str_contains($itemHtml, 'ojp-local-nav-bar') && ! str_contains($itemHtml, '<span>사용자 추가</span>'),
+    '항목 안 화면은 목록 세그먼트 대신 항목 탭 한 줄만 보여야 합니다(D-011).'
+);
+$nestedHtml = $shellForFold->render(
+    '삭제된 사용자',
+    '<header class="ojp-page-header"><header class="inner">x</header><h1>삭제된 사용자</h1></header><p>본문</p>',
+    'users.deleted',
+    new UserIdentity(1, 'admin', 'admin@example.test', '관리자'),
+    $userManagerMenu
+);
+menuAssert(
+    str_contains($nestedHtml, '<h1>삭제된 사용자</h1><div class="ojp-heading-actions">')
+        && str_contains($nestedHtml, '</header><div class="ojp-local-nav-bar"><nav class="ojp-local-nav"')
+        && str_contains($nestedHtml, '</div></header><div class="ojp-local-nav-bar">'),
+    '머리말 안에 다른 header가 있어도 머리말 바로 아래에 세그먼트를 그려야 합니다.'
 );
 menuAssert(
     str_contains($foldedHtml, '<li><a href="/oj-console/users">사용자</a></li><li><span aria-current="page">삭제된 사용자</span></li>'),
@@ -522,6 +556,56 @@ menuSame(
     substr_count($dedupedHtml, 'href="/oj-console/users/new"><svg') + substr_count($dedupedHtml, '>사용자 추가</a>'),
     '화면이 이미 가진 작업 링크는 버튼으로 반복하지 않아야 합니다.'
 );
+
+// Both entry links follow the same visible, ordered view even for single-capability staff.
+$communityTree = new MenuTree($menuDefinitions);
+$allCommunityHandlers = new RouteHandlerRegistry();
+foreach ($communityTree->childrenOf('community') as $child) {
+    $allCommunityHandlers->register($child->route(), new MenuTestHandler());
+}
+$roleCases = [
+    [[], null],
+    [['oj_manage_board'], '/oj-console/board'],
+    [['oj_manage_notices'], '/oj-console/notices'],
+    [['oj_manage_messaging'], '/oj-console/messages'],
+    [['oj_manage_settings'], '/oj-console/community/settings'],
+    [['oj_manage_settings', 'oj_manage_messaging', 'oj_manage_notices'], '/oj-console/notices'],
+];
+$roleCaps = [];
+foreach ($roleCases as $i => [$caps]) {
+    $roleCaps[$i + 1] = array_merge(['oj_access_console'], $caps);
+}
+$roleAuth = new PermissionService($capabilityDefinitions, new MenuTestCapabilities($roleCaps));
+$urls = new RouteUrlGenerator($routeDefinitions);
+$entryMenus = static fn(array $off) => new ConsoleMenuResolver($communityTree, $allCommunityHandlers, $urls,
+    new FeatureService($featureDefinitions, new SettingsService($settingDefinitions, new MenuTestStore(
+        array_replace($featureFlags, array_fill_keys(['board', 'notices', 'messaging', 'admin_console'], true), array_fill_keys($off, false))
+    ))), $roleAuth, new ConsoleMenuAccessRuleRegistry(), $localNavGroups);
+$resolver = $entryMenus([]);
+$shortcuts = new CapabilityShortcutDashboardProvider($roleAuth, $resolver);
+$current = new class implements CurrentAccountProvider {
+    public ?UserIdentity $identity = null;
+    public function current(): CurrentAccount { return new CurrentAccount($this->identity, null); }
+};
+$hub = new CommunityHubPageHandler($current, $resolver);
+$match = new RouteMatch($routeDefinitions->find('console.community.index'), []);
+$request = new HttpRequest('GET', '/oj-console/community');
+foreach ($roleCases as $i => [, $expected]) {
+    $id = $i + 1;
+    $root = array_values(array_filter($resolver->resolve($id), static fn($r) => $r->key() === 'community'))[0] ?? null;
+    menuSame($expected, $root?->url(), "community menu #$id");
+    $identity = new UserIdentity($id, "role$id", "role$id@example.test", 'Fixture');
+    $current->identity = $identity;
+    $response = $hub->handle($match, $request);
+    menuSame($expected === null ? 403 : 302, $response->status(), "community hub status #$id");
+    menuSame($expected, $response->headers()['Location'] ?? null, "community hub location #$id");
+    $block = $shortcuts->load(new DashboardContext($identity, new DateTimeImmutable()));
+    $items = array_values(array_filter($block?->items() ?? [], static fn($item) => $item->title() === '커뮤니티'));
+    menuSame($expected === null ? [] : [$expected], array_map(static fn($item) => $item->target()->resolve($urls), $items), "community shortcut #$id");
+}
+menuSame('/oj-console/messages/settings', $entryMenus(['board', 'notices'])->communityLanding(5)?->url(), 'messaging settings alone');
+menuSame(null, $entryMenus(['board', 'notices', 'messaging'])->communityLanding(5), 'all community features disabled');
+menuSame(null, $entryMenus(['messaging'])->communityLanding(4), 'disabled messaging has no fallback');
 
 $communityHandlers = new RouteHandlerRegistry();
 $communityHandlers->register(
@@ -649,6 +733,45 @@ menuAssert(
     '두 권한을 모두 가진 경우에만 애드온 콘솔 메뉴가 보여야 합니다.'
 );
 
+// The dedicated category is a dormant anchor until an authorized addon child exists.
+$physicalRoot = $menuDefinitions->find('physical_computing');
+menuAssert($physicalRoot instanceof MenuDefinition, '피지컬 컴퓨팅 전용 1차 메뉴 정의가 필요합니다.');
+menuSame(null, $physicalRoot->parent(), '피지컬 컴퓨팅을 일반 문제나 수업의 하위 메뉴로 두면 안 됩니다.');
+menuSame('first_accessible_child', $physicalRoot->route(), '전용 묶음은 접근 가능한 첫 애드온 화면을 열어야 합니다.');
+$physicalMenus = new DefinitionRegistry('physical-menu-test-menus', MenuDefinition::class);
+$physicalMenus->register($physicalRoot);
+$resolvePhysicalMenu = static function (array $granted) use (
+    $physicalMenus,
+    $addonHandlers,
+    $addonRoutes,
+    $capabilityDefinitions,
+    $features
+): array {
+    return (new ConsoleMenuResolver(
+        new MenuTree($physicalMenus),
+        $addonHandlers,
+        new RouteUrlGenerator($addonRoutes),
+        $features,
+        new PermissionService($capabilityDefinitions, new MenuTestCapabilities([700 => $granted])),
+        new ConsoleMenuAccessRuleRegistry()
+    ))->resolve(700);
+};
+menuSame([], $resolvePhysicalMenu(['oj_access_console', 'oj_addon_stubns_view']), '하위 애드온이 없으면 빈 피지컬 컴퓨팅 묶음이 보이면 안 됩니다.');
+$physicalMenus->register(new MenuDefinition(
+    'addon.physicalfixture.problems',
+    '문제 목록',
+    'physical_computing',
+    'addon.stubns.dashboard',
+    null,
+    ['oj_access_console', 'oj_addon_stubns_view'],
+    10,
+    'all_capabilities'
+));
+menuSame([], $resolvePhysicalMenu(['oj_access_console']), '애드온 접근 권한이 없으면 피지컬 컴퓨팅 묶음도 숨겨야 합니다.');
+$physicalResolved = $resolvePhysicalMenu(['oj_access_console', 'oj_addon_stubns_view']);
+menuSame(['physical_computing', 'addon.physicalfixture.problems'], menuKeys($physicalResolved), '허용된 문제 화면은 독립적인 피지컬 컴퓨팅 1차 메뉴에 속해야 합니다.');
+menuSame('/oj-console/addons/stub/dashboard', $physicalResolved[0]->url(), '전용 묶음의 링크는 접근 가능한 애드온 화면을 열어야 합니다.');
+
 // 애드온이 같은 상위 메뉴에 여러 항목을 등록하면, order 값이 다른 항목들 사이에
 // 끼어 있더라도 같은 애드온끼리는 서로 붙어서 나와야 한다. 반면 항목이 하나뿐인
 // 애드온이나 플랫폼 고유 항목은 기존처럼 order 순서대로 자연스럽게 섞여야 한다.
@@ -690,7 +813,7 @@ $menuIconMethod->setAccessible(true);
 $sprite = (string) file_get_contents($pluginRoot . '/resources/ui/icons/lucide.svg');
 foreach ([
     'dashboard', 'users', 'problems', 'submissions', 'classes',
-    'contests', 'learning_support', 'community', 'messaging', 'operations',
+    'contests', 'learning_support', 'practice', 'community', 'messaging', 'operations',
     'unrecognized_key',
 ] as $rootKey) {
     $iconName = $menuIconMethod->invoke($shell, $rootKey);

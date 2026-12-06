@@ -165,7 +165,9 @@ final class Submission_Result_Release_Rest_Controller {
 					(string) $object->actor_relation(),
 					$this->canonical,
 					$input['reason_code'],
-					$input['reason_note']
+					$input['reason_note'],
+					$input['special_note_visibility'],
+					$input['expected_student_note_revision']
 				)
 			);
 		} catch ( InvalidArgumentException ) {
@@ -223,12 +225,22 @@ final class Submission_Result_Release_Rest_Controller {
 		if ( ! is_array( $expected ) || array_is_list( $expected ) || ! is_array( $payload ) || array_is_list( $payload ) ) {
 			throw new InvalidArgumentException( 'Submission result release sections are invalid.' );
 		}
+		// D-017: special-note release is opt-in; both keys appear together or not at all.
+		$note_visibility = array_key_exists( 'special_note_visibility', $payload ) ? $payload['special_note_visibility'] : 'hidden';
+		$note_revision   = array_key_exists( 'expected_student_note_revision_id', $expected ) ? $expected['expected_student_note_revision_id'] : null;
+		if ( ! in_array( $note_visibility, array( 'shown', 'hidden' ), true ) || ( 'shown' === $note_visibility ) !== is_string( $note_revision ) || ( null !== $note_revision && ! is_string( $note_revision ) ) ) {
+			throw new InvalidArgumentException( 'Submission result special-note release is invalid.' );
+		}
+		unset( $payload['special_note_visibility'], $expected['expected_student_note_revision_id'] );
 		$this->exact_keys( $expected, array( 'expected_current_release_hash', 'expected_current_release_id', 'expected_feedback_revision_hash', 'expected_feedback_revision_id', 'expected_official_review_hash', 'expected_official_review_id' ) );
 		$mode = $payload['mode'] ?? null;
 		if ( ! is_string( $mode ) ) {
 			throw new InvalidArgumentException( 'Submission result release mode is invalid.' );
 		}
 		$this->exact_keys( $payload, 'correction' === $mode ? array( 'feedback_visibility', 'mode', 'reason_code', 'reason_note', 'score_visibility' ) : array( 'feedback_visibility', 'mode', 'score_visibility' ) );
+		if ( null !== $note_revision ) {
+			new Public_Id( $note_revision );
+		}
 
 		$command_id    = $input['command_id'] ?? null;
 		$official_id   = $expected['expected_official_review_id'] ?? null;
@@ -263,6 +275,8 @@ final class Submission_Result_Release_Rest_Controller {
 			'reason_code'                     => $reason_code,
 			'reason_note'                     => $reason_note,
 			'score_visibility'                => $score,
+			'special_note_visibility'         => $note_visibility,
+			'expected_student_note_revision'  => $note_revision,
 		);
 	}
 

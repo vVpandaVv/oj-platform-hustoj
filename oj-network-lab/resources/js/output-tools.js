@@ -1,10 +1,10 @@
-import {budget} from './text-pattern.js?ver=1.4.0-rc.4';
-import {diagnosticContext, TOOLS_HELP, textFile} from './diagnostics.js?ver=1.4.0-rc.4';
-import {UTILITIES, bounded, toolWords, utility, iosFilter, requireText, linesText} from './text-utils.js?ver=1.4.0-rc.4';
-import {iosPatterns} from './cli-ios.js?ver=1.4.0-rc.4';
-import {expand} from './cli-common.js?ver=1.4.0-rc.4';
+import {budget} from './text-pattern.js?ver=2.0.0-rc.5';
+import {diagnosticContext, TOOLS_HELP, textFile} from './diagnostics.js?ver=2.0.0-rc.5';
+import {UTILITIES, bounded, toolWords, utility, iosFilter, requireText, linesText} from './text-utils.js?ver=2.0.0-rc.5';
+import {iosPatterns} from './cli-ios.js?ver=2.0.0-rc.5';
+import {expand} from './cli-common.js?ver=2.0.0-rc.5';
 const IOS_FILTERS = ['include', 'exclude', 'begin', 'section'];
-const LAB = ['help', 'files', 'logs', 'history', 'stats', 'status', 'diff', ...UTILITIES];
+const LAB = ['help', 'files', 'logs', 'history', 'stats', 'status', 'diff', 'load', ...UTILITIES];
 export function pipelineParts(line, strict = true) {
     requireText(typeof line === 'string' && line.length <= 2048 && !/[\r\n\x00]/.test(line), '명령은 한 줄 2048자 이내입니다.');
     const parts = []; let quote = '', start = 0;

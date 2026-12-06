@@ -180,6 +180,7 @@ final class GroupHtml
                 'managers' => [$base . '/managers', '운영자'],
                 'bulk' => [$base . '/bulk-members', '일괄 등록'],
                 'submissions' => [$base . '/submissions', '제출 현황'],
+                'gradebook' => [$base . '/gradebook', '그룹 성적표'],
                 'ranking' => [$base . '/ranking', '순위'],
             ]
             : [
@@ -188,11 +189,11 @@ final class GroupHtml
                 'submissions' => [$base . '/submissions', '제출 현황'],
                 'ranking' => [$base . '/ranking', '순위'],
             ];
-        $html = '<nav class="ojp-tabs" aria-label="그룹 메뉴">';
+        $html = '<nav class="ojp-tabs" data-ojp-item-nav aria-label="그룹 메뉴">';
         foreach ($items as $key => [$path, $label]) {
             $html .= '<a class="ojp-tab'
                 . ($key === $current ? ' is-active' : '')
-                . '" href="' . $path . '">' . $label . '</a>';
+                . '"' . ($key === $current ? ' aria-current="page"' : '') . ' href="' . $path . '">' . $label . '</a>';
         }
 
         return $html . '</nav>';
@@ -246,7 +247,7 @@ final class GroupHtml
                 : '') . '<td>' . $submissionCell . '</td><td>'
                 . $this->userLink($memberIdsByLogin[$submission->userLogin()] ?? null, $submission->userLogin())
                 . '</td><td>'
-                . '<a href="/problems/' . $submission->problemId()
+                . '<a class="ojp-table-title" href="/problems/' . $submission->problemId()
                 . '?group_id=' . $groupId . '">'
                 . $submission->problemId() . '</a></td><td>'
                 . $this->resultLabel($submission->resultCode()) . '</td><td>'

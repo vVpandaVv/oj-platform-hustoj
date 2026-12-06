@@ -67,6 +67,14 @@ final class AddonRouteContributor
         foreach ($localNav as $item) {
             $segmentsByRoute[$item->route()] = $segmentsByMenu[$item->menu()];
         }
+        // D-011: an addon with one sidebar entry keeps it highlighted on every
+        // console page, including item pages that are not segments (편집, 추가).
+        if (count($manifest->consoleMenus()) === 1) {
+            $onlyMenu = array_values($manifest->consoleMenus())[0]->key();
+            foreach ($manifest->consolePages() as $page) {
+                $consoleMenuKeysByRoute[$page->key()] ??= $onlyMenu;
+            }
+        }
 
         $assetBundles = $manifest->assetBundles();
         $navigationRoutes = [];

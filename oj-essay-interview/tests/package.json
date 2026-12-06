@@ -1,0 +1,10 @@
+{
+  "name": "oj-essay-interview-tests",
+  "private": true,
+  "scripts": {
+    "test": "node --test assessment-studio.test.cjs"
+  },
+  "devDependencies": {
+    "jsdom": "26.1.0"
+  }
+}

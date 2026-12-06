@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="760" viewBox="0 0 1000 760">
+<rect width="1000" height="760" fill="white"/><style>text{font-family:'Malgun Gothic',Arial,sans-serif;font-size:30px;fill:#17232a}.t{font-size:36px;font-weight:700}.s{font-size:24px}.w{fill:none;stroke:#314650;stroke-width:4}.r{fill:none;stroke:#c34c4c;stroke-width:4;stroke-dasharray:10 7}</style>
+<text x="40" y="55" class="t">센서 분압에 읽기 회로가 부하로 붙으면</text>
+<text x="40" y="98" class="s">점선은 연결 전·후를 비교할 추가 10kΩ 부하다. 이상 저항 회로 계산이다.</text>
+<path d="M390 155V200 M370 200H410V290H370Z M390 290V350H600 M390 350V410 M370 410H410V500H370Z M390 500V570 M350 570H430 M360 584H420 M375 598H405" class="w"/>
+<text x="435" y="171">3V</text><text x="435" y="253">위 10kΩ</text><text x="435" y="465">아래 10kΩ</text>
+<circle cx="390" cy="350" r="8" fill="#007b9e"/><text x="70" y="358">Vout →</text>
+<path d="M600 350H760V410 M740 410H780V500H740Z M760 500V540H390" class="r"/>
+<text x="810" y="458" class="s">추가</text><text x="810" y="493" class="s">10kΩ</text>
+<text x="40" y="655">부하 없음: 3 × 10 / (10 + 10) = 1.5V</text>
+<text x="40" y="702">부하 연결: 아래 10kΩ ∥ 10kΩ = 5kΩ → Vout = 1.0V</text>
+<text x="40" y="742" class="s">전압이 변한 이유는 센서 자체 변화가 아니라 읽기 회로가 만든 병렬 경로일 수 있다.</text>
+</svg>

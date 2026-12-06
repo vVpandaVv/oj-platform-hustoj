@@ -55,7 +55,6 @@ final class SubmissionFormRenderer
     ): string {
         $settings = $this->settings->current();
         return ($prefill === null ? '' : '<div class="ojp-notice ojp-notice--info" role="status">초안을 불러왔습니다. 코드와 언어를 확인한 후 제출하기를 눌러 주세요.</div>')
-            . $this->policySummary($policy)
             . '<form class="ojp-form-stack ojp-submission-form" method="post" action="'
             . $this->html->escape($this->actionUrls->actionUrl())
             . '" data-oj-submission-form'
@@ -67,11 +66,13 @@ final class SubmissionFormRenderer
             . '<input type="hidden" name="request_key" value="'
             . bin2hex(random_bytes(32)) . '">'
             . $this->contextFields($formContext)
+            . '<div class="ojp-submission-composer">'
             . match ($policy->entryMode()) {
                 'code_completion' => $this->completionEditor($policy),
                 'code_ordering' => $this->orderingEditor($policy, $formContext, $actorUserId),
                 default => $this->fullCodeEditor($policy, $forcedBlocklyProfile, $preferences, $prefill),
             }
+            . '</div>' . $this->policySummary($policy)
             . '<div class="ojp-form-actions"><button class="ojp-button ojp-button--primary"'
             . ($policy->entryMode() === 'code_ordering'
                 ? ' data-oj-ordering-submit disabled'

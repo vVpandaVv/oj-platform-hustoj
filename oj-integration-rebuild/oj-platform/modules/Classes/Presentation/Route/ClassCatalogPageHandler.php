@@ -12,7 +12,10 @@ use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\RouteHandler;
 use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\RouteMatch;
 use CodingPanda\OjPlatform\Modules\Auth\Contract\CurrentAccountProvider;
 use CodingPanda\OjPlatform\Modules\Classes\Application\ClassService;
+use CodingPanda\OjPlatform\Modules\Classes\Application\ClassWorkspace;
+use CodingPanda\OjPlatform\Modules\Classes\Presentation\ClassWorkspaceView;
 use CodingPanda\OjPlatform\Modules\Classes\Domain\LearningClass;
+use CodingPanda\OjPlatform\Modules\Classes\Domain\ClassBlocks;
 use CodingPanda\OjPlatform\Modules\Classes\Presentation\ClassHtml;
 use CodingPanda\OjPlatform\Modules\Problems\Contract\ProblemNavigationContext;
 use CodingPanda\OjPlatform\Modules\PublicUi\Contract\PageResponder;
@@ -32,7 +35,8 @@ final class ClassCatalogPageHandler implements RouteHandler
         private readonly ClassHtml $html,
         private readonly PaginationView $pagination,
         private readonly ?\CodingPanda\OjPlatform\Modules\PublicUi\Contract\NativeLearningCatalog $nativeLearning = null,
-        private readonly ?\CodingPanda\OjPlatform\Modules\Submissions\Contract\PerformanceModePolicy $performanceMode = null
+        private readonly ?\CodingPanda\OjPlatform\Modules\Submissions\Contract\PerformanceModePolicy $performanceMode = null,
+        private readonly ?ClassWorkspace $workspace = null
     ) {
     }
 
@@ -79,6 +83,9 @@ final class ClassCatalogPageHandler implements RouteHandler
                 return $this->invitationPage($invitation, $request);
             }
             $class = $this->classes->findVisible($classId, $userId);
+            if (!$class->isEnabled()) {
+                throw new DomainException('비활성 수업은 사용자 화면에서 열 수 없습니다.');
+            }
         } catch (DomainException $error) {
             return $this->pages->authenticated(
                 '수업',
@@ -90,86 +97,83 @@ final class ClassCatalogPageHandler implements RouteHandler
         }
         $status = $this->classes->participationStatus($classId, $userId);
         $canManage = $this->classes->canManage($userId, $class);
-        $canViewProblems = $canManage
-            || in_array($status, ['active', 'group'], true);
-        $classProblems = $this->classes->classProblemsForUser($classId, $userId);
-        $viewable = [];
-        foreach ($classProblems as $problem) {
-            $viewable[$problem->problemId()] = $this->classes->canViewProblem(
-                $userId,
-                $classId,
-                $problem->problemId()
-            );
+        $learner = in_array($status, ['active', 'group'], true);
+        $preview = $canManage && !$learner;
+        $sections = ($learner || $preview) ? $class->workspaceSections() : [];
+        $configured = $this->workspace !== null && $sections !== [];
+        $problemTab = !$configured || $request->queryString('type') === 'problems';
+        $restricted = $this->performanceMode?->restrictsOwnSubmissionDetails($userId) ?? false;
+        $showNative = $learner && !$restricted;
+        $blocks = $configured && !$problemTab ? ClassBlocks::fromSections($sections) : [];
+        $needsRows = $problemTab || array_intersect(['problems', 'results'], array_column($blocks, 'type'));
+        $problems = ($learner || $preview) && $needsRows ? $this->classes->classProblemsForUser($classId, $userId) : [];
+        $visible = $available = [];
+        foreach ($problems as $problem) {
+            if (!$problem->isVisible()) { continue; }
+            $id = $problem->problemId();
+            $visible[$id] = $problem;
+            if ($this->classes->problemAvailability($problem) === 'available') { $available[] = $id; }
         }
-        $solveStatus = $identity !== null
-            ? $this->classes->solveStatusForUser(
-                $userId,
-                $identity->userLogin(),
-                $classId,
-                array_keys(array_filter($viewable))
-            )
-            : [];
-        $problemRows = '';
-        foreach ($classProblems as $problem) {
-            $navigation = ProblemNavigationContext::class($classId);
-            $availability = $this->classes->problemAvailability($problem);
-            $canOpen = $viewable[$problem->problemId()];
-            if ($canOpen) {
-                $problemTitle = '<a class="ojp-row-link" href="'
-                    . $this->html->escape($navigation->detailUrl($problem->problemId()))
-                    . '">문제 ' . $problem->problemId() . '</a>';
-                $statusLabel = $availability === 'hidden'
-                    ? '숨김 · 담당자 보기'
-                    : '공개';
-                $action = '<a class="ojp-button ojp-button--small" href="'
-                    . $this->html->escape($navigation->submitUrl($problem->problemId()))
-                    . '">풀기</a>';
-                $solveBadge = $this->solveBadge(
-                    $solveStatus[$problem->problemId()] ?? 'unsolved'
-                );
-            } else {
-                $problemTitle = '<strong>다음 문제</strong>';
-                $statusLabel = $availability === 'scheduled'
-                    ? '공개 예정' . ($problem->availableFrom() === null
-                        ? ''
-                        : ' · ' . $problem->availableFrom())
-                    : '공개 종료';
-                $action = '<span class="ojp-status-badge">대기</span>';
-                $solveBadge = '-';
+        $titles = $configured ? $this->classes->workspaceProblemTitles($classId, $userId, $available) : [];
+        $solveStatus = $learner && $identity !== null
+            ? $this->classes->solveStatusForUser($userId, $identity->userLogin(), $classId, $available) : [];
+        $rows = [];
+        $navigation = ProblemNavigationContext::class($classId);
+        foreach ($visible as $id => $problem) {
+            $state = $this->classes->problemAvailability($problem);
+            $statusLabel = match ($state) {
+                'available' => '공개 중', 'scheduled' => '공개 예정', default => '공개 종료',
+            };
+            if ($problem->availableFrom() !== null) { $statusLabel .= ' · 시작 ' . $problem->availableFrom(); }
+            if ($problem->availableUntil() !== null) { $statusLabel .= ' · 종료 ' . $problem->availableUntil(); }
+            $title = '다음 문제';
+            $action = $state === 'closed' ? '종료' : '대기';
+            $badge = '-';
+            if ($state === 'available') {
+                $title = '문제 ' . $id . (isset($titles[$id]) ? ' · ' . $this->html->escape($titles[$id]) : '');
+                if ($learner) {
+                    $title = '<a class="ojp-row-link" href="' . $this->html->escape($navigation->detailUrl($id)) . '">' . $title . '</a>';
+                    $action = '<a class="ojp-button ojp-button--small" href="' . $this->html->escape($navigation->submitUrl($id)) . '">풀기</a>';
+                    $badge = $this->solveBadge($solveStatus[$id] ?? 'unsolved');
+                } else {
+                    $action = '미리보기';
+                }
+            } elseif ($state === 'closed') {
+                $title = '종료된 문제';
             }
-            $problemRows .= '<tr><td>' . ($problem->sortOrder() + 1) . '</td><td>'
-                . $problemTitle . '</td><td>' . $this->html->escape($statusLabel)
-                . '</td><td>' . $solveBadge . '</td><td>' . $action . '</td></tr>';
+            $rows[$id] = '<tr><td>' . ($problem->sortOrder() + 1) . '</td><td>' . $title . '</td><td>'
+                . $this->html->escape($statusLabel) . '</td><td>' . $badge . '</td><td>' . $action . '</td></tr>';
         }
-        if (! $canViewProblems) {
-            $problemRows = '<tr><td colspan="5">'
-                . ($class->requiresApproval() ? '수업 참여가 승인되면 문제를 볼 수 있습니다.' : '수업에 참여하면 문제를 볼 수 있습니다.')
-                . '</td></tr>';
-        } elseif ($problemRows === '') {
-            $problemRows = '<tr><td colspan="5">공개된 문제가 없습니다.</td></tr>';
+        $table = static fn (string $body): string => '<div class="ojp-table-wrap"><table class="ojp-table ojp-ws-problems">'
+            . '<thead><tr><th>순서</th><th>문제</th><th>공개 상태</th><th>해결 여부</th><th>작업</th></tr></thead>'
+            . '<tbody>' . $body . '</tbody></table></div>';
+        if (!$problemTab) {
+            // Performance mode restricts submission history, not explicitly assigned learning activities.
+            $allowActivities = $learner || ($preview && !$restricted);
+            $catalog = $allowActivities && in_array('activity', array_column($blocks, 'type'), true)
+                ? $this->workspace->publicMaterials($class, $userId) : null;
+            $detail = (new ClassWorkspaceView($this->html))->blocks($blocks, $catalog, $preview,
+                $rows, $table, $solveStatus, $showNative, $allowActivities);
+            if ($detail === '') { $detail = '<p class="ojp-empty-state">현재 볼 수 있는 수업 활동이 없습니다.</p>'; }
+        } else {
+            $empty = ($learner || $preview) ? '공개된 문제가 없습니다.' :
+                ($class->requiresApproval() ? '수업 참여가 승인되면 문제를 볼 수 있습니다.' : '수업에 참여하면 문제를 볼 수 있습니다.');
+            $detail = $table($rows ? implode('', $rows) : '<tr><td colspan="5">' . $empty . '</td></tr>');
+            if ($showNative && (!$configured || $rows !== [])) {
+                $detail .= $this->nativeLearning?->classAssignments($request, $classId, false) ?? '';
+            }
         }
-        $joinForm = $this->participationControls(
-            $classId,
-            $class->visibility(),
-            $status,
-            $canManage,
-            $class->requiresApproval()
-        );
-        $showNative = $canViewProblems && ($canManage || !($this->performanceMode?->restrictsOwnSubmissionDetails($userId) ?? false));
-        $content = '<header class="ojp-page-header"><div>'
-            . '<p class="ojp-eyebrow">수업</p><h1>'
-            . $this->html->escape($class->name()) . '</h1><p>'
-            . $this->html->escape($class->description()) . '</p></div></header>'
-            . $this->html->tabs($classId, 'show', false)
-            . $joinForm
-            . ($showNative ? ($this->nativeLearning?->classAssignments($request, $classId, $canManage) ?? '') : '')
-            . (($showNative && ($this->nativeLearning?->hasProviders($canManage) ?? false)) ? '<h2>프로그래밍 문제</h2>' : '')
-            . '<div class="ojp-table-wrap"><table class="ojp-table">'
-            . '<thead><tr><th>순서</th><th>문제</th><th>공개 상태</th>'
-            . '<th>해결 여부</th><th>작업</th></tr></thead>'
-            . '<tbody>' . $problemRows . '</tbody></table></div>';
-
-        return $this->pages->authenticated($class->name(), $content, $request);
+        $hasProblems = $needsRows ? $visible !== [] : $this->classes->hasPublicProblem($class, $userId);
+        $content = \CodingPanda\OjPlatform\Ui\View\WorkbenchBar::item($class->name(), '/classes', '수업 목록',
+            $configured && !$problemTab ? '수업 활동' : '수업 문제',
+            $this->html->tabs($classId, $configured && $problemTab ? 'problems' : 'show', false, $configured, $hasProblems),
+            $preview ? '학생 화면 미리보기' : '')
+            . ($status === 'active' ? $detail : '')
+            . $this->participationControls($classId, $class->visibility(), $status, $canManage, $class->requiresApproval())
+            . ($status === 'active' ? '' : $detail)
+            . ($class->description() === '' ? '' : '<details class="ojp-workbar-info"><summary>수업 소개</summary><p>'
+                . $this->html->escape($class->description()) . '</p></details>');
+        return $this->pages->authenticated($class->name(), '<div class="ojp-class-workspace">' . $content . '</div>', $request);
     }
 
     /** @param list<LearningClass> $invitations */

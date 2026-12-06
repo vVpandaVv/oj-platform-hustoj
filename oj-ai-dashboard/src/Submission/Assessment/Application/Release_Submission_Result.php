@@ -93,6 +93,20 @@ final class Release_Submission_Result {
 				'version' => $snapshot['latest_feedback_version'],
 			);
 		}
+		$special_note = null;
+		if ( 'shown' === $command->special_note_visibility() ) {
+			// D-017: only the approved note written for the current official score may be released.
+			$special_note = $snapshot['latest_note_text'] ?? null;
+			if (
+				'approved' !== ( $snapshot['latest_note_state'] ?? null )
+				|| $command->expected_student_note_revision_id() !== ( $snapshot['latest_note_revision_id'] ?? null )
+				|| ! hash_equals( (string) $snapshot['official_review_id'], (string) ( $snapshot['latest_note_review_id'] ?? '' ) )
+				|| ! is_string( $special_note ) || '' === trim( $special_note )
+			) {
+				// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Propagates an exception object; presentation boundaries map stable errors and escape displayed text.
+				throw Submission_Evaluation_Failure::because( Submission_Evaluation_Failure::RELEASE_SOURCE_STALE, $this->safe_state( $snapshot ) );
+			}
+		}
 		try {
 			$projection = $this->projections->build(
 				$source,
@@ -101,7 +115,8 @@ final class Release_Submission_Result {
 				$command->feedback_visibility(),
 				$feedback,
 				$state,
-				$occurred_at
+				$occurred_at,
+				$special_note
 			);
 		} catch ( InvalidArgumentException ) {
 			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Propagates an exception object; presentation boundaries map stable errors and escape displayed text.
@@ -130,43 +145,45 @@ final class Release_Submission_Result {
 			)
 		);
 
-		return $this->repository->append_release(
-			array(
-				'actor_user_id'                    => $command->actor_user_id(),
-				'audit_public_id'                  => $this->ids->create()->value(),
-				'command_id'                       => $command->command_id(),
-				'command_storage_key'              => $command->idempotency_storage_key(),
-				'content_hash'                     => $content_hash,
-				'context_id'                       => $snapshot['context_id'],
-				'context_revision'                 => $snapshot['context_revision'],
-				'context_type'                     => $snapshot['context_type'],
-				'correlation_id'                   => $command->correlation_id(),
-				'evaluation_public_id'             => $command->evaluation_id(),
-				'expected_current_release_hash'    => $command->expected_current_release_hash(),
-				'expected_current_release_id'      => $command->expected_current_release_id(),
-				'expected_evaluation_lock_version' => $snapshot['evaluation_lock_version'],
-				'expected_evaluation_state'        => $snapshot['evaluation_state'],
-				'expected_feedback_revision_hash'  => $command->expected_feedback_revision_hash(),
-				'expected_feedback_revision_id'    => $command->expected_feedback_revision_id(),
-				'expected_official_review_hash'    => $command->expected_official_review_hash(),
-				'expected_official_review_id'      => $command->expected_official_review_id(),
-				'expected_submission_lock_version' => $snapshot['submission_lock_version'],
-				'outbox_public_id'                 => $this->ids->create()->value(),
-				'previous_release_id'              => $previous_release_id,
-				'projection_hash'                  => $projection->hash(),
-				'projection_json'                  => $projection->json(),
-				'projection_schema'                => $projection->schema(),
-				'projection_version'               => $projection->version(),
-				'reason_code'                      => $command->reason_code(),
-				'reason_note'                      => $command->reason_note(),
-				'release_no'                       => $release_no,
-				'release_public_id'                => $release_id,
-				'released_at_utc'                  => $occurred_at,
-				'request_digest'                   => $command->request_digest(),
-				'state'                            => $state,
-				'visible_score'                    => $projection->visible_score(),
-			)
+		$record = array(
+			'actor_user_id'                    => $command->actor_user_id(),
+			'audit_public_id'                  => $this->ids->create()->value(),
+			'command_id'                       => $command->command_id(),
+			'command_storage_key'              => $command->idempotency_storage_key(),
+			'content_hash'                     => $content_hash,
+			'context_id'                       => $snapshot['context_id'],
+			'context_revision'                 => $snapshot['context_revision'],
+			'context_type'                     => $snapshot['context_type'],
+			'correlation_id'                   => $command->correlation_id(),
+			'evaluation_public_id'             => $command->evaluation_id(),
+			'expected_current_release_hash'    => $command->expected_current_release_hash(),
+			'expected_current_release_id'      => $command->expected_current_release_id(),
+			'expected_evaluation_lock_version' => $snapshot['evaluation_lock_version'],
+			'expected_evaluation_state'        => $snapshot['evaluation_state'],
+			'expected_feedback_revision_hash'  => $command->expected_feedback_revision_hash(),
+			'expected_feedback_revision_id'    => $command->expected_feedback_revision_id(),
+			'expected_official_review_hash'    => $command->expected_official_review_hash(),
+			'expected_official_review_id'      => $command->expected_official_review_id(),
+			'expected_submission_lock_version' => $snapshot['submission_lock_version'],
+			'outbox_public_id'                 => $this->ids->create()->value(),
+			'previous_release_id'              => $previous_release_id,
+			'projection_hash'                  => $projection->hash(),
+			'projection_json'                  => $projection->json(),
+			'projection_schema'                => $projection->schema(),
+			'projection_version'               => $projection->version(),
+			'reason_code'                      => $command->reason_code(),
+			'reason_note'                      => $command->reason_note(),
+			'release_no'                       => $release_no,
+			'release_public_id'                => $release_id,
+			'released_at_utc'                  => $occurred_at,
+			'request_digest'                   => $command->request_digest(),
+			'state'                            => $state,
+			'visible_score'                    => $projection->visible_score(),
 		);
+		if ( null !== $special_note ) {
+			$record['expected_student_note_revision_id'] = $command->expected_student_note_revision_id();
+		}
+		return $this->repository->append_release( $record );
 	}
 
 	/**

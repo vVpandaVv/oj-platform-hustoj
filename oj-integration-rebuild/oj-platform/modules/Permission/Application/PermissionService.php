@@ -6,6 +6,7 @@ namespace CodingPanda\OjPlatform\Modules\Permission\Application;
 
 use CodingPanda\OjPlatform\Kernel\Registry\DefinitionRegistry;
 use CodingPanda\OjPlatform\Modules\Permission\Contract\Authorization;
+use CodingPanda\OjPlatform\Modules\Permission\Contract\CapabilityImplication;
 use CodingPanda\OjPlatform\Modules\Permission\Contract\CapabilityChecker;
 use CodingPanda\OjPlatform\Modules\Permission\Contract\CapabilityDefinition;
 use CodingPanda\OjPlatform\Modules\Permission\Contract\ContextRule;
@@ -14,10 +15,15 @@ use CodingPanda\OjPlatform\Modules\Permission\Domain\CapabilityScope;
 
 final class PermissionService implements Authorization
 {
+    private const ADDON_BRIDGE_OWNER = 'addon_bridge';
+
     /**
      * @var list<ContextRule>
      */
     private array $contextRules;
+
+    /** @var list<CapabilityImplication> */
+    private array $implications = [];
 
     /**
      * @param DefinitionRegistry<CapabilityDefinition> $capabilities
@@ -29,6 +35,23 @@ final class PermissionService implements Authorization
         array $contextRules = []
     ) {
         $this->contextRules = array_values($contextRules);
+    }
+
+    /** D-013: capabilities implied by an appointment (a school admin's user management). */
+    public function addImplication(CapabilityImplication $implication): void
+    {
+        $this->implications[] = $implication;
+    }
+
+    private function implied(int $userId, string $capability): bool
+    {
+        foreach ($this->implications as $implication) {
+            if ($implication->implies($userId, $capability)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function can(
@@ -45,7 +68,10 @@ final class PermissionService implements Authorization
             return false;
         }
 
-        if ($this->checker->isSuperAdmin($userId)) {
+        // D-012: addon capabilities come only from the addon permission
+        // screen. Super admins get them there like every other role, so an
+        // addon page and the addon's own checks always agree.
+        if ($definition->owner()->value() !== self::ADDON_BRIDGE_OWNER && $this->checker->isSuperAdmin($userId)) {
             return true;
         }
 
@@ -53,7 +79,8 @@ final class PermissionService implements Authorization
         $hasGlobalCapability = $this->checker->userCan($userId, $capability);
 
         if ($scope === CapabilityScope::Global) {
-            return $hasGlobalCapability;
+            return $hasGlobalCapability
+                || ($definition->owner()->value() !== self::ADDON_BRIDGE_OWNER && $this->implied($userId, $capability));
         }
 
         if ($scope === CapabilityScope::Creation) {

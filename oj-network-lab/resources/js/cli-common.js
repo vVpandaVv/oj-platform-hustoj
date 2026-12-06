@@ -1,5 +1,5 @@
-import {clone, validateProject, ipv4, ipString, cidr, contains, integer} from './model.js?ver=1.4.0-rc.4';
-import {configSnapshot, portLabel} from './device-config.js?ver=1.4.0-rc.4';
+import {clone, validateProject, ipv4, ipString, cidr, contains, integer, LIMITS} from './model.js?ver=2.0.0-rc.5';
+import {configSnapshot, portLabel} from './device-config.js?ver=2.0.0-rc.5';
 export const need = (ok, message = '% Invalid input detected. 지원 문법은 ?로 확인하세요.') => { if (!ok) throw new Error(message); };
 export function lex(line) {
     need(typeof line === 'string' && line.length <= 2048 && !/[\r\n\x00]/.test(line), '한 번에 한 명령, 2048자 이내로 입력하세요.');
@@ -28,7 +28,7 @@ export function findPort(n, name) {
     need(f, '% 인터페이스가 없습니다. interface ?로 포트를 확인하세요.'); return f;
 }
 export function virtualPort(n, name, kind, extra = {}) {
-    need(n.interfaces.length < 10, '장비당 인터페이스는 최대 10개입니다.');
+    need(n.interfaces.length < LIMITS.interfaces, '장비당 물리·논리 인터페이스 합계는 최대 64개입니다.');
     const used = new Set(n.interfaces.map(f => f.mac)); let i = 1, mac;
     do { mac = `02:fe:${Number(n.id.replace(/\D/g, '') || 1).toString(16).slice(-2).padStart(2, '0')}:00:${(i >> 8).toString(16).padStart(2, '0')}:${(i++ & 255).toString(16).padStart(2, '0')}`; } while (used.has(mac));
     return {name, kind, address: '', mac, up: true, vlan: 1, mode: 'access', allowedVlans: [1], ...extra};
@@ -41,7 +41,7 @@ export function update(e, n, change, save = true) {
 }
 export function saveStartup(e, n) { update(e, n, x => { x.startup = configSnapshot(x); }, false); }
 export function reboot(e, n) {
-    update(e, n, x => { const saved = clone(x.startup); for (const [key, value] of Object.entries(saved)) x[key] = value; }, false);
+    update(e, n, x => { const saved=clone(x.startup),files=clone(x.operations?.files||[]);for(const [key,value]of Object.entries(saved))x[key]=value;if(x.operations)x.operations.files=files; }, false);
     e.resetDevice(n.id); e.log(n.id, 'reboot', {}, '장비 재부팅 · 시작 설정 복원');
 }
 export function runningDirty(n) { return JSON.stringify(configSnapshot(n)) !== JSON.stringify(n.startup); }

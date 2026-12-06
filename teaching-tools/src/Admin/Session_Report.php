@@ -34,7 +34,7 @@ final class Session_Report {
         fwrite($output, "\xEF\xBB\xBF");
         fputcsv($output, array('record_type', 'id', 'display_name', 'management_name', 'value', 'status', 'recorded_at'));
 
-        $participants = Tool_Session_Repository::participants((int) $session['id']);
+        $participants = Tool_Session_Repository::participants((int) $session['id'], true);
         $identities = array();
         foreach ($participants as $participant) {
             $id = (int) ($participant['user_id'] ?? 0);
@@ -44,7 +44,7 @@ final class Session_Report {
             $management_name = sanitize_text_field((string) ($data['managementName'] ?? ''));
             $identities[$id] = array($display_name, $management_name);
             self::row($output, array(
-                'participant',
+                empty($participant['joined_at']) ? 'roster' : 'participant',
                 $id,
                 $display_name,
                 $management_name,

@@ -22,7 +22,7 @@
 }
 
 .rcis-reading .contents-editor-content-surface a {
-  color: var(--ojp-color-primary, #087d78);
+  color: var(--ojp-color-link, var(--ojp-color-ink-2));
 }
 
 .rcis-reading .contents-editor-content-surface blockquote {
@@ -77,7 +77,7 @@
 
 /* Columns, details, callout text and the body TOC inherit the reader ink. */
 .rcis-reading .contents-editor-content-surface .contents-editor-plate-toc a {
-  color: var(--ojp-color-primary, #087d78);
+  color: var(--ojp-color-link, var(--ojp-color-ink-2));
 }
 
 .rcis-reading .contents-editor-content-surface :focus-visible {
@@ -116,7 +116,7 @@
 }
 
 .rcis-reading .contents-editor-public-visualization__step-controls button:hover:not(:disabled) {
-  color: var(--ojp-color-primary, #087d78);
+  color: var(--ojp-color-link, var(--ojp-color-ink-2));
   background: var(--ojp-color-accent-bg, #e7f3f2);
   border-color: var(--ojp-color-primary, #087d78);
 }
@@ -126,7 +126,7 @@
 }
 
 .rcis-reading .contents-editor-public-visualization__step-count {
-  color: var(--ojp-color-primary, #087d78);
+  color: var(--ojp-color-link, var(--ojp-color-ink-2));
   background: var(--ojp-color-elevated, #fff);
   border-color: var(--ojp-color-line-strong, #c7c7cc);
 }
@@ -174,7 +174,7 @@
 }
 
 .rcis-reading .contents-editor-quiz__badge {
-  color: var(--ojp-color-primary, #087d78);
+  color: var(--ojp-color-link, var(--ojp-color-ink-2));
   background: var(--ojp-color-accent-bg, #e7f3f2);
   border-color: var(--ojp-color-primary, #087d78);
 }

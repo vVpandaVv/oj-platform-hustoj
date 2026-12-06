@@ -16,15 +16,15 @@ final class Image_Data_Renderer extends Abstract_Game_Renderer {
         ob_start();
         ?>
         <section <?php echo $wrapper; ?> data-image-data data-config="<?php echo esc_attr(wp_json_encode($config)); ?>">
-            <div class="oj-image-shell">
-                <header class="oj-image-topbar">
+            <div class="ojp-workspace ojp-workspace--lab oj-image-shell">
+                <header class="ojp-workspace__header oj-image-topbar">
                     <div>
                         <p class="oj-image-kicker"><?php esc_html_e('픽셀 데이터', 'edu-games'); ?></p>
                         <h2><?php esc_html_e('이미지 데이터 표현', 'edu-games'); ?></h2>
                     </div>
-                    <div class="oj-image-actions">
-                        <button type="button" class="oj-image-button oj-image-button-ghost" data-action="clear"><?php esc_html_e('비우기', 'edu-games'); ?></button>
-                        <button type="button" class="oj-image-button oj-image-button-ghost" data-action="load-sample"><?php esc_html_e('샘플 불러오기', 'edu-games'); ?></button>
+                    <div class="ojp-workspace__actions oj-image-actions">
+                        <button type="button" class="ojp-button ojp-button--plain oj-image-button oj-image-button-ghost" data-action="clear"><?php esc_html_e('비우기', 'edu-games'); ?></button>
+                        <button type="button" class="ojp-button ojp-button--plain oj-image-button oj-image-button-ghost" data-action="load-sample"><?php esc_html_e('샘플 불러오기', 'edu-games'); ?></button>
                     </div>
                 </header>
 
@@ -58,9 +58,9 @@ final class Image_Data_Renderer extends Abstract_Game_Renderer {
                     <div class="oj-image-stat"><span>잘못 칠한 배경</span><strong data-field="background-errors">-</strong></div>
                 </div>
 
-                <div class="oj-image-palette-strip" aria-label="16색 팔레트"><div class="oj-image-palette" data-field="palette"></div></div>
-                <div class="oj-image-layout">
-                    <section class="oj-image-panel oj-image-canvas-panel" aria-label="<?php esc_attr_e('픽셀 캔버스', 'edu-games'); ?>">
+                <div class="oj-image-palette-strip ojp-workspace__toolbar" aria-label="16색 팔레트"><div class="oj-image-palette" data-field="palette"></div></div>
+                <div class="ojp-workspace__body oj-image-layout">
+                    <section class="oj-image-panel oj-image-canvas-panel ojp-workspace__main" aria-label="<?php esc_attr_e('픽셀 캔버스', 'edu-games'); ?>">
                         <div class="oj-image-panel-head">
                             <div>
                                 <span data-field="sample-meta"></span>

@@ -14,7 +14,6 @@ const submissionReview = read('resources/js/submission-evaluation-review-workben
 for (const marker of [
   'can_manage_data',
   'Addon_Capabilities::MANAGE_MIGRATIONS',
-  "current_user_can( 'delete_plugins' )",
   'data-settings-tab="data"',
   '데이터는 자동으로 삭제되지 않습니다.',
   '플러그인을 비활성화하거나 제거해도 활동지와 평가 결과는 보존됩니다.',
@@ -25,6 +24,8 @@ for (const marker of [
 ]) {
   assert.ok(handler.includes(marker), `Settings data management surface is missing ${marker}.`);
 }
+// D-012: purge is gated by the granted manage_migrations capability only.
+assert.ok(!handler.includes('delete' + '_plugins') && !handler.includes('install' + '_plugins'), 'Settings must not check WordPress plugin capabilities.');
 
 for (const marker of [
   "SOURCE_PROFILE = 'oj_ai_dashboard_wpdb_prefixed@0.1.2'",
@@ -51,7 +52,9 @@ for (const marker of [
 ]) {
   assert.ok(manifest.includes(marker), `Settings asset bundle is missing ${marker}.`);
 }
-assert.ok(styles.includes('@media (max-width: 620px)'), 'Data management needs a mobile layout.');
+for (const marker of ['flex-wrap: wrap', 'flex: 1 1 240px', 'width: min(760px,calc(100vw - 32px))', 'min-width: 0']) {
+  assert.ok(styles.includes(marker), `Data management must wrap rows and constrain its dialog at narrow widths: ${marker}`);
+}
 assert.equal(styles.includes('linear-gradient'), false, 'Operational data management must not use decorative gradients.');
 
 for (const marker of ['database', 'download', 'refresh-cw', 'settings', 'trash', 'x']) {

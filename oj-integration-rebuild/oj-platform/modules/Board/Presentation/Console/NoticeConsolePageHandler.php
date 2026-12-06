@@ -86,7 +86,7 @@ final class NoticeConsolePageHandler implements RouteHandler
         $rows = '';
         foreach ($listing->items() as $item) {
             $post = $item->post();
-            $rows .= '<tr><td><a href="/oj-console/notices/' . $post->id()
+            $rows .= '<tr><td><a class="ojp-table-title" href="/oj-console/notices/' . $post->id()
                 . '/edit"><strong>' . $this->html->escape($post->title())
                 . '</strong></a></td><td>' . $this->status($post)
                 . '</td><td>' . $this->html->escape(

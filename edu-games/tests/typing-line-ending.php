@@ -8,7 +8,7 @@ function denied(callable $fn): void {try{$fn();}catch(InvalidArgumentException){
 $samples=[['id'=>'line','content'=>"ab\n    c"]];
 $s=Rules::create($samples,60,95,1000,Rules::VERSION,'space-enter');
 $first=['start'=>0,'delete'=>0,'text'=>'ab','kind'=>'type','at'=>0];$newline=['start'=>2,'delete'=>0,'text'=>"\n",'kind'=>'linebreak','at'=>100];
-$s=Rules::apply($s,[$first,$newline],1001);verify($s['input']==="ab\n"&&$s['mistakes']===0,'configured Space accepted as newline');verify(Rules::metrics($s,1001)['validCharacters']===2,'newline excluded from speed');
+$s=Rules::apply($s,[$first,$newline],1001);verify($s['input']==="ab\n"&&$s['mistakes']===0,'configured Space accepted as newline');verify(Rules::metrics($s,1001)['validCharacters']===3,'accepted newline counts once in v4 speed');
 $strict=Rules::apply(Rules::create($samples,60,95,1000),[$first],1001);denied(fn()=>Rules::apply($strict,[$newline],1001));
 $bad=$newline;$bad['start']=1;denied(fn()=>Rules::apply($s,[$bad],1001));$bad=$newline;$bad['text']=' ';denied(fn()=>Rules::apply($s,[$bad],1001));$bad=$newline;$bad['delete']=1;denied(fn()=>Rules::apply($s,[$bad],1001));
 verify(Rules::view($strict,1001)['lineEnding']==='enter','legacy default is strict');denied(fn()=>Rules::create($samples,60,95,1000,Rules::VERSION,'anything'));

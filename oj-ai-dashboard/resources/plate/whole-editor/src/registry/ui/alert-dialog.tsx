@@ -1,3 +1,4 @@
+import { editorPortalContainer } from '@/lib/editor-scope';
 import * as React from "react"
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui"
 
@@ -22,7 +23,7 @@ function AlertDialogPortal({
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Portal>) {
   return (
-    <AlertDialogPrimitive.Portal data-slot="alert-dialog-portal" {...props} />
+    <AlertDialogPrimitive.Portal container={editorPortalContainer()} data-slot="alert-dialog-portal" {...props} />
   )
 }
 

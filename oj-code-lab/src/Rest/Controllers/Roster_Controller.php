@@ -69,7 +69,7 @@ final class Roster_Controller {
     public static function sanitize_context_id(mixed $value): string|WP_Error {
         // WordPress sanitizes every parameter layer, including query overrides.
         if (! self::validate_context_id($value)) {
-            return new WP_Error('oj_code_lab_invalid_context_id', __('학급/모둠 ID가 올바르지 않습니다.', 'oj-code-lab'), array('status' => 400));
+            return new WP_Error('oj_code_lab_invalid_context_id', __('그룹 ID가 올바르지 않습니다.', 'oj-code-lab'), array('status' => 400));
         }
         return rawurldecode($value);
     }
@@ -85,7 +85,7 @@ final class Roster_Controller {
 
         $revision = Context_Resolver::authorize($actor_id, $context_type, $context_id, Context_Resolver::OPERATION_REPORT);
         if (null === $revision) {
-            return new WP_Error('oj_code_lab_context_denied', __('이 학급/모둠에 접근할 권한이 없습니다.', 'oj-code-lab'), array('status' => 403));
+            return new WP_Error('oj_code_lab_context_denied', __('이 그룹에 접근할 권한이 없습니다.', 'oj-code-lab'), array('status' => 403));
         }
 
         $cursor = $request->get_param('cursor') ?? '';

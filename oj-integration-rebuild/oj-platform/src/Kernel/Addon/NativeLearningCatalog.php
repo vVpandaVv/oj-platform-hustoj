@@ -20,9 +20,12 @@ final class NativeLearningCatalog implements \CodingPanda\OjPlatform\Modules\Pub
     private function definitions(bool $teacher): array
     {
         $actor = $this->accounts->current()->identity()?->userId() ?? 0;
-        if ($actor < 1 || !$this->catalog->isFrozen() || ($this->features !== null && !$this->features->isEnabled(AddonCapabilityKeys::FEATURE_KEY))) { return []; }
+        if ($actor < 1 || !$this->catalog->isFrozen()) { return []; }
+        $accepted = $this->catalog->accepted();
+        // The add-on feature is registered only when at least one manifest was accepted.
+        if ($accepted === [] || ($this->features !== null && !$this->features->isEnabled(AddonCapabilityKeys::FEATURE_KEY))) { return []; }
         $result = [];
-        foreach ($this->catalog->accepted() as $entry) {
+        foreach ($accepted as $entry) {
             $manifest = $entry->manifest(); if ($manifest === null) { continue; }
             $pages = $teacher ? $manifest->consolePages() : $manifest->publicPages(); $allowed = false;
             if ($teacher && !$this->permissions->can($actor, 'oj_access_console')) { continue; }
@@ -74,12 +77,13 @@ final class NativeLearningCatalog implements \CodingPanda\OjPlatform\Modules\Pub
             $page = $definition->provider()->query($query);
             if (count($page->items()) > $query->limit() || ($page->nextBeforeId() !== null && ($page->items() === [] || ($before > 0 && $page->nextBeforeId() >= $before)))) { throw new \UnexpectedValueException('Invalid native page boundary.'); }
             if (!$page->isAvailable()) { return $heading . '<p class="ojp-notice ojp-notice--info">' . $this->escape($page->message() ?: '현재 이 목록을 사용할 수 없습니다.') . '</p></section>'; }
-            $actions = ''; foreach ($page->actions() as $link) { $actions .= $this->link($manifest, $link); }
+            $publicClass = $surface === 'class.student';
+            $actions = ''; foreach ($page->actions() as $link) { $actions .= $this->link($manifest, $link, $publicClass); }
             $rows = '';
             foreach ($page->items() as $item) {
                 if (!str_starts_with($item->externalId(), $manifest->namespace() . ':')) { throw new \UnexpectedValueException('Foreign native item namespace.'); }
-                $primary = $this->link($manifest, $item->primaryLink()); if ($primary === '') { continue; }
-                $buttons = $primary; foreach ($item->secondaryLinks() as $link) { $buttons .= $this->link($manifest, $link); }
+                $primary = $this->link($manifest, $item->primaryLink(), $publicClass); if ($primary === '') { continue; }
+                $buttons = $primary; foreach ($item->secondaryLinks() as $link) { $buttons .= $this->link($manifest, $link, $publicClass); }
                 $displayId = preg_match('/:(\d+)$/D', $item->externalId(), $idMatch) === 1 ? '#' . $idMatch[1] : $item->typeLabel();
                 $rows .= '<tr data-native-id="' . $this->escape($item->externalId()) . '"><td class="ojp-cell-nowrap">' . $this->escape($displayId) . '</td><td><span class="ojp-status-badge">' . $this->escape($item->typeLabel()) . '</span></td><td>' . $this->escape($item->title()) . '</td><td>' . $this->escape($item->statusLabel()) . '</td><td><div class="ojp-command-group">' . $buttons . '</div></td></tr>';
             }
@@ -93,13 +97,13 @@ final class NativeLearningCatalog implements \CodingPanda\OjPlatform\Modules\Pub
             return $heading . '<p class="ojp-notice ojp-notice--warning">이 문제 목록을 불러오지 못했습니다. 잠시 후 다시 열어 주세요.</p></section>';
         }
     }
-    private function link(AddonManifest $manifest, AddonNativeLearningLinkV1 $link): string
+    private function link(AddonManifest $manifest, AddonNativeLearningLinkV1 $link, bool $publicClass): string
     {
         $actor = $this->accounts->current()->identity()?->userId() ?? 0; $found = false;
         foreach (array_merge($manifest->publicPages(), $manifest->consolePages()) as $page) {
             if ($page->key() !== $link->routeKey()) { continue; }
             if (!$this->permissions->can($actor, AddonCapabilityKeys::capabilityKey($page->capability()))) { return ''; }
-            if ($page instanceof \CodingPanda\OjPlatform\AddonApi\V1\AddonConsolePageDefinitionV1 && !$this->permissions->can($actor, 'oj_access_console')) { return ''; } $found = true; break;
+            if ($page instanceof \CodingPanda\OjPlatform\AddonApi\V1\AddonConsolePageDefinitionV1 && ($publicClass || !$this->permissions->can($actor, 'oj_access_console'))) { return ''; } $found = true; break;
         }
         if (!$found) { throw new \UnexpectedValueException('Foreign native link target.'); }
         $url = $this->urls->path($link->routeKey(), $link->parameters());

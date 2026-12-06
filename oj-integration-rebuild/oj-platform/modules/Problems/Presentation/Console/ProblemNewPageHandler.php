@@ -71,7 +71,8 @@ final class ProblemNewPageHandler implements RouteHandler
                     $this->problems->nextId()->value(),
                     $this->access->canRunNewAuthoringAi($userId),
                     null,
-                    $authoringDraft
+                    $authoringDraft,
+                    $this->access->isSharingEnabled() ? 'school' : null
                 ),
             'problems.new',
             $request

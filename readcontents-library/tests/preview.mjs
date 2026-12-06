@@ -64,7 +64,7 @@ const server = http.createServer(async (req, res) => {
     res.end(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>읽기자료 보관·삭제 검증</title>
       <link rel="stylesheet" href="/host.css"><link rel="stylesheet" href="/assets/editor/admin.css"><link rel="stylesheet" href="/assets/editor/workspace-layout.css">
       <style>body{margin:0;background:white}main{padding:16px;max-width:1440px;margin:auto;min-width:0}</style></head><body><main>
-      <div id="contents-editor-admin-root" class="rcis-editor-root" data-rest-url="http://127.0.0.1:${port}/wp-json/" data-rest-namespace="readcontents-library/v1" data-rest-nonce="test-nonce" data-can-publish="${url.searchParams.has('no-publish') ? '0' : '1'}" data-can-reimport-json="0" data-can-import-server="0" data-version="3.3.4"></div><div id="contents-editor-overlay-root"></div>
+      <div id="contents-editor-admin-root" class="ojp-app rcis-editor-root" data-rest-url="http://127.0.0.1:${port}/wp-json/" data-rest-namespace="readcontents-library/v1" data-rest-nonce="test-nonce" data-can-publish="${url.searchParams.has('no-publish') ? '0' : '1'}" data-can-reimport-json="0" data-can-import-server="0" data-version="3.5.1"></div><div id="contents-editor-overlay-root" class="ojp-app"></div>
       </main>${url.searchParams.has('native') ? '' : '<script src="/host.js"></script>'}<script type="module" src="/assets/editor/admin.js"></script></body></html>`);
     return;
   }

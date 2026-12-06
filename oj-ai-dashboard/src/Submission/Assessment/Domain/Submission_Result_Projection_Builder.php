@@ -23,6 +23,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class Submission_Result_Projection_Builder {
 	public const SCORE_VISIBILITIES    = array( 'total', 'total_and_criteria', 'hidden' );
 	public const FEEDBACK_VISIBILITIES = array( 'shown', 'hidden' );
+	public const MAXIMUM_SPECIAL_NOTE  = 2000;
 
 	/**
 	 * Initialize submission result projection builder dependencies and state.
@@ -48,6 +49,7 @@ final class Submission_Result_Projection_Builder {
 	 * @param array<string,mixed>|null $feedback Feedback.
 	 * @param string                   $state State.
 	 * @param string                   $released_at_utc Released at utc.
+	 * @param string|null              $special_note Approved special-note text, only when the release includes it.
 	 * @return Submission_Result_Projection
 	 * @throws \Throwable Propagates validation or dependency failures.
 	 */
@@ -58,7 +60,8 @@ final class Submission_Result_Projection_Builder {
 		string $feedback_visibility,
 		?array $feedback,
 		string $state,
-		string $released_at_utc
+		string $released_at_utc,
+		?string $special_note = null
 	): Submission_Result_Projection {
 		if (
 			! in_array( $score_visibility, self::SCORE_VISIBILITIES, true )
@@ -131,6 +134,17 @@ final class Submission_Result_Projection_Builder {
 			),
 			'worksheet'      => array( 'title' => trim( $worksheet_title ) ),
 		);
+		if ( null !== $special_note ) {
+			// D-017: a release stores the special note only when the teacher included it; older releases have no key.
+			$text = trim( $special_note );
+			if ( '' === $text || mb_strlen( $text, 'UTF-8' ) > self::MAXIMUM_SPECIAL_NOTE ) {
+				throw new InvalidArgumentException( 'Submission result special note is invalid.' );
+			}
+			$projection['special_note'] = array(
+				'text'       => $text,
+				'visibility' => 'shown',
+			);
+		}
 		$this->assert_student_safe( $projection );
 		$json = $this->canonical->encode( $projection );
 		return new Submission_Result_Projection( $projection, $json, hash( 'sha256', $json ), $visible_score );

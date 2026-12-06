@@ -37,7 +37,9 @@ final class WordPressProblemAssignmentRepository implements ProblemAssignmentRep
 
         return new ProblemAssignment(
             $problemId,
-            $ownership === null ? null : (int) ($ownership['owner_user_id'] ?? 0),
+            $ownership === null || (int) ($ownership['owner_user_id'] ?? 0) < 1
+                ? null
+                : (int) $ownership['owner_user_id'],
             $collaborators
         );
     }

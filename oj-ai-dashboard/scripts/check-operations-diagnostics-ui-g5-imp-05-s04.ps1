@@ -89,8 +89,9 @@ Assert-Markers 'resources\js\operations-diagnostics.js' @(
 ) 'safe renderer'
 Assert-Markers 'resources\css\operations-diagnostics.css' @(
     '.oj-ai-diagnostics__row'
-    '@media (max-width: 700px)'
-    '@media (max-width: 390px)'
+    '@media (max-width: 767px)'
+    '.oj-ai-diagnostics__row, .oj-ai-diagnostics__task'
+    'grid-template-columns: minmax(180px,1fr) minmax(0,2fr) auto'
     'overflow-wrap: anywhere'
 ) 'responsive styles'
 Assert-Markers 'src\Platform\Addon_Manifest.php' @(

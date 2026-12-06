@@ -34,7 +34,7 @@ final class SubmissionConsoleMenuAccessRule implements ConsoleMenuAccessRule
         unset($menu);
 
         return $this->classes->managedBy($userId) !== []
-            || $this->contests->managedBy($userId) !== []
+            || $this->contests->hasManagedContest($userId)
             || $this->groups->managedBy($userId) !== [];
     }
 }

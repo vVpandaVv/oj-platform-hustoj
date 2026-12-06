@@ -24,7 +24,7 @@ final class Release_Readiness {
 
     public static function notice(): void {
         if (! Capabilities::can_manage_settings() || Installer::ready()) { return; }
-        echo '<div class="notice notice-error"><p>' . esc_html__('Focus Tracker 설치 또는 업그레이드가 완료되지 않았습니다. 집중도 평가 설정의 운영 상태에서 저장소·인덱스·InnoDB 상태를 확인해 주세요. 데이터는 삭제하지 않습니다.', 'focus-tracker') . '</p></div>';
+        echo '<div class="notice notice-error"><p>' . esc_html__('Focus Tracker 설치 또는 업그레이드가 완료되지 않았습니다. 집중도 관찰 설정의 운영 상태에서 저장소·인덱스·InnoDB 상태를 확인해 주세요. 데이터는 삭제하지 않습니다.', 'focus-tracker') . '</p></div>';
     }
 
     public static function site_tests(array $tests): array {
@@ -40,7 +40,7 @@ final class Release_Readiness {
             'label' => $ready ? 'Focus Tracker 저장소가 준비되었습니다' : 'Focus Tracker 저장소 확인이 필요합니다',
             'status' => $ready ? 'good' : 'critical',
             'badge' => array('label' => 'Focus Tracker', 'color' => 'blue'),
-            'description' => '<p>' . esc_html($ready ? '필수 컬럼, 중복 방지 인덱스와 InnoDB를 확인했습니다.' : '집중도 평가 설정의 운영 상태를 확인하고 DB 백업 후 업그레이드를 다시 실행해 주세요.') . '</p>',
+            'description' => '<p>' . esc_html($ready ? '필수 컬럼, 중복 방지 인덱스와 InnoDB를 확인했습니다.' : '집중도 관찰 설정의 운영 상태를 확인하고 DB 백업 후 업그레이드를 다시 실행해 주세요.') . '</p>',
             'actions' => '', 'test' => 'focus_tracker_storage',
         );
     }

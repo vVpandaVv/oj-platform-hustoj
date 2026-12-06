@@ -8,7 +8,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const require=createRequire(path.join(root,'_notes/readcontents-server-import-2026-09-12/editor-source/package.json'));
 const {chromium,expect}=require('@playwright/test');
 const assets=path.join(root,'readcontents-library/assets/editor');
-const out=path.join(root,'readcontents-content/network-curriculum/review-toc/editor-screenshots');
+const out=process.env.RCIS_TEST_OUTPUT||path.join(root,'_notes/tmp/readcontents-import-titles');
 fs.mkdirSync(out,{recursive:true});
 const node=(id,type,title,parentId=null)=>({id,slug:id,type,title,parentId,order:0,status:'published',contentType:'default',schemaVersion:'1.0.0',metadata:{}});
 const topic=node('topic','topic','네트워크 교재'),chapter=node('chapter','chapter','OSI의 일곱 질문','topic'),section=node('section','section','일곱 관점에서 읽기','chapter'),lesson=node('lesson','lesson','G01 OSI 7계층','section');
@@ -25,8 +25,9 @@ const server=http.createServer((req,res)=>{
   const url=new URL(req.url,'http://localhost');
   if(url.pathname==='/'){
     res.setHeader('Content-Type','text/html; charset=utf-8');
-    res.end(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/admin.css"><link rel="stylesheet" href="/workspace-layout.css"></head><body style="margin:0"><div id="contents-editor-admin-root" class="rcis-editor-root" data-rest-url="/rest/" data-rest-namespace="readcontents-library/v1" data-rest-nonce="test" data-can-publish="1" data-can-import-server="1"></div><div id="contents-editor-overlay-root"></div><script type="module" src="/admin.js"></script></body></html>`);return;
+    res.end(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/platform.css"><link rel="stylesheet" href="/admin.css"><link rel="stylesheet" href="/workspace-layout.css"></head><body style="margin:0"><div id="contents-editor-admin-root" class="rcis-editor-root" data-rest-url="/rest/" data-rest-namespace="readcontents-library/v1" data-rest-nonce="test" data-can-publish="1" data-can-import-server="1"></div><div id="contents-editor-overlay-root"></div><script type="module" src="/admin.js"></script></body></html>`);return;
   }
+  if(url.pathname==='/platform.css'){res.setHeader('Content-Type','text/css');fs.createReadStream(path.join(root,'oj-integration-rebuild/oj-platform/resources/ui/css/oj-ui-system.css')).pipe(res);return;}
   const file=path.resolve(assets,url.pathname.slice(1));
   if(!file.startsWith(assets+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404).end();return;}
   res.setHeader('Content-Type',{'.js':'text/javascript','.css':'text/css','.woff2':'font/woff2'}[path.extname(file)]??'application/octet-stream');

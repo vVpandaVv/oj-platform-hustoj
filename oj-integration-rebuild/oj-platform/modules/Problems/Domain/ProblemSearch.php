@@ -14,7 +14,10 @@ final class ProblemSearch
         private readonly int $limit = 50,
         private readonly int $offset = 0,
         private readonly ?array $problemIds = null,
-        private readonly ?bool $specialJudge = null
+        private readonly ?bool $specialJudge = null,
+        private readonly ?ProblemCategory $category = null,
+        private readonly ?array $publishedHiddenIds = null,
+        private readonly ?array $excludedProblemIds = null
     ) {
         if ($this->limit < 1 || $this->limit > 100 || $this->offset < 0) {
             throw new InvalidArgumentException('문제 목록 범위가 올바르지 않습니다.');
@@ -61,5 +64,38 @@ final class ProblemSearch
     public function specialJudge(): ?bool
     {
         return $this->specialJudge;
+    }
+
+    public function category(): ?ProblemCategory { return $this->category; }
+
+    /**
+     * D-013: published problems the judge DB stores as hidden because they are
+     * not site-public. A Published filter also matches these ids; an Archived
+     * filter skips them. Null lets the scoped gateway fill in every such id.
+     *
+     * @return list<int>|null
+     */
+    public function publishedHiddenIds(): ?array
+    {
+        return $this->publishedHiddenIds === null
+            ? null
+            : array_values(array_unique(array_map('intval', $this->publishedHiddenIds)));
+    }
+
+    /** @return list<int> problems left out (other schools' problems for school-scoped managers) */
+    public function excludedProblemIds(): array
+    {
+        return $this->excludedProblemIds === null
+            ? []
+            : array_values(array_unique(array_map('intval', $this->excludedProblemIds)));
+    }
+
+    /** @param list<int> $problemIds */
+    public function withPublishedHiddenIds(array $problemIds): self
+    {
+        return new self(
+            $this->keyword, $this->visibility, $this->limit, $this->offset, $this->problemIds,
+            $this->specialJudge, $this->category, array_values($problemIds), $this->excludedProblemIds
+        );
     }
 }

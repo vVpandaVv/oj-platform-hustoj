@@ -304,6 +304,15 @@ runtime_schema_same( 'schema_runtime_ready', $ready_result->code(), 'The ready c
 runtime_schema_same( 1, $ready_ledger->installation_reads, 'Runtime verification must read the owner row once.' );
 runtime_schema_same( 1, $ready_ledger->migration_reads, 'Runtime verification must read the migration ledger once.' );
 
+list( , , $idle_inspector, $idle_ledger, $idle_verifier ) = runtime_schema_fixture();
+$idle_inspector->throw_on_metadata                        = true;
+runtime_schema_same( null, $idle_verifier->registration_failure(), 'Idle registration does not scan columns, indexes or foreign keys.' );
+runtime_schema_same( 1, $idle_ledger->installation_reads, 'Idle registration checks installation ownership.' );
+runtime_schema_same( 1, $idle_ledger->migration_reads, 'Idle registration checks migration checksums.' );
+runtime_schema_assert( ! $idle_verifier->verify()->is_ready(), 'Explicit health must not use the lightweight registration verdict.' );
+$idle_ledger->installation['state'] = Installation_State::MAINTENANCE_REQUIRED;
+runtime_schema_same( 'schema_installation_not_ready', $idle_verifier->registration_failure()?->code(), 'Registration must not reuse a successful check.' );
+
 list( , , , , $already_ready_verifier ) = runtime_schema_fixture( Installation_State::RUNTIME_READY );
 runtime_schema_assert(
 	$already_ready_verifier->verify()->is_ready(),
@@ -359,6 +368,7 @@ $invalid_ledger->migrations['209901010000_unknown']          = array(
 	'state'        => Migration_Ledger_State::APPLIED,
 );
 $invalid_ledger_result                                       = $invalid_ledger_verifier->verify();
+runtime_schema_same( 'schema_migration_ledger_invalid', $invalid_ledger_verifier->registration_failure()?->code(), 'Idle registration rejects interrupted migrations.' );
 runtime_schema_same(
 	'schema_migration_ledger_invalid',
 	$invalid_ledger_result->code(),

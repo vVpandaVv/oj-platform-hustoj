@@ -74,7 +74,7 @@ $homeState = new HomePageState($identity, $now, [
 ]);
 $homeHtml = (new HomePageView($routes, $icons))->render($homeState);
 $assert(str_contains($homeHtml, '학습자님, 안녕하세요.'), '사용자 홈에 로그인 사용자 이름을 표시해야 합니다.');
-$assert(str_contains($homeHtml, 'ojp-space-card__footer'), '학습 공간 카드에 상태와 이동 영역이 있어야 합니다.');
+$assert(str_contains($homeHtml, 'ojp-space-card__footer') && str_contains($homeHtml, '8월 28일 종료'), '기존 학습 공간 카드에 상태와 이동 영역이 있어야 합니다.');
 $assert(str_contains($homeHtml, '/lucide.svg#arrow-right'), '사용자 홈 아이콘은 공통 Sprite를 사용해야 합니다.');
 
 $dashboardState = new DashboardPageState($identity, $now, '담당 운영자', false, [
@@ -122,7 +122,7 @@ $shortcutState = new DashboardPageState($identity, $now, '관리자', false, [
     new DashboardBlock('learning.spaces', '', '', 'shortcuts', [$shortcut, $shortcut]),
 ]);
 $shortcutHtml = (new DashboardPageView($routes, $icons))->render($shortcutState);
-$assert(str_contains($shortcutHtml, '담당 바로가기</span><strong>3</strong>'), '바로가기 지표는 학습 공간과 관리 메뉴 전체를 세어야 합니다.');
+$assert(str_contains($shortcutHtml, '관리 메뉴와 담당 공간 3곳입니다.'), '바로가기 영역에는 학습 공간과 관리 메뉴 전체 개수를 표시해야 합니다.');
 $catalogClass = \CodingPanda\OjPlatform\Kernel\Integration\Home\LearningSpaceHomeCatalog::class;
 $catalog = (new ReflectionClass($catalogClass))->newInstanceWithoutConstructor();
 $spaceItems = [];
@@ -148,7 +148,7 @@ $route = new \CodingPanda\OjPlatform\Modules\AccessRouter\Contract\RouteMatch(\C
 $first = $listHandler->handle($route, new \CodingPanda\OjPlatform\Modules\AccessRouter\Contract\HttpRequest('GET', '/learning-spaces'))->body();
 $second = $listHandler->handle($route, new \CodingPanda\OjPlatform\Modules\AccessRouter\Contract\HttpRequest('GET', '/learning-spaces', ['page'=>'2']))->body();
 $assert(substr_count($first, 'class="ojp-space-card"') === 20 && substr_count($second, 'class="ojp-space-card"') === 5, '전체 목록은 모든 공간을 20개씩 누락 없이 보여야 합니다.');
-$assert(! str_contains($first, '<h3>공간-21</h3>') && str_contains($second, '<h3>공간-21</h3>'), '페이지 사이에 공간이 중복되면 안 됩니다.');
+$assert(! str_contains($first, '>공간-21</h3>') && str_contains($second, '>공간-21</h3>'), '페이지 사이에 공간이 중복되면 안 됩니다.');
 $accounts->identity = null;
 $assert($listHandler->handle($route, new \CodingPanda\OjPlatform\Modules\AccessRouter\Contract\HttpRequest('GET', '/learning-spaces'))->status() === 302, '비로그인 직접 요청은 목록을 노출하면 안 됩니다.');
 $accounts->identity = $identity;

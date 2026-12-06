@@ -112,13 +112,13 @@ for (const forbidden of ['.innerHTML', 'insertAdjacentHTML', 'localStorage', 'se
 }
 
 for (const marker of [
-  '#oj-ai-report-app', '.oj-ai-report__filters', '.oj-ai-report__metrics', '.oj-ai-report__table-link',
-  '.oj-ai-report__student-facts', '@media (max-width: 920px)', '@media (max-width: 680px)',
-  'content: attr(data-label)', 'overflow-wrap: anywhere',
+  '.oj-ai-report', '.oj-ai-report__filters', '.oj-ai-report__metrics', '.oj-ai-report__table-link',
+  '.oj-ai-report__student-facts', '@container worksheet-reports (max-width: 900px)', '@container worksheet-reports (max-width: 480px)',
+  '.oj-ai-report__table-wrap { overflow: auto; max-width: 100%; }', 'min-width: 720px', 'overflow-wrap: anywhere',
 ]) {
   assert.ok(style.includes(marker), `Report responsive style marker is missing: ${marker}`);
 }
-for (const marker of ['.oj-ai-dashboard-admin', '.oj-ai-icon']) {
+for (const marker of ['.oj-ai-dashboard-admin', '.oj-ai-report', 'box-sizing: border-box']) {
   assert.ok(shellStyle.includes(marker), `Shared Console shell style marker is missing: ${marker}`);
 }
 assert.ok(!/linear-gradient|radial-gradient/i.test(style), 'The report dashboard must not use decorative gradients.');

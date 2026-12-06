@@ -31,6 +31,7 @@ use CodingPanda\OjPlatform\Modules\Migration\Infrastructure\WordPress\LegacySour
 use CodingPanda\OjPlatform\Modules\Migration\Infrastructure\WordPress\MigrationDataCopier;
 use CodingPanda\OjPlatform\Modules\Migration\Infrastructure\WordPress\MigrationSchemaManager;
 use CodingPanda\OjPlatform\Modules\Migration\Infrastructure\WordPress\WordPressMigrationDatabase;
+use CodingPanda\OjPlatform\Modules\Migration\Infrastructure\WordPress\WordPressLegacyInstallationPresence;
 use CodingPanda\OjPlatform\Modules\Permission\Contract\Authorization;
 use CodingPanda\OjPlatform\Modules\Permission\Contract\PermissionContext;
 use CodingPanda\OjPlatform\Modules\PlatformDb\Contract\SchemaTableDefinition;
@@ -74,10 +75,15 @@ final class MigrationWpDbStub
     public int $getVarResult = 0;
     public string $lastGetVarQuery = '';
     public int $countReads = 0;
+    public int $metadataReads = 0, $aliasReads = 0;
+    public string $last_error = '', $failAt = '';
+    public array $aliases = [], $comments = [];
+    private array $bindings = [];
     private string $lastTable = '';
 
     public function prepare(string $query, mixed ...$args): string
     {
+        $this->bindings = $args;
         $last = $args === [] ? null : $args[array_key_last($args)];
         if (is_string($last)) {
             $this->lastTable = $last;
@@ -103,7 +109,7 @@ final class MigrationWpDbStub
         return [
             'ENGINE' => 'InnoDB',
             'TABLE_COLLATION' => 'utf8mb4_unicode_ci',
-            'TABLE_COMMENT' => 'legacy',
+            'TABLE_COMMENT' => $this->comments[$this->lastTable] ?? 'legacy',
             'TABLE_ROWS' => 0,
         ];
     }
@@ -111,6 +117,17 @@ final class MigrationWpDbStub
     public function get_results(string $query, string $output): array
     {
         unset($output);
+        if (str_contains($query, 'information_schema.COLUMNS')) {
+            ++$this->metadataReads;
+            $this->last_error = $this->failAt === 'keys' ? 'metadata read failed' : '';
+            $rows = [];
+            foreach (array_intersect($this->existing, $this->bindings) as $name) {
+                foreach (array_intersect($this->columns[$name], $this->bindings) as $key) {
+                    $rows[] = ['candidate'=>$name, 'COLUMN_NAME'=>$key, 'TABLE_COMMENT'=>$this->comments[$name] ?? 'legacy'];
+                }
+            }
+            return $this->last_error === '' ? $rows : [];
+        }
         $table = '';
         foreach (array_keys($this->columns) as $candidate) {
             if (str_contains($query, $candidate)) {
@@ -135,9 +152,9 @@ final class MigrationWpDbStub
 
     public function get_col(string $query): array
     {
-        unset($query);
-
-        return [];
+        ++$this->aliasReads;
+        $this->last_error = $this->failAt === 'aliases' ? 'alias lookup failed' : '';
+        return $this->last_error === '' ? $this->aliases : [];
     }
 
     public function esc_like(string $value): string
@@ -351,6 +368,7 @@ final class MigrationErrorReporterStub implements ErrorReporter
 final class MigrationJobDispatcherStub implements JobDispatcher
 {
     public bool $fail = false;
+    public array $enqueued = [];
 
     public function enqueue(
         string $jobType,
@@ -363,6 +381,7 @@ final class MigrationJobDispatcherStub implements JobDispatcher
         string $accessPolicyVersion = '1',
         string $inputVersion = '1'
     ): JobEnqueueResult {
+        $this->enqueued[] = ['actor'=>$actorUserId,'targets'=>$targets,'summary'=>$inputSummary];
         unset(
             $jobType,
             $executionMode,
@@ -410,8 +429,15 @@ ksort($platformTargets, SORT_STRING);
 migrationSame(
     $platformTargets,
     $catalogTargets,
-    '이전 카탈로그의 대상 테이블과 소유 모듈은 플랫폼 42개 테이블 정의와 같아야 합니다.'
+    '이전 카탈로그의 대상 테이블과 소유 모듈은 기존67개+평가참여11개 전체78개 정의와 같아야 합니다.'
 );
+migrationSame(78,count($catalogTargets),'기존 이전 대상과 신규 평가 참여 원장을 모두 등록해야 합니다.');
+$participationTables=(new MigrationCatalog())->forWave(MigrationWave::AssessmentParticipation);
+migrationSame(11,count($participationTables),'평가 참여 wave12에는 정확히11개 신규 원장이 있어야 합니다.');
+foreach($participationTables as$table){migrationSame(null,$table->legacyLogicalName(),'신규 참여 원장은 레거시 원본을 읽지 않습니다.');migrationSame('none',$table->transformer(),'신규 참여 원장은 기존 답안·점수를 변환하지 않습니다.');}
+migrationSame(MigrationWave::AssessmentParticipation,MigrationWave::AssessmentWorkflow->next(),'기존 wave11 다음에 신규 설치 wave12를 연결합니다.');
+migrationSame(12,MigrationWave::AssessmentParticipation->order(),'새 파동 설치순서는12입니다.');
+migrationSame(null,MigrationWave::AssessmentParticipation->next(),'새 wave12가 마지막입니다.');
 
 $evidence = [
     'backup_ref' => 'backup://r11',
@@ -520,6 +546,25 @@ migrationSame(
     '접두사형과 비접두사형 이전 원본을 모두 검출해야 합니다.'
 );
 migrationSame(null, $locator->one($authTable), '원본이 둘이면 자동 선택하면 안 됩니다.');
+
+$probe = new MigrationWpDbStub();
+$probe->columns = ['wp_oj_users'=>['id'], 'oj_users'=>['id'], 'oj_groups'=>['wrong'],
+    'problem_metadata'=>['problem_id'], 'legacy_problem_metadata_a'=>['problem_id']];
+$probe->existing = array_keys($probe->columns);
+$probe->aliases = ['legacy_problem_metadata_a'];
+$probe->comments['problem_metadata'] = 'oj-platform|owned';
+$presence = new WordPressLegacyInstallationPresence(new MigrationCatalog(), new LegacySourceLocator(new WordPressMigrationDatabase($probe)));
+$report = $presence->inspect();
+migrationSame(['legacy_problem_metadata_a','oj_users','problem_metadata','wp_oj_users'], $report->legacyTables(), 'Detect both prefixes and aliases; require the actual key.');
+migrationSame([], $report->recognizedTargetTables(), 'An owned target cannot excuse a collision.');
+migrationSame([1,1,0], [$probe->metadataReads,$probe->aliasReads,$probe->countReads], 'One key lookup and one alias lookup for the whole catalog.');
+$probe->comments['problem_metadata'] = '';
+migrationSame(['problem_metadata'], $presence->inspect()->recognizedTargetTables(), 'An unowned same-name legacy source is recognized on the very next inspection.');
+foreach (['keys','aliases'] as $failure) {
+    $probe->failAt = $failure;
+    try { $presence->inspect(); } catch (RuntimeException) { continue; }
+    throw new RuntimeException('A failed metadata read cannot mean no legacy sources: '.$failure);
+}
 
 $unrecognizedWp = new MigrationWpDbStub();
 $unrecognizedWp->existing = ['problem_metadata'];
@@ -1073,6 +1118,111 @@ migrationSame(
     )),
     '재시도 성공 뒤 파동의 모든 테이블 단계가 완료되어야 합니다.'
 );
+
+$finalWaveKeys = ['auth','problems','submissions','classes','contests','groups','ai_feedback','messaging','research','settings','assessment_workflow','assessment_participation'];
+$plans=new MigrationPlanService(new MigrationCatalog());
+$cycleBase=MigrationState::fromArray(['status'=>'planned','wave'=>'auth','stage'=>MigrationStage::TargetSchema->value,'baseline'=>['database_fingerprint'=>$fingerprint,'blocker_count'=>0],'recovery_evidence'=>$evidence]);
+$rejectFinal = static function(callable $operation,string $message):void {
+    try {$operation();} catch (DomainException|InvalidArgumentException) {migrationAssert(true,$message);return;}
+    throw new RuntimeException($message);
+};
+$observedHistory=[];
+foreach($finalWaveKeys as$index=>$key){
+    $value=$cycleBase->toArray();$value['wave']=$key;$value['stage']=MigrationStage::Observation->value;$value['status']='observing';$value['completed_waves']=$observedHistory;$value['observation_days']=[];
+    $cycle=MigrationState::fromArray($value);
+    for($day=1;$day<=7;++$day){$cycle=$cycle->withWorkResult(MigrationStage::Observation,$passed,$now->modify('+'.($index*7+$day).' days'));}
+    $observedHistory=$cycle->completedWaves();migrationSame($index+1,count($observedHistory),'각 파동의 서로 다른7일 관찰 뒤에만 완료 이력 한개를 추가합니다.');
+    $next=$cycle->beginNextWave($now);
+    if($key==='assessment_workflow'){
+        migrationSame(MigrationWave::AssessmentParticipation,$next->wave(),'workflow11 관찰 뒤에는 참여12로 이동합니다.');
+        $firstParticipationPlan=$plans->create($next);
+        migrationSame(MigrationStage::TargetSchema,$firstParticipationPlan->stage(),'새 wave12의 첫 계획은11테이블 생성을 건너뛰지 않습니다.');
+        migrationSame(11,count($firstParticipationPlan->tables()),'새 wave12 목표 스키마 계획은11개 원장을 포함합니다.');
+    }
+}
+migrationSame($finalWaveKeys,$observedHistory,'Jobs0을 제외한 Auth부터Participation까지12파동 완료 이력을 보존합니다.');
+migrationAssert($next->hasCompletedRequiredWaves(),'마지막Participation과 정확12완료집합을 인정합니다.');
+$judgePlan=$plans->create($next);
+migrationSame(MigrationStage::JudgeCompatibility,$judgePlan->stage(),'마지막7일 관찰 후 Judge호환검사를 건너뛰지 않습니다.');
+$judged=$next->withPlan($judgePlan,$now)->withApproval($judgePlan,7,$now)->withWorkResult(MigrationStage::JudgeCompatibility,new MigrationWorkResult('migration.judge_compatible','검증 통과'),$now);
+$cleanupPlan=$plans->create($judged);
+migrationSame(MigrationStage::Cleanup,$cleanupPlan->stage(),'Judge호환 검증 뒤에만 정리 계획을 제공합니다.');
+$readyCleanup=$judged->withPlan($cleanupPlan,$now)->withWorkResult(MigrationStage::Cleanup,new MigrationWorkResult('migration.cleanup_report_ready','정리 보고서 준비'),$now);
+migrationSame('running',$readyCleanup->beginLegacyPluginDeactivation($now)->status(),'새12파동 완료도 원래 명시적 정리 경계로 진입합니다.');
+foreach([
+    ['assessment_participation',array_slice($finalWaveKeys,0,-1)],
+    ['assessment_participation',array_merge(array_slice($finalWaveKeys,0,-1),['assessment_workflow'])],
+    ['assessment_participation',array_map(static fn(int $i):string=>'invented_'.$i,range(1,12))],
+    ['assessment_participation',array_merge(['jobs'],array_slice($finalWaveKeys,1))],
+    ['assessment_workflow',$finalWaveKeys],
+    ['ai_feedback',['auth','problems','submissions','classes','contests','groups','invented']],
+]as[$wave,$history]){
+    $bad=$readyCleanup->toArray();$bad['wave']=$wave;$bad['completed_waves']=$history;$bad=MigrationState::fromArray($bad);
+    migrationAssert(!$bad->hasCompletedRequiredWaves(),'미완료·중복으로대체·임의집합·Jobs혼합·다른마지막wave는완료가 아닙니다.');
+    $rejectFinal(fn()=>$bad->beginLegacyPluginDeactivation($now),'정확하지않은완료집합은 원래플러그인 비활성화를 막습니다.');
+    $judge=$bad->toArray();$judge['stage']=MigrationStage::JudgeCompatibility->value;$judge['last_result_code']='migration.plan_created';$judge=MigrationState::fromArray($judge);
+    $rejectFinal(fn()=>$plans->create($judge,MigrationStage::JudgeCompatibility),'계획과 정리의 정확 완료집합 관문이 일치합니다.');
+}
+migrationAssert(MigrationState::fromArray($cleanupValue)->hasCompletedRequiredWaves(),'기존AiFeedback+정확7파동 정리 checkpoint는 그대로 호환됩니다.');
+
+$oldCheckpoint=$cycleBase->toArray();$oldCheckpoint['wave']='assessment_workflow';$oldCheckpoint['completed_waves']=array_slice($finalWaveKeys,0,-1);$oldCheckpoint['status']='planned';$oldCheckpoint['stage']=MigrationStage::JudgeCompatibility->value;$oldCheckpoint['last_result_code']='migration.all_waves_observed';
+foreach([[MigrationStage::JudgeCompatibility,'migration.all_waves_observed'],[MigrationStage::Cleanup,'migration.plan_created'],[MigrationStage::Cleanup,'migration.cleanup_report_ready']]as[$stage,$code]){
+    $value=$oldCheckpoint;$value['stage']=$stage->value;$value['last_result_code']=$code;$value['plan_hash']=str_repeat('c',64);$value['approved_plan_hash']=str_repeat('c',64);$value['approved_by_user_id']=7;$value['approved_at']=$now->format(DATE_ATOM);
+    $checkpoint=MigrationState::fromArray($value);$snapshot=$checkpoint->toArray();$recoveryPlan=$plans->create($checkpoint,$stage);
+    migrationSame(MigrationWave::AssessmentParticipation,$recoveryPlan->wave(),'직전판 workflow11 마지막 checkpoint도 새12wave 계획으로 명시 재개합니다.');
+    migrationSame(MigrationStage::TargetSchema,$recoveryPlan->stage(),'직전판 Judge/정리 checkpoint는 새 원장 생성부터 검토합니다.');
+    migrationSame($snapshot,$checkpoint->toArray(),'계획 읽기는 이전 완료·관찰·승인 원문을 수정하지 않습니다.');
+    $settings=new MigrationSettingsManagerStub(100,$value);$states=new MigrationStateService($settings);$jobs=new MigrationJobDispatcherStub();$gateway=new MigrationGatewayStub(new MigrationWorkResult('migration.legacy_plugins_deactivated','완료'));
+    $commands=new MigrationCommandService($states,$plans,new MigrationCatalog(),$gateway,$jobs,new MigrationFreezeManagerStub(),$clock);
+    $newPlan=$commands->dryRun(100,$stage);$saved=MigrationState::fromArray($settings->value);
+    migrationSame(array_slice($finalWaveKeys,0,-1),$saved->completedWaves(),'명시 재개는 이전11파동 완료 이력을 보존합니다.');
+    migrationSame(null,$saved->approvedPlanHash(),'새 wave12 계획은 이전 승인을 복사하지 않습니다.');
+    migrationSame(0,count($jobs->enqueued),'계획 검토만으로 Jobs 실행을 시작하지 않습니다.');
+    $rejectFinal(fn()=>$commands->enqueue(7,str_repeat('c',64),'이전 실행',$settings->revision),'이전판 승인hash로 새 원장을 실행하지 못합니다.');
+}
+foreach([array_slice($finalWaveKeys,0,-2),array_merge(array_slice($finalWaveKeys,0,-2),['settings']),array_map(static fn(int $i):string=>'fake_'.$i,range(1,11))]as$history){$bad=$oldCheckpoint;$bad['completed_waves']=$history;$bad=MigrationState::fromArray($bad);migrationAssert(!$bad->canResumeParticipationWave(),'미완료·중복대체·임의11개는 구판 checkpoint 복구가 아닙니다.');$rejectFinal(fn()=>$plans->create($bad),'유효하지않은 구판 checkpoint가 Cleanup으로 건너뛰지 못합니다.');}
+foreach(['queued','running','completed']as$status){$bad=$oldCheckpoint;$bad['status']=$status;$bad=MigrationState::fromArray($bad);$rejectFinal(fn()=>$plans->create($bad),'실행중·완료 checkpoint는 새계획으로 자동 전환하지 않습니다.');}
+
+$modern=$cycleBase->toArray();$modern['wave']='assessment_participation';$modern['stage']=MigrationStage::TargetSchema->value;$modern['completed_waves']=array_slice($finalWaveKeys,0,-1);$modern['last_result_code']='migration.next_wave_ready';
+$settings=new MigrationSettingsManagerStub(200,$modern);$states=new MigrationStateService($settings);$jobs=new MigrationJobDispatcherStub();$gateway=new MigrationGatewayStub(new MigrationWorkResult('migration.legacy_plugins_deactivated','명시 정리 완료'));
+$mutableClock=new class($now)implements Clock{public function __construct(public DateTimeImmutable $at){}public function now():DateTimeImmutable{return $this->at;}};
+$commands=new MigrationCommandService($states,$plans,new MigrationCatalog(),$gateway,$jobs,new MigrationFreezeManagerStub(),$mutableClock);
+$stages=[MigrationStage::TargetSchema,MigrationStage::PreCopy,MigrationStage::FinalCopy,MigrationStage::Validation,MigrationStage::Cutover,MigrationStage::Resume,...array_fill(0,7,MigrationStage::Observation),MigrationStage::JudgeCompatibility,MigrationStage::Cleanup];
+foreach($stages as$index=>$stage){
+    $mutableClock->at=$now->modify('+'.$index.' days');$plan=$commands->dryRun($settings->revision);
+    migrationSame($stage,$plan->stage(),'새12wave 실제Command 계획은 schema·각단계·7일관찰·Judge·Cleanup순서를 보존합니다.');
+    $beforeApproval=MigrationState::fromArray($settings->value);migrationAssert(!$beforeApproval->isApprovedFor($plan),'각단계 계획은 별도 승인을 요구합니다.');
+    if($stage===MigrationStage::Cleanup){
+        migrationSame($plan->hash(),$plans->create($beforeApproval,MigrationStage::Cleanup)->hash(),'같은 canonical 정리계획만 명시승인 재검사에 재사용합니다.');
+        foreach(['plan_hash','completed_waves','wave','stage','last_result_code']as$key){$bad=$beforeApproval->toArray();$bad[$key]=match($key){'plan_hash'=>str_repeat('f',64),'completed_waves'=>array_slice($finalWaveKeys,0,-1),'wave'=>'assessment_workflow','stage'=>MigrationStage::JudgeCompatibility->value,default=>'migration.plan_approved_forged'};$bad=MigrationState::fromArray($bad);$rejectFinal(fn()=>$plans->create($bad,MigrationStage::Cleanup),'다른hash/누락/타wave·stage/임의approved표식은 정리계획 재시도가 아닙니다.');}
+        foreach(['migration.plan_approved','migration.job_queued','migration.execution_failed']as$marker){$bad=$beforeApproval->toArray();$bad['last_result_code']=$marker;$bad=MigrationState::fromArray($bad);$rejectFinal(fn()=>$plans->create($bad,MigrationStage::Cleanup),'승인표식만 바꾸어 실제 승인영수증을 대체하지 못합니다.');}
+        $jobs->fail=true;try{$commands->enqueue(7,$plan->hash(),'이전 실행',$settings->revision);throw new LogicException('정리 enqueue 실패가 필요합니다.');}catch(RuntimeException $error){migrationSame('dispatch failed',$error->getMessage(),'정리 Jobs 등록실패도 원명령에서 확인합니다.');}
+        $failed=MigrationState::fromArray($settings->value);migrationSame('needs_attention',$failed->status(),'정리 Jobs 등록실패는 실행중잠금으로 남지 않습니다.');
+        $retry=$commands->dryRun($settings->revision,MigrationStage::Cleanup);migrationSame($plan->hash(),$retry->hash(),'실제 실패영수증을 가진 같은 canonical 정리계획은 복구합니다.');migrationSame(null,MigrationState::fromArray($settings->value)->approvedPlanHash(),'실패 후 재검토도 새 명시승인을 요구합니다.');$jobs->fail=false;
+    }
+    $rejectFinal(fn()=>$commands->enqueue(7,str_repeat('f',64),'이전 실행',$settings->revision),'명시승인도 다른계획hash를 실행하지 못합니다.');
+    $commands->enqueue(7,$plan->hash(),'이전 실행',$settings->revision);$approved=MigrationState::fromArray($settings->value);
+    migrationAssert($approved->isApprovedFor($plan),'원래 enqueue가 현재계획만 별도승인합니다.');
+    $steps=new MigrationRecoverableSteps();$errors=new MigrationErrorReporterStub();$handler=new PlatformMigrationJobHandler(new MigrationCatalog(),$gateway,$commands,$states,$steps,new MigrationAuthorizationStub(),$errors);
+    $claim=new ClaimedJobItem(1000+$index,2000+$index,'platform_migration','migration_wave','assessment_participation:'.$stage->value,$plan->hash(),null,str_repeat('1',64),new FormDraftReference('draft:v1:123e4567-e89b-42d3-a456-426614174000'),1,1,7,str_repeat('e',64));
+    if($stage===MigrationStage::TargetSchema){$foreign=new ClaimedJobItem(1000+$index,2000+$index,'platform_migration','migration_wave','assessment_participation:'.$stage->value,$plan->hash(),null,str_repeat('1',64),new FormDraftReference('draft:v1:123e4567-e89b-42d3-a456-426614174000'),1,1,8,str_repeat('e',64));$calls=count($gateway->executeCalls);$denied=$handler->handle(new JobWorkItem($foreign,['plan'=>$plan->canonical()]));migrationSame('migration.permission_changed',$denied->resultCode(),'동일계획도 원래 worker 실행자권한을 우회하지 않습니다.');migrationSame($calls,count($gateway->executeCalls),'실행자권한 실패는 원본 테이블 실행0입니다.');}
+    $result=$handler->handle(new JobWorkItem($claim,['plan'=>$plan->canonical()]));migrationSame('succeeded',$result->outcome(),'실제Jobs worker가 원승인·대상·행위인가를 통과한 단계만 완료합니다.');migrationSame([],$errors->errors,'정상 새파동 실행에 숨은오류가 없습니다.');
+}
+$ready=MigrationState::fromArray($settings->value);migrationSame('migration.cleanup_report_ready',$ready->lastResultCode(),'실제worker가 최종 정리보고서까지 생성합니다.');migrationSame(0,$gateway->deactivationCalls,'정리보고서가 원래플러그인을 자동 비활성화하지 않습니다.');
+$rejectFinal(fn()=>$commands->deactivateLegacyPlugins(7,'다른 확인 문구',$settings->revision),'원래플러그인 정리의 정확한 확인문구도 유지합니다.');
+$commands->deactivateLegacyPlugins(7,'기존 플러그인 정리',$settings->revision);migrationSame(1,$gateway->deactivationCalls,'원래 명시 교사 정리행동만 비활성화를 실행합니다.');migrationSame('completed',MigrationState::fromArray($settings->value)->status(),'새12파동 실제명령·승인·worker·관찰·최종정리를 끝까지 완료합니다.');
+
+$legacy=$cycleBase->toArray();$legacy['wave']='ai_feedback';$legacy['completed_waves']=array_slice($finalWaveKeys,0,7);$legacy['stage']=MigrationStage::JudgeCompatibility->value;$legacy['last_result_code']='migration.judge_compatible';
+$settings=new MigrationSettingsManagerStub(400,$legacy);$states=new MigrationStateService($settings);$jobs=new MigrationJobDispatcherStub();$gateway=new MigrationGatewayStub(new MigrationWorkResult('migration.legacy_plugins_deactivated','기존7 명시 정리'));
+$commands=new MigrationCommandService($states,$plans,new MigrationCatalog(),$gateway,$jobs,new MigrationFreezeManagerStub(),$mutableClock);
+$legacyPlan=$commands->dryRun($settings->revision);migrationSame(MigrationStage::Cleanup,$legacyPlan->stage(),'구7 정상 Judge완료도 원래 정리검토 화면을 만듭니다.');migrationSame(MigrationWave::AiFeedback,$legacyPlan->wave(),'구7 완료의 원wave와 데이터변환을 바꾸지 않습니다.');
+$legacyPreview=MigrationState::fromArray($settings->value);migrationSame(null,$legacyPreview->approvedPlanHash(),'구7 정리검토도 별도 명시승인을 요구합니다.');migrationSame($legacyPlan->hash(),$plans->create($legacyPreview,MigrationStage::Cleanup)->hash(),'구7 같은 canonical 정리계획도 원 승인 재검사에 통과합니다.');
+foreach(['wave','completed_waves','plan_hash']as$key){$bad=$legacyPreview->toArray();$bad[$key]=match($key){'wave'=>'groups','completed_waves'=>array_merge(array_slice($finalWaveKeys,0,6),['invented']),default=>str_repeat('f',64)};$bad=MigrationState::fromArray($bad);$rejectFinal(fn()=>$plans->create($bad,MigrationStage::Cleanup),'구7도 마지막wave·정확집합·동일hash가 아니면 재시도하지 못합니다.');}
+$commands->enqueue(7,$legacyPlan->hash(),'이전 실행',$settings->revision);migrationSame(1,count($jobs->enqueued),'구7 정상 canonical 정리계획을 명시승인 뒤 Jobs에 등록합니다.');
+$steps=new MigrationRecoverableSteps();$errors=new MigrationErrorReporterStub();$handler=new PlatformMigrationJobHandler(new MigrationCatalog(),$gateway,$commands,$states,$steps,new MigrationAuthorizationStub(),$errors);
+$claim=new ClaimedJobItem(3001,3002,'platform_migration','migration_wave','ai_feedback:'.MigrationStage::Cleanup->value,$legacyPlan->hash(),null,str_repeat('1',64),new FormDraftReference('draft:v1:123e4567-e89b-42d3-a456-426614174000'),1,1,7,str_repeat('e',64));
+$result=$handler->handle(new JobWorkItem($claim,['plan'=>$legacyPlan->canonical()]));migrationSame('succeeded',$result->outcome(),'구7 정리계획도 원래 권한과 승인으로 실제worker를 완료합니다.');migrationSame(0,$gateway->deactivationCalls,'구7 정리보고서도 원래플러그인을 자동 비활성화하지 않습니다.');
+$commands->deactivateLegacyPlugins(7,'기존 플러그인 정리',$settings->revision);migrationSame('completed',MigrationState::fromArray($settings->value)->status(),'구7 정상 완료도 preview·승인·worker·명시정리 끝까지 호환됩니다.');
 
 fwrite(
     STDOUT,

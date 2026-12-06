@@ -27,7 +27,13 @@ $builder=new class implements Api\AddonManifestBuilderV1 {
 };
 EduGames\Addon\Oj_Platform_Registration::manifest($builder);
 if($fixturePage=getenv('EDU_GAMES_ASSET_PAGE')){
-    if(!isset($builder->pages[$fixturePage]))throw new RuntimeException('Unknown asset fixture page.');
+    if(!isset($builder->pages[$fixturePage])){
+        $game=substr($fixturePage,strlen('addon.edu_games.games.'));
+        if(str_starts_with($fixturePage,'addon.edu_games.games.')&&EduGames\Games\Experience_Separation::moved($game)){
+            echo json_encode(array('available'=>false,'reason'=>'moved-native-engine-regression'),JSON_THROW_ON_ERROR);exit;
+        }
+        throw new RuntimeException('Unknown asset fixture page.');
+    }
     $files=array('scripts'=>array(),'styles'=>array());
     foreach($builder->pages[$fixturePage]->assetBundles() as $id){
         $files['scripts']=array_merge($files['scripts'],$builder->assets[$id]->scripts());
@@ -37,6 +43,12 @@ if($fixturePage=getenv('EDU_GAMES_ASSET_PAGE')){
 }
 $checks=0;
 function asset_check(bool $condition,string $message):void { global $checks;$checks++;if(!$condition)throw new RuntimeException($message); }
+$targets = \EduGames\Blocks\Game_Hub_Presentation::available_cards([
+    'ordinary' => ['id'=>'native'], 'allowed' => ['hubPath'=>'/oj-addons/optional-game/play'],
+    'denied' => ['hubPath'=>null], 'offsite' => ['hubPath'=>'https://other.invalid/play'],
+    'network' => ['hubPath'=>'//other.invalid/play'], 'traversal' => ['hubPath'=>'/oj-addons/../login'],
+]);
+asset_check(array_keys($targets)===['ordinary','allowed'],'Hub keeps native cards and only actor-allowed local addon routes');
 foreach($builder->assets as $bundle) {
     asset_check(count($bundle->scripts())<=8&&count($bundle->styles())<=8,'Addon API per-bundle asset limit '.$bundle->key());
     foreach(array_merge($bundle->styles(),$bundle->scripts()) as $file)asset_check(is_file(EDU_GAMES_PATH.$file),'Missing asset '.$file);
@@ -46,6 +58,7 @@ foreach($builder->assets as $bundle) {
     }
 }
 foreach(EduGames\Learning\Catalog::PROVIDERS as $game=>$provider) {
+    if (!isset(edu_games_registry()->catalog(false)[$game])) {asset_check(!isset($builder->pages['addon.edu_games.games.'.$game]),'Retired route removed '.$game);continue;}
     $page=$builder->pages['addon.edu_games.games.'.$game];$scripts=array();$styles=array();
     foreach($page->assetBundles() as $id){$scripts=array_merge($scripts,$builder->assets[$id]->scripts());$styles=array_merge($styles,$builder->assets[$id]->styles());}
     asset_check(!in_array('assets/learning/view.js',$scripts,true),'No supplementary question runtime on game '.$game);
@@ -60,7 +73,7 @@ foreach(EduGames\Learning\Catalog::PROVIDERS as $game=>$provider) {
 $ranking=$builder->assets['addon.edu_games.ranking_assets']->scripts();
 asset_check($ranking[0]==='assets/rankings/pager.js','Ranking pager dependency');
 asset_check($ranking===array('assets/rankings/pager.js','assets/rankings/page.js'),'Dedicated ranking page loads no game engines or duplicate report runtimes');
-asset_check(count($builder->pages)===21,'Personal game/hub/rank routes retained with independent team routes and projector');
+asset_check(count($builder->pages)===15,'Personal game/hub/rank routes retained with independent team routes and projector');
 foreach($builder->pages as $key=>$page){
     $game=substr($key,strlen('addon.edu_games.games.'));
     $needsPlay=isset(EduGames\Play\Catalog::GAMES[$game])&&!EduGames\Games\Experience_Separation::moved($game);
@@ -86,7 +99,14 @@ $errors=new class implements CodingPanda\OjPlatform\Kernel\Error\ErrorReporter {
     public array $items=array();
     public function report(Throwable $error):void {$this->items[]=$error->getMessage();}
 };
-$gateway=new Kernel\AddonRegistrationGateway('1.0.0',$errors);
+$platformEntry=dirname($source).'/oj-platform.php';
+$platformHeader=file_get_contents($platformEntry);
+preg_match("/define\('OJ_PLATFORM_VERSION', '([^']+)'\)/",$platformHeader,$platformVersion);
+preg_match("/define\('OJ_PLATFORM_ADDON_API_VERSION', '([^']+)'\)/",$platformHeader,$apiVersion);
+asset_check(isset($platformVersion[1],$apiVersion[1])&&version_compare($platformVersion[1],'2.17.2','>=')&&version_compare($apiVersion[1],'1.16.0','>='),'Real platform source supplies the current 2.17.2/API1.16 environment');
+preg_match('/^ \* Version:\s*(\S+)/m',file_get_contents(EDU_GAMES_FILE),$pluginVersion);
+asset_check(($pluginVersion[1]??null)===EDU_GAMES_VERSION,'Addon fixture uses the actual plugin version from its package and header');
+$gateway=new Kernel\AddonRegistrationGateway($apiVersion[1],$errors);
 EduGames\Addon\Oj_Platform_Registration::build($gateway);
 asset_check($errors->items===array(),'No registration exception: '.implode('; ',$errors->items));
 $core=new class implements Kernel\CoreContributionSnapshotProvider {
@@ -99,12 +119,28 @@ $ledger=new class implements Kernel\AddonNamespaceLedger {
     public function ownerOf(string $namespace):string {return $this->owners[$namespace]??'';}
     public function bind(string $namespace,string $addonId):void {$this->owners[$namespace]=$addonId;}
 };
-$entries=(new Kernel\AddonManifestValidator('2.0.0-dev.30','1.0.0',$core,$ledger))->validate($gateway->close());
+$candidates=$gateway->close();
+foreach([['2.15.99',$apiVersion[1]],['2.17.0',$apiVersion[1]],['2.17.1',$apiVersion[1]],[$platformVersion[1],'1.15.99']] as [$oldPlatform,$oldApi]){
+    $rejected=(new Kernel\AddonManifestValidator($oldPlatform,$oldApi,$core,$ledger))->validate($candidates);
+    asset_check(count($rejected)===1&&!$rejected[0]->isAccepted(),'Older platform/API remains rejected: '.$oldPlatform.'/'.$oldApi);
+}
+$entries=(new Kernel\AddonManifestValidator($platformVersion[1],$apiVersion[1],$core,$ledger))->validate($candidates);
 asset_check(count($entries)===1&&$entries[0]->isAccepted(),'Manifest accepted: '.($entries[0]->code()??'no entry'));
-asset_check(count($entries[0]->manifest()->publicPages())===21,'Validator preserves all public pages');
-asset_check(count($entries[0]->manifest()->consolePages())===5,'Validator preserves management/report, typing evaluations and team operations pages');
+asset_check(count($entries[0]->manifest()->publicPages())===15,'Validator preserves all public pages');
+if (interface_exists(Api\AddonLearningWorkspaceManifestBuilderV1::class)) {
+    $workspace=$entries[0]->manifest()->learningWorkspace();
+    asset_check($workspace['label']==='교육 게임' && $workspace['assessments']===true && is_callable($workspace['query']), 'One assessment-capable education games provider');
+    $GLOBALS['caps']=['edu_games_play'];
+    $materials=$workspace['query'](['actor_id'=>get_current_user_id(),'teacher'=>true,'group_ids'=>[],'scope'=>'choices','ref'=>'','offset'=>0,'limit'=>100]);
+    asset_check(count($materials)>0,'Registered callback returns individual games');
+    foreach ($materials as $material) {
+        $page=$builder->pages['addon.edu_games.games.'.substr($material['ref'],5)]??null;
+        asset_check($page && $page->path()===$material['url'] && $page->capability()===EduGames\Support\Capabilities::PLAY,'Each game links to its registered play page');
+    }
+}
+asset_check(count($entries[0]->manifest()->consolePages())===6,'Validator preserves management/report, typing evaluations, team operations and settings pages');
 asset_check(count($entries[0]->manifest()->consoleMenus())===1,'One console menu (D-010)');
-asset_check(array_map(fn($item)=>$item->route(),$entries[0]->manifest()->consoleLocalNav())===array('addon.edu_games.manage','addon.edu_games.team_games','addon.edu_games.report','addon.edu_games.typing_evaluations','addon.edu_games.ai_model_lab_report'),'Console pages reached through local navigation');
+asset_check(array_map(fn($item)=>$item->route(),$entries[0]->manifest()->consoleLocalNav())===array('addon.edu_games.manage','addon.edu_games.team_games','addon.edu_games.report','addon.edu_games.typing_evaluations','addon.edu_games.ai_model_lab_report','addon.edu_games.settings'),'Console pages reached through local navigation, settings last (D-011)');
 
 function wp_register_script($handle,$url,$dependencies,$version,$footer):void {
     $GLOBALS['addon_test_scripts'][$handle]=array('url'=>$url,'dependencies'=>$dependencies);
@@ -146,7 +182,7 @@ $renderers=array(
     'device-matching'=>'Device_Matching', 'keyword-rain'=>'Keyword_Rain',
 );
 foreach($renderers as $game=>$name){
-    if(EduGames\Games\Experience_Separation::moved($game)){ $page=$builder->pages['addon.edu_games.games.'.$game];$html=$page->handler()->handle(new Api\AddonPageRequestV1($page->key(),7,[],[],'ko_KR','moved'))->body();asset_check(str_contains($html,'개념 체험'),'Old address provides migration notice '.$game);continue;}
+    if(EduGames\Games\Experience_Separation::moved($game)) continue;
     foreach(array('page','shortcode','block') as $surface){
         $GLOBALS['render_scripts']=array();$GLOBALS['render_styles']=array();
         if($surface==='page'){
@@ -177,6 +213,8 @@ foreach(array('addon.edu_games.games','addon.edu_games.ranking') as $key){
         asset_check(str_contains($html,'data-rankings-page'),'Dedicated ranking page renders');
         asset_check(!str_contains($html,'data-play')&&!str_contains($html,'data-learning')&&!str_contains($html,'data-group-leaderboard'),'Ranking page never appends older game/report interfaces');
         $games=EduGames\Blocks\Ranking_Page_Renderer::games();
+        $ids=array_column($games,'id');
+        asset_check(in_array('typing-rhythm',$ids,true)&&!array_intersect($ids,EduGames\Games\Experience_Separation::MOVED),'Rank only real games, including rhythm');
         $vault=array_values(array_filter($games,fn($g)=>$g['id']==='cipher-vault'))[0];
         asset_check(array_column($vault['variants'],'id')===array('verified-arcade'),'New verified scores stay in a separate source');
     }

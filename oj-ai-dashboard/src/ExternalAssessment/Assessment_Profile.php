@@ -173,7 +173,7 @@ class Assessment_Profile {
 	 * @param array $rubric Server-owned rubric.
 	 * @return array
 	 */
-	private static function output_schema( array $rubric ): array {
+	protected static function output_schema( array $rubric ): array {
 		$items = array_map(
 			static fn( array $criterion ): array => array(
 				'type'                 => 'object',
@@ -237,7 +237,7 @@ class Assessment_Profile {
 			'properties'           => array(
 				'schema'       => array(
 					'type' => 'string',
-					'enum' => array( self::CONTRACT ),
+					'enum' => array( static::CONTRACT ),
 				),
 				'needs_review' => array( 'type' => 'boolean' ),
 				'criteria'     => array(
@@ -371,7 +371,7 @@ class Assessment_Profile {
 	 * @return array Validated, allowlisted levels.
 	 * @throws InvalidArgumentException If the levels are ambiguous or invalid.
 	 */
-	private static function levels( array $criterion ): array {
+	protected static function levels( array $criterion ): array {
 		$levels = $criterion['levels'] ?? null;
 		if ( ! is_array( $levels ) || ! array_is_list( $levels ) || count( $levels ) < 2 || count( $levels ) > 10 ) {
 			throw new InvalidArgumentException( 'ml_ai_invalid_rubric_levels' );

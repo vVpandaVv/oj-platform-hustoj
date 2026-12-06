@@ -6,6 +6,7 @@ namespace CodingPanda\OjPlatform\Modules\Submissions\Infrastructure\Judge;
 
 use CodingPanda\OjPlatform\Modules\JudgeDb\Contract\JudgeConnectionSettingsProvider;
 use CodingPanda\OjPlatform\Modules\JudgeDb\Contract\JudgeConnector;
+use CodingPanda\OjPlatform\Modules\JudgeDb\Contract\JudgeDatabaseNotConfigured;
 use CodingPanda\OjPlatform\Modules\Submissions\Contract\SubmissionGateway;
 use CodingPanda\OjPlatform\Modules\Submissions\Domain\PreparedSubmission;
 use CodingPanda\OjPlatform\Modules\Submissions\Domain\SubmissionContext;
@@ -556,7 +557,7 @@ final class MysqliSubmissionGateway implements SubmissionGateway, \CodingPanda\O
     {
         $settings = $this->settings->current();
         if ($settings === null) {
-            throw new RuntimeException('Judge DB 연결 설정을 먼저 완료해 주세요.');
+            throw new JudgeDatabaseNotConfigured('Judge DB 연결 설정을 먼저 완료해 주세요.');
         }
 
         return $this->connector->read($settings);
@@ -731,6 +732,10 @@ final class MysqliSubmissionGateway implements SubmissionGateway, \CodingPanda\O
             }
             $clauses[] = '(' . implode(' OR ', $parts) . ')';
             }
+        }
+        if ($search->schools() !== null) {
+            // D-014: integers only, written into the SQL (see SubmissionSchoolFilter).
+            $clauses[] = $search->schools()->sqlCondition();
         }
 
         return [

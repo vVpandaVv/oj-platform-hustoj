@@ -11,6 +11,7 @@ const controller = read('src/Assessment/Configuration/Presentation/Assessment_Co
 const handler = execFileSync(process.env.OJAI_PHP || 'php', [fileURLToPath(new URL('../fixtures/render-workflow-page.php', import.meta.url)), 'settings'], { encoding: 'utf8' });
 const script = read('resources/js/assessment-configuration-settings.js');
 const styles = read('resources/css/assessment-configuration-settings.css');
+const hostStyles = readFileSync(new URL('../../../oj-integration-rebuild/oj-platform/resources/ui/css/oj-ui-system.css', import.meta.url), 'utf8');
 const manifest = read('src/Platform/Addon_Manifest.php');
 const qualityReader = read('src/Worksheet/Evaluation/Infrastructure/WordPress_Worksheet_Evaluation_Configuration.php');
 const publicationReader = read('src/Worksheet/Authoring/Infrastructure/WordPress_Worksheet_Publication_Configuration.php');
@@ -73,8 +74,8 @@ assert.ok(
 );
 assert.equal(script.includes('innerHTML'), false, 'Settings client must use DOM APIs instead of HTML injection.');
 assert.equal(styles.includes('linear-gradient'), false, 'Operational settings UI must not use decorative gradients.');
-assert.ok(styles.includes('@media (max-width: 760px)'), 'Settings UI needs a mobile layout.');
-assert.ok(styles.includes(':focus-visible'), 'Settings UI needs an explicit keyboard focus indicator.');
+assert.ok(styles.includes('@container worksheet-settings (max-width: 767px)') && styles.includes('grid-template-columns: minmax(0,1fr)'), 'Settings must collapse its navigation and form at narrow host widths.');
+assert.ok(hostStyles.includes('.ojp-app :focus-visible') && /outline:\s*2px solid var\(--ojp-color-focus\)/.test(hostStyles), 'Settings controls must inherit the visible shared keyboard focus ring.');
 assert.ok(manifest.includes('resources/js/assessment-configuration-settings.js'), 'Manifest must load the settings client.');
 assert.ok(manifest.includes('resources/css/assessment-configuration-settings.css'), 'Manifest must load the settings stylesheet.');
 assert.ok(qualityReader.includes("array( 'active', 'retired' )"), 'Worksheet-quality policy pins must remain readable after default replacement.');

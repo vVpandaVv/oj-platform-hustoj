@@ -73,7 +73,7 @@ use CodingPanda\OjPlatform\AddonApi\V1\AddonCodeOrderingRuntimeContextV1;
 if ($runtime instanceof AddonCodeOrderingRuntimeContextV1) {
     $gateway = $runtime->codeOrdering();
     $puzzle = $gateway->puzzle(new AddonCodeOrderingQueryV1(
-        $actorUserId, $problemId, 'class', $classId
+        $actorUserId, $problemId, 'group', $groupId
     ));
     if ($puzzle->isSuccessful()) {
         $publicPuzzle = $puzzle->payload();
@@ -83,7 +83,7 @@ if ($runtime instanceof AddonCodeOrderingRuntimeContextV1) {
 
     // A later authenticated answer request supplies only its saved hash and IDs.
     $assembled = $gateway->assemble(new AddonCodeOrderingAnswerV1(
-        $actorUserId, $problemId, $submittedHash, $submittedBlockIds, 'class', $classId
+        $actorUserId, $problemId, $submittedHash, $submittedBlockIds, 'group', $groupId
     ));
     if ($assembled->isSuccessful()) {
         $learnerSource = $assembled->payload()['source'];
@@ -119,7 +119,7 @@ use CodingPanda\OjPlatform\AddonApi\V1\AddonCodeCompletionRuntimeContextV1;
 if ($runtime instanceof AddonCodeCompletionRuntimeContextV1) {
     $gateway = $runtime->codeCompletion();
     $template = $gateway->template(new AddonCodeCompletionQueryV1(
-        $actorUserId, $problemId, 'class', $classId
+        $actorUserId, $problemId, 'group', $groupId
     ));
     if ($template->isSuccessful()) {
         $publicTemplate = $template->payload();
@@ -129,7 +129,7 @@ if ($runtime instanceof AddonCodeCompletionRuntimeContextV1) {
 
     // A later authenticated request supplies the saved hash and blank answer map.
     $assembled = $gateway->assemble(new AddonCodeCompletionAnswerV1(
-        $actorUserId, $problemId, $submittedHash, $submittedAnswers, 'class', $classId
+        $actorUserId, $problemId, $submittedHash, $submittedAnswers, 'group', $groupId
     ));
     if ($assembled->isSuccessful()) {
         $learnerSource = $assembled->payload()['source'];

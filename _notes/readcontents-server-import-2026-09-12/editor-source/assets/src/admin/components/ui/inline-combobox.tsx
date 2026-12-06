@@ -27,6 +27,20 @@ import { useComposedRef, useEditorRef } from 'platejs/react';
 
 import { cn } from '@/lib/utils';
 
+function restoreFocusAfterRemoval(
+  editor: ReturnType<typeof useEditorRef>,
+  ownerDocument: Document
+) {
+  requestAnimationFrame(() => {
+    if (ownerDocument.activeElement === ownerDocument.body) {
+      // Slate can retain its focused flag when a focused inline input unmounts.
+      // Blur clears that flag without changing the editor's current selection.
+      editor.tf.blur();
+      editor.tf.focus();
+    }
+  });
+}
+
 type FilterFn = (
   item: { value: string; group?: string; keywords?: string[]; label?: string },
   search: string
@@ -230,6 +244,7 @@ const InlineComboboxInput = ({
     trigger,
   } = React.useContext(InlineComboboxContext);
   const { removeInput } = React.useContext(InlineComboboxContext);
+  const editor = useEditorRef();
 
   const store = useComboboxContext()!;
   const value = store.useState('value');
@@ -241,6 +256,7 @@ const InlineComboboxInput = ({
       event.stopPropagation();
       store.setOpen(false);
       removeInput(true);
+      restoreFocusAfterRemoval(editor, event.currentTarget.ownerDocument);
     }
   };
 
@@ -289,6 +305,7 @@ const InlineComboboxContent: typeof ComboboxPopover = ({
   // Portal prevents CSS from leaking into popover
   const store = useComboboxContext();
   const { removeInput } = React.useContext(InlineComboboxContext);
+  const editor = useEditorRef();
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     if (!store) return;
@@ -298,6 +315,7 @@ const InlineComboboxContent: typeof ComboboxPopover = ({
       event.stopPropagation();
       store.setOpen(false);
       removeInput(true);
+      restoreFocusAfterRemoval(editor, event.currentTarget.ownerDocument);
       return;
     }
     const state = store.getState();
@@ -392,12 +410,16 @@ const InlineComboboxItem = ({
     // A pointer gesture also emits mousedown before the input node unmounts.
     if (selectionHandled.current) return;
     selectionHandled.current = true;
+    const ownerDocument = event.currentTarget.ownerDocument;
 
     removeInput(focusEditor);
     onClick?.(event as React.MouseEvent<HTMLDivElement>);
 
     if (focusEditor !== false) {
       editor.tf.focus();
+      // Removing the inline input commits after this handler. Restore the same
+      // editor selection if that unmount sends focus to the document body.
+      restoreFocusAfterRemoval(editor, ownerDocument);
     }
   };
 

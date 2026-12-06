@@ -6,6 +6,10 @@ namespace CodingPanda\OjPlatform\Modules\AccessRouter\Application;
 
 use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\RouteHandler;
 use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\RouteHandlerCollection;
+use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\RouteMatch;
+use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\HttpRequest;
+use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\HttpResponse;
+use Closure;
 use InvalidArgumentException;
 
 final class RouteHandlerRegistry implements RouteHandlerCollection
@@ -34,6 +38,19 @@ final class RouteHandlerRegistry implements RouteHandlerCollection
     public function find(string $routeName): ?RouteHandler
     {
         return $this->handlers[$routeName] ?? null;
+    }
+
+    /** @param Closure():RouteHandler $factory */
+    public function registerLazy(string $routeName, Closure $factory): void
+    {
+        $this->register($routeName, new class($factory) implements RouteHandler {
+            public function __construct(private readonly Closure $factory) {}
+
+            public function handle(RouteMatch $route, HttpRequest $request): HttpResponse
+            {
+                return ($this->factory)()->handle($route, $request);
+            }
+        });
     }
 
     /**

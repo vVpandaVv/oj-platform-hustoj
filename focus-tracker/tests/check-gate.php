@@ -49,7 +49,7 @@ $gateway = new class implements Api\AddonLearningCheckGatewayV1 {
 };
 $runtime = new class($gateway) implements Api\AddonLearningCheckRuntimeContextV1 {
     public function __construct(private Api\AddonLearningCheckGatewayV1 $gateway) {}
-    public function snapshot(): Api\AddonRuntimeSnapshotV1 { return new Api\AddonRuntimeSnapshotV1('focus-tracker', FOCUS_TRACKER_VERSION, '>=2.3.0 <3.0.0', '2.3.22', '^1.4', '1.4.0', 'accepted', '', 'check-gate-catalog', array(), 'check-gate-runtime'); }
+    public function snapshot(): Api\AddonRuntimeSnapshotV1 { return new Api\AddonRuntimeSnapshotV1('focus-tracker', FOCUS_TRACKER_VERSION, '^2.16.0', platform_fixture_core_version(), '^1.16', '1.16.0', 'accepted', '', 'check-gate-catalog', array(), 'check-gate-runtime'); }
     public function contexts(): Api\AddonContextGatewayV1 { return new Platform_Fixture_Context_Gateway(); }
     public function aiTasks(): Api\AddonAiTaskGatewayV1 { throw new LogicException('No AI involved.'); }
     public function learningChecks(): Api\AddonLearningCheckGatewayV1 { return $this->gateway; }

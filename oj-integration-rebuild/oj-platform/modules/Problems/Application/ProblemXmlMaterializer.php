@@ -32,7 +32,8 @@ final class ProblemXmlMaterializer
         private readonly ProblemTopicDictionary $topics,
         private readonly ProblemFileManager $files,
         private readonly CodeCompletionTemplatePolicy $completion,
-        private readonly ?CodeOrderingAuthoringPolicy $orderingAuthoring = null
+        private readonly ?CodeOrderingAuthoringPolicy $orderingAuthoring = null,
+        private readonly ?ProblemCategoryService $categories = null
     ) {
     }
 
@@ -41,6 +42,9 @@ final class ProblemXmlMaterializer
         string $fallbackTopicKey,
         bool $includeMetadata
     ): void {
+        if ($includeMetadata && $item->categoryPath() !== []) {
+            $this->categories?->validateXmlPath($item->categoryPath());
+        }
         $topicKeys = $this->effectiveTopicKeys(
             $item,
             $fallbackTopicKey,
@@ -177,7 +181,8 @@ final class ProblemXmlMaterializer
             $metadata?->codeEntryMode() ?? CodeEntryMode::FullCode,
             $metadata?->completionSchema(),
             $includeTestData ? $this->testFilesForExport($problemId) : [],
-            $metadata?->orderingSchema()
+            $metadata?->orderingSchema(),
+            $this->categories?->tree()->pathFor($problemId->value()) ?? []
         );
     }
 

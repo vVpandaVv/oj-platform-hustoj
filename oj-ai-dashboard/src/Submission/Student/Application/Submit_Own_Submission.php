@@ -35,18 +35,20 @@ final class Submit_Own_Submission {
 	/**
 	 * Initialize submit own submission dependencies and state.
 	 *
-	 * @param Student_Assignment_Access_Port_Interface            $access Access.
-	 * @param Learning_Context_Query_Port_Interface               $contexts Contexts.
-	 * @param Student_Submission_Commit_Repository_Port_Interface $commits Commits.
-	 * @param Public_Id_Generator                                 $ids Ids.
-	 * @param callable|null                                       $clock Clock.
+	 * @param Student_Assignment_Access_Port_Interface                                            $access Access.
+	 * @param Learning_Context_Query_Port_Interface                                               $contexts Contexts.
+	 * @param Student_Submission_Commit_Repository_Port_Interface                                 $commits Commits.
+	 * @param Public_Id_Generator                                                                 $ids Ids.
+	 * @param callable|null                                                                       $clock Clock.
+	 * @param \OJAI\Dashboard\Submission\Student\Port\Participation_Lifecycle_Port_Interface|null $participation Optional native participation lifecycle.
 	 */
 	public function __construct(
 		private Student_Assignment_Access_Port_Interface $access,
 		private Learning_Context_Query_Port_Interface $contexts,
 		private Student_Submission_Commit_Repository_Port_Interface $commits,
 		private Public_Id_Generator $ids,
-		?callable $clock = null
+		?callable $clock = null,
+		private ?\OJAI\Dashboard\Submission\Student\Port\Participation_Lifecycle_Port_Interface $participation = null
 	) {
 		$this->clock = null === $clock ? static fn (): string => gmdate( 'Y-m-d H:i:s' ) : Closure::fromCallable( $clock );
 	}
@@ -72,6 +74,7 @@ final class Submit_Own_Submission {
 		}
 		$receipt = $this->commits->find_submit_receipt( $command->idempotency_storage_key(), $command->request_digest() );
 		if ( $receipt instanceof Submit_Own_Submission_Result ) {
+			$this->participation?->finished( $command->actor_user_id(), $snapshot['assignment_id'] );
 			return $receipt;
 		}
 		if ( 'open' !== $snapshot['assignment_state'] ) {
@@ -94,7 +97,7 @@ final class Submit_Own_Submission {
 			throw new InvalidArgumentException( 'SubmitOwnSubmission generated duplicate public IDs.' );
 		}
 
-		return $this->commits->submit(
+		$result = $this->commits->submit(
 			array(
 				'actor_user_id'                => $command->actor_user_id(),
 				'submission_public_id'         => $command->submission_id(),
@@ -116,5 +119,7 @@ final class Submit_Own_Submission {
 				'authorized_context_revision'  => (string) $context['revision'],
 			)
 		);
+		$this->participation?->finished( $command->actor_user_id(), $snapshot['assignment_id'] );
+		return $result;
 	}
 }

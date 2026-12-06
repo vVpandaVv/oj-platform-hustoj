@@ -1,9 +1,13 @@
-import {normalizeDevice, configSnapshot} from './device-config.js?ver=1.4.0-rc.4';
-import {normalizeWindows, windowsResolver} from './windows-config.js?ver=1.4.0-rc.4';
-import {cidr6, ipv6} from './ipv6-address.js?ver=1.4.0-rc.4';
-import {normalizeRouting} from './routing-config.js?ver=1.4.0-rc.4';
-export const VERSION = '1.4.0-rc.4';
-export const LIMITS = Object.freeze({nodes: 20, links: 40, interfaces: 10, rules: 64, events: 100000, queue: 20000, trace: 1000});
+import {normalizeOperations} from './operations-config.js?ver=2.0.0-rc.5';
+import {normalizeLab} from './lab-config.js?ver=2.0.0-rc.5';
+import {normalizeDevice, configSnapshot} from './device-config.js?ver=2.0.0-rc.5';
+import {normalizeWindows, windowsResolver} from './windows-config.js?ver=2.0.0-rc.5';
+import {cidr6, ipv6} from './ipv6-address.js?ver=2.0.0-rc.5';
+import {normalizeRouting} from './routing-config.js?ver=2.0.0-rc.5';
+import {normalizeHardware, INTERFACE_LIMIT} from './hardware.js?ver=2.0.0-rc.5';
+import {validatePolicyCapacity} from './capacity-config.js?ver=2.0.0-rc.5';
+export const VERSION = '2.0.0-rc.5';
+export const LIMITS = Object.freeze({nodes: 20, links: 40, interfaces: INTERFACE_LIMIT, rules: 64, events: 100000, queue: 20000, trace: 1000});
 export const clone = value => JSON.parse(JSON.stringify(value));
 export function ipv4(value) {
     if (typeof value !== 'string' || !/^(0|[1-9]\d{0,2})(\.(0|[1-9]\d{0,2})){3}$/.test(value)) throw new Error('올바른 IPv4 주소가 필요합니다.');
@@ -29,14 +33,15 @@ export const publicKey = privateKey => `sim-public:${privateKey}`;
 export function newNode(type, index = 1) {
     oneOf(type, ['pc', 'server', 'hub', 'switch', 'router', 'firewall']);
     const count = ['hub', 'switch'].includes(type) ? 6 : ['router', 'firewall'].includes(type) ? 3 : 1;
-    return {id: `n${index}`, name: `${type}-${index}`, type, x: 100 + ((index - 1) % 5) * 165, y: 90 + Math.floor((index - 1) / 5) * 150,
+    const node = {id: `n${index}`, name: `${type}-${index}`, type, x: 100 + ((index - 1) % 5) * 165, y: 90 + Math.floor((index - 1) / 5) * 150,
         forwarding: ['router', 'firewall'].includes(type), resolver: '', routes: [], tables: [], chains: [], rules: [],
         interfaces: Array.from({length: count}, (_, i) => ({name: `eth${i}`, address: '', mac: `02:00:00:${(index & 255).toString(16).padStart(2, '0')}:00:${i.toString(16).padStart(2, '0')}`, up: true, kind: 'ethernet', vlan: 1, mode: 'access', allowedVlans: [1]})),
         services: {http: null, dns: null, dhcp: null}};
+    return node;
 }
 export function validateProject(input) {
     if (!input || typeof input !== 'object' || ![1, 2].includes(input.schema)) throw new Error('지원하는 프로젝트 형식은 schema 1·2입니다.');
-    if (![VERSION, '1.0.0-rc.1', '1.0.0-rc.2', '1.0.0-rc.3', '1.1.0-rc.1', '1.1.0-rc.2', '1.1.0-rc.3', '1.2.0-rc.1', '1.2.0-rc.2', '1.2.0-rc.3', '1.3.0-rc.1', '1.3.0-rc.2', '1.3.0-rc.3', '1.4.0-rc.1', '1.4.0-rc.2', '1.4.0-rc.3'].includes(input.engine)) throw new Error('이 파일의 엔진 버전이 다릅니다. 지원하는 버전으로 내보낸 설정을 사용하세요.');
+    if (![VERSION, '2.0.0-rc.4', '2.0.0-rc.3', '2.0.0-rc.2', '2.0.0-rc.1', '1.8.0-rc.2', '1.8.0-rc.1', '1.7.0-rc.1', '1.6.0-rc.1', '1.0.0-rc.1', '1.0.0-rc.2', '1.0.0-rc.3', '1.1.0-rc.1', '1.1.0-rc.2', '1.1.0-rc.3', '1.2.0-rc.1', '1.2.0-rc.2', '1.2.0-rc.3', '1.3.0-rc.1', '1.3.0-rc.2', '1.3.0-rc.3', '1.4.0-rc.1', '1.4.0-rc.2', '1.4.0-rc.3', '1.4.0-rc.4', '1.5.0-rc.1', '1.5.0-rc.2', '1.5.0-rc.3'].includes(input.engine)) throw new Error('이 파일의 엔진 버전이 다릅니다. 지원하는 버전으로 내보낸 설정을 사용하세요.');
     const nodes = array(input.nodes, LIMITS.nodes).map(raw => {
         const node = newNode(raw.type, 1);
         node.id = token(raw.id); node.name = text(raw.name, 40); node.x = integer(raw.x, 0, 1400); node.y = integer(raw.y, 0, 900);
@@ -68,6 +73,7 @@ export function validateProject(input) {
             return item;
         });
         if (new Set(node.interfaces.map(f => f.name)).size !== node.interfaces.length) throw new Error('중복 인터페이스 이름입니다.');
+        node.hardware = normalizeHardware(raw.hardware, node);
         const supportedKinds = node.profile === 'linux' ? ['ethernet', 'wireguard'] : node.profile === 'windows' ? ['ethernet'] : node.profile === 'fortios' ? ['ethernet', 'ipsec'] : node.type === 'switch' ? ['ethernet', 'vlan'] : ['ethernet', 'subinterface'];
         if (node.interfaces.some(f => !supportedKinds.includes(f.kind))) throw new Error('장비 CLI 프로필에서 지원하지 않는 논리 인터페이스입니다.');
         if (node.interfaces.some(f => f.kind === 'subinterface' && !node.interfaces.some(p => p.name === f.parent && p.kind === 'ethernet'))) throw new Error('서브인터페이스의 물리 포트가 없습니다.');
@@ -122,8 +128,10 @@ export function validateProject(input) {
             node.resolver = windowsResolver(node);
         } else if (raw.windows) throw new Error('Windows 설정은 Windows 프로필에서만 사용할 수 있습니다.');
         if (['ios', 'fortios'].includes(node.profile)) node.device = normalizeDevice(raw.device, node, {array, integer, text, oneOf, cidr, ipv4, token});
+        if(raw.operations!==undefined)node.operations=normalizeOperations(raw.operations,node);
+        validatePolicyCapacity(node);
         if (raw.startup) {
-            if (raw.startup.startup || raw.startup.profile || raw.startup.id) throw new Error('시작 설정 중첩을 허용하지 않습니다.');
+            if (raw.startup.startup || raw.startup.profile || raw.startup.id || raw.startup.hardware !== undefined) throw new Error('시작 설정 중첩·하드웨어 재정의를 허용하지 않습니다.');
             const saved = validateProject({schema: 2, engine: VERSION, seed: 1, title: '', nodes: [{...node, ...raw.startup, startup: null}], links: []}).nodes[0];
             node.startup = configSnapshot(saved);
         } else if (['ios', 'fortios'].includes(node.profile)) node.startup = configSnapshot(node);
@@ -134,8 +142,12 @@ export function validateProject(input) {
     const links = array(input.links, LIMITS.links).map(l => {
         const ends = [l.a, l.b].map(e => { const n = nodes.find(n => n.id === e?.node), f = n?.interfaces.find(f => f.name === e.port); if (!f || f.kind !== 'ethernet') throw new Error('링크 끝 포트가 올바르지 않습니다.'); const k = `${e.node}/${e.port}`; if (occupied.has(k)) throw new Error('한 포트에는 케이블 하나만 연결할 수 있습니다.'); occupied.add(k); return {node: e.node, port: e.port}; });
         if (ends[0].node === ends[1].node) throw new Error('같은 장비의 포트를 직접 연결할 수 없습니다.');
-        return {id: token(l.id), a: ends[0], b: ends[1], up: l.up === true, delay: integer(l.delay, 0, 2000), loss: integer(l.loss, 0, 100), rate: integer(l.rate || 100, 1, 10000)};
+        const result={id: token(l.id), a: ends[0], b: ends[1], up: l.up === true, delay: integer(l.delay, 0, 2000), loss: integer(l.loss, 0, 100), rate: integer(l.rate || 100, 1, 10000)};if(l.impairment!==undefined){const v=l.impairment;result.impairment={aLoss:integer(v.aLoss,0,100),bLoss:integer(v.bLoss,0,100),jitter:integer(v.jitter,0,2000),duplicate:integer(v.duplicate,0,100),reorder:integer(v.reorder,0,100)};}return result;
     });
     if (new Set(links.map(l => l.id)).size !== links.length) throw new Error('중복 링크 ID입니다.');
-    return {schema: 2, engine: VERSION, title: text(input.title || '새 네트워크', 80), seed: integer(input.seed ?? 42, 1, 2147483647), nodes, links};
+    const project = {schema: 2, engine: VERSION, title: text(input.title || '새 네트워크', 80), seed: integer(input.seed ?? 42, 1, 2147483647), nodes, links};
+    if(input.lab!==undefined)project.lab=normalizeLab(input.lab,nodes,links);
+    for(const n of nodes)if(n.operations?.wireless.mode!=='off'&&n.operations?.wireless.port&&links.some(l=>[l.a,l.b].some(end=>end.node===n.id&&end.port===n.operations.wireless.port)))throw Error('무선 포트에는 유선 케이블을 함께 연결할 수 없습니다.');
+    if (new TextEncoder().encode(JSON.stringify(project)).length > 250000) throw new Error('프로젝트는 250KB까지 저장합니다. 장비·포트·설정 개수를 줄이세요.');
+    return project;
 }

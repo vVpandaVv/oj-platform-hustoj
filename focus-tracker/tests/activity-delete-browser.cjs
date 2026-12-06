@@ -52,14 +52,17 @@ async function open(options = {}) {
 function row(app, id) { return app.page.locator(`[data-activity-id="${id}"]`); }
 function confirmation(app) { return app.page.locator('[data-field="delete-confirmation"]'); }
 async function begin(app, id) {
+    if (await app.page.locator('[data-field="list-panel"]').isHidden()) await app.page.locator('[data-action="activity-list"]').click();
     await row(app, id).locator('[data-action="delete-activity"]').click();
     await confirmation(app).waitFor();
 }
 async function remove(app, id) {
     await begin(app, id);
-    const acknowledged = app.page.waitForResponse(response => response.request().method() === 'DELETE' && response.url().endsWith('/activities/' + id));
-    await confirmation(app).locator('[data-action="confirm-delete"]').click();
-    const response = await acknowledged; assert.ok(response.ok(), 'Production delete endpoint must accept the fixture activity.');
+    const [response] = await Promise.all([
+        app.page.waitForResponse(response => response.request().method() === 'DELETE' && response.url().endsWith('/activities/' + id)),
+        confirmation(app).locator('[data-action="confirm-delete"]').click(),
+    ]);
+    assert.ok(response.ok(), 'Production delete endpoint must accept the fixture activity.');
     await row(app, id).waitFor({ state: 'detached' });
 }
 async function statesCancelAndDuplicate() {
@@ -155,20 +158,23 @@ async function preserveHistoryAndInvalidateReports() {
     const statistics = '/wp-json/focus-tracker/v1/me/statistics?period=week&date=' + seed.date;
     const total = (await api(statistics)).body;
     await row(app, id).locator('[data-action="edit-activity"]').click();
-    await row(app, id).locator('[data-action="view-scores"]').click();
+    await row(app, id).locator('[data-action="view-overview"]').click();
+    await app.page.locator('[data-action="view-scores"]').click();
     await app.page.locator('[data-field="scores-body"] [data-action="view-statistics"]').first().click();
     await app.page.locator('#ftk-teacher-statistics').waitFor();
+    await app.page.locator('[data-action="activity-list"]').click();
     let release; const held = new Promise(resolve => { release = resolve; }); let captured = false;
     await app.page.route('**/activities/' + id + '/scores', async route => {
         const response = await route.fetch(); captured = true; await held; await route.fulfill({ response });
     });
-    await row(app, id).locator('[data-action="view-scores"]').click();
+    await row(app, id).locator('[data-action="view-overview"]').click();
+    await app.page.locator('[data-action="view-scores"]').click();
     await until(() => captured, 'The actual score result should be held before delivery.');
     await remove(app, id); release(); await delay(200);
     check(await app.page.locator('[data-field="edit-panel"]').isHidden(), 'Deleting the edited activity closes its editor.');
     check(await app.page.locator('[data-field="scores-panel"]').isHidden()
         && await app.page.locator('#ftk-teacher-statistics').isHidden(), 'Deletion hides activity results and any selected cumulative report.');
-    check((await app.page.locator('[data-field="scores-body"]').textContent()).includes('불러오는 중'), 'A late score response cannot replace the invalidated loading state.');
+    check((await app.page.locator('[data-field="scores-body"]').textContent()) === '', 'A late score response cannot refill the cleared body.');
     const after = (await api('/__test/state')).body;
     check(JSON.stringify(after.events) === JSON.stringify(before.events) && JSON.stringify(after.participations) === JSON.stringify(before.participations), 'Soft deletion preserves original learning events and participation history.');
     check(JSON.stringify(after.checks) === JSON.stringify(before.checks), 'Existing learning-check responses are preserved.');
@@ -177,7 +183,8 @@ async function preserveHistoryAndInvalidateReports() {
     check((await api('/wp-json/focus-tracker/v1/activities/' + id + '/scores', undefined, 'GET', true)).status === 404, 'Deleted activity results cannot be fetched again.');
 
     const second = seed.activityIds[2];
-    await row(app, second).locator('[data-action="view-scores"]').click();
+    await row(app, second).locator('[data-action="view-overview"]').click();
+    await app.page.locator('[data-action="view-scores"]').click();
     await app.page.locator('[data-field="scores-body"] [data-action="view-timeline"]').first().waitFor();
     let resume; const pause = new Promise(resolve => { resume = resolve; }); let timelineCaptured = false;
     await app.page.route('**/activities/' + second + '/participants/*/timeline', async route => {
@@ -187,7 +194,7 @@ async function preserveHistoryAndInvalidateReports() {
     await until(() => timelineCaptured, 'The actual timeline should be held before delivery.');
     await remove(app, second); resume(); await delay(200);
     check(await app.page.locator('[data-field="timeline-panel"]').isHidden(), 'Deletion hides a timeline whose response is still in flight.');
-    check((await app.page.locator('[data-field="timeline-chart"]').textContent()) === '불러오는 중…', 'Late timeline delivery cannot recreate the deleted activity display.');
+    check((await app.page.locator('[data-field="timeline-chart"]').textContent()) === '', 'Late timeline delivery cannot recreate the deleted activity display.');
     await app.context.close();
 }
 

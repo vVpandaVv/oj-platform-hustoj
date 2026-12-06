@@ -71,21 +71,21 @@ final class SubmissionHtml
             ];
         }
         $headers = $selectable ? '<th class="ojp-table-check">선택</th>' : '';
-        $headers .= '<th>제출 번호</th><th>문제</th>';
+        $headers .= '<th class="ojp-cell-submission-id">제출 번호</th><th class="ojp-cell-submission-problem">문제</th>';
         if ($showUser) {
-            $headers .= '<th>사용자</th>';
+            $headers .= '<th class="ojp-cell-submission-user">사용자</th>';
         }
-        $headers .= '<th>결과</th>';
+        $headers .= '<th class="ojp-cell-submission-result">결과</th>';
         if ($display['show_language']) {
-            $headers .= '<th>언어</th>';
+            $headers .= '<th class="ojp-cell-submission-language">언어</th>';
         }
         if ($display['show_time']) {
-            $headers .= '<th>시간</th>';
+            $headers .= '<th class="ojp-cell-submission-time">시간</th>';
         }
         if ($display['show_memory']) {
-            $headers .= '<th>메모리</th>';
+            $headers .= '<th class="ojp-cell-submission-memory">메모리</th>';
         }
-        $headers .= '<th>제출 시각</th>';
+        $headers .= '<th class="ojp-cell-submission-created">제출 시각</th>';
 
         $body = '';
         foreach ($rows as $submission) {
@@ -100,38 +100,44 @@ final class SubmissionHtml
                     . '" aria-label="제출 ' . $id . ' 선택"></td>';
             }
             $submissionCell = $detailsAllowed
-                ? '<a class="ojp-row-link" href="' . $detailPath
+                ? '<a class="ojp-table-link" href="' . $detailPath
                     . '">#' . $id . '</a>'
                 : '<strong>#' . $id . '</strong>';
-            $body .= '<td>' . $submissionCell . '</td>'
-                . '<td><a class="ojp-row-link" href="/problems/'
+            if ($showUser) {
+                $submissionCell .= '<span class="ojp-submission-mobile-user"><strong>'
+                    . $this->escape($submission->nickname())
+                    . '</strong><span class="ojp-table-subvalue">'
+                    . $this->escape($submission->userLogin()) . '</span></span>';
+            }
+            $body .= '<td class="ojp-cell-submission-id">' . $submissionCell . '</td>'
+                . '<td class="ojp-cell-submission-problem"><a class="ojp-table-link" href="/problems/'
                 . $submission->problemId() . '">문제 '
                 . $submission->problemId() . '</a></td>';
             if ($showUser) {
-                $body .= '<td><strong>'
+                $body .= '<td class="ojp-cell-submission-user"><strong>'
                     . $this->escape($submission->nickname())
                     . '</strong><span class="ojp-table-subvalue">'
                     . $this->escape($submission->userLogin())
                     . '</span></td>';
             }
-            $body .= '<td>' . $this->resultBadge($submission->resultCode())
+            $body .= '<td class="ojp-cell-submission-result">' . $this->resultBadge($submission->resultCode())
                 . ($submission->isValid()
                     ? ''
                     : '<span class="ojp-table-subvalue">무효 처리됨</span>')
                 . '</td>';
             if ($display['show_language']) {
-                $body .= '<td>' . $this->language($submission->languageId())
+                $body .= '<td class="ojp-cell-submission-language">' . $this->language($submission->languageId())
                     . '</td>';
             }
             if ($display['show_time']) {
-                $body .= '<td>' . number_format($submission->timeMilliseconds())
+                $body .= '<td class="ojp-cell-submission-time">' . number_format($submission->timeMilliseconds())
                     . 'ms</td>';
             }
             if ($display['show_memory']) {
-                $body .= '<td>' . number_format($submission->memoryKilobytes())
+                $body .= '<td class="ojp-cell-submission-memory">' . number_format($submission->memoryKilobytes())
                     . 'KB</td>';
             }
-            $body .= '<td><time>' . $this->escape($this->date($submission->submittedAt()))
+            $body .= '<td class="ojp-cell-submission-created"><time>' . $this->escape($this->date($submission->submittedAt()))
                 . '</time></td></tr>';
         }
         if ($body === '') {
@@ -142,7 +148,7 @@ final class SubmissionHtml
             ) . '">조건에 맞는 제출이 없습니다.</td></tr>';
         }
 
-        return '<div class="ojp-table-wrap"><table class="ojp-table">'
+        return '<div class="ojp-table-wrap"><table class="ojp-table ojp-table--submissions">'
             . '<thead><tr>' . $headers . '</tr></thead><tbody>'
             . $body . '</tbody></table></div>';
     }

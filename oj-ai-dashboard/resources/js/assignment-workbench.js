@@ -12,18 +12,35 @@
   const canAssessSubmissions = root.dataset.canAssessSubmissions === 'true';
   const assessmentsUrl = root.dataset.assessmentsUrl || '/oj-console/addons/oj-ai-dashboard/assessments?type=submission';
   const requestedWorksheetId = (() => {
-    const value = new URLSearchParams(window.location?.search || '').get('worksheet_id') || '';
+    const value = new URLSearchParams(window.location?.search || '').get('worksheet_id') || window.OJAIWorkflow?.read().worksheetId || '';
     return /^[0-9A-HJKMNP-TV-Z]{26}$/.test(value) ? value : '';
   })();
   const contexts = [];
   let filterPicker = null;
-  let targetPicker = null;
+  // D-015 deploy sheet: new distributions go to one or more checked groups.
+  const groupChecks = () => all('[data-role="group-options"] input[type="checkbox"][data-group-index]');
+  const selectedGroups = () => groupChecks().filter(input => input.checked).map(input => contexts[Number(input.dataset.groupIndex)]).filter(context => context?.type === 'group');
+  const renderGroupOptions = (checkedIndex = -1) => {
+    const box = find('[data-role="group-options"]'); if (!box) return;
+    box.replaceChildren();
+    contexts.forEach((context, index) => {
+      if (context.type !== 'group') return;
+      const label = create('label', 'oj-ai-assignment__check');
+      const input = document.createElement('input'); input.className='ojp-input'; input.type = 'checkbox'; input.dataset.groupIndex = String(index); input.checked = index === checkedIndex;
+      label.append(input, create('span', '', context.label)); box.append(label);
+    });
+    if (!box.childElementCount) box.append(create('p', 'oj-ai-assignment__muted', '배포할 그룹 없음 · 그룹 관리에서 준비'));
+  };
+  let pendingTokens = new Map();
   const workflowEntry = window.OJAIWorkflow?.read() || {};
   const publications = [];
   let assignments = [];
   let assignmentListRequest = 0;
   let assignmentDetailRequest = 0;
   let step = 1;
+  const wizardSteps = [3, 4];
+  let fixedGroup = false, fixedPublication = false, previewEpoch = 0, confirmedCount = 0;
+  let writing = false;
   let wizardTrigger = null;
   let activeAssignment = null;
   let lifecycleAction = '';
@@ -47,12 +64,12 @@
 
   const find = (selector) => root.querySelector(selector);
   const all = (selector) => Array.from(root.querySelectorAll(selector));
-  const create = (tag, className = '', value = '') => { const node = document.createElement(tag); if (className) node.className = className; if (value) node.textContent = value; return node; };
+  const create = (tag, className = '', value = '') => { const node = document.createElement(tag); const primitive = {button:'ojp-button',input:'ojp-input',select:'ojp-select',textarea:'ojp-textarea',table:'ojp-table',dialog:'ojp-dialog'}[tag]; node.className = [primitive,className,/(__primary|student-primary)/.test(className) ? 'ojp-button--primary' : ''].filter(Boolean).join(' '); if (value) node.textContent = value; return node; };
   const text = (selector, value) => { const node = find(selector); if (node) node.textContent = value; };
   const icon = (name) => {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-    svg.setAttribute('class', 'oj-ai-icon'); svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('class', 'ojp-icon oj-ai-icon'); svg.setAttribute('aria-hidden', 'true');
     use.setAttribute('href', `${root.dataset.iconSprite || ''}#${name}`); svg.append(use); return svg;
   };
   const showAssignmentView = (view) => {
@@ -88,6 +105,10 @@
   };
   const contextQuery = (context) => new URLSearchParams({ context_type: context.type, context_id: context.id, context_revision: context.revision, limit: '100' }).toString();
   const contextScopeQuery = (context) => new URLSearchParams({ context_type: context.type, context_id: context.id, context_revision: context.revision }).toString();
+  const useAssignment = item => window.OJAIWorkflow.setSelection({
+    worksheetId:item.worksheet_id, assignmentId:item.id, assignmentTitle:item.title,
+    publicationId:item.worksheet_publication_id, publicationHash:item.publication_hash, context:item.context,
+  });
   const localToUtc = (value) => value ? new Date(value).toISOString().replace(/\.\d{3}Z$/, 'Z') : null;
   const utcToLocal = (value) => {
     if (!value) return '';
@@ -131,17 +152,19 @@
 
   const loadBase = async () => {
     try {
-      const [contextItems, worksheetItems] = await Promise.all([
-        window.OJAIWorkflow.allPages(request, '/contexts?limit=100'), window.OJAIWorkflow.allPages(request, '/worksheets?state=active&limit=100'),
+      const [contextItems, catalog] = await Promise.all([
+        window.OJAIWorkflow.allPages(request, '/contexts?limit=100'),
+        window.OJAIWorkflow.allPages(request, '/worksheets?state=active&limit=100').then(items => ({items}), error => ({items:[],error})),
       ]);
       contexts.push(...contextItems.filter((item) => item.selectable));
-      publications.push(...worksheetItems.filter((item) => (!requestedWorksheetId || item.id === requestedWorksheetId) && item.latest_publication_id && item.latest_publication_hash));
+      publications.push(...catalog.items.filter((item) => (!requestedWorksheetId || item.id === requestedWorksheetId) && item.latest_publication_id && item.latest_publication_hash));
       const filter = find('[data-field="context-filter"]');
-      const target = find('[data-field="context"]');
+      const target = find('[data-role="group-options"]');
       const entryContext = workflowEntry.context;
-      const contextIndex = entryContext ? contexts.findIndex(item => item.id === entryContext.id && item.type === entryContext.type && (!entryContext.revision || item.revision === entryContext.revision)) : window.OJAIWorkflow.preferredContextIndex(contexts);
+      const contextIndex = entryContext && workflowEntry.assignmentId ? contexts.findIndex(item => item.id === entryContext.id && item.type === entryContext.type && (!entryContext.revision || item.revision === entryContext.revision)) : -1;
       filterPicker = window.OJAIWorkflow.contextPicker(filter, contexts, contextIndex);
-      targetPicker = window.OJAIWorkflow.contextPicker(target, contexts, contextIndex);
+      // New distributions go to groups only; an older class target is only viewable.
+      if (target) renderGroupOptions(contexts[contextIndex]?.type === 'group' ? contextIndex : -1);
       const publication = find('[data-field="publication"]');
       publications.forEach((item, index) => publication?.append(option(item.title, index)));
       const requestedPublication = requestedWorksheetId
@@ -154,54 +177,50 @@
           : '배포할 대상이 없습니다.');
         window.OJAIWorkflow.setSelection({ worksheetId: requestedWorksheetId, title: publications[requestedPublication].title });
       } else if (requestedWorksheetId) {
-        text('[data-role="publication-notice"]', '새 배포에는 문서 확인·교사 검토 승인·발행이 필요합니다. AI 점검은 선택 사항입니다. 기존 배포는 대상을 선택하여 확인할 수 있습니다.');
+        text('[data-role="publication-notice"]', '새 배포에는 발행본이 필요합니다. 기존 배포는 아래에서 확인할 수 있습니다.');
       } else if (publications.length === 0) {
         text('[data-role="notice"]', '배포할 발행본이 없습니다. 활동지를 점검, 승인, 발행한 뒤 다시 시도해 주세요.');
       } else {
         text('[data-role="notice"]', contexts.length ? '배포 대상을 선택해 주세요.' : '배포할 대상이 없습니다.');
       }
-      text('[data-role="assignment-scope"]', requestedWorksheetId ? '조회 범위: 현재 선택한 활동지의 배포' : '조회 범위: 선택한 대상의 전체 활동지 배포');
-      if (contextIndex >= 0) {
-        if (filter) filter.value = String(contextIndex);
-        if (target) target.value = String(contextIndex);
-        await loadAssignments();
-        const selectedAssignment = assignments.find(item => item.id === workflowEntry.assignmentId);
-        if (selectedAssignment) await loadDetail(selectedAssignment);
-      } else if (entryContext) text('[data-role="notice"]', '이전에 선택한 대상을 확인할 수 없습니다. 대상을 다시 선택해 주세요.');
+      text('[data-role="assignment-scope"]', requestedWorksheetId ? '현재 활동지 · 담당 그룹 전체' : '담당 그룹 전체');
+      if (catalog.error) text('[data-role="publication-notice"]', catalog.error.status === 403 ? '새 배포에 사용할 활동지 목록을 조회할 권한이 없습니다.' : '새 배포에 사용할 활동지 목록을 불러오지 못했습니다.');
+      await loadAssignments();
+      const selectedAssignment = assignments.find(item => item.id === workflowEntry.assignmentId && item.context === contexts[contextIndex]);
+      if (selectedAssignment) await loadDetail(selectedAssignment);
+      else if (workflowEntry.assignmentId) {
+        const notice = find('[data-role="notice"]');
+        if (notice) notice.textContent = ['지정한 배포를 확인할 수 없습니다. 아래는 현재 조회 가능한 배포 목록입니다.',notice.textContent].filter(Boolean).join(' ');
+      }
     } catch (error) { text('[data-role="notice"]', error.message); }
   };
 
   const loadAssignments = async () => {
     const requestId = ++assignmentListRequest;
-    const index = selected('context-filter');
     const content = find('[data-role="assignment-content"]');
     const create = find('[data-action="new"]');
-    window.OJAIWorkflow.setSelection({context:contexts[index] || null, assignmentId:'', assignmentTitle:'', publicationId:'', publicationHash:''});
-    if (index < 0 || !contexts[index]) {
-      assignments = []; renderAssignments([]);
-      text('[data-role="summary"]','배포 대상을 선택하세요.');
-      text('[data-role="notice"]','배포 대상을 선택해 주세요.');
-      if (content) content.hidden = true; if (create) create.disabled = true; return;
-    }
-    const context = contexts[index];
-    if (create) create.disabled = publications.length === 0;
+    if (create) create.disabled = !publications.length || !contexts.some(item => item.type === 'group');
     text('[data-role="notice"]', '배포 현황을 불러오는 중입니다.');
-    try {
-      const items = await window.OJAIWorkflow.allPages(request, `/assignments?${contextQuery(context)}`);
-      if (requestId !== assignmentListRequest || contexts[selected('context-filter')] !== context) return;
-      assignments = items.filter(item => !requestedWorksheetId || item.worksheet_id === requestedWorksheetId);
-      window.OJAIWorkflow.setSelection({ context, assignmentId: '', assignmentTitle: '' });
-      renderAssignments(assignments);
-      text('[data-role="summary"]', `${context.label} · ${requestedWorksheetId ? '현재 활동지 ' : '전체 '}배포 ${assignments.length}개`);
-      const otherCount = items.length - assignments.length;
-      text('[data-role="notice"]', assignments.length ? '' : requestedWorksheetId
-        ? `이 ${context.type === 'group' ? '그룹(반)' : '수업'}에는 현재 활동지의 배포가 없습니다.${otherCount ? ` 다른 활동지의 배포 ${otherCount}개가 있습니다.` : ''}`
-        : '선택한 대상에 배포된 활동지가 없습니다.');
-      if (content) content.hidden = false;
-    } catch (error) {
-      if (requestId !== assignmentListRequest || contexts[selected('context-filter')] !== context) return;
-      text('[data-role="notice"]', error.message); if (content) content.hidden = true;
-    }
+    // Each list is separately authorized by the server. Bound parallel reads and keep the platform's group order.
+    const pages = contexts.map(() => []), failed = [];
+    let next = 0;
+    const read = async () => {
+      while (requestId === assignmentListRequest && next < contexts.length) {
+        const index = next++, context = contexts[index];
+        try {
+          const items = await window.OJAIWorkflow.allPages(request, `/assignments?${contextQuery(context)}`);
+          pages[index] = items.filter(item => !requestedWorksheetId || item.worksheet_id === requestedWorksheetId).map(item => ({...item, context}));
+        } catch { failed.push(context.label); }
+      }
+    };
+    await Promise.all(Array.from({length:Math.min(2, contexts.length)}, read));
+    if (requestId !== assignmentListRequest) return;
+    assignments = pages.flat();
+    if (!failed.length && assignments.length === 1 && requestedWorksheetId && !workflowEntry.assignmentId) useAssignment(assignments[0]);
+    renderAssignments(assignments);
+    text('[data-role="summary"]', `조회된 배포 ${assignments.length}건`);
+    text('[data-role="notice"]', failed.length ? '조회하지 못한 대상: ' + failed.join(', ') + '. 새로고침해 주세요.' : assignments.length ? '' : '조회 가능한 배포가 없습니다.');
+    if (content) content.hidden = false;
   };
 
   const renderAssignments = (items) => {
@@ -209,27 +228,41 @@
     items.forEach((item) => {
       const row = document.createElement('tr');
       const titleCell = document.createElement('td');
-      const titleButton = document.createElement('button'); titleButton.type = 'button'; titleButton.className = 'oj-ai-assignment__table-link';
-      titleButton.dataset.action = 'view-assignment'; titleButton.dataset.assignmentId = item.id; titleButton.textContent = item.title; titleCell.append(titleButton); row.append(titleCell);
-      [stateLabel(item.state), `${item.target_count}명`, `${item.progress?.submitted || 0} / ${item.target_count}`, formatDate(item.schedule?.due_at_utc)].forEach((value) => {
-        const cell = document.createElement('td'); cell.textContent = String(value); row.append(cell);
-      });
+      const context = item.context;
+      const scope = {worksheet_id:item.worksheet_id,assignment_id:item.id,publication_id:item.worksheet_publication_id,publication_hash:item.publication_hash,
+        context_type:context.type,context_id:context.id,context_revision:context.revision};
+      const titleLink = create('a','ojp-table-title',item.title);
+      titleLink.href = window.OJAIWorkflow.url('assignment',scope); titleCell.append(titleLink); row.append(titleCell);
+      const count = create(canManageSubmissions ? 'a' : 'span', '', `${item.progress.submitted} / ${item.progress.roster}`);
+      if (canManageSubmissions) {
+        count.className = 'oj-ai-assignment__table-link'; count.href = window.OJAIWorkflow.url('submissions',scope);
+        count.setAttribute('aria-label', item.title + ' 제출 현황: ' + count.textContent);
+      }
+      const receiptCell = create('td'); receiptCell.append(count);
+      row.append(create('td','',context.label),create('td','',stateLabel(item.state)),create('td','',`${item.target_count}명`),receiptCell,create('td','',formatDate(item.schedule?.due_at_utc)));
       const actions = document.createElement('td'); actions.className = 'oj-ai-assignment__row-actions';
       const detailButton = create('button', 'oj-ai-assignment__icon'); detailButton.type = 'button';
       detailButton.dataset.action = 'view-assignment'; detailButton.dataset.assignmentId = item.id;
       detailButton.setAttribute('aria-label', `${item.title} 상세 보기`); detailButton.title = '상세 보기'; detailButton.append(icon('eye'));
       actions.append(detailButton);
+      if (find('[data-action="open-assessments"]') && window.OJAIWorkflow.canNavigate('assessment')) {
+        const assess = create('a', 'oj-ai-assignment__table-link ojp-action-link', '평가');
+        assess.href = window.OJAIWorkflow.url('assessment', scope); actions.append(assess);
+      }
+      for (const command of ['open','close','reopen']) {
+        if ((item.actions || []).includes('assignment.' + command)) actions.append(commandButton(command,item.id));
+      }
       row.append(actions);
       body.append(row);
     });
   };
   const commandButton = (action, assignmentId) => {
-    const button = document.createElement('button'); button.type = 'button'; button.dataset.action = 'assignment-command';
+    const button = create('button'); button.type = 'button'; button.dataset.action = 'assignment-command';
     button.dataset.command = action; button.dataset.assignmentId = assignmentId;
     button.textContent = action === 'update_schedule' ? '일정 변경' : `배포 ${actionLabel(action)}`;
     if (action === 'update_schedule') button.prepend(icon('edit'));
-    if (['open', 'reopen'].includes(action)) button.className = 'oj-ai-assignment__primary';
-    if (action === 'withdraw') button.className = 'oj-ai-assignment__danger';
+    if (['open', 'reopen'].includes(action)) button.className = 'ojp-button ojp-button--primary oj-ai-assignment__primary';
+    if (action === 'withdraw') button.className = 'ojp-button ojp-button--danger oj-ai-assignment__danger';
     return button;
   };
   const assignmentById = (id) => {
@@ -238,19 +271,41 @@
   };
 
   const showStep = (nextStep) => {
-    step = Math.min(4, Math.max(1, nextStep));
-    all('[data-step]').forEach((node) => { node.hidden = Number(node.dataset.step) !== step; });
-    all('[data-step-indicator]').forEach((node) => { if (Number(node.dataset.stepIndicator) === step) node.setAttribute('aria-current', 'step'); else node.removeAttribute('aria-current'); });
-    const labels = ['발행본', '대상', '일정', '확인'];
-    text('[data-role="step-label"]', `${step} / 4`); text('[data-role="step-title"]', labels[step - 1]);
+    if (!wizardSteps.includes(nextStep)) return;
+    step = nextStep;
+    if (step === 4 && window.OJP?.participation?.mountSettings) {
+      const publication = publications[selected('publication')];
+      const container = find('[data-step="4"]');
+      if (publication?.id && container) {
+        let host = container.querySelector('[data-worksheet-participation]');
+        if (!host) { host = create('section'); host.dataset.worksheetParticipation = ''; container.append(host); }
+        if (host.dataset.worksheetId !== publication.id) {
+          host.replaceChildren(); host.dataset.worksheetId = publication.id;
+          window.OJP.participation.mountSettings(host, {scope:{source:'oj-ai-dashboard',assignment:publication.id,deployment:'draft'}});
+        }
+      }
+    }
+    ++previewEpoch; confirmedCount = 0;
+    all('[data-step]').forEach((node) => {
+      const part = Number(node.dataset.step);
+      node.hidden = part === 1 ? step !== 3 || fixedPublication : part === 2 ? step !== 3 || fixedGroup : part !== step;
+    });
+    all('[data-step-indicator]').forEach((node) => {
+      const id = Number(node.dataset.stepIndicator);
+      node.hidden = !wizardSteps.includes(id);
+      if (id === step) node.setAttribute('aria-current', 'step'); else node.removeAttribute('aria-current');
+    });
+    const labels = ['', '', '대상과 일정', '배포 확인'];
+    text('[data-role="step-label"]', `${wizardSteps.indexOf(step) + 1} / ${wizardSteps.length}`); text('[data-role="step-title"]', labels[step - 1]);
     const previous = find('[data-action="previous"]'); const next = find('[data-action="next"]'); const create = find('[data-action="create"]');
-    if (previous) previous.hidden = step === 1; if (next) next.hidden = step === 4; if (create) create.hidden = step !== 4;
+    if (previous) previous.hidden = step === wizardSteps[0]; if (next) next.hidden = step === 4; if (create) create.hidden = step !== 4;
     if (step === 4) fillReview();
+    find('[data-role="step-title"]')?.focus();
   };
   const wizardNotice = (message = '') => { const node = find('[data-role="wizard-notice"]'); if (!node) return; node.textContent = message; node.hidden = message === ''; };
   const validateStep = () => {
-    if (step === 1 && selected('publication') < 0) return '활동지를 선택해 주세요.';
-    if (step === 2 && selected('context') < 0) return '배포 대상을 선택해 주세요.';
+    if (!publications[selected('publication')]) return '활동지를 선택해 주세요.';
+    if (!selectedGroups().length) return '배포할 그룹을 선택해 주세요.';
     if (step === 3) {
       const due = find('[data-field="due-at"]')?.value || ''; const closes = find('[data-field="closes-at"]')?.value || ''; const opens = find('[data-field="opens-at"]')?.value || '';
       if (!due || !closes) return '제출 마감과 종료 시각을 입력해 주세요.';
@@ -258,62 +313,127 @@
     }
     return '';
   };
-  const fillReview = () => {
-    const publication = publications[selected('publication')]; const context = contexts[selected('context')];
-    text('[data-review="publication"]', publication?.title || '-'); text('[data-review="context"]', context ? `${context.label} (${context.type === 'group' ? '그룹(반)' : '수업'})` : '-');
+  const fillReview = async () => {
+    const publication = publications[selected('publication')]; const groups = selectedGroups();
+    text('[data-review="publication"]', publication?.title || '-');
+    text('[data-review="context"]', groups.length ? `${groups.map(group => group.label).join(', ')} (${groups.length > 1 ? `그룹 ${groups.length}개` : '그룹'})` : '-');
+    text('[data-review="version"]', publication.latest_publication_hash.slice(0, 12));
+    text('[data-review="closes"]', new Date(find('[data-field="closes-at"]').value).toLocaleString());
     text('[data-review="opens"]', find('[data-field="opens-at"]')?.value ? new Date(find('[data-field="opens-at"]').value).toLocaleString() : '수동 공개');
     text('[data-review="due"]', find('[data-field="due-at"]')?.value ? new Date(find('[data-field="due-at"]').value).toLocaleString() : '-');
+    const ticket = previewEpoch, submit = find('[data-action="create"]'); submit.disabled = true;
+    text('[data-review="count"]', '명단 확인 중');
+    try {
+      const counts = [];
+      for (const group of groups) {
+        const response = await request('/assignments?' + contextScopeQuery(group) + '&view=roster_count');
+        if (ticket !== previewEpoch) return;
+        const count = response.data?.target_count;
+        if (!Number.isSafeInteger(count) || count < 0) throw Error('명단 인원을 확인할 수 없습니다.');
+        counts.push(count);
+      }
+      const total = counts.reduce((sum, count) => sum + count, 0);
+      const empty = groups.filter((group, index) => !counts[index]).map(group => group.label);
+      confirmedCount = empty.length ? 0 : total;
+      text('[data-review="count"]', groups.length > 1 ? `${total}명 (${groups.map((group, index) => `${group.label} ${counts[index]}명`).join(' · ')})` : total + '명');
+      submit.disabled = !confirmedCount;
+      if (empty.length) wizardNotice(groups.length > 1 ? '배포할 학생이 없는 그룹: ' + empty.join(', ') : '배포할 학생이 없습니다.');
+    } catch (error) { if (ticket === previewEpoch) { text('[data-review="count"]', '확인 실패'); wizardNotice(error.message); } }
   };
   const openWizard = (trigger) => {
     wizardTrigger = trigger || null;
-    const filterIndex = selected('context-filter'); if (filterIndex >= 0) targetPicker?.setSelected(filterIndex);
-    const wizard = find('[data-role="wizard"]'); if (wizard) wizard.hidden = false; wizardNotice(); showStep(1);
-    find('[data-field="publication"]')?.focus();
+    const explicit = workflowEntry.context;
+    const filterIndex = explicit?.type === 'group' ? contexts.findIndex(context => context.type === 'group' && context.id === explicit.id && (!explicit.revision || context.revision === explicit.revision))
+      : contexts.filter(context => context.type === 'group').length === 1 ? contexts.findIndex(context => context.type === 'group') : -1;
+    const group = contexts[filterIndex]?.type === 'group' ? contexts[filterIndex] : null;
+    renderGroupOptions(group ? filterIndex : -1);
+    const publication = publications[selected('publication')];
+    const pinned = !!requestedWorksheetId && publication?.id === requestedWorksheetId;
+    fixedGroup = Boolean(group); fixedPublication = pinned;
+    text('[data-role="wizard-scope"]', [pinned ? publication.title : '', group ? '대상 그룹: ' + group.label : ''].filter(Boolean).join(' · '));
+    const wizard = find('[data-role="wizard"]'); wizard.hidden = false; wizard.showModal(); wizardNotice(); showStep(wizardSteps[0]);
   };
   const closeWizard = () => {
-    const wizard = find('[data-role="wizard"]'); if (wizard) wizard.hidden = true;
+    if (writing) return;
+    ++previewEpoch; confirmedCount = 0;
+    const wizard = find('[data-role="wizard"]'); if (wizard) { if (wizard.open) wizard.close(); wizard.hidden = true; }
     wizardTrigger?.focus(); wizardTrigger = null;
   };
   const createAssignment = async () => {
-    const publication = publications[selected('publication')]; const context = contexts[selected('context')];
-    if (!publication || !context) return;
+    const publication = publications[selected('publication')]; const groups = selectedGroups();
+    if (writing || step !== 4 || !confirmedCount || !publication || !groups.length) return;
     const create = find('[data-action="create"]'); if (create) create.disabled = true; wizardNotice('배포를 만들고 있습니다.');
-    const token = commandToken();
-    const payload = {
-      command_id: token,
-      expected: { expected_context_revision: context.revision, expected_publication_hash: publication.latest_publication_hash },
-      payload: {
-        worksheet_publication_id: publication.latest_publication_id,
-        context: { type: context.type, id: context.id },
-        schedule: {
-          opens_at_utc: localToUtc(find('[data-field="opens-at"]')?.value || ''),
-          due_at_utc: localToUtc(find('[data-field="due-at"]')?.value || ''),
-          closes_at_utc: localToUtc(find('[data-field="closes-at"]')?.value || ''),
-          auto_submit_enabled: Boolean(find('[data-field="auto-submit"]')?.checked),
-        },
-        resubmission_policy: {
-          max_attempts: Number(find('[data-field="max-attempts"]')?.value || 2),
-          reopen_until_utc: null,
-          copy_previous_answers: Boolean(find('[data-field="copy-answers"]')?.checked),
-        },
-      },
-    };
+    const created = [];
+    let failedGroup = null;
+    writing = true; dialogBusy('[data-role="wizard"]', true);
     try {
-      await request('/assignments', { method: 'POST', headers: { 'Idempotency-Key': token }, body: JSON.stringify(payload) });
-      closeWizard(); filterPicker?.setSelected(contexts.indexOf(context)); await loadAssignments();
-    } catch (error) { wizardNotice(error.message); } finally { if (create) create.disabled = false; }
+      // One distribution per checked group, sent in order. A retry reuses each group's command id,
+      // so a group that was already created is answered from its receipt instead of being created twice.
+      for (const context of groups) {
+        failedGroup = context;
+        const payload = {
+          command_id: '',
+          expected: { expected_context_revision: context.revision, expected_publication_hash: publication.latest_publication_hash },
+          payload: {
+            worksheet_publication_id: publication.latest_publication_id,
+            context: { type: context.type, id: context.id },
+            schedule: {
+              opens_at_utc: localToUtc(find('[data-field="opens-at"]')?.value || ''),
+              due_at_utc: localToUtc(find('[data-field="due-at"]')?.value || ''),
+              closes_at_utc: localToUtc(find('[data-field="closes-at"]')?.value || ''),
+              auto_submit_enabled: Boolean(find('[data-field="auto-submit"]')?.checked),
+            },
+            resubmission_policy: {
+              max_attempts: Number(find('[data-field="max-attempts"]')?.value || 2),
+              reopen_until_utc: null,
+              copy_previous_answers: Boolean(find('[data-field="copy-answers"]')?.checked),
+            },
+          },
+        };
+        const intent = JSON.stringify([payload.expected, payload.payload]);
+        if (!pendingTokens.has(intent)) pendingTokens.set(intent, commandToken());
+        payload.command_id = pendingTokens.get(intent);
+        const result = await request('/assignments', { method: 'POST', headers: { 'Idempotency-Key': payload.command_id }, body: JSON.stringify(payload) });
+        const assigned = result.data?.assignment;
+        if (!assigned?.id) throw Error('배포 결과를 확인할 수 없습니다.');
+        created.push({ context, assigned });
+      }
+      failedGroup = null;
+      writing = false; pendingTokens = new Map();
+      if (canManageSubmissions && created.length === 1) {
+        const [{ context, assigned }] = created;
+        window.OJAIWorkflow.setSelection({worksheetId:publication.id, assignmentId:assigned.id, publicationId:publication.latest_publication_id, publicationHash:publication.latest_publication_hash, context});
+        closeWizard(); window.location.assign(window.OJAIWorkflow.url('submissions')); return;
+      }
+      closeWizard(); filterPicker?.setSelected(contexts.indexOf(created[0].context)); await loadAssignments();
+      if (created.length > 1) text('[data-role="notice"]', `${created.length}개 그룹에 배포했습니다.`);
+    } catch (error) {
+      const done = created.length ? `배포 완료: ${created.map(item => item.context.label).join(', ')}. ` : '';
+      wizardNotice(done + (groups.length > 1 && failedGroup ? `${failedGroup.label}: ` : '') + error.message);
+    } finally { writing = false; dialogBusy('[data-role="wizard"]', false); if (create) create.disabled = false; }
   };
   const lifecycleNotice = (message = '') => { const node = find('[data-role="lifecycle-notice"]'); if (!node) return; node.textContent = message; node.hidden = message === ''; };
   const renderDetail = (assignment, targets) => {
     activeAssignment = assignment;
+    if (window.OJP?.participation?.mountMonitor && assignment.worksheet_id) {
+      const container = find('[data-role="assignment-detail"]');
+      if (container) {
+        let host = container.querySelector('[data-worksheet-participation-monitor]');
+        if (!host) { host = create('section'); host.dataset.worksheetParticipationMonitor = ''; container.prepend(host); }
+        if (host.dataset.assignmentId !== assignment.id) {
+          host.replaceChildren(); host.dataset.assignmentId = assignment.id;
+          window.OJP.participation.mountMonitor(host, {scope:{source:'oj-ai-dashboard',assignment:assignment.worksheet_id,deployment:assignment.id}});
+        }
+      }
+    }
     submissionAssignment = null;
     window.OJAIWorkflow.setSelection({ worksheetId: assignment.worksheet_id || requestedWorksheetId, assignmentId: assignment.id, publicationId: assignment.worksheet_publication_id, publicationHash: assignment.publication_hash, assignmentTitle: assignment.title, context: contexts[selected('context-filter')] });
     text('[data-detail="state"]', stateLabel(assignment.state)); text('[data-detail="title"]', assignment.title);
     const badge = find('[data-detail="state"]'); if (badge) badge.dataset.state = assignment.state;
     text('[data-detail="context"]', contexts[selected('context-filter')]?.label || '');
     text('[data-detail="target-count"]', `${assignment.target_count}명`);
-    text('[data-detail="progress"]', `${assignment.progress?.submitted || 0} / ${assignment.target_count}`);
-    text('[data-detail="missing"]', `${Math.max(0, Number(assignment.target_count || 0) - Number(assignment.progress?.submitted || 0))}명`);
+    text('[data-detail="progress"]', `${assignment.progress.submitted} / ${assignment.progress.roster}`);
+    text('[data-detail="missing"]', `${assignment.progress.roster - assignment.progress.submitted}명`);
     text('[data-detail="roster-count"]', targets.length === Number(assignment.target_count) ? `${targets.length}명` : `${targets.length} / ${assignment.target_count}명`);
     text('[data-detail="opens"]', formatDate(assignment.schedule?.opens_at_utc));
     text('[data-detail="due"]', formatDate(assignment.schedule?.due_at_utc));
@@ -330,8 +450,10 @@
       if (canManageSubmissions && assignment.state !== 'withdrawn') {
         const submissions = create('button', 'oj-ai-assignment__primary', '제출 현황');
         submissions.prepend(icon('list'));
-        submissions.type = 'button'; submissions.dataset.action = 'view-submissions'; submissions.dataset.assignmentId = assignment.id;
-        mainActions.append(submissions);
+        submissions.type = 'button'; submissions.dataset.action = 'receipt-assignment'; submissions.dataset.assignmentId = assignment.id;
+        const manage = create('button', 'ojp-button', '제출 관리');
+        manage.type = 'button'; manage.dataset.action = 'view-submissions'; manage.dataset.assignmentId = assignment.id;
+        mainActions.append(submissions, manage);
       }
     }
     const scheduleActions = find('[data-role="schedule-actions"]'); const stateActions = find('[data-role="state-actions"]');
@@ -489,6 +611,14 @@
     syncAssessmentLinks();
     if (trigger) submissionPanelTrigger = trigger;
     const panel = find('[data-role="submission-panel"]'); const detail = find('[data-role="assignment-detail"]');
+    if (panel && assignment.worksheet_id && window.OJP?.participation?.mountMonitor) {
+      let host = panel.querySelector('[data-worksheet-participation-monitor]');
+      if (!host) { host = create('section'); host.dataset.worksheetParticipationMonitor = ''; panel.prepend(host); }
+      if (host.dataset.assignmentId !== assignment.id) {
+        host.replaceChildren(); host.dataset.assignmentId = assignment.id;
+        window.OJP.participation.mountMonitor(host, {scope:{source:'oj-ai-dashboard',assignment:assignment.worksheet_id,deployment:assignment.id}});
+      }
+    }
     if (panel) panel.hidden = false; if (detail) detail.hidden = true;
     showAssignmentView('submissions');
     text('[data-role="submission-title"]', assignment.title || '제출 현황');
@@ -1084,6 +1214,11 @@
   find('[data-role="target-dialog"]')?.addEventListener('cancel', event => { event.preventDefault(); closeTargetAddition(); });
   find('[data-role="lifecycle-dialog"]')?.addEventListener('cancel', event => { event.preventDefault(); closeLifecycle(); });
   find('[data-role="submission-control-dialog"]')?.addEventListener('cancel', event => { event.preventDefault(); closeSubmissionControl(); });
+  // The deploy sheet can also be closed by the platform (close button, backdrop). Keep it open while a distribution is being saved.
+  const wizardSheet = find('[data-role="wizard"]');
+  wizardSheet?.addEventListener('cancel', event => { event.preventDefault(); closeWizard(); });
+  wizardSheet?.addEventListener('click', event => { if (writing) event.stopPropagation(); });
+  wizardSheet?.addEventListener('close', () => { if (!wizardSheet.hidden) closeWizard(); });
   root.addEventListener('change', (event) => {
     if (event.target?.matches('[data-field="target-all"]') && targetAddition && !targetAddition.busy) all('[data-field="target-learner"]').forEach(box => { box.checked = event.target.checked; });
     if (event.target?.matches('[data-field="target-all"], [data-field="target-learner"]')) targetSelectionChanged();
@@ -1094,6 +1229,11 @@
     const button = event.target.closest('[data-action]'); if (!button) return;
     if (lifecycleBusy) { event.preventDefault(); return; }
     const action = button.dataset.action;
+    if (action === 'refresh-assignments') { loadAssignments(); return; }
+    if (['assignment-command','view-assignment'].includes(action)) {
+      const item = assignments.find(row => row.id === button.dataset.assignmentId);
+      if (item) { filterPicker?.setSelected(contexts.indexOf(item.context)); useAssignment(item); }
+    }
     if (action === 'open-assessments') {
       button.href = assessmentTarget(button.dataset.evaluationId || '');
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || button.target === '_blank') return;
@@ -1103,6 +1243,13 @@
       return;
     }
     if (action === 'new') openWizard(button);
+    if (action === 'receipt-assignment' && canManageSubmissions) {
+      const item = assignmentById(button.dataset.assignmentId);
+      if (item) {
+        window.OJAIWorkflow.setSelection(window.OJAIReceiptStudio.selection({...item, context:contexts[selected('context-filter')]}));
+        window.location.assign(window.OJAIWorkflow.url('submissions'));
+      }
+    }
     if (action === 'add-targets') openTargetAddition(button);
     if (action === 'refresh-targets') refreshTargetCandidates();
     if (action === 'cancel-targets') closeTargetAddition();
@@ -1126,8 +1273,8 @@
     if (action === 'cancel-lifecycle') closeLifecycle();
     if (action === 'save-lifecycle') saveLifecycle();
     if (action === 'cancel') closeWizard();
-    if (action === 'previous') { wizardNotice(); showStep(step - 1); }
-    if (action === 'next') { const message = validateStep(); wizardNotice(message); if (!message) showStep(step + 1); }
+    if (action === 'previous') { wizardNotice(); showStep(wizardSteps[wizardSteps.indexOf(step) - 1]); }
+    if (action === 'next') { const message = validateStep(); wizardNotice(message); if (!message) showStep(wizardSteps[wizardSteps.indexOf(step) + 1]); }
     if (action === 'create') createAssignment();
   });
   root.addEventListener('keydown', (event) => {

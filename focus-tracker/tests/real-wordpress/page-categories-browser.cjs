@@ -67,19 +67,17 @@ async function gate(active) {
 async function createActivity() {
     await teacher.page.goto(base + '/oj-console/addons/focus-tracker');
     teacher.config = await teacher.page.locator('[data-ftk-dashboard]').evaluate(element => JSON.parse(element.getAttribute('data-config')));
-    const form = teacher.page.locator('[data-field="create-form"]'); const contextId = config.group.contextId || 'group:' + config.group.id;
+    const form = await require('../observation-steps.cjs').openDeployment(teacher.page,'실제 페이지 범주 검증 ' + Date.now(),String(config.problem?.id || '')); const contextId = config.group.contextId || 'group:' + config.group.id;
     await until(async () => await form.locator('[data-field="context"] option').count() > 1, 'The native teacher must see the actual group.');
     await form.locator('[data-field="context"]').selectOption('group:' + contextId);
-    await form.locator('[data-field="name"]').fill('실제 페이지 범주 검증 ' + Date.now());
     const times = await teacher.page.evaluate(() => {
         const now = Date.now(); const local = ms => { const d = new Date(ms); const p = value => String(value).padStart(2, '0');
             return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); };
         return { start: local(now + 30000), end: local(now + 120000) };
     });
     await form.locator('[data-field="starts-at"]').fill(times.start); await form.locator('[data-field="ends-at"]').fill(times.end);
-    if (config.problem?.id) await form.locator('[data-field="problem-ids"]').fill(String(config.problem.id));
     const pending = teacher.page.waitForResponse(response => response.request().method() === 'POST' && endpoint(response.url()) === '/focus-tracker/v1/activities');
-    await form.getByRole('button', { name: '활동 만들기', exact: true }).click(); const response = await pending;
+    await require('../observation-steps.cjs').confirmDeployment(form); const response = await pending;
     check(response.ok(), 'The actual group-manager teacher creates the scheduled activity through the production UI.');
     report.activity = await response.json();
     check(Date.parse(report.activity.endsAt) - Date.parse(report.activity.startsAt) === 90000, 'The activity uses ninety real seconds without a clock override.');
@@ -126,7 +124,9 @@ async function run() {
     check(events.length > 0 && events.every(event => Number(event.occurred_at) >= Date.parse(report.activity.startsAt) && Number(event.occurred_at) <= Date.parse(report.activity.endsAt)), 'All readable native event payloads remain inside the actual schedule.');
     await student.page.goto(base + '/oj-addons/focus-tracker/me'); await student.page.locator('[data-stat="category-chart"] svg').waitFor();
     check(await student.page.locator('[data-stat-category="practice:ml"]').count() === 1, 'The actual student self-view renders a separate ML practice row.');
-    await teacher.page.locator(`[data-activity-id="${report.activity.id}"] [data-action="view-scores"]`).click();
+    await teacher.page.locator('[data-stage="list"]').click();
+    await teacher.page.locator(`[data-activity-id="${report.activity.id}"] [data-action="view-overview"]`).click();
+    await teacher.page.locator('[data-action="view-scores"]').click();
     const learner = teacher.page.locator('[data-field="scores-body"] tr').filter({ hasText: row.displayName }).first();
     await learner.locator('[data-action="view-timeline"]').click(); await teacher.page.locator('[data-category-transitions]').waitFor({ state: 'attached' });
     check(await teacher.page.locator('[data-timeline-category="practice:ml"]').count() > 0, 'The actual group teacher timeline displays ML category transitions.');
@@ -144,7 +144,8 @@ async function captureScreenshots() {
     const scores = await api(teacher, '/activities/' + report.activity.id + '/scores');
     check(scores.status === 200, 'The actual teacher can reopen the stored activity without creating another schedule.');
     const person = scores.data.rows.find(row => Number(row.userId) === Number(student.account.userId));
-    await teacher.page.locator(`[data-activity-id="${report.activity.id}"] [data-action="view-scores"]`).click();
+    await teacher.page.locator(`[data-activity-id="${report.activity.id}"] [data-action="view-overview"]`).click();
+    await teacher.page.locator('[data-action="view-scores"]').click();
     const row = teacher.page.locator('[data-field="scores-body"] tr').filter({ hasText: person.displayName }).first();
     await row.locator('[data-action="view-timeline"]').click();
     await teacher.page.locator('[data-category-transitions]').waitFor({ state: 'attached' });

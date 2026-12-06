@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const workspace = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const output = path.join(workspace, '_notes/tmp/readcontents-resize-2026-10-25');
+const output = process.env.RCIS_TEST_OUTPUT || path.join(workspace, '_notes/tmp/readcontents-resize-2026-10-25');
 const require = createRequire(path.join(workspace, '_notes/readcontents-server-import-2026-09-12/editor-source/package.json'));
 const bundledPlaywright = 'C:/Users/user/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright';
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || (fs.existsSync(bundledPlaywright) ? bundledPlaywright : '@playwright/test'));
@@ -142,7 +142,10 @@ try {
   const cards = page.locator('[data-contents-workspace="library"] article[aria-label]');
   await cards.first().waitFor();
   const grid = cards.first().locator('..');
-  for (const [available, expected] of [[1200, 4], [960, 3], [620, 2], [300, 1]]) {
+  // The new management workplane is a full-width information row, not a
+  // variable-column card deck. Keep all four container bounds and title/action
+  // fit checks against that actual layout contract.
+  for (const [available, expected] of [[1200, 1], [960, 1], [620, 1], [300, 1]]) {
     await grid.evaluate((el, width) => { el.style.maxWidth = width + 'px'; }, available);
     const layout = await cards.evaluateAll(items => {
       const [first] = items;
@@ -161,16 +164,16 @@ try {
     assert.equal(layout.columns, expected, JSON.stringify({available, ...layout}));
     assert.equal(layout.clipped, false, 'Card titles and actions fit');
     assert.equal(layout.aligned, true, 'Rows align with mixed title lengths');
-    if (expected === 4) {
+    if (available === 1200) {
       const sparseWidth = await cards.evaluateAll(items => {
         items.slice(1).forEach(el => { el.style.display = 'none'; });
         const width = items[0].offsetWidth;
         items.slice(1).forEach(el => el.style.removeProperty('display'));
         return width;
       });
-      assert.equal(sparseWidth, layout.width, 'A single topic keeps the normal card width');
+      assert.equal(sparseWidth, layout.width, 'A single topic retains the full management row width');
     }
-    report.push({ check: 'library-grid', available, ...layout });
+    report.push({ check: 'library-list', available, ...layout });
   }
   await grid.evaluate(el => el.style.removeProperty('max-width'));
   await page.setViewportSize({ width: 320, height: 800 });

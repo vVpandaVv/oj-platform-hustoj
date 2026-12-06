@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const workspace = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const output = path.join(workspace, '_notes/tmp/lesson-theme-2026-10-21');
+const output = process.env.RCIS_TEST_OUTPUT || path.join(workspace, '_notes/tmp/lesson-theme-2026-10-21');
 const dependencyRoot = 'C:/Users/user/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules';
 const require = createRequire(path.join(workspace, '_notes/readcontents-server-import-2026-09-12/editor-source/package.json'));
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || (fs.existsSync(path.join(dependencyRoot, 'playwright')) ? path.join(dependencyRoot, 'playwright') : '@playwright/test'));

@@ -75,6 +75,8 @@ final class AiTaskRoutingPageHandler implements RouteHandler
                     $assignment?->fallbackPolicy() ?? 'none',
                     'transient_only'
                 ) . '>일시 오류만 대체</option></select></td><td>'
+                . ($taskType !== 'learning_chat' ? '' : '<label class="ojp-check"><input type="checkbox" name="assignments[learning_chat][stream]" value="1"'
+                    . ($assignment?->stream() ? ' checked' : '') . '><span>답변 실시간 표시</span></label>')
                 . '<details><summary>Ollama 설정</summary><label>Temperature'
                 . '<input class="ojp-input" type="number" min="0" max="2" step="0.05"'
                 . ' placeholder="자동" name="assignments[' . OperationsHtml::escape($taskType)
@@ -85,13 +87,15 @@ final class AiTaskRoutingPageHandler implements RouteHandler
                 . ' placeholder="서버 기본값" name="assignments[' . OperationsHtml::escape($taskType)
                 . '][ollama_options][num_ctx]" value="'
                 . OperationsHtml::escape((string) ($assignment?->ollamaOptions()['num_ctx'] ?? ''))
-                . '"></label></details></td></tr>';
+                . '"></label>'
+                . '</details></td></tr>';
         }
         $content = OperationsHtml::header(
             '공통 AI 기반',
             '작업별 AI 배정',
             '검사를 통과한 프로필만 작업별 주 연결과 대체 연결로 선택할 수 있습니다.'
         )
+            . '<p><a class="ojp-action-link" href="/oj-console/submissions/ai-feedback#chat-screen-policy">챗봇 화면 접근 정책</a></p>'
             . '<section class="ojp-section"><form method="post" action="'
             . OperationsHtml::escape($this->actionUrls->actionUrl()) . '">'
             . $this->security->hiddenFields('oj_save_ai_task_routing')

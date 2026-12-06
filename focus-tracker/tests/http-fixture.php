@@ -10,7 +10,7 @@ platform_fixture_apply_check_config(platform_fixture_check_config());
 statistics_fixture_load();
 platform_fixture_connect_runtime(1, isset($GLOBALS['focus_test_statistics_contexts']) ? array(1, 2) : array(1));
 $path = (string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
-student_role_fixture_load($path !== '/__test/student-role-config');
+student_role_fixture_load();
 if (platform_fixture_asset($path)) {
     return;
 }
@@ -22,6 +22,7 @@ $result = null;
 $permission = true;
 
 if ($path === '/__test/reset') {
+    $wpdb->query('DELETE FROM wp_focus_tracker_teacher_journal');
     student_role_fixture_reset();
     foreach (array('events', 'scores', 'activity_links', 'participations', 'activities', 'checks', 'check_states', 'daily_statistics') as $table) {
         $wpdb->query('DELETE FROM wp_focus_tracker_' . $table);
@@ -72,7 +73,7 @@ if ($path === '/__test/reset') {
         'starts_at' => gmdate('c', (int) floor(($now + ($body['startOffsetMs'] ?? -1000)) / 1000)),
         'ends_at' => gmdate('c', (int) ceil(($now + ($body['endOffsetMs'] ?? 60000)) / 1000)),
     ), $body);
-    $result = \FocusTracker\Rest\Controllers\Activities_Controller::create(new WP_REST_Request($body));
+    $result = platform_fixture_create_activity(new WP_REST_Request($body));
 } elseif ($path === '/__test/state') {
     $result = array();
     foreach (array('events', 'scores', 'activity_links', 'participations', 'activities', 'checks', 'check_states', 'daily_statistics') as $table) {
@@ -96,6 +97,10 @@ if ($path === '/__test/reset') {
     return;
 } elseif ($path === '/wp-json/focus-tracker/v1/contexts') {
     $result = \FocusTracker\Rest\Controllers\Contexts_Controller::index($request);
+} elseif ($path === '/wp-json/focus-tracker/v1/observation-design') {
+    $result = $_SERVER['REQUEST_METHOD'] === 'POST'
+        ? \FocusTracker\Rest\Controllers\Activities_Controller::save_design($request)
+        : \FocusTracker\Rest\Controllers\Activities_Controller::read_design($request);
 } elseif ($path === '/wp-json/focus-tracker/v1/activities') {
     $result = $_SERVER['REQUEST_METHOD'] === 'POST'
         ? \FocusTracker\Rest\Controllers\Activities_Controller::create($request)
@@ -130,6 +135,12 @@ if ($path === '/__test/reset') {
 } elseif ($path === '/wp-json/focus-tracker/v1/checks/summary' && $_SERVER['REQUEST_METHOD'] === 'GET') {
     $permission = \FocusTracker\Rest\Controllers\Checks_Controller::authorize_summary($request);
     if ($permission === true) { $result = \FocusTracker\Rest\Controllers\Checks_Controller::summary($request); }
+} elseif (preg_match('#^/wp-json/focus-tracker/v1/activities/(\d+)/teacher-journal$#', $path, $match) && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    $request->params['id'] = (int) $match[1];
+    $result = \FocusTracker\Rest\Controllers\Teacher_Journal_Controller::handle($request);
+} elseif (preg_match('#^/wp-json/focus-tracker/v1/activities/(\d+)/receipts$#', $path, $match)) {
+    $request->params['id'] = (int)$match[1];
+    $result = \FocusTracker\Rest\Controllers\Activities_Controller::receipts($request);
 } elseif (preg_match('#^/wp-json/focus-tracker/v1/activities/(\d+)/scores$#', $path, $match)) {
     $request->params['id'] = (int) $match[1];
     $permission = \FocusTracker\Rest\Controllers\Scores_Controller::can_view();

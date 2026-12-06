@@ -96,6 +96,11 @@ final class ProblemDataWorkspace
                 $path = $this->path($problemId, $fileName, true);
                 $this->assertExpectedHash($path, $expectedSha256);
                 $temporary = $path . '.tmp-' . bin2hex(random_bytes(8));
+                if (\CodingPanda\OjPlatform\Shared\Assessment\ImportWrites::active()) {
+                    $digest = hash('sha256',$contents);
+                    \CodingPanda\OjPlatform\Shared\Assessment\ImportWrites::file($path,$digest,false,$problemId->value());
+                    \CodingPanda\OjPlatform\Shared\Assessment\ImportWrites::file($temporary,$digest,true,$problemId->value());
+                }
                 try {
                     $written = file_put_contents($temporary, $contents, LOCK_EX);
                     if ($written !== strlen($contents)) {

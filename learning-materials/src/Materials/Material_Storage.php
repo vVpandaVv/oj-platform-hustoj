@@ -76,6 +76,30 @@ final class Material_Storage {
         );
     }
 
+    /** Store an archive member only after running the same validation as a teacher upload. */
+    public function store_archive(string $name, string $bytes): array {
+        $root = $this->ensure_root();
+        $tmp = $root.DIRECTORY_SEPARATOR.'.import-'.bin2hex(random_bytes(20));
+        $hash = hash('sha256', $bytes);
+        do_action('oj_assessment_share_plan_file', $tmp, $hash, true);
+        $stream = fopen($tmp, 'xb');
+        if ($stream === false) throw new RuntimeException('자료 준비 파일을 만들지 못했습니다.');
+        try {
+            if (!chmod($tmp, 0600) || fwrite($stream, $bytes) !== strlen($bytes) || !fflush($stream)) throw new RuntimeException('자료 파일을 기록하지 못했습니다.');
+            fclose($stream);
+            [$name, $ext, $mime] = $this->inspect(['name'=>$name,'tmp_name'=>$tmp,'error'=>UPLOAD_ERR_OK,'size'=>strlen($bytes)]);
+            $key = bin2hex(random_bytes(24)).'.'.$ext;
+            $destination = $root.DIRECTORY_SEPARATOR.$key;
+            if (file_exists($destination) || is_link($destination)) throw new RuntimeException('자료 저장 경로를 확인해 주세요.');
+            do_action('oj_assessment_share_plan_file', $destination, $hash);
+            if (!rename($tmp, $destination)) throw new RuntimeException('원본 파일을 보호 저장소에 보관하지 못했습니다.');
+            return ['storage_filename'=>$key,'original_filename'=>$name,'extension'=>$ext,'mime_type'=>$mime,'file_size'=>strlen($bytes)];
+        } finally {
+            if (is_resource($stream)) fclose($stream);
+            if (is_file($tmp) && !is_link($tmp)) unlink($tmp);
+        }
+    }
+
     public function read(string $storage_filename): string {
         $path = $this->resolve_path($storage_filename);
         $contents = file_get_contents($path);

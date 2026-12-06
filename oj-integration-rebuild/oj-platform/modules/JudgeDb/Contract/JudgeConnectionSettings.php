@@ -39,6 +39,11 @@ final class JudgeConnectionSettings
         }
     }
 
+    public function storageFingerprint(): string
+    {
+        return hash('sha256', $this->host.'|'.$this->port.'|'.$this->database);
+    }
+
     public function host(): string
     {
         return $this->host;

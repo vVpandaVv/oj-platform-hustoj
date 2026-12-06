@@ -16,7 +16,7 @@ final class Strategy_DB {
 $db=new Strategy_DB();$GLOBALS['wpdb']=$db;
 foreach(Strategy_Catalog::GAMES as $game=>$class){
     $db->best=array();$db->leaders=array();$req=fn($data=array())=>new WP_REST_Request($game,$data);
-    check_strategy(Strategy_API::allowed($req()),'known game allowed');
+    check_strategy(Strategy_API::allowed($req()) === !EduGames\Games\Experience_Separation::moved($game),'new sessions are limited to native EDU games; concept activities retain their legacy storage');
     $db->archive=array(array('version'=>'strategy-2026-09-v1','level'=>'board-01','score'=>'980','attempts'=>'2'));
     $oldWrites=$db->writes;check_strategy(Strategy_API::archive($req(array('user_id'=>8)))['records']===$db->archive,'archive returns prior season without mutation');
     check_strategy($db->lastQuery[1]===array(7,$game,Strategy_Catalog::version($game))&&$db->writes===$oldWrites,'archive binds signed-in user and requested game');
@@ -41,4 +41,4 @@ foreach(Strategy_Catalog::GAMES as $game=>$class){
     check_strategy(array_column($summary['leaderboard'],'rank')===array(1,1,3)&&!isset($summary['leaderboard'][0]['user_id']),'tied ranks privacy');
     $db->recent=10;check_strategy(Strategy_API::start($req())->data['status']===429,'rate limit');$db->recent=0;
 }
-check_strategy(!Strategy_API::allowed(new WP_REST_Request('unknown')),'unknown game denied');$GLOBALS['caps']=array();check_strategy(!Strategy_API::allowed(new WP_REST_Request('data-extraction')),'capability denied');unset($GLOBALS['caps']);
+check_strategy(!Strategy_API::allowed(new WP_REST_Request('unknown')),'unknown game denied');$GLOBALS['caps']=array();check_strategy(!Strategy_API::allowed(new WP_REST_Request('ai-model-lab')),'capability denied for a native EDU game');unset($GLOBALS['caps']);

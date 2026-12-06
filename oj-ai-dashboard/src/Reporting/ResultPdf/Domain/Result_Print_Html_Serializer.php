@@ -44,7 +44,7 @@ final class Result_Print_Html_Serializer {
 		$payload = $this->map( $envelope['payload'] ?? null );
 		$this->exact( $payload, array( 'profile', 'result' ) );
 		$result = $this->map( $payload['result'] ?? null );
-		$this->exact( $result, array( 'feedback', 'release', 'schema_id', 'schema_version', 'score', 'worksheet' ) );
+		$this->exact( $result, array_key_exists( 'special_note', $result ) ? array( 'feedback', 'release', 'schema_id', 'schema_version', 'score', 'special_note', 'worksheet' ) : array( 'feedback', 'release', 'schema_id', 'schema_version', 'score', 'worksheet' ) );
 		if (
 			'result_print' !== ( $projection['kind'] ?? null )
 			|| Build_Result_Print_Projection::PROFILE !== ( $projection['profile'] ?? null )
@@ -73,8 +73,16 @@ final class Result_Print_Html_Serializer {
 		$released      = $this->required_text( $release['released_at_utc'] ?? null );
 		$score_html    = $this->score( $score );
 		$feedback_html = $this->feedback( $feedback );
-		$id            = $this->escape( $document_id );
-		$status        = 'corrected' === $state ? '정정 공개' : '공개';
+		if ( array_key_exists( 'special_note', $result ) ) {
+			$note = $this->map( $result['special_note'] );
+			$this->exact( $note, array( 'text', 'visibility' ) );
+			if ( 'shown' !== ( $note['visibility'] ?? null ) ) {
+				throw new InvalidArgumentException( 'Result special note is invalid.' );
+			}
+			$feedback_html .= '<section><h2>특기사항</h2><p>' . $this->escape( $this->required_text( $note['text'] ?? null ) ) . '</p></section>';
+		}
+		$id     = $this->escape( $document_id );
+		$status = 'corrected' === $state ? '정정 공개' : '공개';
 
 		return '<!doctype html><html lang="ko-KR"><head><meta charset="UTF-8"><style>' . $this->css() . '</style></head><body>'
 			. '<header><strong>' . $this->escape( $title ) . '</strong><span>학습 결과</span></header>'

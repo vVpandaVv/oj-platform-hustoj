@@ -63,14 +63,18 @@ namespace OjCodeLabConsoleMenuTest {
         public array $localNav = array();
         /** @var array<string, AddonAssetBundleDefinitionV1> */
         public array $assets = array();
+        /** @var array<string, AddonPublicPageDefinitionV1> */
+        public array $publicPages = array();
 
         public function onReady(callable $callback): void {}
         public function manifest(string $namespace, string $version, string $pluginFile, string $requiresPlatform, string $requiresAddonApi, string $diagnosticLabel = '', string $supportReference = ''): void {}
         public function capability(AddonCapabilityDefinitionV1 $definition): void { $this->capabilities[$definition->key()] = $definition; }
         public function consolePage(AddonConsolePageDefinitionV1 $definition): void { $this->pages[$definition->key()] = $definition; }
-        public function publicPage(AddonPublicPageDefinitionV1 $definition): void {}
+        public function publicPage(AddonPublicPageDefinitionV1 $definition): void { $this->publicPages[$definition->key()] = $definition; }
         public function consoleMenu(AddonConsoleMenuDefinitionV1 $definition): void { $this->menus[$definition->key()] = $definition; }
-        public function publicMenu(AddonPublicMenuDefinitionV1 $definition): void {}
+        /** @var array<string, AddonPublicMenuDefinitionV1> */
+        public array $publicMenus = array();
+        public function publicMenu(AddonPublicMenuDefinitionV1 $definition): void { $this->publicMenus[$definition->key()] = $definition; }
         public function assetBundle(AddonAssetBundleDefinitionV1 $definition): void { $this->assets[$definition->key()] = $definition; }
         public function aiTask(AddonAiTaskDefinitionV1 $definition): void {}
     }
@@ -111,8 +115,8 @@ namespace {
     $settingsCap = $modern->capabilities[Capabilities::SETTINGS] ?? null;
     $expect(Capabilities::SETTINGS === 'oj_code_lab_settings', 'Settings capability key changed');
     $expect(null !== $settingsCap, 'Settings capability missing');
-    $expect('educator' === $settingsCap->audience(), 'Settings capability must be grantable to teachers (educator)');
-    $expect('코드 실습실 설정' === $settingsCap->label(), 'Settings capability label');
+    $expect('operator' === $settingsCap->audience(), 'Settings capability is the operator level (D-012)');
+    $expect('코드 실습실 관리' === $settingsCap->label(), 'Settings capability label');
 
     $settingsPage = $modern->pages['addon.oj_code_lab.settings'] ?? null;
     $expect(null !== $settingsPage && '/oj-console/addons/oj-code-lab/settings' === $settingsPage->path(), 'Settings page path changed');
@@ -120,7 +124,7 @@ namespace {
 
     $expect(array('addon.oj_code_lab.dashboard_menu') === array_keys($modern->menus), 'Platform 2.1+ must register only the 코드 실습실 sidebar menu');
     $dashboardMenu = $modern->menus['addon.oj_code_lab.dashboard_menu'];
-    $expect('learning_support' === $dashboardMenu->anchor() && '코드 실습실' === $dashboardMenu->label(), 'Sidebar menu anchor/label');
+    $expect('practice' === $dashboardMenu->anchor() && '코드 실습실' === $dashboardMenu->label(), 'Sidebar menu anchor/label (D-011: 실습 group)');
     foreach ($modern->menus as $menu) {
         $expect('operations' !== $menu->anchor(), 'No console menu may stay under operations');
     }
@@ -130,9 +134,35 @@ namespace {
     $segments = array_map(static fn ($item): array => array($item->label(), $item->route(), $item->menu()), $nav);
     $expect(array(
         array('학생 노트북', 'addon.oj_code_lab.dashboard', 'addon.oj_code_lab.dashboard_menu'),
+        array('프로젝트 과제', 'addon.oj_code_lab.projects_console', 'addon.oj_code_lab.dashboard_menu'),
+        array('과제 템플릿', 'addon.oj_code_lab.project_templates_console', 'addon.oj_code_lab.dashboard_menu'),
         array('추천 데이터', 'addon.oj_code_lab.datasets', 'addon.oj_code_lab.dashboard_menu'),
         array('설정', 'addon.oj_code_lab.settings', 'addon.oj_code_lab.dashboard_menu'),
-    ) === $segments, 'Local navigation must be 학생 노트북 / 추천 데이터 / 설정 (settings last)');
+    ) === $segments, 'Local navigation must be 학생 노트북 / 프로젝트 과제 / 과제 템플릿 / 추천 데이터 / 설정 (settings last)');
+    $templatesPage = $modern->pages['addon.oj_code_lab.project_templates_console'] ?? null;
+    $expect(null !== $templatesPage && '/oj-console/addons/oj-code-lab/projects/templates' === $templatesPage->path() && Capabilities::PROJECTS === $templatesPage->capability(), 'Template console page path/capability');
+
+    // 1.5.0 projects: learner pages share the notebook capability, the console page needs the project capability.
+    $projectsCap = $modern->capabilities[Capabilities::PROJECTS] ?? null;
+    $expect(null !== $projectsCap && 'educator' === $projectsCap->audience() && '프로젝트 과제 관리' === $projectsCap->label(), 'Project capability definition');
+    $expect(Capabilities::PROJECTS === $modern->pages['addon.oj_code_lab.projects_console']->capability(), 'Project console must require the project capability');
+    $publicMenus = $modern->publicMenus;
+    $expect(isset($publicMenus['addon.oj_code_lab.lab_menu']) && 'practice' === $publicMenus['addon.oj_code_lab.lab_menu']->parent(), 'Learner menu must sit in the 실습 group (practice)');
+    foreach (array('addon.oj_code_lab.projects' => '/oj-addons/oj-code-lab/projects', 'addon.oj_code_lab.project' => '/oj-addons/oj-code-lab/project') as $route => $path) {
+        $page = $modern->publicPages[$route] ?? null;
+        $expect(null !== $page && $path === $page->path() && Capabilities::USE === $page->capability(), 'Learner project page: ' . $route);
+    }
+    foreach (array('projects_assets', 'project_workspace_assets', 'projects_console_assets') as $bundleKey) {
+        $bundle = $modern->assets['addon.oj_code_lab.' . $bundleKey];
+        foreach (array_merge($bundle->scripts(), $bundle->styles()) as $asset) {
+            $expect(is_file(OJ_CODE_LAB_PATH . $asset), 'Registered asset does not exist: ' . $asset);
+        }
+    }
+    foreach (array('lab_assets', 'projects_assets', 'project_workspace_assets') as $bundleKey) {
+        $expect(in_array('resources/css/learner-nav.css', $modern->assets['addon.oj_code_lab.' . $bundleKey]->styles(), true), 'Learner page bar styles must load on every learner page: ' . $bundleKey);
+    }
+    $workspace = $modern->assets['addon.oj_code_lab.project_workspace_assets']->scripts();
+    $expect(array_search('resources/js/lab.js', $workspace, true) < array_search('resources/js/project-lab.js', $workspace, true), 'project-lab.js must load after lab.js');
     foreach ($nav as $item) {
         $expect(isset($modern->pages[$item->route()]), 'Local segment points at an unknown page: ' . $item->route());
     }
@@ -142,14 +172,16 @@ namespace {
     $legacy = new LegacyBuilder();
     Oj_Platform_Registration::manifest($legacy);
     $expect(array() === $legacy->localNav, 'Legacy builder must not receive local navigation');
-    $expect(array('addon.oj_code_lab.dashboard_menu', 'addon.oj_code_lab.datasets_menu', 'addon.oj_code_lab.settings_menu') === array_keys($legacy->menus), 'Platform 2.0.x menus');
+    $expect(array('addon.oj_code_lab.projects_menu', 'addon.oj_code_lab.project_templates_menu', 'addon.oj_code_lab.dashboard_menu', 'addon.oj_code_lab.datasets_menu', 'addon.oj_code_lab.settings_menu') === array_keys($legacy->menus), 'Platform 2.0.x menus');
+    $expect(Capabilities::PROJECTS === $legacy->menus['addon.oj_code_lab.projects_menu']->capability() && 'practice' === $legacy->menus['addon.oj_code_lab.projects_menu']->anchor(), 'Legacy project menu');
+    $expect('addon.oj_code_lab.project_templates_console' === $legacy->menus['addon.oj_code_lab.project_templates_menu']->route() && 'practice' === $legacy->menus['addon.oj_code_lab.project_templates_menu']->anchor(), 'Legacy template menu');
     $legacyDatasets = $legacy->menus['addon.oj_code_lab.datasets_menu'];
-    $expect('learning_support' === $legacyDatasets->anchor() && '코드 실습실 추천 데이터' === $legacyDatasets->label(), 'Legacy 추천 데이터 menu anchor/label');
+    $expect('practice' === $legacyDatasets->anchor() && '코드 실습실 추천 데이터' === $legacyDatasets->label(), 'Legacy 추천 데이터 menu anchor/label');
     $expect('addon.oj_code_lab.datasets' === $legacyDatasets->route() && Capabilities::MANAGE_DATASETS === $legacyDatasets->capability(), 'Legacy 추천 데이터 menu route/capability');
     $legacyOrders = array_map(static fn ($menu): int => $menu->order(), $legacy->menus);
     $expect(max($legacyOrders) === $legacy->menus['addon.oj_code_lab.settings_menu']->order() && count(array_unique($legacyOrders)) === count($legacyOrders), 'Legacy settings menu must come last with distinct orders');
     $legacyMenu = $legacy->menus['addon.oj_code_lab.settings_menu'];
-    $expect('learning_support' === $legacyMenu->anchor(), 'Legacy settings menu must sit under learning_support');
+    $expect('practice' === $legacyMenu->anchor(), 'Legacy settings menu must sit under practice');
     $expect('코드 실습실 설정' === $legacyMenu->label(), 'Legacy settings menu label');
     $expect('addon.oj_code_lab.settings' === $legacyMenu->route() && Capabilities::SETTINGS === $legacyMenu->capability(), 'Legacy settings menu route/capability');
 
@@ -160,6 +192,7 @@ namespace {
         $code = (string) file_get_contents($file->getPathname());
         $expect(! preg_match('/\badd_(menu|submenu|options|management)_page\s*\(/', $code), 'wp-admin menu registration found in ' . $file->getFilename());
         $expect(! str_contains($code, "current_user_can('manage_options')"), 'manage_options-only check found in ' . $file->getFilename());
+        $expect(! str_contains($code, 'is_super_admin(') && ! str_contains($code, '->add_cap('), 'administrator bypass or automatic grant found in ' . $file->getFilename());
     }
 
     echo json_encode(array('suite' => 'console-menu', 'assertions' => $assertions, 'passed' => true), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), "\n";

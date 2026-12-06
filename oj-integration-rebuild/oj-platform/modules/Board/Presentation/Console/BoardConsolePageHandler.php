@@ -72,19 +72,13 @@ final class BoardConsolePageHandler implements RouteHandler
             50,
             true
         );
-        $content = '<header class="ojp-page-header"><div><p class="ojp-eyebrow">커뮤니티 관리</p>'
-            . '<h1>' . ($trash ? '삭제된 게시글' : '게시판 관리') . '</h1>'
-            . '<p>접근 가능한 문맥의 게시글과 운영 상태를 확인합니다.</p></div>'
-            . '<div class="ojp-command-group"><a class="ojp-button" href="'
-            . ($trash ? '/oj-console/board' : '/oj-console/board/trash')
-            . '">' . ($trash ? '게시글 관리' : '휴지통') . '</a>'
-            . '<a class="ojp-button ojp-button--primary" href="/oj-console/board/new">게시글 작성</a>'
-            . '</div></header><form class="ojp-filter-bar" method="get">'
-            . '<input class="ojp-input" type="search" name="search" placeholder="게시글 검색" value="'
-            . $this->html->escape($keyword) . '"><select class="ojp-select" name="connection">'
+        $content = '<header class="ojp-page-header ojp-workbar ojp-workbar-list"><h1>'
+            . ($trash ? '삭제된 게시글' : '게시판 관리') . '</h1>'
+            . '<form method="get"><input class="ojp-input" type="search" name="search" aria-label="게시글 검색" placeholder="게시글 검색" value="'
+            . $this->html->escape($keyword) . '"><select class="ojp-select" name="connection" aria-label="연결 상태">'
             . '<option value="">모든 연결 상태</option><option value="orphaned"'
             . ($orphaned ? ' selected' : '') . '>연결 대상 없음</option></select>'
-            . '<button class="ojp-button" type="submit">검색</button></form>'
+            . '<button class="ojp-button" type="submit">검색</button></form></header>'
             . '<section class="ojp-section">'
             . $this->html->listing(
                 $listing,

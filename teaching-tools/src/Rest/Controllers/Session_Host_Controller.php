@@ -56,7 +56,7 @@ final class Session_Host_Controller {
         $params = is_array($params) ? $params : array();
         $id = absint($params['id'] ?? 0);
         $role = sanitize_key((string) ($params['role'] ?? 'observer'));
-        if ($id < 1 || ! user_can($id, Capabilities::HOST) || ! Tool_Session_Repository::set_host((int) $session['id'], $id, $role)) {
+        if ($id < 1 || ! Capabilities::user_can_host($id) || ! Tool_Session_Repository::set_host((int) $session['id'], $id, $role)) {
             return new WP_Error('teaching_tools_invalid_session_host', __('공동 교사 ID와 역할을 확인해 주세요.', 'teaching-tools'), array('status' => 400));
         }
 

@@ -575,7 +575,8 @@ $resubmission     = array(
 	'reopen_until_utc'      => null,
 	'copy_previous_answers' => true,
 );
-$command          = new Create_Assignment_Command( 42, 'g3-command-0001', $publication_id, $publication_hash, 'class', 'class-21', 'context-r1', $schedule, $resubmission, hash( 'sha256', 'g3-idempotency' ), 'g3-correlation-0001', $canonical );
+$command          = new Create_Assignment_Command( 42, 'g3-command-0001', $publication_id, $publication_hash, 'group', 'group-21', 'context-r1', $schedule, $resubmission, hash( 'sha256', 'g3-idempotency' ), 'g3-correlation-0001', $canonical );
+$class_command    = new Create_Assignment_Command( 42, 'g3-class-0001', $publication_id, $publication_hash, 'class', 'class-21', 'context-r1', $schedule, $resubmission, hash( 'sha256', 'g3-class-idempotency' ), 'g3-class-correlation-0001', $canonical );
 g3_same( 'scheduled', $command->initial_state(), 'An assignment with opens_at must start scheduled.' );
 g3_same( '2026-08-22 10:00:00', $command->schedule()['due_at_utc'], 'C13 must normalize strict UTC timestamps.' );
 g3_invalid(
@@ -609,8 +610,8 @@ $caller_roster['payload']['learner_user_ids'] = array( 7, 19 );
 g3_invalid( static fn () => $create_input->invoke( $controller, new G3_Request( $caller_roster ) ), 'C13 must reject every caller-supplied learner list.' );
 
 $snapshot    = new Assignment_Roster_Snapshot(
-	'class',
-	'class-21',
+	'group',
+	'group-21',
 	'context-r1',
 	'roster-r1',
 	array(
@@ -635,7 +636,12 @@ $ids         = new Public_Id_Generator(
 	}
 );
 $application = new Create_Assignment( $repository, $rosters, new G3_Display_Port(), $ids, $canonical, static fn (): string => '2026-08-21 22:00:00' );
-$result      = $application->execute( $command );
+// 1.4.0: a class (수업) is a bundle of problems, so new distributions target groups only.
+$tables_before_class = $database->tables;
+g3_failure( static fn () => $application->execute( $class_command ), Assignment_Failure::GROUP_REQUIRED, 'A new distribution to a class must be rejected.' );
+g3_same( 0, $rosters->calls, 'A class target must be rejected before any roster read.' );
+g3_same( $tables_before_class, $database->tables, 'A rejected class target must not write assignments, targets, audits, or receipts.' );
+$result = $application->execute( $command );
 g3_same( false, $result->replayed(), 'The first C13 execution must create one assignment.' );
 g3_same( '분수 비교 활동지', $result->assignment()['title'], 'C13 must snapshot the immutable student publication title.' );
 g3_same( $publication_hash, $result->assignment()['publication_hash'], 'C13 must pin the exact publication hash.' );
@@ -659,11 +665,15 @@ g3_same( true, $replay->replayed(), 'An exact C13 retry must replay its durable 
 g3_same( 1, $rosters->calls, 'C13 replay must occur before another CG11 roster read.' );
 g3_same( 1, count( $database->tables['oj_ai_assignments'] ), 'C13 replay must not append an assignment.' );
 
-$stale = new Create_Assignment_Command( 42, 'g3-command-0002', $publication_id, hash( 'sha256', 'stale-publication' ), 'class', 'class-21', 'context-r1', $schedule, $resubmission, hash( 'sha256', 'g3-idempotency-2' ), 'g3-correlation-0002', $canonical );
+$stale = new Create_Assignment_Command( 42, 'g3-command-0002', $publication_id, hash( 'sha256', 'stale-publication' ), 'group', 'group-21', 'context-r1', $schedule, $resubmission, hash( 'sha256', 'g3-idempotency-2' ), 'g3-correlation-0002', $canonical );
 g3_failure( static fn () => $application->execute( $stale ), Assignment_Failure::PUBLICATION_CONFLICT, 'C13 must reject a changed publication under lock.' );
 g3_same( 1, count( $database->tables['oj_ai_assignments'] ), 'A publication conflict must leave no partial assignment.' );
 g3_same( 'ROLLBACK', $database->queries[ count( $database->queries ) - 1 ], 'A publication conflict must roll back the C13 transaction.' );
 
+// Simulate a distribution saved before 1.4.0 against a class: it stays a live
+// record that still blocks a second copy to the same learners through a group.
+$database->tables['oj_ai_assignments'][0]['context_type'] = 'class';
+$database->tables['oj_ai_assignments'][0]['context_id']   = 'class-21';
 $overlap_database   = clone $database;
 $overlap_repository = new WordPress_Assignment_Repository( $overlap_database, $canonical );
 $group_roster       = new Assignment_Roster_Snapshot( 'group', 'group-1', 'group-r1', 'group-roster-r1', $snapshot->learners() );
@@ -672,7 +682,7 @@ $group_command      = new Create_Assignment_Command( 42, 'group-overlap-0001', $
 foreach ( array( 'draft', 'scheduled', 'open', 'closed' ) as $existing_state ) {
 	$overlap_database->tables['oj_ai_assignments'][0]['state'] = $existing_state;
 	$before = $overlap_database->tables;
-	g3_failure( static fn () => $group_application->execute( $group_command ), Assignment_Failure::TARGET_OVERLAP, 'The same learners must not receive a second copy through a group.' );
+	g3_failure( static fn () => $group_application->execute( $group_command ), Assignment_Failure::TARGET_OVERLAP, 'The same learners must not receive a second copy through a group, even when the earlier distribution targets a class.' );
 	g3_same( $before, $overlap_database->tables, 'Overlap rejection must not append targets, assignments, audits, or receipts.' );
 	g3_same( 'ROLLBACK', end( $overlap_database->queries ), 'Overlap rejection must roll back.' );
 }
@@ -707,10 +717,15 @@ g3_assert( str_contains( $roster_source, 'instanceof AddonAssignmentRosterGatewa
 g3_assert( ! str_contains( $roster_source, 'method_exists' ), 'CG11 support must not be guessed with method_exists().' );
 g3_assert( str_contains( $controller_source, "'/assignments'" ) && str_contains( $controller_source, "'/assignments/(?P<assignment_id>" ), 'Q11, Q12, and C13 REST routes must remain registered.' );
 g3_assert( ! str_contains( $controller_source, 'learner_user_ids' ), 'C13 REST source must not accept a caller roster.' );
-foreach ( array( '발행본', '대상', '일정', '확인', '배포 만들기' ) as $label ) {
+g3_assert( str_contains( $controller_source, "Assignment_Failure::GROUP_REQUIRED => array( 422, '새 배포는 그룹을 선택해 만들어 주세요." ), 'A class target must map to a Korean group-required problem.' );
+$workflow_source = (string) file_get_contents( $addon_root . '/resources/js/worksheet-workflow.js' );
+// D-015: the deploy sheet lists group checkboxes only; older class targets stay viewable through the filter picker.
+g3_assert( str_contains( $ui_source, "if (context.type !== 'group') return;" ) && str_contains( $ui_source, ".filter(context => context?.type === 'group')" ) && ! str_contains( $ui_source, 'targetPicker' ) && str_contains( $workflow_source, "groupsOnly ? ['group'] : allContexts ? ['all','group','class'] : ['group','class']" ), 'The new-distribution picker must offer groups only; all-cohort filters must never broaden a new distribution.' );
+g3_assert( str_contains( $workflow_source, "'이전 수업 대상'" ) && ! str_contains( $workflow_source, '특정 수업' ), 'Older class targets are labeled as legacy, never offered as a new target kind.' );
+foreach ( array( '발행본', '대상', '일정', '확인', '배포 확정' ) as $label ) {
 	g3_assert( str_contains( $handler_source, $label ), 'The short assignment UI label is missing: ' . $label );
 }
-g3_assert( str_contains( $handler_source, 'role="dialog"' ) && str_contains( $handler_source, 'aria-modal="true"' ), 'The four-step assignment flow must expose dialog semantics.' );
+g3_assert( str_contains( $handler_source, 'role="dialog"' ) && str_contains( $handler_source, 'aria-modal="true"' ), 'The two-step assignment flow must expose dialog semantics.' );
 g3_assert( str_contains( $ui_source, "allPages(request, '/contexts?limit=100')" ) && str_contains( $ui_source, "request('/assignments'" ), 'The assignment UI must paginate Q01 and consume C13.' );
 g3_assert( str_contains( $repository_source, 'w.id = p.worksheet_id WHERE p.public_id = a.worksheet_publication_public_id' ), 'Assignment worksheet identity must come from its own immutable publication, not the latest publication.' );
 g3_assert( Ojai_Php_Source_Contract::contains( $repository_source, "'worksheet_id' => \$row['worksheet_public_id']" ), 'Assignment list and detail must expose the owning worksheet.' );
@@ -722,4 +737,4 @@ foreach ( array( $repository_source, $roster_source, $controller_source ) as $so
 	g3_assert( ! str_contains( $source, 'CodingPanda\\OjPlatform\\Kernel\\' ), 'G3 product Runtime must not depend on platform internals.' );
 }
 
-echo "G3-IMP-01 passed: Q11/Q12, CG11 exact roster, C13 atomic assignment, 5,000 bound, idempotency, PII minimization, and four-step UI contract.\n";
+echo "G3-IMP-01 passed: Q11/Q12, CG11 exact roster, C13 group-only atomic assignment, legacy class overlap, 5,000 bound, idempotency, PII minimization, and two-step UI contract.\n";

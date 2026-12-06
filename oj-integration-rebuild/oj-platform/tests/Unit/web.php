@@ -36,6 +36,7 @@ use CodingPanda\OjPlatform\Modules\PublicUi\Access\ConsoleRouteAccessRuleRegistr
 use CodingPanda\OjPlatform\Modules\PublicUi\Access\PlatformRouteAccessPolicy;
 use CodingPanda\OjPlatform\Modules\PublicUi\Contract\AccountLinkProvider;
 use CodingPanda\OjPlatform\Modules\PublicUi\Contract\PageResponder as PageResponderContract;
+use CodingPanda\OjPlatform\Modules\PublicUi\Navigation\PublicMenuItem;
 use CodingPanda\OjPlatform\Modules\PublicUi\Presentation\PublicRouteFailureResponder;
 use CodingPanda\OjPlatform\Modules\PublicUi\Shell\PublicShell;
 use CodingPanda\OjPlatform\Modules\Settings\Application\FeatureService;
@@ -1166,6 +1167,7 @@ webSame(
 );
 $rewrittenHtml = $routeTransport->rewriteHtml(
     '<!doctype html><html><body><a href="/oj-console">관리</a>'
+    . '<input type="hidden" name="redirect_to" value="/oj-console">'
     . '<a href="/assets/app.css">자산</a></body></html>'
 );
 webAssert(
@@ -1178,6 +1180,22 @@ webAssert(
 );
 
 $directTransport = new WordPressRouteTransport($routingMatcher);
+webAssert(str_contains($rewrittenHtml, 'name="redirect_to" value="/oj-console"'), '로그인 복귀값은 논리 경로로 유지해야 합니다.');
+foreach ([
+    ['console.groups.gradebook', '/oj-console/groups/2/gradebook', ['matrix_size'=>'40','mode'=>'password'], '?matrix_size=40'],
+    ['classes.show', '/classes/2', ['type'=>'problems','student_id'=>3], '?type=problems'],
+    ['classes.show', '/classes/2', ['type'=>'other'], ''],
+    ['addon.readcontents_library.topic', '/oj-addons/readcontents-library/book', ['lesson_id'=>7,'session'=>4], '?lesson_id=7'],
+    ['addon.oj_os_lab.learn', '/oj-addons/oj-os-lab/learn', ['mode'=>'algorithms','exercise'=>'l02'], '?mode=algorithms&exercise=l02'],
+    ['addon.oj_code_arena.play', '/oj-addons/oj-code-arena/play', ['session'=>'71','token'=>'unused'], '?session=71'],
+    ['addon.oj_code_arena.play', '/oj-addons/oj-code-arena/play', ['session'=>['71']], ''],
+] as [$key,$path,$query,$expected]) {
+    $route = new RouteDefinition($key, $problemsRoute->owner(), $problemsRoute->featureKey(), $path, $problemsRoute->area(),
+        ['GET'], $problemsRoute->authentication(), 'html');
+    $actual = \CodingPanda\OjPlatform\Modules\AccessRouter\Contract\LoginReturnLocation::build(new RouteMatch($route, []), $path, $query);
+    webSame($path . $expected, $actual,
+        '로그인 전에 화면별 허용 문맥만 남겨야 합니다.');
+}
 webSame(
     '/wordpress/oj-console',
     $directTransport->routeUrl('/oj-console'),
@@ -1308,6 +1326,62 @@ $notificationProbe->fail = true;
 webAssert(str_contains($shell->authenticated('홈', '', $identity, [], false), 'ojp-main'), '알림 저장소 장애가 화면 전체를 막으면 안 됩니다.');
 $notificationProbe->enabled = false;
 webAssert(!str_contains($shell->authenticated('홈', '', $identity, [], false), 'data-ojp-message-notification'), '쪽지 비활성화 시 상단 진입점을 숨겨야 합니다.');
+
+// A category's base URL is also a prefix of its sibling routes. Only the
+// most specific accessible child represents the current page on either surface.
+foreach (['', '/school'] as $installationPath) {
+    $physicalPath = $installationPath . '/oj-addons/oj-physical-computing';
+    $physicalMenu = new PublicMenuItem('physical_computing', '피지컬 컴퓨팅', $physicalPath, [
+        new PublicMenuItem('physical.problems', '문제', $physicalPath),
+        new PublicMenuItem('physical.lessons', '수업', $physicalPath . '/lessons'),
+        new PublicMenuItem('physical.external', '외부 샘플', 'https://external.example' . $physicalPath . '/samples/private', [], true),
+        new PublicMenuItem('physical.samples', '샘플 문제', $physicalPath . '/samples?source=menu'),
+        new PublicMenuItem('physical.samples_alias', '다른 샘플 링크', $physicalPath . '/samples'),
+    ]);
+    $preferredRoots = [
+        new PublicMenuItem('home', '홈', $installationPath . '/'),
+        new PublicMenuItem('problems', '기본 문제', $installationPath . '/problems'),
+        new PublicMenuItem('classes', '기본 수업', $installationPath . '/classes'),
+        new PublicMenuItem('learning_support', '학습 활동', $installationPath . '/learning'),
+    ];
+    foreach ([
+        ['', '문제'],
+        ['/', '문제'],
+        ['/samples', '샘플 문제'],
+        ['/samples/?exerciseId=4&next=/lessons', '샘플 문제'],
+        ['/samples/4', '샘플 문제'],
+        ['/samples/private', '샘플 문제'],
+        ['/lessons/12', '수업'],
+        ['/unlisted-detail', '문제'],
+        ['/samples-other', '문제'],
+        ['-other/samples', null],
+    ] as [$suffix, $expectedLabel]) {
+        foreach (['panel', 'more'] as $mobileSurface) {
+            $menu = $mobileSurface === 'panel' ? [$physicalMenu] : [...$preferredRoots, $physicalMenu];
+            $currentMenuHtml = $shell->authenticated('메뉴 검사', '', $identity, $menu, false, $physicalPath . $suffix);
+            $menuDocument = new DOMDocument();
+            $previousErrors = libxml_use_internal_errors(true);
+            $menuDocument->loadHTML($currentMenuHtml);
+            libxml_clear_errors();
+            libxml_use_internal_errors($previousErrors);
+            $menuXpath = new DOMXPath($menuDocument);
+            $selectedDesktop = $menuXpath->query('//div[contains(@class,"ojp-public-header__inner")]//div[contains(@class,"ojp-nav-submenu")]//a[@aria-current="page"]');
+            $panelId = $mobileSurface === 'panel' ? 'ojp-mobile-menu-physical-computing' : 'ojp-mobile-menu-more';
+            $selectedMobile = $menuXpath->query('//*[@id="'.$panelId.'"]//a[@aria-current="page"]');
+            $expectedCount = $expectedLabel === null ? 0 : 1;
+            $context = $installationPath . $suffix . ' · ' . $mobileSurface;
+            webAssert($selectedDesktop->length === $expectedCount, '공개 메뉴는 가장 구체적인 하위 링크 하나만 선택해야 합니다: ' . $context);
+            webAssert($selectedMobile->length === $expectedCount, '모바일 메뉴도 같은 하위 링크 하나만 선택해야 합니다: ' . $context);
+            if ($expectedLabel !== null) {
+                webAssert(trim($selectedDesktop->item(0)->textContent) === $expectedLabel, '접두어가 겹쳐도 실제 현재 하위 메뉴를 표시해야 합니다: ' . $context);
+                webAssert($menuXpath->evaluate('string(span/strong)', $selectedMobile->item(0)) === $expectedLabel
+                    && $menuXpath->evaluate('string(span/small)', $selectedMobile->item(0)) === '현재 페이지', '모바일 현재 메뉴에 같은 이름과 짧은 현재 페이지 안내를 제공해야 합니다: ' . $context);
+            }
+            $selectedRoot = $menuXpath->query('//div[contains(@class,"ojp-public-header__inner")]//button[contains(@class,"ojp-nav-trigger") and contains(@class,"is-current")]');
+            webAssert($selectedRoot->length === $expectedCount, '선택된 하위 페이지의 상위 카테고리 강조를 유지해야 합니다: ' . $context);
+        }
+    }
+}
 
 fwrite(
     STDOUT,

@@ -28,7 +28,8 @@ namespace OjCodeLab\Support;
  * WordPress usage, not a platform-core modification.
  */
 final class Cross_Origin_Isolation {
-    private const PATH = '/oj-addons/oj-code-lab/lab';
+    /** The free notebook and the project notebook (1.5.0) run Python the same way. */
+    private const PATHS = array('/oj-addons/oj-code-lab/lab', '/oj-addons/oj-code-lab/project', '/oj-addons/oj-code-lab/verify');
 
     public static function register(): void {
         add_action('send_headers', array(__CLASS__, 'maybe_send_headers'));
@@ -40,7 +41,17 @@ final class Cross_Origin_Isolation {
         }
 
         $path = parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
-        if (! is_string($path) || rtrim($path, '/') !== rtrim((string) parse_url(home_url(self::PATH), PHP_URL_PATH), '/')) {
+        if (! is_string($path)) {
+            return;
+        }
+        $matched = false;
+        foreach (self::PATHS as $page) {
+            if (rtrim($path, '/') === rtrim((string) parse_url(home_url($page), PHP_URL_PATH), '/')) {
+                $matched = true;
+                break;
+            }
+        }
+        if (! $matched) {
             return;
         }
 

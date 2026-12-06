@@ -22,17 +22,15 @@ final class Self_View_Page_Handler implements AddonPageHandlerV1 {
 
         ob_start();
         ?>
-        <div class="ftk-self-view" data-ftk-self-view data-config="<?php echo esc_attr((string) wp_json_encode($config)); ?>">
-            <header class="ojp-page-header">
-                <div>
-                    <p class="ojp-eyebrow"><?php esc_html_e('수업', 'focus-tracker'); ?></p>
-                    <h1><?php esc_html_e('내 집중도 요약', 'focus-tracker'); ?></h1>
-                    <p><?php esc_html_e('최근 활동과 문제·자료·실습·게임·토론 등 페이지 범주별 활성·열람 기록입니다. 범주 이동만으로 감점하지 않으며 읽기·생각하기·학습의 질이나 실제 집중을 직접 측정하지 않습니다.', 'focus-tracker'); ?></p>
-                </div>
+        <div class="ftk-self-view ftk-workspace ojp-workspace ojp-workspace--document" data-ftk-self-view data-config="<?php echo esc_attr((string) wp_json_encode($config)); ?>">
+            <header class="ojp-workspace__header ftk-workbar">
+                    <div class="ojp-workspace__identity"><h1><?php esc_html_e('내 집중도 요약', 'focus-tracker'); ?></h1></div>
+                    <span data-field="observation-state" role="status"></span>
             </header>
-            <div data-field="summary" aria-live="polite">
+            <div class="ojp-workspace__main ftk-self-record" data-field="summary" aria-live="polite">
                 <p class="ojp-muted"><?php esc_html_e('불러오는 중…', 'focus-tracker'); ?></p>
             </div>
+            <p><?php esc_html_e('최근 활동과 문제·자료·실습·게임·토론 등 페이지 범주별 활성·열람 기록입니다. 범주 이동만으로 감점하지 않으며 읽기·생각하기·학습의 질이나 실제 집중을 직접 측정하지 않습니다.', 'focus-tracker'); ?></p>
             <section class="ftk-statistics" data-ftk-statistics data-mode="self" data-config="<?php echo esc_attr((string) wp_json_encode($config)); ?>" aria-label="<?php esc_attr_e('내 주간·월간 누적 기록', 'focus-tracker'); ?>">
                 <p class="ojp-muted"><?php esc_html_e('누적 기록을 불러오는 중…', 'focus-tracker'); ?></p>
             </section>

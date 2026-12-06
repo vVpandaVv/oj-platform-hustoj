@@ -1,0 +1,370 @@
+{
+    "plugin":  "oj-primm",
+    "version":  "1.8.0",
+    "builder":  "_release-kit generic",
+    "archive":  "oj-primm-1.8.0.zip",
+    "sha256":  "9f4f3e0c24b65c8857e5d74a7ab68b369609aefa8646521f82907c59d28e7b3e",
+    "fileCount":  72,
+    "files":  [
+                  {
+                      "path":  "oj-primm/CHANGELOG.md",
+                      "bytes":  19977,
+                      "sha256":  "58b86d8ba729ef87a242544cef3f5e86952e2ddad19f4ade8747ce5bd1bf98f8"
+                  },
+                  {
+                      "path":  "oj-primm/LICENSE.txt",
+                      "bytes":  35149,
+                      "sha256":  "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+                  },
+                  {
+                      "path":  "oj-primm/oj-primm.php",
+                      "bytes":  847,
+                      "sha256":  "2aa7e5289762816259f1ee8bee7d3c4255dccd9f50239417897ee0ff2c8ffc74"
+                  },
+                  {
+                      "path":  "oj-primm/plugin-package.php",
+                      "bytes":  257,
+                      "sha256":  "9040c4533e81f1baed497dd1fbe8631ad94a1e03bf0499825199078841dce798"
+                  },
+                  {
+                      "path":  "oj-primm/README.md",
+                      "bytes":  13368,
+                      "sha256":  "51a252db17292d0497bffad522d7390dd2877ee13b02f8399142dd7a63c0741a"
+                  },
+                  {
+                      "path":  "oj-primm/resources/css/primm.css",
+                      "bytes":  19740,
+                      "sha256":  "3d74aff3f15e762d45b6166b5edd46ec29694cad8d39009ed76df38246bd02df"
+                  },
+                  {
+                      "path":  "oj-primm/resources/css/workspace.css",
+                      "bytes":  10724,
+                      "sha256":  "25456299a3be01abd09a0f5172b6c51de15981c5cce12f34e9987854372498a6"
+                  },
+                  {
+                      "path":  "oj-primm/resources/js/assessment-workspace.js",
+                      "bytes":  3207,
+                      "sha256":  "3437be3e79f29eaeafffef6d82c3170ab42b0a257495d86f72ded037616d3fe9"
+                  },
+                  {
+                      "path":  "oj-primm/resources/js/design-review.js",
+                      "bytes":  2625,
+                      "sha256":  "f978910b3ad00f070ebc2a5414e5265269a7de95b69f7947b31075154c697b52"
+                  },
+                  {
+                      "path":  "oj-primm/resources/js/primm.js",
+                      "bytes":  192373,
+                      "sha256":  "e17e186a971b8ad1b5e2285655f08073241f18f877b19c3375a877a08a2939d2"
+                  },
+                  {
+                      "path":  "oj-primm/resources/prompts/primm-lesson-v1.txt",
+                      "bytes":  10861,
+                      "sha256":  "2532b5f4702143547ff698a18359ffe3f8b03a58535d843d89c76d65552fe703"
+                  },
+                  {
+                      "path":  "oj-primm/src/Addon/ChatContextProvider.php",
+                      "bytes":  2199,
+                      "sha256":  "e98e7f141f7115e008f5ec1d0e818eed4d7453cf9e2ab827e3fe03887983184e"
+                  },
+                  {
+                      "path":  "oj-primm/src/Addon/LearningWorkspace.php",
+                      "bytes":  11498,
+                      "sha256":  "6703f8c9dd6665b2ddf67f16b6ccb86dbd63897514747aa7183d08f64cc93c25"
+                  },
+                  {
+                      "path":  "oj-primm/src/Addon/PageHandler.php",
+                      "bytes":  2144,
+                      "sha256":  "28fb874bf5c2268ad11e16ad4a7d96cc8a57e797f4d0157da34755985fae7576"
+                  },
+                  {
+                      "path":  "oj-primm/src/Addon/Participation.php",
+                      "bytes":  14127,
+                      "sha256":  "fbbb682ffbff3b95a5270cec523dc01f0581a508e1ca1578e04715fe55ce8c4c"
+                  },
+                  {
+                      "path":  "oj-primm/src/Addon/Registration.php",
+                      "bytes":  7802,
+                      "sha256":  "58c4d9b4881c10ee61aeb60d01ebbb2ab230ef56cb5331f07552ffdb2cbfc626"
+                  },
+                  {
+                      "path":  "oj-primm/src/Addon/RestController.php",
+                      "bytes":  21410,
+                      "sha256":  "bb45e48871d79612f6db1c9299b994e88af15635554d70c795e1b556edb2665d"
+                  },
+                  {
+                      "path":  "oj-primm/src/Addon/RuntimeBridge.php",
+                      "bytes":  1522,
+                      "sha256":  "7d4924ac2f8e10bf8eb1771bc75c96b14e0b889d22a9588ebefd4931aa1adb4a"
+                  },
+                  {
+                      "path":  "oj-primm/src/Addon/SettingsPageHandler.php",
+                      "bytes":  1775,
+                      "sha256":  "211e0c34e4027174557d38c33e8fd6744bb65c99ad5c686bde2e7e6ff3c536a1"
+                  },
+                  {
+                      "path":  "oj-primm/src/Addon/WorkflowController.php",
+                      "bytes":  4189,
+                      "sha256":  "32df43b0682f180525bf4ead75368a1dbccf7a6c04ee183de3d63eed9b8a43de"
+                  },
+                  {
+                      "path":  "oj-primm/src/Addon/WorkflowPublication.php",
+                      "bytes":  6032,
+                      "sha256":  "4e55dfa5504d20833f9ceee26f072debf360b8e3ba0d7b94fe0a57ae3e0bbe2c"
+                  },
+                  {
+                      "path":  "oj-primm/src/Addon/WorkflowSource.php",
+                      "bytes":  7787,
+                      "sha256":  "059ec29bc0df3fb5504e6daed1277430f8a1cea9b3236036b8619f4184912db1"
+                  },
+                  {
+                      "path":  "oj-primm/src/Application/ActivityManagement.php",
+                      "bytes":  34329,
+                      "sha256":  "a376fea73e4553ef5e7c003de795c85579294985985b95595c3e841db684900f"
+                  },
+                  {
+                      "path":  "oj-primm/src/Application/ActorRevalidationAccess.php",
+                      "bytes":  224,
+                      "sha256":  "c8626c282162fee842075af62bd7acb17525a2007d5a53394c06f0a2af3d3bef"
+                  },
+                  {
+                      "path":  "oj-primm/src/Application/AssessmentShare.php",
+                      "bytes":  9024,
+                      "sha256":  "e264b857b4768d82a0f574c5caf06400dc9dde911252ed41ed7f592d3e4f81b1"
+                  },
+                  {
+                      "path":  "oj-primm/src/Application/ClassSettingsService.php",
+                      "bytes":  4256,
+                      "sha256":  "defc315a924e64d87304117a86bc117a6acde07ec460cd063563bb310d90f14d"
+                  },
+                  {
+                      "path":  "oj-primm/src/Application/DesignReview.php",
+                      "bytes":  5005,
+                      "sha256":  "da5818dfe30c61ab177fe24bd70f99fc094abb12bfccfa2ed281100f59cf5849"
+                  },
+                  {
+                      "path":  "oj-primm/src/Application/ExerciseAccess.php",
+                      "bytes":  414,
+                      "sha256":  "5f506fe356df2d64374070616cc2d4ad12c6907c9bf401fc898f0cfeb5bdeeb8"
+                  },
+                  {
+                      "path":  "oj-primm/src/Application/GenerationService.php",
+                      "bytes":  41933,
+                      "sha256":  "2ff1788dbe313e57f06e526e80c84da8817fac288b480c2d872837f723978d52"
+                  },
+                  {
+                      "path":  "oj-primm/src/Application/LessonExecutor.php",
+                      "bytes":  362,
+                      "sha256":  "da997915a34145a0619f41d3b98d2a79502fe8c5a2a4af43c9797061908ddf46"
+                  },
+                  {
+                      "path":  "oj-primm/src/Application/LessonVerification.php",
+                      "bytes":  5167,
+                      "sha256":  "f057bb16511e573694acd927bf6ea56d8458c98f57f4d671b985d9a02374c649"
+                  },
+                  {
+                      "path":  "oj-primm/src/Application/ObservationReport.php",
+                      "bytes":  9504,
+                      "sha256":  "4d47c1445fbf2643118af138eb3e6b23751f50533d88c1638261d650fd7a7a95"
+                  },
+                  {
+                      "path":  "oj-primm/src/Application/PlatformAccess.php",
+                      "bytes":  811,
+                      "sha256":  "cd25079c0f428d7c35a10fef6a88570ca80e38affc187e4aad1a609b6de7f764"
+                  },
+                  {
+                      "path":  "oj-primm/src/Application/PracticeExecutor.php",
+                      "bytes":  221,
+                      "sha256":  "cd24f4707622dd9eb8d93afd5a1874a339273c766a0b16551fd3a6887d5a8509"
+                  },
+                  {
+                      "path":  "oj-primm/src/Application/PracticeService.php",
+                      "bytes":  8293,
+                      "sha256":  "b48256e0fcb80f0a951480328af33d7203a411c4adb09b62b213bbcb42ae9b07"
+                  },
+                  {
+                      "path":  "oj-primm/src/Application/PrimmService.php",
+                      "bytes":  48492,
+                      "sha256":  "78f8cde3af6e0bb7b1a0bbecc32ea32bba21a10edd6e9e9a9ed5e7781a1d36c4"
+                  },
+                  {
+                      "path":  "oj-primm/src/Application/ProblemPreparationAutomation.php",
+                      "bytes":  3278,
+                      "sha256":  "0c6b7b2084bdb90674fa6ee99c88cfa74ec77ff11c625429b71b6c3b9778f593"
+                  },
+                  {
+                      "path":  "oj-primm/src/Application/RosterAccess.php",
+                      "bytes":  241,
+                      "sha256":  "482c95198982768bafa6df7dee3b8c8c35c72a64499cc66a66724fd7fb7b6a88"
+                  },
+                  {
+                      "path":  "oj-primm/src/Application/SubmissionDraftAccess.php",
+                      "bytes":  401,
+                      "sha256":  "df7b3c1f01ffb57721206f4bcea4edbf253c3fb7389291fe314378952971e7f5"
+                  },
+                  {
+                      "path":  "oj-primm/src/Application/SubmissionLookupAccess.php",
+                      "bytes":  316,
+                      "sha256":  "808c88cffed8faadb25d40a2e88b3c8d55812e5d7e373b38b4a2f44306895a30"
+                  },
+                  {
+                      "path":  "oj-primm/src/Core/Autoloader.php",
+                      "bytes":  459,
+                      "sha256":  "921d376db702758735a313533205fefef30eb7aa0b9590527406407fc440705b"
+                  },
+                  {
+                      "path":  "oj-primm/src/Core/Plugin.php",
+                      "bytes":  10623,
+                      "sha256":  "33704c66ebce2d8f886153ac1b816d13cd354a4f0c7f1bfcabd647b3dd65518c"
+                  },
+                  {
+                      "path":  "oj-primm/src/Generation/CurriculumLessonGenerator.php",
+                      "bytes":  538,
+                      "sha256":  "d0958afa0423d1f75a86e6c5702087a69b56a4b4038a16ff34b605f269cc9902"
+                  },
+                  {
+                      "path":  "oj-primm/src/Generation/GenerationFailure.php",
+                      "bytes":  269,
+                      "sha256":  "2d2ed095130031d13bb02909426c019e293cc0357e57cdc543731640ea0f4c90"
+                  },
+                  {
+                      "path":  "oj-primm/src/Generation/LessonGenerator.php",
+                      "bytes":  648,
+                      "sha256":  "bdce2def4f7df67c51136640178b7e89a2bf9a9c4df3b7778d9996c229cda123"
+                  },
+                  {
+                      "path":  "oj-primm/src/Generation/LessonQuality.php",
+                      "bytes":  2716,
+                      "sha256":  "28cad303267a24b97537e99e04269e7d6dfa0a9d602055eec07004ceae7ce8c9"
+                  },
+                  {
+                      "path":  "oj-primm/src/Generation/LessonSchema.php",
+                      "bytes":  9766,
+                      "sha256":  "90331247da62b88074a296d6ae5541472b9f2b7eb66d54a30abad5833cb431f0"
+                  },
+                  {
+                      "path":  "oj-primm/src/Generation/LessonSupport.php",
+                      "bytes":  10387,
+                      "sha256":  "91c7133f8feb6b6d3d70bc11ef009f9997f48469582af4dbcaf852aefe51ca2d"
+                  },
+                  {
+                      "path":  "oj-primm/src/Generation/LessonTemplate.php",
+                      "bytes":  4939,
+                      "sha256":  "04b31368a7491be820d323b51ef935f12086d72f01da2b2a8252e3eb13d5d38d"
+                  },
+                  {
+                      "path":  "oj-primm/src/Generation/LessonValidationFailure.php",
+                      "bytes":  3218,
+                      "sha256":  "8d5a7ea2bee102b8b297f10902376104137e1709d88ab7a8f647bd23d9202148"
+                  },
+                  {
+                      "path":  "oj-primm/src/Generation/PlatformLessonGenerator.php",
+                      "bytes":  13768,
+                      "sha256":  "73116353bd9176d2aa530e61b98be289cef4463b00a99d544e6deb043d4cd3fa"
+                  },
+                  {
+                      "path":  "oj-primm/src/Generation/TransientGenerationException.php",
+                      "bytes":  421,
+                      "sha256":  "e7439f4160b006002c2743ed7cb276e39ad7ceadf2af8469f76d9e8583c66d75"
+                  },
+                  {
+                      "path":  "oj-primm/src/Generation/ValidationRepairGenerator.php",
+                      "bytes":  399,
+                      "sha256":  "bba639ecbfa938508525d6e34f6ba343e7155eb6ff0c5f638573e8da53cc8006"
+                  },
+                  {
+                      "path":  "oj-primm/src/Storage/GenerationOperationsStore.php",
+                      "bytes":  733,
+                      "sha256":  "f107f13329805a4b0a612e672663f157fe9e0feafeda76ceae045373f8d6aa28"
+                  },
+                  {
+                      "path":  "oj-primm/src/Storage/GenerationStore.php",
+                      "bytes":  966,
+                      "sha256":  "da8d26d81a0749c88b8a74be47a8e5217bb6925bd5a98e6daaa9bbfa1473f248"
+                  },
+                  {
+                      "path":  "oj-primm/src/Storage/Installer.php",
+                      "bytes":  12695,
+                      "sha256":  "08db943669b85b4f938c9d9cf3deb74808905234a4223394f7dc4db179998b97"
+                  },
+                  {
+                      "path":  "oj-primm/src/Storage/ManagementStore.php",
+                      "bytes":  653,
+                      "sha256":  "06563604e97bae5f37fc912fedddfbc96607b041525bed6156b9f925a33b115d"
+                  },
+                  {
+                      "path":  "oj-primm/src/Storage/PracticeStore.php",
+                      "bytes":  438,
+                      "sha256":  "e55ac6f86564badb60f05a89d8661d5bf6d5272384307d98b77d850949992590"
+                  },
+                  {
+                      "path":  "oj-primm/src/Storage/ReportJournal.php",
+                      "bytes":  29614,
+                      "sha256":  "6f5662b97bb87abfab70d1bf67f3bf5ddab350fdf91e17a4a188a1193e434a97"
+                  },
+                  {
+                      "path":  "oj-primm/src/Storage/Repository.php",
+                      "bytes":  719,
+                      "sha256":  "21701cc81063bfab728887aa80f27ac09aecd51bcf346c8ab4ffc4c741875df2"
+                  },
+                  {
+                      "path":  "oj-primm/src/Storage/WpdbGenerationStore.php",
+                      "bytes":  21366,
+                      "sha256":  "ed07d29d52b45dafc6c32fbf06111bc166c58a142e3f2134cad22d28dfb32fab"
+                  },
+                  {
+                      "path":  "oj-primm/src/Storage/WpdbManagementStore.php",
+                      "bytes":  9338,
+                      "sha256":  "5379ea61f41df34890b02effdaffca3c29934fcea799121ddee403112b30d677"
+                  },
+                  {
+                      "path":  "oj-primm/src/Storage/WpdbPracticeStore.php",
+                      "bytes":  6136,
+                      "sha256":  "4f52fae57c9e46f7358c3e0583e073ba3032ad96138449f8a164cf71a5c81977"
+                  },
+                  {
+                      "path":  "oj-primm/src/Storage/WpdbRepository.php",
+                      "bytes":  14017,
+                      "sha256":  "c2c6a0df61008d531087c2d0a5b4e47a8e942c8e11b3e96e44dd0d265925235e"
+                  },
+                  {
+                      "path":  "oj-primm/src/Support/GenerationPolicy.php",
+                      "bytes":  1187,
+                      "sha256":  "c0a62fe066aef3ac26835c231e3fb1ed701c7180640bf9cb1685b45c212cbefb"
+                  },
+                  {
+                      "path":  "oj-primm/src/Support/LearnerCapabilities.php",
+                      "bytes":  697,
+                      "sha256":  "33d5d8a51cabdace236c0bce75b281242072cae5e935400fb9e8703095f47ef0"
+                  },
+                  {
+                      "path":  "oj-primm/src/Support/PlatformGateway.php",
+                      "bytes":  15113,
+                      "sha256":  "22c8c168925a91b980295e54a4e7a75025e33ae4f87ca952063f4e7637d03208"
+                  },
+                  {
+                      "path":  "oj-primm/src/Support/PlatformLessonExecutor.php",
+                      "bytes":  2940,
+                      "sha256":  "74ecd7164311c260a8c218d3eddc24c7ec185267fd3c5a80532d1446a8d9afa7"
+                  },
+                  {
+                      "path":  "oj-primm/src/Support/PlatformPracticeExecutor.php",
+                      "bytes":  1695,
+                      "sha256":  "0a37d9979f587ce45853d3112788079cc10d8d16c5fed3f941d2b6f05ff35bae"
+                  },
+                  {
+                      "path":  "oj-primm/src/Support/Privacy.php",
+                      "bytes":  2702,
+                      "sha256":  "084b15ab747cbe6a06bdf658fb3a9ad28b60aa14be26f13f6c720ef314bb3e1b"
+                  },
+                  {
+                      "path":  "oj-primm/src/Support/Settings.php",
+                      "bytes":  9056,
+                      "sha256":  "a9459356c7ffa4a9dff1cf737e597c0c93659561bf73bdba15e3a8c8139cb3c0"
+                  },
+                  {
+                      "path":  "oj-primm/uninstall.php",
+                      "bytes":  821,
+                      "sha256":  "2235a1bd5c31ed04b10486916282e2f456e305f32625dda4693be4316036eb47"
+                  }
+              ]
+}

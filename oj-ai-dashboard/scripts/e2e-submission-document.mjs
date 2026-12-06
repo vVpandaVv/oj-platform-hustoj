@@ -44,8 +44,8 @@ try {
       };
     }, html);
     await page.selectOption('[data-field="context-filter"]', '0');
-    await page.getByRole('button', { name: '지난 배포', exact: true }).click();
-    await page.getByRole('button', { name: '제출 현황', exact: true }).click();
+    await page.getByRole('button', { name: '지난 배포 상세 보기', exact: true }).click();
+    await page.getByRole('button', { name: '제출 관리', exact: true }).click();
     await page.getByRole('button', { name: '보기', exact: true }).click();
     await page.getByRole('button', { name: '문제·답안 전체 보기', exact: true }).click();
     const frame = page.frameLocator('.oj-ai-document iframe');
@@ -63,7 +63,7 @@ try {
     await page.waitForFunction(() => window.__pdfReads > 0);
     // Re-entering the list restores the durable job without another enqueue.
     await page.locator('[data-role="submission-panel"] [data-action="close-submissions"]').click();
-    await page.getByRole('button', { name: '제출 현황', exact: true }).click();
+    await page.getByRole('button', { name: '제출 관리', exact: true }).click();
     await page.waitForFunction(() => window.__pdfReads > 1);
     assert.equal(await page.evaluate(() => window.__pdfRequests.length), 1);
     await page.evaluate(() => { window.__pdfMode = 'ready'; });

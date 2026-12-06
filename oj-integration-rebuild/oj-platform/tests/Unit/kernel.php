@@ -24,6 +24,8 @@ use CodingPanda\OjPlatform\Kernel\Registry\DefinitionRegistry;
 use CodingPanda\OjPlatform\Kernel\Registry\RegistryDefinition;
 use CodingPanda\OjPlatform\Kernel\Registry\RegistrySet;
 use CodingPanda\OjPlatform\Kernel\Registry\RegistrySetValidator;
+use CodingPanda\OjPlatform\Modules\AccessRouter\Application\{ActionHandlerRegistry, RouteHandlerRegistry};
+use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\{ActionHandler, AuthenticationRequirement, HttpRequest, HttpResponse, RouteArea, RouteDefinition, RouteHandler, RouteMatch};
 use CodingPanda\OjPlatform\Shared\Clock\Clock;
 use CodingPanda\OjPlatform\Shared\Pagination\Page;
 use CodingPanda\OjPlatform\Shared\Pagination\PageRequest;
@@ -667,6 +669,8 @@ testSame(
         'classes',
         'contests',
         'groups',
+        'assessment_workflow',
+        'assessment_participation',
         'ai_feedback',
         'learning_dashboard',
         'ranking',
@@ -681,7 +685,7 @@ testSame(
 );
 testSame(6, count($foundationBoot->completedPhases()), '공통 기반도 6단계 부팅을 완료해야 합니다.');
 testSame(
-    ['admin_menu', 'admin_notices', 'admin_post_oj_platform_setup', 'admin_enqueue_scripts'],
+    ['oj_platform_enqueue_ui', 'admin_menu', 'admin_notices', 'admin_post_oj_platform_setup', 'admin_enqueue_scripts'],
     $foundationHooks->hooks,
     '신규 설치 상태의 임시 Hook 구성이 올바르지 않습니다.'
 );
@@ -739,5 +743,47 @@ testAssert(
     $recordingReporterDelegate->reported === $recordingReporterError,
     '추적 ID를 기록한 뒤에도 실제 오류 보고 위임은 계속 수행해야 합니다.'
 );
+
+// 핸들러를 재사용하면 두 번째 요청에 첫 학생의 값이 남는 테스트 대역이다.
+$routes = new RouteHandlerRegistry();
+$actions = new ActionHandlerRegistry();
+$calls = 0;
+$routes->registerLazy('p2.page', static function () use (&$calls): RouteHandler {
+    ++$calls;
+    return new class implements RouteHandler {
+        private ?string $firstActor = null;
+        public function handle(RouteMatch $route, HttpRequest $request): HttpResponse
+        {
+            return HttpResponse::html($route->parameters()['class'] . ':' . ($this->firstActor ??= $request->queryString('actor')));
+        }
+    };
+});
+$actions->registerLazy('oj_p2_action', static function () use (&$calls): ActionHandler {
+    ++$calls;
+    return new class implements ActionHandler {
+        private ?string $firstActor = null;
+        public function handle(HttpRequest $request): HttpResponse
+        {
+            return HttpResponse::html($this->firstActor ??= $request->bodyString('actor'));
+        }
+    };
+});
+testSame(['p2.page'], $routes->keys(), '지연 등록 라우트도 인벤토리에 포함되어야 합니다.');
+testSame(['oj_p2_action'], array_keys($actions->all()), '지연 등록 액션도 인벤토리에 포함되어야 합니다.');
+$page = $routes->find('p2.page');
+$action = $actions->find('oj_p2_action');
+testSame(0, $calls, '등록, 인벤토리 열람, 키 조회만으로는 핸들러를 생성하지 않아야 합니다.');
+$definition = new RouteDefinition(
+    'p2.page', new ModuleId('problems'), 'problems', '/p2/{class}', RouteArea::PublicArea,
+    ['GET'], AuthenticationRequirement::Authenticated, 'html'
+);
+foreach (['class1' => 'student1', 'class2' => 'student2'] as $class => $actor) {
+    $match = new RouteMatch($definition, ['class' => $class]);
+    $get = new HttpRequest('GET', '/p2/' . $class, ['actor' => $actor]);
+    $post = new HttpRequest('POST', '/p2', [], ['actor' => $actor]);
+    testSame($class . ':' . $actor, $page->handle($match, $get)->body(), '이번 라우트와 학생 요청을 전달해야 합니다.');
+    testSame($actor, $action->handle($post)->body(), '이번 학생의 액션 요청을 전달해야 합니다.');
+}
+testSame(4, $calls, '핸들러를 호출 간에 공유하지 않아야 합니다.');
 
 fwrite(STDOUT, sprintf("R-10 Kernel 단위 검사 통과: assertion %d개\n", $assertions));

@@ -1,191 +1,35 @@
-/*
- * 읽기자료 학생 화면(목록, 주제, 레슨). 머리말·빈 상태·경로·알림은 플랫폼
- * 공용 부품(ojp-*)을 쓰고, 이 파일은 배치와 --ojp-* 토큰만 담는다.
- * 레슨 본문(Plate)의 기본 모양은 편집기 빌드 산출물 assets/editor/public.css에
- * 있고, 여기서는 그 변수만 토큰에 연결한다.
- */
-
-.rcis-library,
-.rcis-reading {
-  word-break: keep-all;
-}
-
-/* 목록: 주제 카드 */
-.rcis-topic-index-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: var(--ojp-space-4, 16px);
-}
-
-.rcis-topic-index-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ojp-space-1, 4px);
-  padding: var(--ojp-space-5, 24px);
-  border-radius: var(--ojp-radius-lg, 16px);
-  background: var(--ojp-color-surface, #fff);
-  box-shadow: var(--ojp-shadow-1, 0 1px 2px rgb(0 0 0 / 5%));
-  color: var(--ojp-color-ink, #1d1d1f);
-  text-decoration: none;
-  transition: box-shadow var(--ojp-duration, 200ms) var(--ojp-ease, ease), transform 120ms ease;
-}
-
-/* The shell paints every link in the primary colour; cards keep body ink. */
-.ojp-app .rcis-topic-index-card {
-  color: var(--ojp-color-ink, #1d1d1f);
-  text-decoration: none;
-}
-
-.rcis-topic-index-card:hover {
-  box-shadow: var(--ojp-shadow, 0 6px 24px rgb(0 0 0 / 8%));
-}
-
-.rcis-topic-index-card:active {
-  transform: scale(0.99);
-}
-
-.rcis-topic-index-card:focus-visible {
-  outline: 3px solid var(--ojp-color-focus, rgb(8 125 120 / 45%));
-  outline-offset: 2px;
-}
-
-.rcis-topic-index-card__label {
-  color: var(--ojp-color-muted, #6e6e73);
-  font-size: var(--ojp-text-subhead, 13px);
-  font-weight: 600;
-}
-
-.rcis-topic-index-card__title {
-  margin: 0;
-  font-size: var(--ojp-text-title3, 18px);
-  font-weight: 650;
-  line-height: 1.35;
-}
-
-.rcis-topic-index-card__meta {
-  margin: 0;
-  color: var(--ojp-color-muted, #6e6e73);
-  font-size: var(--ojp-text-footnote, 12px);
-}
-
-.rcis-topic-index-card__cta {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ojp-space-1, 4px);
-  margin-top: auto;
-  padding-top: var(--ojp-space-3, 12px);
-  color: var(--ojp-color-primary, #087d78);
-  font-size: var(--ojp-text-callout, 14px);
-  font-weight: 600;
-}
-
-.rcis-topic-index-card__cta svg {
-  width: 16px;
-  height: 16px;
-}
-
-/* 주제: 장 펼침 목록 */
-.rcis-chapter-accordion {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ojp-space-3, 12px);
-}
-
-.rcis-chapter-accordion__item {
-  overflow: hidden;
-  border-radius: var(--ojp-radius-md, 12px);
-  background: var(--ojp-color-surface, #fff);
-  box-shadow: var(--ojp-shadow-1, 0 1px 2px rgb(0 0 0 / 5%));
-}
-
-.rcis-chapter-accordion__item > summary {
-  display: flex;
-  align-items: center;
-  gap: var(--ojp-space-3, 12px);
-  min-height: 44px;
-  padding: var(--ojp-space-4, 16px);
-  color: var(--ojp-color-ink, #1d1d1f);
-  cursor: pointer;
-  list-style: none;
-}
-
-.rcis-chapter-accordion__item > summary::-webkit-details-marker {
-  display: none;
-}
-
-/* Chevron drawn with borders so it follows the text colour in both schemes. */
-.rcis-chapter-accordion__item > summary::after {
-  flex: 0 0 auto;
-  width: 8px;
-  height: 8px;
-  margin-left: auto;
-  border-right: 2px solid var(--ojp-color-tertiary, #8e8e93);
-  border-bottom: 2px solid var(--ojp-color-tertiary, #8e8e93);
-  content: "";
-  transform: rotate(-45deg);
-  transition: transform var(--ojp-duration, 200ms) var(--ojp-ease, ease);
-}
-
-.rcis-chapter-accordion__item[open] > summary::after {
-  transform: rotate(45deg);
-}
-
-.rcis-chapter-accordion__item > summary:focus-visible {
-  outline: 3px solid var(--ojp-color-focus, rgb(8 125 120 / 45%));
-  outline-offset: -3px;
-}
-
-.rcis-chapter-label {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  min-width: 28px;
-  height: 28px;
-  padding: 0 var(--ojp-space-2, 8px);
-  border-radius: var(--ojp-radius-pill, 999px);
-  background: var(--ojp-color-accent-bg, #e7f3f2);
-  color: var(--ojp-color-primary, #087d78);
-  font-size: var(--ojp-text-subhead, 13px);
-  font-weight: 700;
-}
-
-.rcis-chapter-accordion__title {
-  font-size: var(--ojp-text-body, 15px);
-  font-weight: 600;
-}
-
-.rcis-chapter-accordion__meta {
-  color: var(--ojp-color-muted, #6e6e73);
-  font-size: var(--ojp-text-footnote, 12px);
-}
-
-.rcis-chapter-accordion__body {
-  padding: 0 var(--ojp-space-4, 16px) var(--ojp-space-4, 16px);
-  border-top: 1px solid var(--ojp-color-separator, rgb(60 60 67 / 12%));
-}
-
-.rcis-section-outline {
-  padding-top: var(--ojp-space-4, 16px);
-}
-
-.rcis-section-outline__title {
-  margin: 0 0 var(--ojp-space-2, 8px);
-  color: var(--ojp-color-ink-2, #3a3a3c);
-  font-size: var(--ojp-text-subhead, 13px);
-  font-weight: 600;
-}
-
-.rcis-section-outline__lessons {
-  margin: 0;
-  padding-left: var(--ojp-space-5, 24px);
-  color: var(--ojp-color-muted, #6e6e73);
-  font-size: var(--ojp-text-body, 15px);
-}
-
-.rcis-section-outline__lessons li {
-  margin-bottom: var(--ojp-space-1, 4px);
-  line-height: 1.6;
+/* Public catalogue: the book, its structure and the next reading action. */
+.rcis-library { min-width: 0; color: var(--ojp-color-ink); }
+.rcis-topic-index-grid { display: grid; gap: 0; }
+.rcis-topic-index-card { display: grid; grid-template-columns: 56px minmax(0,1fr) auto; align-items: center; gap: 24px; padding: 24px 0; border-bottom: 1px solid var(--ojp-color-line); color: var(--ojp-color-ink); text-decoration: none; }
+.rcis-topic-index-card__label { display: grid; place-items: center; min-height: 68px; border-inline-start: 4px solid var(--ojp-color-primary); background: var(--ojp-color-accent-bg); color: var(--ojp-color-primary); font-size: 12px; font-weight: 600; }
+.rcis-topic-index-card__title { margin: 0 0 8px; font-size: 20px; line-height: 1.4; overflow-wrap: anywhere; }
+.rcis-topic-index-card__meta { margin: 0; color: var(--ojp-color-muted); font-size: 14px; }
+.rcis-topic-index-card__cta { display: flex; align-items: center; gap: 8px; color: var(--ojp-color-primary); font-size: 14px; }
+.rcis-topic-index-card__cta svg { width: 16px; height: 16px; }
+.rcis-topic-index-card:hover .rcis-topic-index-card__title { text-decoration: underline; }
+.rcis-topic-index-card:focus-visible { outline: 3px solid var(--ojp-color-focus); outline-offset: 4px; }
+.rcis-chapter-accordion { display: grid; gap: 0; }
+.rcis-chapter-accordion__item { border-bottom: 1px solid var(--ojp-color-line); }
+.rcis-chapter-accordion__item > summary { display: grid; grid-template-columns: 40px minmax(0,1fr) auto 20px; align-items: center; gap: 12px; padding: 20px 0; cursor: pointer; list-style: none; }
+.rcis-chapter-accordion__item > summary::-webkit-details-marker { display: none; }
+.rcis-chapter-accordion__item > summary::after { content: '+'; color: var(--ojp-color-muted); text-align: center; }
+.rcis-chapter-accordion__item[open] > summary::after { content: '−'; }
+.rcis-chapter-label { font-size: 20px; color: var(--ojp-color-muted); font-variant-numeric: tabular-nums; }
+.rcis-chapter-accordion__title { font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.rcis-chapter-accordion__meta { font-size: 12px; color: var(--ojp-color-muted); }
+.rcis-chapter-accordion__body { padding: 0 32px 24px 52px; }
+.rcis-section-outline + .rcis-section-outline { margin-top: 20px; }
+.rcis-section-outline__title { margin: 0 0 8px; font-size: 14px; color: var(--ojp-color-muted); }
+.rcis-section-outline__lessons,.rcis-lesson-choices { list-style: none; padding: 0; margin: 0; }
+.rcis-section-outline__lessons a,.rcis-lesson-choices a { display: block; min-height: 44px; padding: 12px 0; color: var(--ojp-color-ink); border-bottom: 1px solid var(--ojp-color-line); overflow-wrap: anywhere; }
+@media (max-width: 767px) {
+  .rcis-topic-index-card { grid-template-columns: 40px minmax(0,1fr); gap: 16px; padding-block: 20px; }
+  .rcis-topic-index-card__cta { grid-column: 2; }
+  .rcis-chapter-accordion__item > summary { grid-template-columns: 28px minmax(0,1fr) 20px; gap: 8px; }
+  .rcis-chapter-accordion__meta { grid-column: 2; grid-row: 2; }
+  .rcis-chapter-accordion__item > summary::after { grid-column: 3; grid-row: 1; }
+  .rcis-chapter-accordion__body { padding-inline: 36px 0; }
 }
 
 /* 레슨 */
@@ -318,9 +162,3 @@
   font-weight: 600;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .rcis-topic-index-card,
-  .rcis-chapter-accordion__item > summary::after {
-    transition: none;
-  }
-}

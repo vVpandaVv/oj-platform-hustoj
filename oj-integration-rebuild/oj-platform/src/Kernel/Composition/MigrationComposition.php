@@ -36,6 +36,10 @@ use CodingPanda\OjPlatform\Modules\Migration\Infrastructure\WordPress\WordPressM
 use CodingPanda\OjPlatform\Modules\Migration\Module;
 use CodingPanda\OjPlatform\Modules\Migration\Presentation\Action\MigrationActionHandler;
 use CodingPanda\OjPlatform\Modules\Migration\Presentation\Console\MigrationPlanningPageHandler;
+use CodingPanda\OjPlatform\Modules\Migration\Presentation\Console\BackupPanel;
+use CodingPanda\OjPlatform\Modules\Migration\Presentation\Action\PluginBackupAction;
+use CodingPanda\OjPlatform\Modules\Migration\Infrastructure\WordPress\WordPressPluginBackups;
+use CodingPanda\OjPlatform\Modules\Migration\Infrastructure\WordPress\WordPressSiteBackupProvider;
 use CodingPanda\OjPlatform\Modules\Permission\Contract\Authorization;
 use CodingPanda\OjPlatform\Modules\PlatformDb\Application\SchemaOwnershipMarker;
 use CodingPanda\OjPlatform\Modules\PlatformDb\Application\SchemaSqlCompiler;
@@ -67,7 +71,8 @@ final class MigrationComposition
         Clock $clock,
         Clock $siteClock,
         AccountShellBundle $accountShell,
-        array $extraTables = []
+        array $extraTables = [],
+        ?\Closure $backupAddons = null
     ): MigrationBundle {
         $database = WordPressMigrationDatabase::fromGlobals();
         $sources = new LegacySourceLocator($database);
@@ -135,11 +140,14 @@ final class MigrationComposition
         );
         $jobHandlers->register($jobHandler);
 
+        $backups = new WordPressPluginBackups($tableSchemas,$ownership,$settings,$backupAddons ?? static fn()=>[],$operations);
+        $panel = new BackupPanel($backups,$accountShell->actionUrls(),$accountShell->actionSecurity(),WordPressSiteBackupProvider::status(...));
         $page = new MigrationPlanningPageHandler(
             $accountShell->consolePages(),
             $states,
             $accountShell->actionUrls(),
-            $accountShell->actionSecurity()
+            $accountShell->actionSecurity(),
+            backups: $panel
         );
         $accountShell->routeHandlers()->register(
             'console.settings.migration',
@@ -156,6 +164,11 @@ final class MigrationComposition
             'oj_migration_deactivate_legacy_plugins' => 'deactivate',
         ];
         $actionHandlers = [];
+        foreach (['oj_plugin_backup_download','oj_plugin_backup_preview','oj_plugin_backup_restore'] as $key) {
+            $handler = new PluginBackupAction($key,$accountShell->actionGuard(),$backups,$accountShell->consolePages(),$panel);
+            $accountShell->actionHandlers()->register($key,$handler);
+            $actionHandlers[$key] = $handler;
+        }
         foreach ($actionDefinitions as $actionKey => $operation) {
             $handler = new MigrationActionHandler(
                 $actionKey,

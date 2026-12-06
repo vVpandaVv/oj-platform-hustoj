@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="ko">
 <head>
+  <link rel="stylesheet" href="../../../oj-integration-rebuild/oj-platform/resources/ui/css/oj-ui-system.css">
+  <script defer src="../../../oj-integration-rebuild/oj-platform/resources/ui/js/oj-ui.js"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>활동지 평가 작업대</title>
@@ -13,7 +15,7 @@
   </style>
   <style data-fixture-icon-style>.oj-ai-icon{width:18px;height:18px;display:inline-block;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}</style>
 </head>
-<body>
+<body class="ojp-app">
   <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
     <symbol id="refresh-cw" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-15.5-6.2L3 8M3 3v5h5M3 12a9 9 0 0 0 15.5 6.2L21 16M16 16h5v5"/></symbol>
     <symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
@@ -35,16 +37,16 @@
       <header class="oj-ai-evaluation__header">
         <div><h1>활동지 평가</h1><p data-role="summary">불러오는 중</p></div>
         <div class="oj-ai-evaluation__header-actions">
-          <button type="button" class="oj-ai-evaluation__icon-button" data-action="refresh" aria-label="새로고침" title="새로고침"><svg class="oj-ai-icon" aria-hidden="true" focusable="false"><use href="#refresh-cw"></use></svg></button>
-          <button type="button" class="oj-ai-evaluation__primary" data-action="new-evaluation">새 점검</button>
+          <button type="button" class="ojp-button oj-ai-evaluation__icon-button" data-action="refresh" aria-label="새로고침" title="새로고침"><svg class="oj-ai-icon" aria-hidden="true" focusable="false"><use href="#refresh-cw"></use></svg></button>
+          <button type="button" class="ojp-button oj-ai-evaluation__primary" data-action="new-evaluation">새 점검</button>
         </div>
       </header>
       <div class="oj-ai-evaluation__consent" data-role="consent-status" role="status">
         <span data-role="consent-label"></span><a href="#settings">설정</a>
       </div>
       <div class="oj-ai-evaluation__filters">
-        <label class="oj-ai-evaluation__search"><span class="screen-reader-text">평가 검색</span><input type="search" data-field="search" placeholder="활동지 검색"></label>
-        <label><span class="screen-reader-text">상태</span><select data-field="state">
+        <label class="oj-ai-evaluation__search"><span class="screen-reader-text">평가 검색</span><input class="ojp-input" type="search" data-field="search" placeholder="활동지 검색"></label>
+        <label><span class="screen-reader-text">상태</span><select class="ojp-select" data-field="state">
           <option value="">전체</option><option value="review_required">교사 검토 대기</option><option value="running">진행 중</option>
           <option value="queued">대기</option><option value="failed">실패</option><option value="reviewed">교사 검토 완료</option>
           <option value="cancelled">취소</option><option value="stale">새 버전 있음</option>
@@ -52,16 +54,16 @@
       </div>
       <div class="oj-ai-evaluation__notice" data-role="notice" role="status">평가를 불러오는 중입니다.</div>
       <div class="oj-ai-evaluation__layout" data-role="content" hidden>
-        <aside class="oj-ai-evaluation__inbox" aria-label="평가 목록"><div data-role="evaluation-list"></div><button type="button" class="oj-ai-evaluation__load-more" data-action="load-more" hidden>더 보기</button></aside>
+        <aside class="oj-ai-evaluation__inbox" aria-label="평가 목록"><div data-role="evaluation-list"></div><button type="button" class="ojp-button oj-ai-evaluation__load-more" data-action="load-more" hidden>더 보기</button></aside>
         <section class="oj-ai-evaluation__detail" data-role="evaluation-detail" aria-live="polite"><div class="oj-ai-evaluation__empty"><strong>평가를 선택하세요.</strong></div></section>
       </div>
-      <dialog class="oj-ai-evaluation__dialog" data-role="new-evaluation-dialog" aria-labelledby="oj-ai-new-evaluation-title">
+      <dialog class="ojp-dialog oj-ai-evaluation__dialog" data-role="new-evaluation-dialog" aria-labelledby="oj-ai-new-evaluation-title">
         <form method="dialog">
-          <header><h2 id="oj-ai-new-evaluation-title">새 점검</h2><button type="submit" class="oj-ai-evaluation__dialog-close" value="cancel" aria-label="닫기"><svg class="oj-ai-icon" aria-hidden="true" focusable="false"><use href="#x"></use></svg></button></header>
-          <label>활동지<select data-field="worksheet"><option value="">활동지를 선택하세요</option></select></label>
+          <header><h2 id="oj-ai-new-evaluation-title">새 점검</h2><button type="submit" class="ojp-button oj-ai-evaluation__dialog-close" value="cancel" aria-label="닫기"><svg class="oj-ai-icon" aria-hidden="true" focusable="false"><use href="#x"></use></svg></button></header>
+          <label>활동지<select class="ojp-select" data-field="worksheet"><option value="">활동지를 선택하세요</option></select></label>
           <p class="oj-ai-evaluation__dialog-status" data-role="new-evaluation-status" role="status"></p>
-          <label class="oj-ai-evaluation__ack"><input type="checkbox" data-field="external-processing-ack"><span>활동지 내용의 외부 AI 처리를 확인했습니다.</span></label>
-          <footer><button type="submit" value="cancel">취소</button><button type="button" class="oj-ai-evaluation__primary" data-action="enqueue" disabled>점검 시작</button></footer>
+          <label class="oj-ai-evaluation__ack"><input class="ojp-input" type="checkbox" data-field="external-processing-ack"><span>활동지 내용의 외부 AI 처리를 확인했습니다.</span></label>
+          <footer><button class="ojp-button" type="submit" value="cancel">취소</button><button type="button" class="ojp-button oj-ai-evaluation__primary" data-action="enqueue" disabled>점검 시작</button></footer>
         </form>
       </dialog>
     </section>

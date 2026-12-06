@@ -17,7 +17,8 @@ final class QuizAttemptItem
         private readonly ?string $answerText,
         private readonly bool $correct,
         private readonly float $pointsAwarded,
-        private readonly array $selectedChoiceIds = []
+        private readonly array $selectedChoiceIds = [],
+        private readonly ?bool $answered = null
     ) {
         if (
             $this->questionId < 1
@@ -54,6 +55,11 @@ final class QuizAttemptItem
     public function answerText(): ?string
     {
         return $this->answerText;
+    }
+
+    public function hasAnswer(): bool
+    {
+        return $this->answered ?? ($this->choiceId !== null || $this->selectedChoiceIds !== [] || trim((string)$this->answerText) !== '');
     }
 
     public function isCorrect(): bool

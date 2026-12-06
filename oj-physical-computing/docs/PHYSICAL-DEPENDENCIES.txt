@@ -1,0 +1,17 @@
+Physical computing additions, 2026-11-19
+
+AVR8js 0.21.1, MIT, https://github.com/wokwi/avr8js/tree/v0.21.1
+Browser bundle license: resources/simulator/AVR8JS_LICENSE.txt
+The browser simulator and Node runner execute compiled ATmega328P instructions.
+
+Arduino CLI 1.2.2, GPL-3.0, https://github.com/arduino/arduino-cli/tree/v1.2.2
+Linux amd64 SHA-256: a5ad085d1b02fd4010df18b1bbf20453276efe6c6e2ac323baa0cac4e96a85b4
+Linux ARM64 SHA-256: 4aa3b383db5184f61ecb93b7f0448d91d706effc8ea6f26290fb9b1a37ab8096
+Official release checksums: https://github.com/arduino/arduino-cli/releases/download/v1.2.2/1.2.2-checksums.txt
+
+Arduino AVR core 1.8.6, LGPL-2.1, https://github.com/arduino/ArduinoCore-avr/tree/1.8.6
+Servo 1.2.2, LGPL-2.1, https://github.com/arduino-libraries/Servo/tree/1.2.2
+SD 1.3.0, GPL-3.0, https://github.com/arduino-libraries/SD/tree/1.3.0
+These compiler/core/library packages and their notices are downloaded into the worker image at build time. They are not bundled into this plugin ZIP. Compiler tool dependencies are resolved by the pinned official AVR platform package index.
+
+Existing PXT, MakeCode, USB and other dependency notices remain in resources/vendor and resources/simulator/THIRD_PARTY_NOTICES.txt. This inventory does not certify physical hardware behavior or general license compliance for user-created programs.

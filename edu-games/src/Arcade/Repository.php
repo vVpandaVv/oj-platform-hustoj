@@ -47,9 +47,14 @@ final class Repository {
         if($result===false)throw new \RuntimeException('저장하지 못했습니다. 같은 요청으로 다시 시도하세요.');if($result!==1)return null;
         return array_replace($row,['state_json'=>wp_json_encode($state),'revision'=>(int)$row['revision']+1,'status'=>$state['status'],'score'=>$state['score'],'elapsed_ms'=>$elapsed,'wrong_count'=>$state['wrong'],'completed_at'=>$completed]);
     }
-    public static function ranking(string $game,string $difficulty,mixed $page,mixed $size): array {
+    public static function ranking(string $game,string $difficulty,mixed $page,mixed $size,?array $users=null): array {
         global $wpdb;$table=self::table();$pack=self::pack($game,$difficulty);
-        $rows=$wpdb->get_results($wpdb->prepare("SELECT a.id,a.user_id,a.score,a.elapsed_ms,a.wrong_count,a.created_at FROM {$table} a WHERE a.game_slug=%s AND a.pack=%s AND a.status='finished' AND a.id=(SELECT b.id FROM {$table} b WHERE b.game_slug=a.game_slug AND b.pack=a.pack AND b.user_id=a.user_id AND b.status='finished' ORDER BY b.score DESC,b.elapsed_ms ASC,b.wrong_count ASC,b.id ASC LIMIT 1) ORDER BY a.score DESC,a.elapsed_ms ASC,a.wrong_count ASC,a.id ASC",$game,$pack),ARRAY_A);
+        $scope='';
+        if($users!==null){
+            $users=array_values(array_unique(array_filter($users,static fn($id)=>is_int($id)&&$id>0)));
+            $scope=$users===[]?' AND 1=0':$wpdb->prepare(' AND a.user_id IN ('.implode(',',array_fill(0,count($users),'%d')).')',...$users);
+        }
+        $rows=$wpdb->get_results($wpdb->prepare("SELECT a.id,a.user_id,a.score,a.elapsed_ms,a.wrong_count,a.created_at FROM {$table} a WHERE a.game_slug=%s AND a.pack=%s AND a.status='finished'{$scope} AND a.id=(SELECT b.id FROM {$table} b WHERE b.game_slug=a.game_slug AND b.pack=a.pack AND b.user_id=a.user_id AND b.status='finished' ORDER BY b.score DESC,b.elapsed_ms ASC,b.wrong_count ASC,b.id ASC LIMIT 1) ORDER BY a.score DESC,a.elapsed_ms ASC,a.wrong_count ASC,a.id ASC",$game,$pack),ARRAY_A);
         if(!is_array($rows))throw new \RuntimeException('순위를 읽지 못했습니다.');$rank=0;$previous=null;
         foreach($rows as $i=>&$r){$key=$r['score'].':'.$r['elapsed_ms'].':'.$r['wrong_count'];if($key!==$previous)$rank=$i+1;$previous=$key;$r['rank']=$rank;$r['userId']=(int)$r['user_id'];$r['playerName']=(string)(get_userdata($r['userId'])->display_name??'플레이어');$r['score']=(int)$r['score'];$r['elapsedMs']=(int)$r['elapsed_ms'];$r['durationSeconds']=round($r['elapsedMs']/1000,3);$r['wrong']=(int)$r['wrong_count'];
             $total=$game==='cipher-vault'?24:8;$r['accuracy']=round($total/($total+$r['wrong'])*100,2);

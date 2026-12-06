@@ -5,7 +5,7 @@ import { browserLaunchOptions, loadPlaywright } from './lib/playwright-runtime.m
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const fixtureUrl = pathToFileURL(path.join(root, 'tests/fixtures/worksheet-workbench-visual.html')).href;
-const artifactDir = path.join(root, 'tests/artifacts');
+const artifactDir = process.env.OJAI_ARTIFACT_DIR || path.join(root, 'tests/artifacts');
 const errors = [];
 const responseLabels = ['단답형', '서술형', '숫자', '단일 선택', '복수 선택', '확인 체크', '표 입력', '그림 응답', '이미지 첨부', '파일 첨부'];
 
@@ -640,6 +640,10 @@ async function inspectPage(browser, viewport, label) {
   }
 
   await page.getByRole('button', { name: '보관', exact: true }).click();
+  const archiveConfirmation=page.getByRole('alertdialog',{name:'이 활동지를 보관할까요?',exact:true});
+  await archiveConfirmation.waitFor();
+  if(await page.evaluate(()=>Boolean(window.__lastLifecycleRequest)))errors.push(`${label}: opening archive confirmation must not send the lifecycle command`);
+  await archiveConfirmation.getByRole('button',{name:'보관',exact:true}).click();
   await page.waitForFunction(() => document.querySelector('[data-role="worksheet-state"]')?.textContent === '보관');
   const archived = await page.evaluate(() => ({
     body: window.__lastLifecycleRequest,

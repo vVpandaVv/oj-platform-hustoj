@@ -25,6 +25,7 @@ final class InstallerDatabase
     public function __construct()
     {
         $this->columns = [
+            'reports'=>['id','activity_id','teacher_id','student_id','revision','members','body','saved_at'],
             'activities' => ['id','creator_user_id','context_type','context_id','title','family_id','parent_activity_id','content_version','revision','status','request_key_hash','data_json','created_at','updated_at'],
             'attempts' => ['id','activity_id','user_id','version','state_json','last_request_hash','created_at','updated_at'],
             'events' => ['id','attempt_id','user_id','stage','event_type','payload_json','created_at'],
@@ -32,7 +33,7 @@ final class InstallerDatabase
             'generation_control' => ['scope_key','data_json','updated_at'],
             'practices' => ['id','activity_id','user_id','fingerprint','status','lease_token','lease_expires_at','data_json','created_at','updated_at'],
         ];
-        $this->indexes = ['activities' => ['PRIMARY'=>['id'],'creator_request'=>['creator_user_id','request_key_hash']],
+        $this->indexes = ['reports'=>['PRIMARY'=>['id'],'scoped_revision'=>['activity_id','teacher_id','student_id','revision']], 'activities' => ['PRIMARY'=>['id'],'creator_request'=>['creator_user_id','request_key_hash']],
             'attempts' => ['PRIMARY'=>['id'],'learner_activity'=>['activity_id','user_id']], 'events' => ['PRIMARY'=>['id']],
             'generations' => ['PRIMARY'=>['id'],'creator_fingerprint'=>['creator_user_id','fingerprint']],
             'generation_control' => ['PRIMARY'=>['scope_key']], 'practices' => ['PRIMARY'=>['id'],'learner_fingerprint'=>['user_id','fingerprint']]];
@@ -70,26 +71,26 @@ foreach ([['activities','creator_request'],['attempts','learner_activity'],['gen
 }
 $wpdb = new InstallerDatabase(); $wpdb->indexes['practices']['learner_fingerprint'] = ['fingerprint','user_id'];
 $assert(! \OjPrimm\Storage\Installer::install(), 'The expected unique key fields and order are verified, not just its name.');
-$wpdb = new InstallerDatabase(); $assert(\OjPrimm\Storage\Installer::install() && get_option('oj_primm_schema_version') === '3', 'A complete compatible schema advances the migration marker only after all tables, columns and keys are verified.');
+$wpdb = new InstallerDatabase(); $assert(\OjPrimm\Storage\Installer::install() && get_option('oj_primm_schema_version') === '4', 'A complete compatible schema advances the migration marker only after all tables, columns and keys are verified.');
 $wpdb = new InstallerDatabase(); unset($wpdb->indexes['attempts']['learner_activity']);
 $GLOBALS['primm_installer_options']['oj_primm_schema_version'] = '2'; unset($GLOBALS['primm_installer_options']['oj_primm_schema_retry']);
 $GLOBALS['primm_installer_sql'] = [];
 \OjPrimm\Storage\Installer::maybeInstall(); $afterFailure = count($GLOBALS['primm_installer_sql']);
 \OjPrimm\Storage\Installer::maybeInstall();
-$assert($afterFailure === 6 && count($GLOBALS['primm_installer_sql']) === $afterFailure && $wpdb->lockReads === 1,
+$assert($afterFailure === 7 && count($GLOBALS['primm_installer_sql']) === $afterFailure && $wpdb->lockReads === 1,
     'A failed migration must back off instead of issuing DDL and metadata on every unrelated request.');
 unset($GLOBALS['primm_installer_options']['oj_primm_schema_retry']); $wpdb->lockAvailable = false;
 \OjPrimm\Storage\Installer::maybeInstall();
 $assert(count($GLOBALS['primm_installer_sql']) === $afterFailure, 'A concurrent migration lease must prevent a second DDL execution.');
 $wpdb = new InstallerDatabase(); \OjPrimm\Storage\Installer::maybeInstall();
-$assert(get_option('oj_primm_schema_version') === '3' && get_option('oj_primm_schema_retry') === null, 'A successful retry clears the backoff after verified migration.');
-$revision = '3:development'; $before = count($GLOBALS['primm_installer_sql']);
+$assert(get_option('oj_primm_schema_version') === '4' && get_option('oj_primm_schema_retry') === null, 'A successful retry clears the backoff after verified migration.');
+$revision = '4:development'; $before = count($GLOBALS['primm_installer_sql']);
 $GLOBALS['primm_installer_options'] = ['oj_primm_schema_version' => '2', 'oj_primm_schema_retry' => ['revision' => $revision, 'after' => time() + 60]];
 $GLOBALS['primm_installer_cached_options'] = ['oj_primm_schema_version' => '2', 'oj_primm_schema_retry' => ['revision' => $revision, 'after' => time() - 60]];
 $wpdb = new InstallerDatabase(); \OjPrimm\Storage\Installer::maybeInstall();
 $assert(count($GLOBALS['primm_installer_sql']) === $before && $wpdb->lockReads === 1,
     'A worker with an expired cached retry must respect the preceding worker live 60-second failure marker after acquiring its lease.');
-$GLOBALS['primm_installer_options']['oj_primm_schema_version'] = '3';
+$GLOBALS['primm_installer_options']['oj_primm_schema_version'] = '4';
 unset($GLOBALS['primm_installer_options']['oj_primm_schema_retry']);
 \OjPrimm\Storage\Installer::maybeInstall();
 $assert(count($GLOBALS['primm_installer_sql']) === $before, 'A completed migration must be detected even when this request cached the old schema marker.');
@@ -101,12 +102,12 @@ $GLOBALS['primm_installer_failed_writes'] = []; $wpdb->optionReadsAvailable = fa
 \OjPrimm\Storage\Installer::maybeInstall();
 $assert(count($GLOBALS['primm_installer_sql']) === $before, 'A failed live marker read must not bypass the migration throttle.');
 $wpdb->optionReadsAvailable = true; $GLOBALS['primm_installer_failed_writes'] = ['oj_primm_schema_version'];
-$GLOBALS['primm_installer_cached_options'] = ['oj_primm_schema_version' => '3'];
+$GLOBALS['primm_installer_cached_options'] = ['oj_primm_schema_version' => '4'];
 $assert(! \OjPrimm\Storage\Installer::install() && $GLOBALS['primm_installer_options']['oj_primm_schema_version'] === '2',
     'A cached success must not hide failure to persist the schema version.');
 $GLOBALS['primm_installer_failed_writes'] = []; $GLOBALS['primm_installer_cached_options'] = [];
 $GLOBALS['primm_installer_options']['oj_primm_schema_retry'] = ['revision' => $revision, 'after' => time() - 61];
 \OjPrimm\Storage\Installer::maybeInstall();
-$assert($GLOBALS['primm_installer_options']['oj_primm_schema_version'] === '3' && ! isset($GLOBALS['primm_installer_options']['oj_primm_schema_retry']),
+$assert($GLOBALS['primm_installer_options']['oj_primm_schema_version'] === '4' && ! isset($GLOBALS['primm_installer_options']['oj_primm_schema_retry']),
     'An actually expired 60-second marker must allow one verified retry and clear after success.');
 echo 'PRIMM installer migration checks passed: '.$checks." (schema metadata fixtures; no MariaDB was started)\n";

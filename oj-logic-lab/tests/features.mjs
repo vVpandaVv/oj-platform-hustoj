@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
-import { emptyProject, makeNode, validateProject, pinWidth, parseSignal, formatSignal, combinational, spec } from '../resources/js/model.js?v=1.0.2';
-import { example } from '../resources/js/examples.js?v=1.0.2';
-import { Engine } from '../resources/js/engine.js?v=1.0.2';
-import { BeginnerEngine } from '../resources/js/modes.js?v=1.0.2';
-import { makeComponent, componentNode, compileProject } from '../resources/js/compile.js?v=1.0.2';
-import { truthTable, diagnose, tableCSV } from '../resources/js/analysis.js?v=1.0.2';
-import { EXERCISES, exerciseProject, gradeExercise } from '../resources/js/exercises.js?v=1.0.2';
-import { schematicSVG } from '../resources/js/schematic.js?v=1.0.2';
+import { emptyProject, makeNode, validateProject, pinWidth, parseSignal, formatSignal, combinational, spec } from '../resources/js/model.js?v=1.0.4';
+import { example } from '../resources/js/examples.js?v=1.0.4';
+import { Engine } from '../resources/js/engine.js?v=1.0.4';
+import { BeginnerEngine } from '../resources/js/modes.js?v=1.0.4';
+import { makeComponent, componentNode, compileProject } from '../resources/js/compile.js?v=1.0.4';
+import { truthTable, diagnose, tableCSV } from '../resources/js/analysis.js?v=1.0.4';
+import { EXERCISES, exerciseProject, gradeExercise } from '../resources/js/exercises.js?v=1.0.4';
+import { schematicSVG } from '../resources/js/schematic.js?v=1.0.4';
+import { LabTools } from '../resources/js/tools-ui.js?v=1.0.4';
 const wire = (p, a, pin, b, input) => p.wires.push({ id: `w${p.wires.length}`, from: { node: a, pin }, to: { node: b, pin: input } });
 {
     const p = example('half'), before = structuredClone(p), t = truthTable(p);
@@ -16,6 +17,16 @@ const wire = (p, a, pin, b, input) => p.wires.push({ id: `w${p.wires.length}`, f
     for (const r of sequential.rows) assert.equal(r.next.ff, r.values.rst === 1 ? 0 : r.values.d);
     const loop = emptyProject(); loop.nodes.push(makeNode('NOT', 120, 120, 'n')); wire(loop, 'n', 'Q', 'n', 'A'); assert.throws(() => truthTable(loop), /피드백/);
     assert.throws(() => truthTable(example('bus')), /8개/);
+    const indirect = example('dff');
+    indirect.nodes.push(makeNode('BUF', 720, 624, 'buffer'));
+    indirect.wires.find(w => w.to.pin === 'CLK').from.node = 'buffer';
+    wire(indirect, 'clk', 'Q', 'buffer', 'A');
+    assert.deepEqual(truthTable(indirect).rows, sequential.rows);
+    indirect.nodes.find(n => n.id === 'clk').type = 'SWITCH';
+    indirect.nodes.push(makeNode('CLOCK', 96, 720, 'unrelated'));
+    assert.throws(() => truthTable(indirect), /CLK/, 'an unrelated oscillator cannot supply the state table clock');
+    indirect.wires.find(w => w.to.pin === 'D').from.node = 'unrelated';
+    assert.throws(() => truthTable(indirect), /CLK/, 'a clock wired only to D does not clock the register');
 }
 for (const width of [2, 4, 8, 16]) {
     const max = 2 ** width - 1, binary = max.toString(2);
@@ -60,6 +71,9 @@ for (const width of [2, 4, 8, 16]) {
     const independent = new BeginnerEngine(outer); independent.setInput('data1', 1); independent.pulse(); assert.equal(independent.value('ff', 'O0'), 1); assert.equal(independent.value('second', 'O0'), 0);
     independent.setInput('data1', 0); independent.setInput('data2', 1); independent.pulse(); assert.equal(independent.value('ff', 'O0'), 0); assert.equal(independent.value('second', 'O0'), 1);
     const flat = compileProject(outer).project; assert.equal(new Set(flat.nodes.map(n => n.id)).size, flat.nodes.length);
+    assert.equal(truthTable(outer).rows.length, 16, 'a clock path can pass through component ports');
+    outer.wires = outer.wires.filter(w => !(w.to.node === 'second' && w.to.pin === 'I1'));
+    assert.throws(() => truthTable(outer), /CLK/, 'each register needs its own path to a clock');
 }
 {
     const p = example('half'); p.settings.mode = 'advanced'; p.nodes.find(n => n.id === 'a').config.value = 0;
@@ -85,6 +99,37 @@ for (const id of ['and', 'xor', 'half', 'full', 'dff', 'counter']) {
     } else if (id === 'dff') { add('DFF', 'g', 420, 180); for (const [from, pin] of [['data', 'D'], ['clock', 'CLK'], ['reset', 'RST']]) wire(p, from, 'Q', 'g', pin); wire(p, 'g', 'Q', 'outY', 'A'); }
     else { add('TFF', 't0', 420, 96); add('TFF', 't1', 696, 336); add('ONE', 'one', 96, 96); wire(p, 'one', 'Q', 't0', 'T'); wire(p, 't0', 'Q', 't1', 'T'); for (const to of ['t0', 't1']) { wire(p, 'clock', 'Q', to, 'CLK'); wire(p, 'reset', 'Q', to, 'RST'); } wire(p, 't0', 'Q', 'outY', 'A'); wire(p, 't1', 'Q', 'outC', 'A'); }
     const before = structuredClone(p), grade = gradeExercise(p); assert.equal(grade.passed, true, `${id}: ${grade.failures}`); assert.deepEqual(p, before, 'grading must preserve the circuit');
+    if (id === 'counter') for (const bit of ['t0', 't1']) {
+        const broken = structuredClone(p);
+        broken.wires = broken.wires.filter(w => !(w.to.node === bit && w.to.pin === 'RST'));
+        const result = gradeExercise(broken);
+        assert.equal(result.passed, false, 'both counter bits must reset from high');
+        assert.ok(result.failures.some(message => message.includes('비동기 리셋')));
+    }
+}
+{
+    // Run the public scenario action with a controlled frame queue, so replacing
+    // a circuit or starting a second run can be tested between time slices.
+    const frames = new Map(), oldRequest = globalThis.requestAnimationFrame, oldCancel = globalThis.cancelAnimationFrame;
+    let serial = 0;
+    globalThis.requestAnimationFrame = callback => { frames.set(++serial, callback); return serial; };
+    globalThis.cancelAnimationFrame = id => frames.delete(id);
+    try {
+        const engine = { now: 0, advanceTo(target, deadline) { assert.ok(Number.isFinite(deadline)); this.now = Math.min(target, this.now + 10); return this.now === target; } };
+        const app = { engine, live() {}, say() {} }, tools = Object.create(LabTools.prototype);
+        Object.assign(tools, { app, root: { isConnected: true } });
+        const frame = () => { const [id, callback] = frames.entries().next().value; frames.delete(id); callback(); };
+        tools.runScenario(100); assert.equal(engine.now, 10);
+        tools.runScenario(30); assert.equal(frames.size, 1);
+        frame(); assert.equal(engine.now, 30); assert.equal(frames.size, 0);
+        tools.runScenario(100); app.engine = new BeginnerEngine(example('dff'));
+        frame(); assert.equal(engine.now, 40); assert.equal(app.engine.now, 0); assert.equal(frames.size, 0);
+        app.engine = engine; tools.runScenario(100); app.running = true;
+        frame(); assert.equal(engine.now, 50); assert.equal(frames.size, 0);
+    } finally {
+        if (oldRequest) globalThis.requestAnimationFrame = oldRequest; else delete globalThis.requestAnimationFrame;
+        if (oldCancel) globalThis.cancelAnimationFrame = oldCancel; else delete globalThis.cancelAnimationFrame;
+    }
 }
 {
     const p = example('half'); p.title = '<script>alert(1)</script>'; p.nodes[0].label = '<img onerror="bad">'; const svg = schematicSVG(p); assert.ok(!svg.includes('<script>')); assert.ok(!svg.includes('<img')); assert.ok(svg.includes('&lt;script&gt;'));

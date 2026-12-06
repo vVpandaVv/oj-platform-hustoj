@@ -10,6 +10,8 @@ use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\HttpRequest;
 use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\HttpResponse;
 use CodingPanda\OjPlatform\Modules\AdminConsole\Contract\ConsoleResponder;
 use CodingPanda\OjPlatform\Modules\Auth\Application\CurrentAccountService;
+use CodingPanda\OjPlatform\Modules\Auth\Application\SchoolService;
+use CodingPanda\OjPlatform\Modules\Auth\Contract\SchoolScope;
 use CodingPanda\OjPlatform\Modules\Auth\Application\UserDirectoryService;
 use CodingPanda\OjPlatform\Modules\Auth\Contract\AccessStatus;
 use CodingPanda\OjPlatform\Modules\Auth\Contract\PasswordResetTargetDiagnostics;
@@ -29,14 +31,20 @@ final class UserDetailPageHandler implements RouteHandler
         /** @var DefinitionRegistry<RoleDefinition> */
         private readonly DefinitionRegistry $roles,
         private readonly SiteDateFormatter $dates,
-        private readonly ?PasswordResetTargetDiagnostics $protectionDiagnostics = null
+        private readonly ?PasswordResetTargetDiagnostics $protectionDiagnostics = null,
+        private readonly ?SchoolScope $schools = null,
+        private readonly ?SchoolService $schoolNames = null,
+        private readonly ?\CodingPanda\OjPlatform\Modules\Auth\Contract\CustomRoleCatalog $customRoles = null
     ) {
     }
 
     public function handle(RouteMatch $route, HttpRequest $request): HttpResponse
     {
         $userId = $this->userId($route);
-        $managed = $this->directory->find($userId);
+        $managed = $this->directory->findFor(
+            $this->accounts->current()->identity()?->userId() ?? 0,
+            $userId
+        );
         if ($managed === null) {
             return $this->pages->respond(
                 '사용자 없음',
@@ -66,6 +74,9 @@ final class UserDetailPageHandler implements RouteHandler
             $commands[] = '<a class="ojp-button" href="/oj-console/users/'
                 . $userId . '/login-history">로그인 기록</a>';
         }
+        // D-014 화면 3: actual permissions with their sources.
+        $commands[] = '<a class="ojp-button" href="/oj-console/users/'
+            . $userId . '/permissions">권한</a>';
 
         $content = '<header class="ojp-page-header"><div><p class="ojp-eyebrow">사용자</p>'
             . '<h1>' . $this->escape($identity->displayName()) . '</h1>'
@@ -85,6 +96,7 @@ final class UserDetailPageHandler implements RouteHandler
             . $this->escape($this->dates->format($identity->registeredAt())) . '</dd></div>'
             . '<div><dt>이용 상태</dt><dd>' . $this->escape($this->accessStatusLabel($profile->accessStatus())) . '</dd></div>'
             . '<div><dt>역할</dt><dd>' . $this->escape($this->roleLabels($identity->roles())) . '</dd></div>'
+            . $this->schoolRow($userId)
             . '</dl></section>';
 
         $canInspect = $this->protectionDiagnostics !== null && (
@@ -110,6 +122,23 @@ final class UserDetailPageHandler implements RouteHandler
         ]), $response->body()) : $response;
     }
 
+    /** D-013: the schools the user belongs to (read-only). */
+    private function schoolRow(int $userId): string
+    {
+        if ($this->schools === null) {
+            return '';
+        }
+        $adminKeys = $this->schools->adminSchoolKeysOf($userId);
+        $names = [];
+        foreach ($this->schools->schoolKeysOf($userId) as $key) {
+            $name = $this->schoolNames?->find($key)?->name()
+                ?? ($key === SchoolScope::DEFAULT_SCHOOL ? '기본 학교' : '학교 #' . $key);
+            $names[] = $name . (in_array($key, $adminKeys, true) ? ' (학교 관리자)' : '');
+        }
+
+        return '<div><dt>학교</dt><dd>' . $this->escape(implode(', ', $names)) . '</dd></div>';
+    }
+
     private function userId(RouteMatch $route): int
     {
         $value = $route->parameters()['user_id'] ?? '';
@@ -130,10 +159,13 @@ final class UserDetailPageHandler implements RouteHandler
     private function roleLabels(array $roleKeys): string
     {
         $labels = [];
+        $custom = $this->customRoles?->customRoleLabels() ?? [];
         foreach ($roleKeys as $roleKey) {
             $role = $this->roles->find($roleKey);
             if ($role instanceof RoleDefinition) {
                 $labels[] = $role->label();
+            } elseif (isset($custom[$roleKey])) {
+                $labels[] = $custom[$roleKey];
             }
         }
         $labels = array_values(array_unique($labels));

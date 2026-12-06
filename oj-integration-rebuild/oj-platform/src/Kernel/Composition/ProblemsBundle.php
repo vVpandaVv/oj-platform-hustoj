@@ -143,4 +143,14 @@ final class ProblemsBundle
             $container->bind($serviceId, $service);
         }
     }
+
+    public function quizzes(): \CodingPanda\OjPlatform\Modules\Problems\Application\QuizService
+    {
+        return $this->services[\CodingPanda\OjPlatform\Modules\Problems\Application\QuizService::class];
+    }
+
+    public function quizRepository(): \CodingPanda\OjPlatform\Modules\Problems\Contract\QuizRepository
+    {
+        return $this->services[\CodingPanda\OjPlatform\Modules\Problems\Contract\QuizRepository::class];
+    }
 }

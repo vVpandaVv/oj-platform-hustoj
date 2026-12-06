@@ -51,6 +51,7 @@ final class SaveAiTaskRoutingActionHandler implements ActionHandler
                 }
                 $fallback = trim((string) ($item['fallback_profile_key'] ?? ''));
                 $item['fallback_profile_key'] = $fallback !== '' ? $fallback : null;
+                $item['stream'] = ($item['stream'] ?? '') === '1';
                 if ($fallback === '') {
                     $item['fallback_policy'] = 'none';
                 }

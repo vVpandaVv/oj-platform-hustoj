@@ -30,7 +30,7 @@ def check(cond, label):
     failures += 0 if cond else 1
 
 
-def debug(code, actions, name='<cell #1>', initial='[]'):
+def debug(code, actions, name='<cell #1>', initial='[]', record=None):
     pauses, out = [], []
     queue = list(actions)
 
@@ -39,7 +39,8 @@ def debug(code, actions, name='<cell #1>', initial='[]'):
         pauses.append(snap)
         command = queue.pop(0) if queue else {'action': 'continue'}
         return json.dumps(command) if not isinstance(command, str) else command
-    result = json.loads(run(code, out.append, pause, name, initial))
+    recorder = None if record is None else (lambda data: record.append(json.loads(data)))
+    result = json.loads(run(code, out.append, pause, name, initial, recorder))
     return pauses, ''.join(out), result
 
 
@@ -151,6 +152,73 @@ check([f['line'] for f in end['stack']] == [5, 3], 'exception stack lines: %r' %
 check(r['error'] and 'ZeroDivisionError' in r['error'], 'traceback still reported')
 check('__ocl_debug_exec' not in r['error'] and r['error'].count('<cell #16>') == 2, 'debugger frame left out of the traceback: %r' % r['error'])
 check('debugEnd' not in json.loads(run('z = 1', lambda t: None)), 'plain runs carry no debug data')
+
+# Memory picture: aliases share one object label, a copy gets its own.
+reset()
+alias = "a = [1, 2]\nb = a\nc = a[:]\nb.append(3)\nd = {'k': a, 'n': 1}\nt = (a, 'x')\npass\n"
+p, out, r = debug(alias, [{'action': 'over'}] * 10, '<cell #17>')
+mem = p[-1]['memory']
+v = {x['k']: x for x in mem['frames'][0]['vars']}
+objects = {o['id']: o for o in mem['objects']}
+check(mem['frames'][0]['title'] == '전역' and len(mem['frames']) == 1, 'module pause has only the global frame')
+check(v['a']['r'] == v['b']['r'] and v['c']['r'] != v['a']['r'], 'alias shares a label, copy does not: %r' % v)
+check([i['v'] for i in objects[v['a']['r']]['items']] == ['1', '2', '3'] and objects[v['a']['r']]['shape'] == 'seq', 'list items after append through the alias')
+check([i['v'] for i in objects[v['c']['r']]['items']] == ['1', '2'], 'copy unchanged')
+dk = {i['k']: i for i in objects[v['d']['r']]['items']}
+check(dk["'k'"]['r'] == v['a']['r'] and dk["'n'"]['v'] == '1', 'dict value points at the same list: %r' % dk)
+check(objects[v['t']['r']]['type'] == 'tuple' and objects[v['t']['r']]['items'][0]['r'] == v['a']['r'], 'tuple item points at the list')
+first = {x['k']: x for x in p[2]['memory']['frames'][0]['vars']}
+check(first['a']['r'] == v['a']['r'], 'labels stay the same across steps')
+
+# Instances show attributes; recursion shows one frame per call.
+reset()
+obj = "class Node:\n    def __init__(self, v):\n        self.v = v\n        self.next = None\n\nn = Node(1)\nn.next = Node(2)\npass\n"
+p, out, r = debug(obj, [{'action': 'over'}] * 10, '<cell #18>')
+mem = p[-1]['memory']
+v = {x['k']: x for x in mem['frames'][0]['vars']}
+objects = {o['id']: o for o in mem['objects']}
+node = objects[v['n']['r']]
+attrs = {i['k']: i for i in node['items']}
+check(node['shape'] == 'object' and node['type'] == 'Node' and attrs['v']['v'] == '1', 'instance attributes: %r' % node)
+check(objects[attrs['next']['r']]['type'] == 'Node', 'attribute points at the next node')
+check(v['Node']['v'] == 'class Node', 'class stays inline text')
+reset()
+recorded = []
+p, out, r = debug(rec, [{'action': 'record'}], '<cell #19>', record=recorded)
+deepest = max(recorded, key=lambda s: len(s['memory']['frames']))
+check([f['title'] for f in deepest['memory']['frames']] == ['전역', 'f()', 'f()', 'f()', 'f()'], 'recursion frames: %r' % [f['title'] for f in deepest['memory']['frames']])
+check([x['v'] for x in deepest['memory']['frames'][-1]['vars'] if x['k'] == 'n'] == ['0'], 'innermost frame has n = 0')
+
+# Record: one pause at line 1, then every line without stopping.
+reset()
+recorded = []
+p, out, r = debug(loop, [{'action': 'record'}], '<cell #20>', record=recorded)
+check(len(p) == 1 and out == '10\n' and r['error'] is None, 'record runs to the end without further pauses')
+check([s['line'] for s in recorded] == [2, 3] * 5 + [2, 4], 'record captures every line: %r' % [s['line'] for s in recorded])
+check(r['debugEnd']['event'] == 'finished' and r['debugEnd']['memory']['frames'][0]['title'] == '전역', 'finished snapshot carries memory')
+reset()
+p, out, r = debug(loop, [{'action': 'record'}], '<cell #21>')
+check(len(p) == 1 and out == '10\n', 'record without a recorder falls back to continue')
+
+# The record limit pauses an endless-looking loop; continuing finishes it.
+reset()
+recorded = []
+long_loop = "n = 0\nwhile n < 3000:\n    n += 1\nprint(n)\n"
+p, out, r = debug(long_loop, [{'action': 'record'}, {'action': 'continue'}], '<cell #22>', record=recorded)
+check(len(recorded) == 1000 and len(p) == 2 and p[1].get('event') == 'record-limit', 'record stops at 1000 steps with a limit pause')
+check(out == '3000\n', 'continue after the limit finishes')
+
+# Big structures are capped.
+reset()
+p, out, r = debug("xs = [[i] for i in range(100)]\npass\n", [], '<cell #23>', '[2]')
+mem = p[-1]['memory']
+xs = mem['objects'][0]
+check(len(xs['items']) == 12 and xs['more'] == 88, 'list items capped at 12')
+check(len(mem['objects']) <= 40 and mem['cut'] is False, 'objects listed: %d' % len(mem['objects']))
+p, out, r = debug("xs = [[i] for i in range(10)]\nys = [[i] for i in range(10)]\nzs = [[i] for i in range(10)]\nws = [[i] for i in range(10)]\npass\n", [], '<cell #24>', '[5]')
+mem = p[-1]['memory']
+check(len(mem['objects']) == 40 and mem['cut'] is True, 'object count capped at 40 and flagged')
+check(sys.gettrace() is None, 'trace function removed after recording')
 
 print('failures:', failures)
 sys.exit(1 if failures else 0)

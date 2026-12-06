@@ -11,6 +11,8 @@ final class Plugin
     public function boot(): void
     {
         add_action('oj_platform_register_extensions', [$this, 'register']);
+        add_action('init', static fn()=>register_post_type(\CodingPanda\OjResearch\Application\ResearchAssessmentShare::TYPE,[
+            'public'=>false,'show_ui'=>false,'show_in_rest'=>false,'supports'=>[],'map_meta_cap'=>true,'capability_type'=>'ojr_design']));
         add_action('admin_notices', [$this, 'notice']);
         register_activation_hook($this->file, [$this, 'activate']);
         register_deactivation_hook($this->file, [$this, 'deactivate']);
@@ -19,8 +21,11 @@ final class Plugin
 
     public function compatible(): bool
     {
-        return defined('OJ_PLATFORM_ADDON_API_VERSION')
-            && version_compare((string) constant('OJ_PLATFORM_ADDON_API_VERSION'), '1.2.0', '>=')
+        return defined('OJ_PLATFORM_VERSION')
+            && version_compare((string) constant('OJ_PLATFORM_VERSION'), '2.17.1', '>=')
+            && version_compare((string) constant('OJ_PLATFORM_VERSION'), '3.0.0', '<')
+            && defined('OJ_PLATFORM_ADDON_API_VERSION')
+            && version_compare((string) constant('OJ_PLATFORM_ADDON_API_VERSION'), '1.16.0', '>=')
             && version_compare((string) constant('OJ_PLATFORM_ADDON_API_VERSION'), '2.0.0', '<')
             && interface_exists(\CodingPanda\OjPlatform\AddonApi\V1\AddonExtensionRegistrationGatewayV1::class);
     }
@@ -37,7 +42,7 @@ final class Plugin
     public function activate(): void
     {
         if (! $this->compatible()) {
-            wp_die('OJ Research에는 공통 애드온 API 1.2.0 이상(2.0 미만)을 제공하는 OJ Platform 2.0.5 이상이 필요합니다. OJ Platform을 먼저 업데이트해 주세요.');
+            wp_die('OJ Research에는 공통 애드온 API 1.16.0 이상(2.0 미만)을 제공하는 OJ Platform 2.18.0 이상(3.0 미만)이 필요합니다. OJ Platform을 먼저 업데이트해 주세요.');
         }
     }
 
@@ -55,7 +60,7 @@ final class Plugin
     public function notice(): void
     {
         if (! $this->compatible()) {
-            echo '<div class="notice notice-error"><p>OJ Research 연결에 필요한 OJ Platform 공통 애드온 API 1.2 이상(2.0 미만)이 없습니다. 호환 플랫폼을 활성화해 주세요.</p></div>';
+            echo '<div class="notice notice-error"><p>OJ Research 연결에 필요한 OJ Platform 2.18.0 이상(3.0 미만) 및 공통 애드온 API 1.16 이상(2.0 미만)이 없습니다. 호환 플랫폼을 활성화해 주세요.</p></div>';
         }
     }
 

@@ -39,6 +39,10 @@ final class Plugin
         add_filter('cron_schedules', [self::class, 'cronSchedules']);
         add_action('oj_primm_generation_tick', [self::class, 'generationTick']);
         add_action('oj_primm_generation_recovery', [self::class, 'generationTick']);
+        add_filter('oj_assessment_share_providers_v2', static function (array $providers): array {
+            $share = self::assessmentShare();
+            return $share->providers($providers);
+        });
         LearnerCapabilities::register();
         Privacy::register();
         Settings::register();
@@ -48,6 +52,13 @@ final class Plugin
 
     public static function connect(AddonRuntimeContextV1 $runtime): void { self::$runtime = $runtime; }
     public static function runtime(): ?AddonRuntimeContextV1 { return self::$runtime; }
+    /** Addon API 1.14 school gateway (D-013), or null on older platforms. */
+    public static function schools(): ?\CodingPanda\OjPlatform\AddonApi\V1\AddonSchoolGatewayV1
+    {
+        $runtime = self::$runtime;
+        if (! interface_exists(\CodingPanda\OjPlatform\AddonApi\V1\AddonSchoolRuntimeContextV1::class) || ! $runtime instanceof \CodingPanda\OjPlatform\AddonApi\V1\AddonSchoolRuntimeContextV1) { return null; }
+        try { return $runtime->schools(); } catch (\Throwable) { return null; }
+    }
     public static function service(): PrimmService
     {
         if (self::$service === null) {
@@ -59,6 +70,34 @@ final class Plugin
         return self::$service;
     }
     public static function repository(): WpdbRepository { global $wpdb; return new WpdbRepository($wpdb, true); }
+    /** D-016: mark learner task cards whose result a teacher released (and is still current) as 결과. */
+    public static function releasedCards(array $items, int $student): array
+    {
+        global $wpdb;
+        $journal = new \OjPrimm\Storage\ReportJournal($wpdb);
+        $ids = array_map(static fn (array $item): int => (int) (($item['activity'] ?? $item)['id'] ?? 0), $items);
+        $candidates = array_flip($journal->releaseCandidates($student, $ids));
+        $publications=\OjPrimm\Addon\WorkflowPublication::many($items,$student);
+        foreach ($items as $index => &$item) {
+            $id = (int) (($item['activity'] ?? $item)['id'] ?? 0);
+            $item['result_released'] = isset($candidates[$id]) && $journal->released($id, $student, self::repository()->findAttempt($id, $student)) !== null;
+            $policy=\OjPrimm\Addon\WorkflowPublication::project($publications[$index]??null,$id,$student);if($policy){$item['workflow_result']=$policy;$item['result_released']=$policy['published'];}
+        }
+        unset($item);
+        return $items;
+    }
+    public static function assessmentShare(): \OjPrimm\Application\AssessmentShare
+    {
+        global $wpdb;
+        $records = self::repository();
+        return new \OjPrimm\Application\AssessmentShare($records,new WpdbManagementStore($wpdb,$records),new PlatformGateway(static fn()=>self::$runtime));
+    }
+    public static function chatService(int $actor): PrimmService
+    {
+        global $wpdb; $records=self::repository();
+        return new PrimmService($records,new PlatformGateway(static fn()=>self::$runtime,$actor),
+            new WpdbManagementStore($wpdb,$records),new WpdbPracticeStore($wpdb),new WpdbGenerationStore($wpdb));
+    }
     public static function management(): ActivityManagement
     {
         if (self::$management === null) {
@@ -84,7 +123,7 @@ final class Plugin
     public static function generation(): GenerationService
     {
         if (self::$generation === null) {
-            if (get_option('oj_primm_schema_version', '') !== '3') {
+            if (get_option('oj_primm_schema_version', '') !== '4') {
                 throw new \DomainException('PRIMM 저장소 갱신이 완료되지 않았습니다. 관리자에서 플러그인 활성화와 데이터베이스 상태를 확인해 주세요.');
             }
             global $wpdb;
@@ -120,8 +159,8 @@ final class Plugin
     public static function activate(bool $networkWide = false): void
     {
         if ($networkWide) { wp_die('OJ PRIMM은 네트워크 전체 활성화를 지원하지 않습니다. 각 사이트에서 활성화해 주세요.'); }
-        if (PHP_VERSION_ID < 80300 || ! defined('OJ_PLATFORM_VERSION') || version_compare((string) OJ_PLATFORM_VERSION, '2.4.3', '<')
-            || ! defined('OJ_PLATFORM_ADDON_API_VERSION') || version_compare((string) OJ_PLATFORM_ADDON_API_VERSION, '1.7.0', '<')
+        if (PHP_VERSION_ID < 80300 || ! defined('OJ_PLATFORM_VERSION') || version_compare((string) OJ_PLATFORM_VERSION, '2.18.0', '<')
+            || ! defined('OJ_PLATFORM_ADDON_API_VERSION') || version_compare((string) OJ_PLATFORM_ADDON_API_VERSION, '1.17.0', '<')
             || ! interface_exists(\CodingPanda\OjPlatform\AddonApi\V1\AddonPracticeRuntimeContextV1::class)) {
             wp_die('OJ PRIMM에는 PHP 8.3, OJ Platform 2.4.3 이상과 Addon API 1.7이 필요합니다.');
         }
@@ -133,7 +172,6 @@ final class Plugin
         wp_clear_scheduled_hook('oj_primm_retention_cleanup');
         wp_clear_scheduled_hook('oj_primm_generation_tick');
         wp_clear_scheduled_hook('oj_primm_generation_recovery');
-        if (! LearnerCapabilities::removeOwnedGrant()) { wp_die('PRIMM 기본 참여 권한을 정리하지 못했습니다. 데이터베이스 상태를 확인한 뒤 비활성화해 주세요.'); }
     }
     public static function scheduleCleanup(): void
     {

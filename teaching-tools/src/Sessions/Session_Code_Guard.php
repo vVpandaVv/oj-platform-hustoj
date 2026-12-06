@@ -47,7 +47,7 @@ final class Session_Code_Guard {
             return false;
         }
         if (null !== Tool_Session_Repository::host_role((int) $session['id'], $user_id)
-            || Tool_Session_Repository::is_participant((int) $session['id'], $user_id)
+            || Tool_Session_Repository::on_roster((int) $session['id'], $user_id)
         ) {
             return true;
         }

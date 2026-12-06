@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="710" viewBox="0 0 1000 710">
+<rect width="1000" height="710" fill="white"/>
+<style>text{font-family:'Malgun Gothic',Arial,sans-serif;font-size:29px;fill:#17232a}.t{font-size:36px;font-weight:700}.s{font-size:24px}.w{fill:none;stroke:#263842;stroke-width:4}.b{fill:none;stroke:#007b9e;stroke-width:5}.r{fill:none;stroke:#c34c4c;stroke-width:5}</style>
+<text x="45" y="55" class="t">풀업: 놓음은 1, 누름은 0</text>
+<text x="45" y="95" class="s">설명용 외부 10kΩ 저항 · 3V 전원 · 입력 전류는 무시한 이상 회로</text>
+<text x="55" y="170">스위치 열림</text><text x="55" y="208" class="s">부동 상태가 아니라</text><text x="55" y="242" class="s">저항으로 기준을 정한다</text>
+<path d="M410 135V165 M390 165H430V220H390Z M410 220V250H670 M410 250V280 M410 325V355 M385 355H435 M393 366H427 M402 377H418" class="w"/>
+<path d="M410 280L450 314" class="b"/><circle cx="410" cy="280" r="5" fill="#263842"/><circle cx="410" cy="325" r="5" fill="#263842"/>
+<circle cx="410" cy="250" r="7" fill="#007b9e"/>
+<text x="450" y="145">3V</text><text x="460" y="205">10kΩ</text>
+<text x="694" y="248" fill="#007b9e">입력 P0 ≈ 3V</text><text x="694" y="291" fill="#007b9e">raw = 1</text>
+<path d="M45 405H955" stroke="#cdd7dc" stroke-width="2"/>
+<text x="55" y="475">스위치 닫힘</text><text x="55" y="513" class="s">저항이 전류를 제한한다</text>
+<path d="M410 440V465 M390 465H430V520H390Z M410 520V550H670 M410 550V625 M385 625H435 M393 636H427 M402 647H418" class="w"/>
+<circle cx="410" cy="550" r="7" fill="#c34c4c"/><path d="M410 580V600" class="r"/>
+<text x="450" y="450">3V</text><text x="460" y="505">10kΩ</text>
+<text x="694" y="548">입력 P0 ≈ 0V</text><text x="694" y="591">raw = 0</text>
+<text x="55" y="691" class="s">닫힘 전류 ≈ 3V / 10kΩ = 0.3mA. 보드 내부 풀 저항의 실제값을 뜻하지 않는다.</text>
+</svg>

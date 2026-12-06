@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const require = createRequire(path.join(root, '_notes/readcontents-server-import-2026-09-12/editor-source/package.json'));
 const { chromium, expect } = require('@playwright/test');
-const output = path.join(root, '_notes/tmp/readcontents-archive-2026-10-18');
+const output = process.env.RCIS_TEST_OUTPUT || path.join(root, '_notes/tmp/readcontents-archive-2026-10-18');
 fs.mkdirSync(output, { recursive: true });
 const base = 'http://127.0.0.1:8744';
 const browser = await chromium.launch({ headless: true });

@@ -1,4 +1,4 @@
-import {compilePattern} from './text-pattern.js?ver=1.4.0-rc.4';
+import {compilePattern} from './text-pattern.js?ver=2.0.0-rc.5';
 export const winNeed = (ok, message = '지원하는 Windows 명령 문법을 확인하세요. help 또는 Get-Help를 사용하세요.') => { if (!ok) throw new Error(message); };
 export function windowsParts(line, shell) {
     winNeed(typeof line === 'string' && line.length <= 2048 && !/[\r\n\x00]/.test(line), '명령은 한 줄 2048자 이내입니다.');

@@ -9,6 +9,8 @@ use CodingPanda\OjPlatform\AddonApi\V1\AddonLearningContextGatewayV1;
 use CodingPanda\OjPlatform\AddonApi\V1\AddonRuntimeContextV1;
 use CodingPanda\OjPlatform\AddonApi\V1\AddonLearningCheckRuntimeContextV1;
 use CodingPanda\OjPlatform\AddonApi\V1\AddonLearningCheckGatewayV1;
+use CodingPanda\OjPlatform\AddonApi\V1\AddonSchoolGatewayV1;
+use CodingPanda\OjPlatform\AddonApi\V1\AddonSchoolRuntimeContextV1;
 
 /**
  * Holds the AddonRuntimeContextV1 handed to this addon's onReady() callback
@@ -19,12 +21,16 @@ use CodingPanda\OjPlatform\AddonApi\V1\AddonLearningCheckGatewayV1;
  */
 final class Runtime_Bridge {
     private static ?AddonRuntimeContextV1 $runtime = null;
+    private static ?AddonSchoolGatewayV1 $schools_override = null;
 
     public static function connect(AddonRuntimeContextV1 $runtime): void {
         if ('accepted' === $runtime->snapshot()->status()) {
             self::$runtime = $runtime;
         }
     }
+
+    public static function assessment_workflow(): ?object { return self::$runtime && method_exists(self::$runtime,'assessmentWorkflow') ? self::$runtime->assessmentWorkflow() : null; }
+    public static function participation():?object{return self::$runtime&&method_exists(self::$runtime,'participation')?self::$runtime->participation():null;}
 
     public static function contexts(): ?AddonContextGatewayV1 {
         return self::$runtime?->contexts();
@@ -44,5 +50,25 @@ final class Runtime_Bridge {
 
     public static function learning_checks(): ?AddonLearningCheckGatewayV1 {
         return self::$runtime instanceof AddonLearningCheckRuntimeContextV1 ? self::$runtime->learningChecks() : null;
+    }
+
+    /**
+     * D-013 school gateway (Addon API 1.14). Null on older platforms: the
+     * addon then keeps its site-wide settings exactly as before.
+     */
+    public static function schools(): ?AddonSchoolGatewayV1 {
+        if (self::$schools_override !== null) {
+            return self::$schools_override;
+        }
+        if (! interface_exists(AddonSchoolRuntimeContextV1::class)) {
+            return null;
+        }
+
+        return self::$runtime instanceof AddonSchoolRuntimeContextV1 ? self::$runtime->schools() : null;
+    }
+
+    /** Test seam: a fake school gateway without a whole runtime context. */
+    public static function use_schools(?AddonSchoolGatewayV1 $schools): void {
+        self::$schools_override = $schools;
     }
 }

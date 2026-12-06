@@ -28,7 +28,7 @@ async function inspectPage(browser, viewport, label) {
   await page.selectOption('[data-field="context-filter"]', '0');
   await page.waitForFunction(() => document.querySelectorAll('[data-role="assignment-list"] tr').length === 1);
 
-  await page.getByRole('button', { name: '분수 비교 활동지', exact: true }).click();
+  await page.getByRole('button', { name: '분수 비교 활동지 상세 보기', exact: true }).click();
   await page.waitForFunction(() => !document.querySelector('[data-role="assignment-detail"]')?.hidden);
   if ((await page.locator('[data-detail="state"]').textContent()) !== '예약') errors.push(`${label}: Q12 detail state drifted`);
   if ((await page.locator('[data-role="target-list"] li').count()) !== 3) errors.push(`${label}: Q12 target projection drifted`);
@@ -75,7 +75,7 @@ async function inspectPage(browser, viewport, label) {
   if (open?.body?.expected?.expected_lock_version !== 2 || open?.body?.expected?.expected_schedule_version !== 2 || open?.body?.expected?.expected_schedule_hash !== 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc') errors.push(`${label}: C15 did not use the refreshed CAS snapshot`);
   if ((await page.locator('[data-role="detail-actions"] [data-command="close"]').count()) !== 1) errors.push(`${label}: open state actions did not refresh`);
 
-  await page.getByRole('button', { name: '제출 현황', exact: true }).click();
+  await page.getByRole('button', { name: '제출 관리', exact: true }).click();
   await page.waitForFunction(() => document.querySelectorAll('[data-role="submission-rows"] tr').length === 3);
   if (!(await page.locator('[data-role="submission-rows"]').textContent()).includes('시작 전')) errors.push(`${label}: Q13 omitted a not-started target`);
   await page.locator('[data-role="submission-rows"] [data-action="view-submission"]').first().click();

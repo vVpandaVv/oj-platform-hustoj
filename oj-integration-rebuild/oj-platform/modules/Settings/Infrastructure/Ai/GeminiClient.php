@@ -10,7 +10,7 @@ use CodingPanda\OjPlatform\Modules\Settings\Contract\AiProviderException;
 use CodingPanda\OjPlatform\Modules\Settings\Domain\AiProviderProfile;
 use JsonException;
 
-final class GeminiClient implements AiProviderClient
+final class GeminiClient implements AiProviderClient, \CodingPanda\OjPlatform\Modules\Settings\Contract\TextAiProviderClient
 {
     public function __construct(
         private readonly AiHttpJson $http,
@@ -21,6 +21,11 @@ final class GeminiClient implements AiProviderClient
     public function adapterKey(): string
     {
         return 'gemini';
+    }
+
+    public function generateText(AiProviderProfile $profile, array $messages, int $maxOutputTokens, array $options = [], ?callable $onDelta = null): array
+    {
+        return (new TextChatClient($this->http, 'gemini'))->generate($profile, $messages, $maxOutputTokens, [], $onDelta);
     }
 
     public function models(AiProviderProfile $profile): array
@@ -100,9 +105,14 @@ final class GeminiClient implements AiProviderClient
                 $system .= ($system === '' ? '' : "\n") . $message['content'];
                 continue;
             }
+            $parts = [];
+            foreach ($message['images'] ?? [] as $image) {
+                $parts[] = ['inline_data' => ['mime_type' => $image['mime'], 'data' => $image['data']]];
+            }
+            $parts[] = ['text' => $message['content']];
             $contents[] = [
                 'role' => $message['role'] === 'assistant' ? 'model' : 'user',
-                'parts' => [['text' => $message['content']]],
+                'parts' => $parts,
             ];
         }
         $model = str_starts_with($profile->model(), 'models/')

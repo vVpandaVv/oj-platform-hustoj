@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Focus Tracker
  * Description: Records scheduled learning-page categories, screen activity and weekly/monthly participation statistics as an OJ Platform addon.
- * Version: 1.1.2
+ * Version: 1.8.0
  * Requires at least: 6.6
  * Requires PHP: 8.3
  * Requires Plugins: oj-platform
@@ -17,7 +17,7 @@ if (! defined('ABSPATH')) {
     exit;
 }
 
-define('FOCUS_TRACKER_VERSION', '1.1.2');
+define('FOCUS_TRACKER_VERSION', '1.8.0');
 define('FOCUS_TRACKER_FILE', __FILE__);
 define('FOCUS_TRACKER_PATH', plugin_dir_path(__FILE__));
 define('FOCUS_TRACKER_URL', plugin_dir_url(__FILE__));
@@ -26,20 +26,21 @@ require_once FOCUS_TRACKER_PATH . 'src/Core/Autoloader.php';
 
 \FocusTracker\Core\Autoloader::register();
 \FocusTracker\Core\Plugin::boot();
+add_filter('oj_assessment_share_providers_v2', [\FocusTracker\Database\Observation_Share::class, 'providers']);
 
 if (! function_exists('focus_tracker_activate')) {
     function focus_tracker_activate(): void {
         if (
             ! defined('OJ_PLATFORM_ADDON_API_VERSION')
-            || version_compare((string) OJ_PLATFORM_ADDON_API_VERSION, '1.4.0', '<')
+            || version_compare((string) OJ_PLATFORM_ADDON_API_VERSION, '1.17.0', '<')
             || ! class_exists(\CodingPanda\OjPlatform\AddonApi\V1\AddonCapabilityKeyV1::class)
             || ! interface_exists(\CodingPanda\OjPlatform\AddonApi\V1\AddonIntegrationManifestBuilderV1::class)
             || ! interface_exists(\CodingPanda\OjPlatform\AddonApi\V1\AddonLearningCheckRuntimeContextV1::class)
             || ! defined('OJ_PLATFORM_VERSION')
-            || version_compare((string) OJ_PLATFORM_VERSION, '2.3.22', '<')
+            || version_compare((string) OJ_PLATFORM_VERSION, '2.16.0', '<')
         ) {
             wp_die(
-                esc_html__('Focus Tracker에는 OJ Platform 2.3.22 이상과 Addon API 1.4가 필요합니다.', 'focus-tracker'),
+                esc_html__('Focus Tracker에는 OJ Platform 2.16.0 이상과 Addon API 1.16이 필요합니다.', 'focus-tracker'),
                 esc_html__('Plugin dependency check failed', 'focus-tracker'),
                 array('response' => 500)
             );
@@ -54,9 +55,6 @@ if (! function_exists('focus_tracker_activate')) {
 
 if (! function_exists('focus_tracker_deactivate')) {
     function focus_tracker_deactivate(): void {
-        if (! \FocusTracker\Support\Student_Participation_Defaults::deactivate()) {
-            wp_die(esc_html__('학생 기본 추적 권한을 정리하지 못했습니다. 데이터베이스 상태를 확인한 뒤 다시 비활성화해 주세요.', 'focus-tracker'), '', array('response' => 503));
-        }
         \FocusTracker\Jobs\Retention_Cleanup::unschedule();
     }
 }

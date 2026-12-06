@@ -35,10 +35,12 @@ final class Student_Assignment_Page_Handler implements AddonPageHandlerV1 {
 	 *
 	 * @param Access_Policy_Port_Interface             $policy Policy.
 	 * @param Student_Assignment_Access_Port_Interface $assignments Assignments.
+	 * @param Participation_Source|null                $participation Optional public participation adapter.
 	 */
 	public function __construct(
 		private Access_Policy_Port_Interface $policy,
-		private Student_Assignment_Access_Port_Interface $assignments
+		private Student_Assignment_Access_Port_Interface $assignments,
+		private ?Participation_Source $participation = null
 	) {
 	}
 
@@ -101,15 +103,19 @@ final class Student_Assignment_Page_Handler implements AddonPageHandlerV1 {
 			return $this->denied_response( $decision );
 		}
 
-		$mode         = null === $assignment_id ? 'list' : 'detail';
-		$id_attribute = null === $assignment_id ? '' : ' data-assignment-id="' . $this->escape( $assignment_id ) . '"';
-		$body         = '<section class="oj-ai-student-page" data-oj-ai-route="' . $this->escape( $request->routeKey() ) . '">'
-			. '<header class="oj-ai-student-page__header ojp-page-header"><div><h1>활동지</h1></div></header>'
-			. '<div id="oj-ai-student-assignment-app" data-mode="' . $mode . '" data-timezone="' . $this->escape( function_exists( 'wp_timezone_string' ) ? wp_timezone_string() : 'Asia/Seoul' ) . '"' . $id_attribute . '>'
+		$mode = null === $assignment_id ? 'list' : 'detail';
+		try {
+			$participation = null !== $assignment_id && $this->participation ? $this->participation->learner_configuration( $request->actorUserId(), $assignment_id ) : array( 'managed' => false ); } catch ( Throwable ) {
+			return AddonPageResponseV1::unavailable( '활동지 응시 설정을 확인하지 못했습니다.', 'participation_unavailable' ); }
+			$participation_attribute = ' data-participation-config="' . $this->escape( ( new \OJAI\Dashboard\Worksheet\Authoring\Domain\Canonical_Json() )->encode( $participation ) ) . '"';
+			$id_attribute            = null === $assignment_id ? '' : ' data-assignment-id="' . $this->escape( $assignment_id ) . '"';
+			$body                    = '<section class="ojp-workspace oj-ai-student-page" data-ui-rebuild="20261204" data-design-system="clean-workspace-v2" data-oj-ai-route="' . $this->escape( $request->routeKey() ) . '">'
+			. ( 'list' === $mode ? '<header class="ojp-workspace__header oj-ai-taskbar"><h1>내 활동지</h1></header>' : '' )
+			. '<div id="oj-ai-student-assignment-app" data-public-base="' . $this->escape( home_url( '/oj-addons/oj-ai-dashboard' ) ) . '" data-mode="' . $mode . '" data-timezone="' . $this->escape( function_exists( 'wp_timezone_string' ) ? wp_timezone_string() : 'Asia/Seoul' ) . '"' . $id_attribute . $participation_attribute . '>'
 			. '<p class="oj-ai-student-page__status" role="status">불러오는 중...</p>'
 			. '</div></section>';
 
-		return Addon_Page_Response::html( null === $assignment_id ? '활동지' : '활동지 작성', $body );
+			return Addon_Page_Response::html( null === $assignment_id ? '활동지' : '활동지 작성', $body );
 	}
 
 	/**
@@ -136,9 +142,9 @@ final class Student_Assignment_Page_Handler implements AddonPageHandlerV1 {
 	 * @return string
 	 */
 	private function message( string $message, string $code ): string {
-		return '<section class="oj-ai-student-page" data-oj-ai-code="' . $this->escape( $code ) . '">'
+		return '<section class="ojp-workspace oj-ai-student-page" data-ui-rebuild="20261204" data-design-system="clean-workspace-v2" data-oj-ai-code="' . $this->escape( $code ) . '">'
 			. '<a class="oj-ai-student-back ojp-button ojp-button--plain" href="' . $this->escape( function_exists( 'home_url' ) ? home_url( '/oj-addons/oj-ai-dashboard/worksheets' ) : '/oj-addons/oj-ai-dashboard/worksheets' ) . '">활동지 목록</a>'
-			. '<header class="oj-ai-student-page__header ojp-page-header"><div><h1>활동지</h1></div></header>'
+			. '<header class="oj-ai-student-page__header ojp-workspace__header"><div><h1>활동지</h1></div></header>'
 			. '<p class="oj-ai-student-page__status" role="alert">' . $this->escape( $message ) . '</p></section>';
 	}
 

@@ -76,7 +76,10 @@ final class PublicMenuMigrationHandlers implements RouteHandlerCollection
         unset($routeName);
 
         return new class implements RouteHandler {
-            public function handle($route, $request)
+            public function handle(
+                \CodingPanda\OjPlatform\Modules\AccessRouter\Contract\RouteMatch $route,
+                \CodingPanda\OjPlatform\Modules\AccessRouter\Contract\HttpRequest $request
+            ): \CodingPanda\OjPlatform\Modules\AccessRouter\Contract\HttpResponse
             {
                 throw new RuntimeException('Not called by this test.');
             }

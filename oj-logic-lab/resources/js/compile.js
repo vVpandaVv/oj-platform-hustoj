@@ -1,4 +1,4 @@
-import { spec, pinWidth, key } from './model.js?v=1.0.2';
+import { spec, pinWidth, key } from './model.js?v=1.0.4';
 
 export function compileProject(source) {
     const nodes = [], wires = [], aliases = new Map(), owners = new Map();

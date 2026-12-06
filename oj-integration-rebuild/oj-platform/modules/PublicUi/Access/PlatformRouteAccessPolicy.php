@@ -6,6 +6,8 @@ namespace CodingPanda\OjPlatform\Modules\PublicUi\Access;
 
 use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\AccessDecision;
 use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\RouteMatch;
+use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\LoginReturnLocation;
+use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\SafeRedirect;
 use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\RouteAccessPolicy;
 use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\AuthenticationRequirement;
 use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\RouteArea;
@@ -33,7 +35,8 @@ final class PlatformRouteAccessPolicy implements RouteAccessPolicy
         private readonly PublicShell $shell,
         private readonly ConsoleRouteAccessRuleRegistry $consoleRouteRules,
         private readonly array $consoleCapabilities,
-        private readonly SystemOperationPolicy $operations
+        private readonly SystemOperationPolicy $operations,
+        private readonly ?SafeRedirect $loginReturns = null
     ) {
     }
 
@@ -52,7 +55,9 @@ final class PlatformRouteAccessPolicy implements RouteAccessPolicy
 
             $location = '/login';
             if ($request->path() !== '/') {
-                $location .= '?redirect_to=' . rawurlencode($request->path());
+                $location .= '?redirect_to=' . rawurlencode(
+                    LoginReturnLocation::build($route, $request->path(), $request->query())
+                );
             }
 
             return AccessDecision::reject(HttpResponse::redirect($location));
@@ -115,7 +120,8 @@ final class PlatformRouteAccessPolicy implements RouteAccessPolicy
                 }
 
                 if ($account->isActive()) {
-                    return AccessDecision::reject(HttpResponse::redirect('/'));
+                    $next = $this->loginReturns?->afterLogin($request->queryString('redirect_to')) ?? '/';
+                    return AccessDecision::reject(HttpResponse::redirect($next));
                 }
 
                 $profile = $account->profile();

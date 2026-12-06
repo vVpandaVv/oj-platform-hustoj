@@ -6,7 +6,9 @@ namespace LearningMaterials\Addon;
 use CodingPanda\OjPlatform\AddonApi\V1\AddonPageHandlerV1;
 use CodingPanda\OjPlatform\AddonApi\V1\AddonPageRequestV1;
 use CodingPanda\OjPlatform\AddonApi\V1\AddonPageResponseV1;
+use LearningMaterials\Materials\Material;
 use LearningMaterials\Materials\Material_Access;
+use LearningMaterials\Materials\Material_Sharing;
 use LearningMaterials\Materials\Material_Repository;
 use LearningMaterials\Materials\Material_Catalog;
 
@@ -20,43 +22,32 @@ final class Console_List_Page_Handler implements AddonPageHandlerV1 {
 
     public function handle(AddonPageRequestV1 $request): AddonPageResponseV1 {
         $repository = new Material_Repository();
-        $access = new Material_Access();
-        $choices = $access->group_choices($request->actorUserId());
-        $group_map = $repository->group_ids_map();
-        $result = Material_Catalog::page($repository->all(), $group_map, $request->query(), static fn (array $ids): bool => true, true, null, 20);
+        $actor_user_id = $request->actorUserId();
+        $sharing = new Material_Sharing();
+        $access = new Material_Access($sharing);
+        $choices = $access->group_choices($actor_user_id);
+        // D-013: teachers only list materials their sharing scope reaches (old platforms: everything).
+        $result = Material_Catalog::listing($repository, $request->query(),
+            static fn (array $ids, ?Material $material = null): bool => null === $material || $access->can_view($actor_user_id, $ids, $material), true, 20);
+        $group_map = $result['group_map'];
         $materials = $result['items'];
         $list_url = home_url('/oj-console/addons/learning-materials');
         $notice = $request->query()['lmt_notice'] ?? '';
         $notice = is_string($notice) ? (self::NOTICES[$notice] ?? '') : '';
         $error = $request->query()['lmt_error'] ?? '';
         $error = is_string($error) ? $error : '';
-        $new_url = home_url('/oj-console/addons/learning-materials/new');
+        $args = Material_List_Ui::list_args($result['filters'] + ['lmt_page'=>$result['page']]);
+        $new_url = Material_List_Ui::url($args, $list_url . '/new');
 
         ob_start();
         ?>
-        <div class="lmt-console">
-            <header class="ojp-page-header">
-                <div>
-                    <p class="ojp-eyebrow"><?php esc_html_e('수업', 'learning-materials'); ?></p>
-                    <h1><?php esc_html_e('학습자료', 'learning-materials'); ?></h1>
-                    <p><?php esc_html_e('파일이나 Google 공유 링크를 등록하고 공개 그룹을 정합니다.', 'learning-materials'); ?></p>
-                </div>
-                <div class="ojp-heading-actions">
-                    <a class="ojp-button ojp-button--primary" href="<?php echo esc_url($new_url); ?>">
-                        <?php esc_html_e('자료 올리기', 'learning-materials'); ?>
-                    </a>
-                </div>
-            </header>
-
-            <?php if ('' !== $notice) : ?>
-                <div class="ojp-notice ojp-notice--success" role="status" data-ojp-flash><strong><?php echo esc_html($notice); ?></strong></div>
-            <?php endif; ?>
-
-            <?php Material_List_Ui::filters($result, $list_url, $choices, true); ?>
+        <div class="lmt-console lmt-workspace ojp-workspace ojp-workspace--list" data-ojp-density="compact">
+            <?php Material_List_Ui::filters($result, $list_url, $choices, true, $notice); ?>
             <?php if ($error !== '') : ?>
                 <div class="ojp-notice ojp-notice--danger" role="alert"><p><?php echo esc_html($error); ?></p></div>
             <?php endif; ?>
 
+            <section class="ojp-workspace__body lmt-catalog-body" aria-label="자료 목록">
             <?php if (array() === $materials) : ?>
                 <?php echo Page_Response::empty_state(
                     __('표시할 학습자료가 없습니다', 'learning-materials'),
@@ -65,8 +56,8 @@ final class Console_List_Page_Handler implements AddonPageHandlerV1 {
                     __('자료 올리기', 'learning-materials')
                 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?>
             <?php else : ?>
-                <div class="ojp-table-wrap">
-                    <table class="ojp-table">
+                <div class="ojp-table-wrap" role="region" aria-label="학습자료 목록" tabindex="0">
+                    <table class="ojp-table"><caption class="ojp-visually-hidden">학습자료 목록과 공개 범위</caption>
                         <thead>
                         <tr>
                             <th><?php esc_html_e('제목', 'learning-materials'); ?></th>
@@ -79,9 +70,11 @@ final class Console_List_Page_Handler implements AddonPageHandlerV1 {
                         <tbody>
                         <?php foreach ($materials as $material) : ?>
                             <?php $group_ids = $group_map[$material->id] ?? array(); ?>
+                            <?php $can_edit = $sharing->can_edit($actor_user_id, $material); ?>
                             <tr>
                                 <td>
-                                    <a href="<?php echo esc_url(home_url('/oj-addons/learning-materials/' . $material->id)); ?>"><?php echo esc_html($material->title); ?></a>
+                                    <?php $detail = Material_List_Ui::url($args + ['lmt_from'=>'console'], home_url('/oj-addons/learning-materials/' . $material->id)); ?>
+                                    <a href="<?php echo esc_url($detail); ?>"><?php echo esc_html($material->title); ?></a>
                                     <span class="ojp-status-badge ojp-status-badge--neutral"><?php echo esc_html(strtoupper($material->extension)); ?></span>
                                     <?php Material_List_Ui::badges($material, true); ?>
                                 </td>
@@ -99,12 +92,19 @@ final class Console_List_Page_Handler implements AddonPageHandlerV1 {
                                 <td><?php echo esc_html($material->created_at); ?></td>
                                 <td>
                                     <div class="lmt-row-actions">
-                                        <a class="ojp-button ojp-button--small" href="<?php echo esc_url(home_url('/oj-console/addons/learning-materials/' . $material->id . '/edit')); ?>">
+                                        <?php if (! $can_edit) : ?>
+                                        <a class="ojp-button ojp-button--small" href="<?php echo esc_url($detail); ?>">
+                                            <?php esc_html_e('보기', 'learning-materials'); ?>
+                                        </a>
+                                        <span class="ojp-status-badge ojp-status-badge--neutral"><?php esc_html_e('다른 교사 자료', 'learning-materials'); ?></span>
+                                        <?php else : ?>
+                                        <?php if (function_exists('do_action')) do_action('oj_assessment_share_download_button', 'learning-materials', $material->id); ?>
+                                        <a class="ojp-button ojp-button--small" href="<?php echo esc_url(Material_List_Ui::url($args, $list_url . '/' . $material->id . '/edit')); ?>">
                                             <?php esc_html_e('편집', 'learning-materials'); ?>
                                         </a>
                                         <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
-                                            <input type="hidden" name="action" value="learning_materials_delete">
-                                            <input type="hidden" name="material_id" value="<?php echo (int) $material->id; ?>">
+                                            <input class="ojp-input" type="hidden" name="action" value="learning_materials_delete">
+                                            <input class="ojp-input" type="hidden" name="material_id" value="<?php echo (int) $material->id; ?>">
                                             <?php wp_nonce_field('learning_materials_delete'); ?>
                                             <button type="submit" class="ojp-button ojp-button--small ojp-button--danger"
                                                 data-ojp-confirm="<?php echo esc_attr(sprintf(
@@ -118,6 +118,7 @@ final class Console_List_Page_Handler implements AddonPageHandlerV1 {
                                                 <?php esc_html_e('삭제', 'learning-materials'); ?>
                                             </button>
                                         </form>
+                                        <?php endif; ?>
                                     </div>
                                 </td>
                             </tr>
@@ -126,7 +127,8 @@ final class Console_List_Page_Handler implements AddonPageHandlerV1 {
                     </table>
                 </div>
             <?php endif; ?>
-            <?php Material_List_Ui::pagination($result, $list_url); ?>
+            </section>
+            <footer class="ojp-workspace__footer"><?php Material_List_Ui::pagination($result, $list_url); ?></footer>
         </div>
         <?php
 

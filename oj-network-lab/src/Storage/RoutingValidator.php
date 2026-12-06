@@ -34,7 +34,7 @@ final class RoutingValidator
                     self::need(is_array($network)); self::prefix($network['prefix'] ?? null, false); self::integer($network['area'] ?? null, 0, 4294967295); $keys[] = $network['prefix'];
                 }
                 self::unique($keys); $keys = [];
-                foreach (self::items($config['ports'] ?? null, 10) as $port) {
+                foreach (self::items($config['ports'] ?? null, 64) as $port) {
                     self::need(is_array($port) && ($ports[$port['dev'] ?? ''] ?? '') === 'ethernet' && is_bool($port['passive'] ?? null));
                     self::integer($port['cost'] ?? null, 1, 65535); $keys[] = $port['dev'];
                 }

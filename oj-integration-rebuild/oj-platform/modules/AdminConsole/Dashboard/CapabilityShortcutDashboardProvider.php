@@ -8,13 +8,16 @@ use CodingPanda\OjPlatform\Modules\AdminConsole\Contract\DashboardBlockProvider;
 use CodingPanda\OjPlatform\Modules\AdminConsole\Domain\DashboardBlock;
 use CodingPanda\OjPlatform\Modules\AdminConsole\Domain\DashboardContext;
 use CodingPanda\OjPlatform\Modules\AdminConsole\Domain\DashboardItem;
+use CodingPanda\OjPlatform\Modules\AdminConsole\Navigation\ConsoleMenuResolver;
 use CodingPanda\OjPlatform\Modules\Permission\Contract\Authorization;
 use CodingPanda\OjPlatform\Ui\View\RouteTarget;
 
 final class CapabilityShortcutDashboardProvider implements DashboardBlockProvider
 {
-    public function __construct(private readonly Authorization $permissions)
-    {
+    public function __construct(
+        private readonly Authorization $permissions,
+        private readonly ConsoleMenuResolver $menus
+    ) {
     }
 
     public function key(): string { return 'shortcuts.capabilities'; }
@@ -24,6 +27,7 @@ final class CapabilityShortcutDashboardProvider implements DashboardBlockProvide
 
     public function load(DashboardContext $context): ?DashboardBlock
     {
+        $community = $this->menus->communityLanding($context->userId());
         $definitions = [
             ['oj_manage_users', 'console.users.index', '사용자', '승인·계정 상태·일괄 등록'],
             ['oj_approve_user_registrations', 'console.users.index', '가입 승인', '승인 대기 계정 확인'],
@@ -32,15 +36,15 @@ final class CapabilityShortcutDashboardProvider implements DashboardBlockProvide
             ['oj_manage_classes', 'console.classes.index', '수업', '수업과 학습 현황'],
             ['oj_manage_contests', 'console.contests.index', '대회·평가', '일정·참가·순위'],
             ['oj_manage_groups', 'console.groups.index', '그룹', '구성원과 수행 모드'],
-            ['oj_manage_board', 'console.community.index', '커뮤니티', '게시판과 공지'],
+            [null, $community?->url(), '커뮤니티', $community?->label()],
             ['oj_manage_settings', 'console.settings.index', '운영', '기능과 연결 설정'],
         ];
         $items = [];
         $seenRoutes = [];
         foreach ($definitions as [$capability, $routeName, $title, $description]) {
             if (
-                isset($seenRoutes[$routeName])
-                || ! $this->permissions->can($context->userId(), $capability)
+                $routeName === null || isset($seenRoutes[$routeName])
+                || ($capability !== null && ! $this->permissions->can($context->userId(), $capability))
             ) {
                 continue;
             }
@@ -48,7 +52,7 @@ final class CapabilityShortcutDashboardProvider implements DashboardBlockProvide
             $items[] = new DashboardItem(
                 $title,
                 $description,
-                RouteTarget::route($routeName)
+                $capability === null ? RouteTarget::internalPath($routeName) : RouteTarget::route($routeName)
             );
             if (count($items) >= 8) {
                 break;

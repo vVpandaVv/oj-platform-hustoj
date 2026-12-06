@@ -120,7 +120,7 @@ final class AiUsagePageHandler implements RouteHandler
             $label = $this->label($filter->groupBy, $key);
             $heading = OperationsHtml::escape($label);
             if ($key !== '') {
-                $heading = '<a href="' . OperationsHtml::escape($this->url(array_replace($filter->query(), [$filter->groupBy => $key]))) . '">' . $heading . '</a>';
+                $heading = '<a class="ojp-action-link" href="' . OperationsHtml::escape($this->url(array_replace($filter->query(), [$filter->groupBy => $key]))) . '">' . $heading . '</a>';
             }
             $rows .= '<tr><th scope="row">' . $heading . '</th><td>' . number_format((int) $group['request_count'])
                 . '</td><td>' . number_format((int) ($group['failure_count'] ?? 0)) . '</td><td>' . $this->tokens($group['input_tokens'] ?? null)

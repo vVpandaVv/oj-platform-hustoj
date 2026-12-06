@@ -1,4 +1,4 @@
-import { makeNode, emptyProject } from './model.js?v=1.0.2';
+import { makeNode, emptyProject } from './model.js?v=1.0.4';
 export const EXAMPLES = [
     ['half', '반가산기', 'XOR과 AND로 합과 자리올림을 확인합니다.'],
     ['full', '전가산기', '반가산기 두 개와 OR로 1비트 가산기를 만듭니다.'],

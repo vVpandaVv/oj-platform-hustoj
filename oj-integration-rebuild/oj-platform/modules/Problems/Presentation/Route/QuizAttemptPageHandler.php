@@ -119,8 +119,8 @@ final class QuizAttemptPageHandler implements RouteHandler
                 . $nameSuffix . '" value="' . $choice->id()
                 . '"><span class="ojp-answer-choice__label">'
                 . $this->html->escape($choice->label())
-                . '</span><span class="ojp-answer-choice__body">'
-                . $this->html->escape($choice->body()) . '</span></label>';
+                . '</span><div class="ojp-answer-choice__body">'
+                . $this->problemHtml->richText($choice->body()) . '</div></label>';
         }
 
         return '<div class="ojp-answer-list">' . $choices . '</div>';

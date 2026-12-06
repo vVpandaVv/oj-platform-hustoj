@@ -16,15 +16,15 @@ final class Keyword_Rain_Renderer extends Abstract_Game_Renderer {
         ob_start();
         ?>
         <section <?php echo $wrapper; ?> data-keyword-rain data-config="<?php echo esc_attr(wp_json_encode($config)); ?>">
-            <div class="oj-rain-shell">
-                <header class="oj-rain-topbar">
+            <div class="ojp-workspace ojp-workspace--game oj-rain-shell">
+                <header class="ojp-workspace__header oj-rain-topbar">
                     <div>
                         <p class="oj-rain-kicker"><?php esc_html_e('코딩 스킬', 'edu-games'); ?></p>
                         <h2><?php esc_html_e('키워드 레인', 'edu-games'); ?></h2>
                     </div>
-                    <div class="oj-rain-actions">
-                        <button type="button" class="oj-rain-button oj-rain-button-ghost" data-action="practice"><?php esc_html_e('연습 준비', 'edu-games'); ?></button>
-                        <button type="button" class="oj-rain-button oj-rain-button-primary" data-action="start-ranked"><?php esc_html_e('도전 시작', 'edu-games'); ?></button>
+                    <div class="ojp-workspace__actions oj-rain-actions">
+                        <button type="button" class="ojp-button ojp-button--plain oj-rain-button oj-rain-button-ghost" data-action="practice"><?php esc_html_e('연습 준비', 'edu-games'); ?></button>
+                        <button type="button" class="ojp-button ojp-button--primary oj-rain-button oj-rain-button-primary" data-action="start-ranked"><?php esc_html_e('도전 시작', 'edu-games'); ?></button>
                     </div>
                 </header>
                 <p data-field="challenge-goal" aria-live="polite"></p>
@@ -64,8 +64,8 @@ final class Keyword_Rain_Renderer extends Abstract_Game_Renderer {
                     </div>
                 </div>
 
-                <main class="oj-rain-layout">
-                    <section class="oj-rain-panel oj-rain-game-panel">
+                <main class="ojp-workspace__body oj-rain-layout">
+                    <section class="oj-rain-panel oj-rain-game-panel ojp-workspace__main">
                         <div class="oj-rain-panel-head">
                             <div>
                                 <span data-field="meta"><?php esc_html_e('준비', 'edu-games'); ?></span>
@@ -91,7 +91,7 @@ final class Keyword_Rain_Renderer extends Abstract_Game_Renderer {
                         <p class="oj-rain-feedback" data-field="feedback" aria-live="polite"></p>
                     </section>
 
-                    <aside class="oj-rain-side">
+                    <aside class="ojp-workspace__inspector oj-rain-side">
                         <section class="oj-rain-panel">
                             <div class="oj-rain-panel-head">
                                 <span><?php esc_html_e('규칙', 'edu-games'); ?></span>

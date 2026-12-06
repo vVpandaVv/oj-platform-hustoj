@@ -25,8 +25,10 @@ final class WordPressLegacyInstallationPresence implements LegacyInstallationPre
 
         $recognizedTargets = [];
 
-        foreach ($this->catalog->all() as $table) {
-            foreach ($this->sources->existing($table) as $sourceTable) {
+        $tables = $this->catalog->all();
+        $sources = $this->sources->existingForInspection($tables);
+        foreach ($tables as $table) {
+            foreach ($sources[$table->key()] ?? [] as $sourceTable) {
                 $legacyTables[] = $sourceTable;
                 if ($sourceTable === $table->targetTable()) {
                     $recognizedTargets[] = $sourceTable;

@@ -10,9 +10,26 @@ use CodingPanda\OjPlatform\Modules\PublicUi\Contract\AccountLinkProvider;
 use CodingPanda\OjPlatform\Modules\Settings\Contract\SiteBrandingProvider;
 use CodingPanda\OjPlatform\Ui\Component\ColorSchemeChoice;
 use CodingPanda\OjPlatform\Ui\View\HtmlDocumentRenderer;
+use CodingPanda\OjPlatform\Ui\View\PageHeaderSlots;
 
 final class ConsoleShell
 {
+    private ?\CodingPanda\OjPlatform\Modules\PublicUi\Contract\LearningAssistanceWidgetProvider $learningAssistance = null;
+
+    /** @var (\Closure(int): int)|null */
+    private ?\Closure $unreadChanges = null;
+
+    /** D-013 phase 3: number of unread setting-change notices for the header. */
+    public function attachChangeNotices(\Closure $unreadCount): void
+    {
+        $this->unreadChanges = $unreadCount;
+    }
+
+    public function attachLearningAssistance(\CodingPanda\OjPlatform\Modules\PublicUi\Contract\LearningAssistanceWidgetProvider $provider): void
+    {
+        $this->learningAssistance = $provider;
+    }
+
     public function __construct(
         private readonly HtmlDocumentRenderer $documents,
         private readonly AccountLinkProvider $accountLinks,
@@ -31,11 +48,11 @@ final class ConsoleShell
         array $menu
     ): string {
         $body = '<script>(function(){try{'
-            . 'if(window.localStorage.getItem("ojp-console-sidebar")==="collapsed"){'
-            . 'document.documentElement.setAttribute("data-ojp-sidebar","collapsed");'
+            . 'var s=window.localStorage.getItem("ojp-console-sidebar");if(s==="collapsed"||s==="expanded"){'
+            . 'document.documentElement.setAttribute("data-ojp-sidebar",s);'
             . '}}catch(e){}})();</script>'
             . '<a class="ojp-skip-link" href="#ojp-main">본문으로 건너뛰기</a>'
-            . '<div class="ojp-console-shell">'
+            . '<div class="ojp-console-shell" data-ojp-workspace-shell="console">'
             . '<header class="ojp-console-header"><div class="ojp-console-header__inner">'
             . '<button class="ojp-icon-button ojp-console-menu-button" type="button"'
             . ' aria-label="관리 메뉴 열기" aria-expanded="false"'
@@ -43,11 +60,13 @@ final class ConsoleShell
             . $this->documents->icon('menu') . '</button>'
             . '<a class="ojp-brand" href="/oj-console">'
             . '<span class="ojp-brand__mark" aria-hidden="true">OJ</span>'
-            . '<span class="ojp-brand__name">관리자 콘솔</span></a>'
+            . '<span class="ojp-brand__name">'.$this->escape($this->branding->serviceName()).'</span></a>'
+            . '<div class="ojp-console-context">'.(str_contains($content, 'data-ojp-return') ? '' : $this->renderBreadcrumb($menu, $currentRoute, $title)).'</div>'
             . '<button class="ojp-command-button" type="button" data-ojp-command-open'
             . ' aria-haspopup="dialog" aria-label="메뉴와 화면 찾기">'
-            . $this->documents->icon('search') . '<span>찾기</span><kbd>Ctrl K</kbd></button>'
+            . $this->documents->icon('search') . '<span>메뉴 찾기</span><kbd>Ctrl K</kbd></button>'
             . '<div class="ojp-console-tools">'
+            . $this->changeNotice($user->userId())
             . '<a class="ojp-console-user-link" href="/">'
             . $this->documents->icon('external-link') . '<span>사용자 화면</span></a>'
             . '<div class="ojp-account-wrap">'
@@ -73,7 +92,7 @@ final class ConsoleShell
             . '</div></header><div class="ojp-console-layout">'
             . '<aside class="ojp-console-sidebar" aria-label="관리자 메뉴">'
             . '<div class="ojp-console-sidebar__head">'
-            . '<strong class="ojp-console-sidebar__title">관리자 메뉴</strong>'
+            . '<strong class="ojp-console-sidebar__title">워크스페이스</strong>'
             . '<button class="ojp-icon-button ojp-icon-button--small ojp-console-sidebar-toggle"'
             . ' type="button" aria-label="메뉴 접기" aria-expanded="true" data-ojp-sidebar-toggle>'
             . $this->documents->icon('arrow-left') . '</button>'
@@ -81,7 +100,6 @@ final class ConsoleShell
             . $this->renderMenu($menu, $currentRoute, 'sidebar')
             . '</aside><main class="ojp-console-main" id="ojp-main">'
             . '<div class="ojp-shell">'
-            . $this->renderBreadcrumb($menu, $currentRoute, $title)
             . $this->withLocalNav($content, $menu, $currentRoute)
             . '</div></main></div>'
             . '<aside class="ojp-drawer" id="ojp-console-drawer"'
@@ -94,7 +112,28 @@ final class ConsoleShell
             . $this->renderMenu($menu, $currentRoute, 'drawer')
             . '</div></aside></div>';
 
+        try { $body .= $this->learningAssistance?->render('/oj-console') ?? ''; }
+        catch (\Throwable) { /* Optional chat must not prevent console access. */ }
         return $this->documents->render($title, $body, 'ojp-app', $user->userId());
+    }
+
+    private function changeNotice(int $userId): string
+    {
+        if ($this->unreadChanges === null) {
+            return '';
+        }
+        try {
+            $count = max(0, (int) ($this->unreadChanges)($userId));
+        } catch (\Throwable) {
+            return '';
+        }
+        if ($count === 0) {
+            return '';
+        }
+
+        return '<a class="ojp-console-notice-link" href="/oj-console/changes" aria-label="읽지 않은 변경 알림 ' . $count . '개">'
+            . $this->documents->icon('history') . '<span>변경 알림</span><span class="ojp-console-notice-link__count">'
+            . ($count > 99 ? '99+' : (string) $count) . '</span></a>';
     }
 
     /**
@@ -207,8 +246,8 @@ final class ConsoleShell
     /**
      * Segments for a sidebar entry that groups several pages (users list and
      * deleted users, AI feedback and answer guides …). They go right under the
-     * page header; task members (추가, 글쓰기) become buttons unless the page
-     * already links to them.
+     * page header, the same place addon segments go; task members (추가,
+     * 글쓰기) become header buttons unless the page already links to them.
      *
      * @param list<ConsoleMenuItem> $menu
      */
@@ -223,7 +262,9 @@ final class ConsoleShell
                 }
             }
         }
-        if ($entry === null) {
+        // Inside one item (a class, a contest) the item's own tabs replace
+        // the list segments: one navigation row per page (D-011 rule 5).
+        if ($entry === null || PageHeaderSlots::hasItemNav($content)) {
             return $content;
         }
 
@@ -241,8 +282,17 @@ final class ConsoleShell
             }
             ++$viewCount;
             $current = $member->key() === $currentRoute;
-            $views .= '<a href="' . $url . '"' . ($current ? ' class="is-current" aria-current="true"' : '') . '>'
+            $views .= '<a href="' . $url . '"' . ($current ? ' class="is-current" aria-current="page"' : '') . '>'
                 . $this->escape($member->label()) . '</a>';
+        }
+
+        // Task buttons join the page header's actions (D-011 rule 3).
+        if ($actions !== '') {
+            $withActions = PageHeaderSlots::withHeaderActions($content, $actions);
+            if ($withActions !== null) {
+                $content = $withActions;
+                $actions = '';
+            }
         }
         if ($viewCount < 2 && $actions === '') {
             return $content;
@@ -253,17 +303,7 @@ final class ConsoleShell
             . ($actions !== '' ? '<div class="ojp-local-nav-bar__actions">' . $actions . '</div>' : '')
             . '</div>';
 
-        // After the page header when there is one, otherwise on top.
-        if (preg_match('/<header class="ojp-page-header[^"]*"/', $content, $match, PREG_OFFSET_CAPTURE) === 1) {
-            $close = strpos($content, '</header>', (int) $match[0][1]);
-            if ($close !== false) {
-                $at = $close + strlen('</header>');
-
-                return substr($content, 0, $at) . $bar . substr($content, $at);
-            }
-        }
-
-        return $bar . $content;
+        return PageHeaderSlots::afterHeader($content, $bar);
     }
 
     private function containsCurrent(ConsoleMenuItem $root, string $currentRoute): bool
@@ -288,12 +328,14 @@ final class ConsoleShell
 
         return match ($key) {
             'dashboard' => 'layout-dashboard',
+            'assessments' => 'file-text',
             'users' => 'users',
             'problems' => 'book-open',
             'submissions' => 'send',
             'classes' => 'graduation-cap',
             'contests' => 'trophy',
-            'learning_support' => 'lightbulb',
+            'learning_support' => 'puzzle',
+            'practice' => 'monitor',
             'community' => 'message-square',
             'messaging' => 'mail',
             'operations' => 'settings',

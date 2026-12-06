@@ -12,9 +12,13 @@ try {
     const page = await browser.newPage({ viewport });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
+    page.on('dialog',dialog=>dialog.accept());
     await page.goto(pathToFileURL(path.resolve('tests/fixtures/submission-evaluation-review-workbench-visual.html')).href);
     const summary = page.locator('[data-review-role="attention-summary"]');
     const selectedRow = page.locator('[data-review-action="select"][aria-current="true"]');
+    if(viewport.width<=850)await page.locator('[data-review-action="grade-rubric"]').click();
+    await page.locator('.oj-ai-native-grade-attention > summary').click();
+    if(await page.locator('.oj-ai-native-grade-attention').count() && !(await page.locator('.oj-ai-native-grade-attention').evaluate(x=>x.open)))await page.locator('.oj-ai-native-grade-attention > summary').click();
     await summary.waitFor();
     assert.equal(await summary.locator('[data-review-action="attention-item"]').count(), 2);
     assert.match(await summary.innerText(), /설명과 추론/);
@@ -39,6 +43,10 @@ try {
     assert.equal(await summary.evaluate(element => element.scrollWidth > element.clientWidth + 1), false);
 
     await page.evaluate(() => { window.__reviewPersistTransitions = true; });
+    await page.getByRole('button',{name:'AI 제안을 초안에 채택',exact:true}).click();
+    await third.locator('[data-review-field="official-points"]').fill('1');
+    await third.locator('[data-review-field="reason-code"]').selectOption('evidence_checked');
+    await third.locator('[data-review-field="reason-note"]').fill('안전한 실천 내용 확인');
     await page.getByRole('button', { name: '선택 점수 확정', exact: true }).click();
     await page.getByRole('button', { name: '점수 승인 회수', exact: true }).waitFor();
     assert.equal(await summary.count(), 0, 'Approved scores must not still be shown as pending attention.');
@@ -47,6 +55,7 @@ try {
     await page.getByRole('button', { name: '점수 승인 회수', exact: true }).click();
     await page.locator('[data-review-field="reject-reason"]').fill('채점 근거 재확인');
     await page.locator('[data-review-action="confirm-reject"]').click();
+    if(await page.locator('.oj-ai-native-grade-attention').count() && !(await page.locator('.oj-ai-native-grade-attention').evaluate(x=>x.open)))await page.locator('.oj-ai-native-grade-attention > summary').click();
     await summary.waitFor();
     assert.equal(await summary.locator('[data-review-action="attention-item"]').count(), 2);
     assert.match(await selectedRow.innerText(), /안전 확인/);
@@ -63,6 +72,7 @@ try {
     await page.getByRole('button', { name: '평가 새로고침', exact: true }).click();
     await page.waitForFunction(() => document.querySelector('[data-review-action="select"][aria-current="true"]')?.textContent.includes('확인 필요 · 평가 항목 2개'));
     assert.equal(await summary.locator('[data-review-action="attention-item"]').count(), 2);
+    if(!(await page.locator('.oj-ai-native-grade-attention').evaluate(x=>x.open)))await page.locator('.oj-ai-native-grade-attention > summary').click();
     assert.match(await summary.innerText(), /교사 확인.*응답 확인/s);
     await page.getByRole('button', { name: '교사 확인 항목 2개 보기', exact: true }).click();
     await page.screenshot({ path: `tests/artifacts/submission-review-list-attention-${name}.png`, fullPage: true });

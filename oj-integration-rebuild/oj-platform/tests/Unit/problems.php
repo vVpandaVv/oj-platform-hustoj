@@ -448,7 +448,7 @@ final class ProblemsUsers implements WordPressUserGateway
     }
 }
 
-final class MemoryProblemGateway implements ProblemGateway
+final class MemoryProblemGateway implements ProblemGateway, \CodingPanda\OjPlatform\Modules\Problems\Contract\ProblemRangeGateway
 {
     /**
      * @var array<int, JudgeProblem>
@@ -466,15 +466,21 @@ final class MemoryProblemGateway implements ProblemGateway
 
     public function search(ProblemSearch $search): array
     {
-        unset($search);
-
+        if ($search->category() !== null) {
+            return array_slice(array_values(array_filter($this->items,
+                static fn (JudgeProblem $problem): bool => $search->category()->contains($problem->id()->value())
+            )), $search->offset(), $search->limit());
+        }
         return array_values($this->items);
     }
 
     public function count(ProblemSearch $search): int
     {
-        unset($search);
-
+        if ($search->category() !== null) {
+            return count(array_filter($this->items,
+                static fn (JudgeProblem $problem): bool => $search->category()->contains($problem->id()->value())
+            ));
+        }
         return count($this->items);
     }
 
@@ -505,6 +511,23 @@ final class MemoryProblemGateway implements ProblemGateway
         $this->create($problemId, $draft);
 
         return $problemId;
+    }
+
+    public function nextIdInRanges(array $ranges): ProblemId
+    {
+        $plan = new \CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemNumberRanges($ranges);
+        $ids = array_filter(array_keys($this->items), static function (int $id) use ($ranges): bool {
+            foreach ($ranges as [$start, $end]) { if ($id >= $start && $id <= $end) { return true; } }
+            return false;
+        });
+        return $plan->nextAfter($ids === [] ? null : max($ids));
+    }
+
+    public function createNextInRanges(ProblemDraft $draft, array $ranges): ProblemId
+    {
+        $id = $this->nextIdInRanges($ranges);
+        $this->create($id, $draft);
+        return $id;
     }
 
     public function create(ProblemId $problemId, ProblemDraft $draft): void

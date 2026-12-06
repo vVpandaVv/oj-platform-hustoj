@@ -4,9 +4,9 @@ namespace EduGames\Arcade;
 use EduGames\Games\Modules\Character_Code\Character_Code_Module;
 final class Vault_Rules {
     public const VERSION='vault-v1', COUNT=24;
-    public static function codebook(): array { static $book;return $book??=Character_Code_Module::rules()['codeTable']; }
+    public static function codebook(): array { static $book;return $book??=Character_Code_Module::code_table(); }
     public static function vaults(string $seed,string $difficulty='standard',int $count=self::COUNT): array {
-        $rules=Character_Code_Module::rules();$pool=$rules['difficulties'][$difficulty==='challenge'?'normal':'easy']['phrases'];$out=[];
+        $pool=Character_Code_Module::phrases($difficulty==='challenge'?'normal':'easy');$out=[];
         usort($pool,static fn($a,$b)=>strcmp(hash('sha256',$seed.$a),hash('sha256',$seed.$b)));
         for($i=0;$i<$count;$i++) {
             $tier=[1,2,1,3,2,1][$i%6];$mode=$tier===3?'rebuild':($i%3===1?'encode':'decode');

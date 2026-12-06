@@ -1,6 +1,6 @@
-import {diagnosticContext} from './diagnostics.js?ver=1.4.0-rc.4';
-import {budget} from './text-pattern.js?ver=1.4.0-rc.4';
-import {winNeed} from './windows-parser.js?ver=1.4.0-rc.4';
+import {diagnosticContext} from './diagnostics.js?ver=2.0.0-rc.5';
+import {budget} from './text-pattern.js?ver=2.0.0-rc.5';
+import {winNeed} from './windows-parser.js?ver=2.0.0-rc.5';
 export function windowsPath(value, cwd = 'C:\\Lab') {
     winNeed(typeof value === 'string' && value.length <= 256 && !/[\x00-\x1f]/.test(value), '가상 Windows 경로를 확인하세요.');
     let path = value.replace(/\//g, '\\'); winNeed(!path.startsWith('\\\\'), 'UNC·원격 파일 경로는 미지원입니다.');

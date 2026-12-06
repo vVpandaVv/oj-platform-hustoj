@@ -32,7 +32,8 @@ final class ProblemAdminListPageHandler implements RouteHandler
         private readonly ActionSecurity $security,
         private readonly ProblemHtml $html,
         private readonly PaginationView $pagination,
-        private readonly ?\CodingPanda\OjPlatform\Modules\PublicUi\Contract\NativeLearningCatalog $nativeLearning = null
+        private readonly ?\CodingPanda\OjPlatform\Modules\PublicUi\Contract\NativeLearningCatalog $nativeLearning = null,
+        private readonly ?\CodingPanda\OjPlatform\Modules\Problems\Presentation\ProblemCategoryView $categories = null
     ) {
     }
 
@@ -43,6 +44,7 @@ final class ProblemAdminListPageHandler implements RouteHandler
         $showProgramming = $this->nativeLearning?->showsProgramming($request, true) ?? true;
         $hasNative = $this->nativeLearning?->hasProviders(true) ?? false;
         $keyword = trim($request->queryString('q'));
+        $category = $this->categories?->tree()->find((int) $request->queryString('category'));
         $visibility = match ($request->queryString('visibility')) {
             'published' => ProblemVisibility::Published,
             'archived' => ProblemVisibility::Archived,
@@ -61,7 +63,8 @@ final class ProblemAdminListPageHandler implements RouteHandler
             $visibility,
             $limit,
             ($page - 1) * $limit,
-            $specialJudge
+            $specialJudge,
+            $category
         ) : [];
         $metadata = $showProgramming ? $this->catalog->metadataMany(array_map(
             static fn (JudgeProblem $problem): ProblemId => $problem->id(),
@@ -71,7 +74,8 @@ final class ProblemAdminListPageHandler implements RouteHandler
             $userId,
             $keyword,
             $visibility,
-            $specialJudge
+            $specialJudge,
+            $category
         ) : 0;
         $canGenerateMetadata = false;
         foreach ($problems as $problem) {
@@ -84,12 +88,14 @@ final class ProblemAdminListPageHandler implements RouteHandler
         $content = '<header class="ojp-page-header"><div><p class="ojp-eyebrow">문제</p>'
             . '<h1>문제 관리</h1><p>담당 문제의 내용과 공개 상태를 관리합니다.</p></div>'
             . '<div class="ojp-command-group">'
+            . \CodingPanda\OjPlatform\Shared\AssessmentShareButtons::upload('oj-problem')
             . ($canGenerateMetadata && $total > 0
                 ? $this->filteredMetadataForm(
                     $keyword,
                     $visibility,
                     $specialJudge,
-                    $total
+                    $total,
+                    $category?->start()
                 )
                 : '')
             . ($showProgramming && $this->access->canCreate($userId)
@@ -99,7 +105,7 @@ final class ProblemAdminListPageHandler implements RouteHandler
             . ($this->nativeLearning?->problemFilters($request, true) ?? '')
             . ($this->nativeLearning?->problems($request, true) ?? '')
             . ($showProgramming ? (($hasNative ? '<h2>프로그래밍 문제</h2><p class="ojp-muted">프로그래밍 문제 ' . number_format($total) . '개</p>' : '')
-            . $this->filters($keyword, $visibility, $specialJudge, $request->queryString('type'))
+            . $this->filters($keyword, $visibility, $specialJudge, $request->queryString('type'), $category?->start())
             . '<div data-ojp-bulk-select>'
             . $this->bulkForm($canGenerateMetadata)
             . $this->table($problems, $metadata, $userId)
@@ -113,6 +119,7 @@ final class ProblemAdminListPageHandler implements RouteHandler
                     'visibility' => $visibility?->value ?? '',
                     'judging' => $this->judgingValue($specialJudge),
                     'type' => $request->queryString('type'),
+                    'category' => (string) ($category?->start() ?? ''),
                 ], static fn (string $value): bool => $value !== '')
             )) : '');
 
@@ -128,7 +135,8 @@ final class ProblemAdminListPageHandler implements RouteHandler
         string $keyword,
         ?ProblemVisibility $visibility,
         ?bool $specialJudge,
-        string $type = ''
+        string $type = '',
+        ?int $categoryStart = null
     ): string {
         $judging = $this->judgingValue($specialJudge);
 
@@ -149,7 +157,9 @@ final class ProblemAdminListPageHandler implements RouteHandler
             . $this->option('', '전체', $judging)
             . $this->option('standard', '일반 채점', $judging)
             . $this->option('special', '특수 채점', $judging)
-            . '</select></label></div>'
+            . '</select></label>'
+            . ($this->categories?->tree()->all() ? $this->categories->selector('category', '카테고리', $categoryStart) : '')
+            . '</div>'
             . '<button class="ojp-button" type="submit">적용</button></form>';
     }
 
@@ -197,11 +207,11 @@ final class ProblemAdminListPageHandler implements RouteHandler
                 . ' aria-label="' . $id . '번 선택"></td>'
                 . '<td class="ojp-cell-nowrap">' . $id . '</td><td><span class="ojp-table-title">'
                 . ($canEdit
-                    ? '<a class="ojp-row-link" href="/oj-console/problems/'
+                    ? '<a class="ojp-table-link" href="/oj-console/problems/'
                         . $id . '/edit">' . $this->html->escape($problem->title()) . '</a>'
                     : $this->html->escape($problem->title()))
                 . $this->html->specialJudgeBadge($problem->specialJudge())
-                . '</span></td>'
+                . '</span>' . ($this->categories?->badge($id) ?? '') . '</td>'
                 . '<td class="ojp-cell-nowrap">'
                 . $this->html->difficulty($metadata[$id] ?? null) . '</td>'
                 . '<td class="ojp-cell-topics">'
@@ -210,6 +220,8 @@ final class ProblemAdminListPageHandler implements RouteHandler
                 . ($problem->visibility() === ProblemVisibility::Published ? 'success' : 'neutral')
                 . '">' . ($problem->visibility() === ProblemVisibility::Published ? '공개' : '보관')
                 . '</span></td><td><div class="ojp-command-group">'
+                . ($canEdit && $this->access->canManageTestData($userId, $problem->id())
+                    ? \CodingPanda\OjPlatform\Shared\AssessmentShareButtons::download('oj-problem', $id) : '')
                 . '<a class="ojp-button ojp-button--small" href="/problems/' . $id
                 . '">보기</a>'
                 . ($canEdit
@@ -266,13 +278,15 @@ final class ProblemAdminListPageHandler implements RouteHandler
         string $keyword,
         ?ProblemVisibility $visibility,
         ?bool $specialJudge,
-        int $total
+        int $total,
+        ?int $categoryStart = null
     ): string {
         $judging = $this->judgingValue($specialJudge);
 
         return '<form class="ojp-inline-form" method="post" action="'
             . $this->html->escape($this->actionUrls->actionUrl()) . '">'
             . $this->security->hiddenFields('oj_problem_generate_metadata_filtered')
+            . '<input type="hidden" name="category" value="' . ($categoryStart ?? '') . '">'
             . '<input type="hidden" name="q" value="' . $this->html->escape($keyword) . '">'
             . '<input type="hidden" name="visibility" value="'
             . $this->html->escape($visibility?->value ?? '') . '">'

@@ -59,11 +59,13 @@ final class Privacy_Guard {
     /**
      * One fresh read per bounded learner chunk. Call after all privacy locks
      * when sharing a transactional source snapshot; never retain it between
-     * requests or across a new lock/transaction boundary.
+     * requests or across a new lock/transaction boundary. Read-only receipt
+     * projections pass open_only to exclude locked accounts and distinguish
+     * an unavailable privacy store from a verified empty result.
      *
      * @return array<int, int> Inclusive erasure watermarks keyed by learner ID.
      */
-    public static function cutoffs(array $user_ids): array {
+    public static function cutoffs(array $user_ids, bool $open_only = false): array {
         global $wpdb;
         $ids = array_values(array_unique(array_filter(array_map('intval', $user_ids), static fn (int $id): bool => $id > 0)));
         $out = array_fill_keys($ids, 0);
@@ -80,10 +82,12 @@ final class Privacy_Guard {
                 foreach ($rows as $row) {
                     if (! isset($keys[$row['option_name']])) { continue; }
                     $value = (string) $row['option_value'];
+                    if ($open_only && self::status($value) !== 'open') { $out[$keys[$row['option_name']]] = PHP_INT_MAX; continue; }
                     $out[$keys[$row['option_name']]] = in_array($value, array('open', 'erasing', 'deleted'), true) ? 0
                         : (preg_match('/^(?:open|erasing):([0-9]{1,16})$/D', $value, $match) ? (int) $match[1] : PHP_INT_MAX);
                 }
             } catch (\Throwable $error) {
+                if ($open_only) { throw $error; }
                 // A failed batch cannot turn missing watermarks into permission
                 // to recreate erased evidence, including otherwise empty rows.
                 foreach ($chunk as $id) { $out[$id] = PHP_INT_MAX; }

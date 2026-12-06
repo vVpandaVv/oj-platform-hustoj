@@ -51,10 +51,12 @@ final class UserListPageHandler implements RouteHandler
         );
         $status = $this->statusFilter($request, $canManage);
         $keyword = $canManage ? trim($request->queryString('q', '')) : '';
-        $total = $this->directory->count($status, $keyword);
+        // D-013: non-operators see only people who share a school with them.
+        $total = $this->directory->countFor($actorUserId, $status, $keyword);
         $pageCount = max(1, (int) ceil($total / self::PAGE_SIZE));
         $page = min(max(1, (int) $request->queryString('page', '1')), $pageCount);
-        $users = $this->directory->page(
+        $users = $this->directory->pageFor(
+            $actorUserId,
             $status,
             self::PAGE_SIZE,
             ($page - 1) * self::PAGE_SIZE,

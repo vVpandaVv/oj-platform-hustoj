@@ -19,8 +19,8 @@ final class CurriculumSettingsPlatform implements PlatformAccess
     public bool $allowed = true;
     public function actorId(): int { return 10; }
     public function assertRole(string $role): void { if (! $this->allowed) { throw new DomainException('권한 없음'); } }
-    public function contexts(bool $teaching): array { return [['type' => 'class', 'id' => 'class:1'], ['type' => 'class', 'id' => 'class:2']]; }
-    public function authorize(string $type, string $id, string $operation, ?int $learnerId = null): array { if (! $this->allowed || $type !== 'class' || ! in_array($id, ['class:1', 'class:2'], true)) { throw new DomainException('소속 없음'); } return ['revision' => 'r1']; }
+    public function contexts(bool $teaching): array { return [['type' => 'group', 'id' => 'group:1'], ['type' => 'group', 'id' => 'group:2']]; }
+    public function authorize(string $type, string $id, string $operation, ?int $learnerId = null): array { if (! $this->allowed || $type !== 'group' || ! in_array($id, ['group:1', 'group:2'], true)) { throw new DomainException('소속 없음'); } return ['revision' => 'r1']; }
     public function searchProblems(string $search): array { return []; }
     public function assertSupport(int $problemId, string $kind, string $type, string $id): void {}
     public function problem(int $problemId, string $type, string $id, ?int $submissionId = null): array { return []; }
@@ -28,20 +28,20 @@ final class CurriculumSettingsPlatform implements PlatformAccess
 }
 $platform = new CurriculumSettingsPlatform(); $stored = [];
 $settings = new ClassSettingsService($platform, static function () use (&$stored): array { return $stored; }, static function (array $all) use (&$stored): void { $stored = $all; });
-$defaults = $settings->get('class', 'class:1');
+$defaults = $settings->get('group', 'group:1');
 curriculumCheck($defaults['auto_publish'] && ! $defaults['auto_prepare'] && $defaults['minutes'] === 45 && $defaults['language'] === 'python', '기존 자동 게시 흐름을 유지하며 문제 저장 자동 준비는 명시 선택');
-$saved = $settings->save('class', 'class:1', ['language' => 'cpp', 'level' => 'intermediate', 'prerequisites' => ['변수', '조건', '변수'], 'minutes' => 60,
+$saved = $settings->save('group', 'group:1', ['language' => 'cpp', 'level' => 'intermediate', 'prerequisites' => ['변수', '조건', '변수'], 'minutes' => 60,
     'support_kind' => 'code_completion', 'auto_prepare' => true, 'auto_publish' => false]);
 curriculumCheck($saved['language'] === 'cpp' && $saved['default_language'] === 'cpp' && $saved['prerequisites'] === ['변수', '조건'], '언어 alias와 선수 개념 중복을 정규화');
-curriculumCheck($settings->get('class', 'class:1') === $saved && $settings->get('class', 'class:2')['language'] === 'python', '학급별 설정을 분리하고 재조회 가능');
-curriculumCheck(count($settings->automaticContexts()) === 1 && $settings->automaticContexts()[0]['id'] === 'class:1', '자동 준비를 허용한 담당 학급만 선택');
+curriculumCheck($settings->get('group', 'group:1') === $saved && $settings->get('group', 'group:2')['language'] === 'python', '학급별 설정을 분리하고 재조회 가능');
+curriculumCheck(count($settings->automaticContexts()) === 1 && $settings->automaticContexts()[0]['id'] === 'group:1', '자동 준비를 허용한 담당 학급만 선택');
 foreach ([['minutes' => 10], ['minutes' => '45'], ['level' => 'unknown'], ['prerequisites' => ['']], ['prerequisites' => str_repeat('x', 100)],
     ['auto_prepare' => '1'], ['unknown' => true], ['language' => 'ruby'], ['support_kind' => 'unknown']] as $bad) {
-    curriculumRejects(fn () => $settings->save('class', 'class:1', $bad), '잘못된 학급 설정을 저장하지 않음');
+    curriculumRejects(fn () => $settings->save('group', 'group:1', $bad), '잘못된 학급 설정을 저장하지 않음');
 }
-curriculumRejects(fn () => $settings->get('class', 'class:99'), '담당하지 않는 학급 설정 조회 차단');
+curriculumRejects(fn () => $settings->get('group', 'group:99'), '담당하지 않는 학급 설정 조회 차단');
 $platform->allowed = false;
-curriculumRejects(fn () => $settings->save('class', 'class:1', []), '소속 철회 후 저장 차단');
+curriculumRejects(fn () => $settings->save('group', 'group:1', []), '소속 철회 후 저장 차단');
 curriculumRejects(fn () => $settings->automaticContexts(), '학생·비로그인 요청은 자동 준비 대상 열람 차단');
 $platform->allowed = true;
 

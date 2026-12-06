@@ -29,6 +29,29 @@ final class WordPressSetupScreen implements SetupScreen
     ) {
     }
 
+    public function registerDiagnostics(): void
+    {
+        if (function_exists('add_filter')) {
+            add_filter('debug_information', [$this, 'siteHealthInfo']);
+        }
+    }
+
+    public function siteHealthInfo(array $info): array
+    {
+        if (!$this->canManage()) { return $info; }
+        try {
+            $mode = $this->coordinator->inspect()->mode();
+            $value = $mode->label() . ' (' . $mode->value . ')';
+        } catch (Throwable $error) {
+            $this->errorReporter->report($error);
+            $value = '조회 불가';
+        }
+        $info['oj-platform-setup'] = ['label'=>'OJ Platform', 'fields'=>[
+            'mode'=>['label'=>'설치 모드', 'value'=>$value],
+        ]];
+        return $info;
+    }
+
     public function registerPage(): void
     {
         if (! function_exists('add_menu_page')) {

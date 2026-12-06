@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace CodingPanda\OjPlatform\Modules\AccessRouter\Application;
 
 use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\ActionHandler;
+use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\HttpRequest;
+use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\HttpResponse;
+use Closure;
 use InvalidArgumentException;
 
 final class ActionHandlerRegistry
@@ -33,6 +36,19 @@ final class ActionHandlerRegistry
     public function find(string $actionKey): ?ActionHandler
     {
         return $this->handlers[$actionKey] ?? null;
+    }
+
+    /** @param Closure():ActionHandler $factory */
+    public function registerLazy(string $actionKey, Closure $factory): void
+    {
+        $this->register($actionKey, new class($factory) implements ActionHandler {
+            public function __construct(private readonly Closure $factory) {}
+
+            public function handle(HttpRequest $request): HttpResponse
+            {
+                return ($this->factory)()->handle($request);
+            }
+        });
     }
 
     /**

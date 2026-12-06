@@ -75,6 +75,16 @@ final class Storage_Operations_Detail_Page_Handler implements AddonPageHandlerV1
 	}
 
 	/**
+	 * Link back to the settings list.
+	 *
+	 * @return string
+	 */
+	private function back_link(): string {
+		$url = function_exists( 'home_url' ) ? (string) home_url( '/oj-console/addons/oj-ai-dashboard/settings' ) : '/oj-console/addons/oj-ai-dashboard/settings';
+		return '<a class="ojp-back-link" href="' . htmlspecialchars( $url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ) . '">‹ 설정</a>';
+	}
+
+	/**
 	 * Markup.
 	 *
 	 * @param AddonPageRequestV1 $request Request.
@@ -83,8 +93,8 @@ final class Storage_Operations_Detail_Page_Handler implements AddonPageHandlerV1
 	private function markup( AddonPageRequestV1 $request ): string {
 		$attributes = $this->attributes( $request );
 
-		return '<section id="oj-ai-storage-operations-detail" class="oj-ai-diagnostics oj-ai-storage-detail" ' . $attributes . '>'
-			. '<header class="oj-ai-diagnostics__header ojp-page-header"><div><p class="ojp-eyebrow">활동지 평가</p><h1>파일 보관 상세</h1>'
+		return '<section id="oj-ai-storage-operations-detail" class="oj-ai-diagnostics oj-ai-storage-detail ojp-workspace" data-ui-rebuild="20261204" data-design-system="clean-workspace-v2" data-ojp-workspace-kind="list" ' . $attributes . '>'
+			. '<header class="oj-ai-diagnostics__header ojp-workspace__header"><div>' . $this->back_link() . '<p class="ojp-eyebrow">활동지 평가</p><h1>파일 보관 상세</h1>'
 			. '<p data-storage-role="checked-at">확인 중</p></div><div class="oj-ai-diagnostics__heading-actions">'
 			. '<button type="button" class="oj-ai-diagnostics__refresh ojp-button" data-storage-action="refresh"'
 			. ' aria-label="다시 확인" title="다시 확인">' . Addon_Icon::markup( 'refresh-cw' ) . '</button></div></header>'
@@ -149,8 +159,8 @@ final class Storage_Operations_Detail_Page_Handler implements AddonPageHandlerV1
 			$status = 403;
 		}
 		$message = 409 === $status ? '내용이 바뀌었습니다. 새로고침해 주세요.' : '이 화면을 볼 수 없습니다.';
-		$body    = '<section class="oj-ai-diagnostics" data-oj-ai-code="' . $this->escape( $decision->code() ) . '">'
-			. '<header class="oj-ai-diagnostics__header ojp-page-header"><div><p class="ojp-eyebrow">활동지 평가</p><h1>파일 보관 상세</h1></div></header>'
+		$body    = '<section class="ojp-workspace oj-ai-diagnostics" data-oj-ai-code="' . $this->escape( $decision->code() ) . '">'
+			. '<header class="oj-ai-diagnostics__header ojp-workspace__header"><div>' . $this->back_link() . '<p class="ojp-eyebrow">활동지 평가</p><h1>파일 보관 상세</h1></div></header>'
 			. '<p class="oj-ai-diagnostics__notice" role="alert">' . $message . '</p></section>';
 		return Addon_Page_Response::html( '파일 보관 상세', $body, $status );
 	}

@@ -14,15 +14,28 @@ use CodingPanda\OjPlatform\AddonApi\V1\AddonCapabilityKeyV1;
  * focus-tracker's Support\Capabilities. OJ Platform maps each declared key to
  * a real WordPress capability once the manifest is accepted.
  *
- * Settings and 추천 데이터 management also admit site administrators
- * (is_super_admin()), matching the platform's own console page check, so
- * they never need the addon capability granted explicitly.
+ * D-012: every check uses only the addon capabilities granted on the OJ
+ * console addon permission screen; WordPress administrators get no bypass.
  */
 final class Capabilities {
     public const USE = 'oj_code_lab_use';
     public const REVIEW = 'oj_code_lab_review';
     public const MANAGE_DATASETS = 'oj_code_lab_manage_datasets';
     public const SETTINGS = 'oj_code_lab_settings';
+    public const PROJECTS = 'oj_code_lab_projects';
+
+    /**
+     * Project authoring, assignment and grading; every class/group action is
+     * still re-authorized through the Context Gateway.
+     */
+    public static function can_manage_projects(): bool {
+        return self::current_user_can(self::PROJECTS);
+    }
+
+    /** Operator (관리) level: read and edit every teacher's project templates. */
+    public static function is_admin(): bool {
+        return self::current_user_can(self::SETTINGS);
+    }
 
     public static function can_use(): bool {
         return self::current_user_can(self::USE);
@@ -33,19 +46,15 @@ final class Capabilities {
     }
 
     public static function can_manage_datasets(): bool {
-        return self::is_site_admin() || self::current_user_can(self::MANAGE_DATASETS);
+        return self::current_user_can(self::MANAGE_DATASETS);
     }
 
     /**
      * Gate for every handler the settings page uses (read, save, clear):
-     * is_super_admin() || current_user_can(oj_addon_oj_code_lab_settings).
+     * current_user_can(oj_addon_oj_code_lab_settings).
      */
     public static function can_manage_settings(): bool {
-        return self::is_site_admin() || self::current_user_can(self::SETTINGS);
-    }
-
-    private static function is_site_admin(): bool {
-        return is_user_logged_in() && function_exists('is_super_admin') && is_super_admin();
+        return self::current_user_can(self::SETTINGS);
     }
 
     private static function current_user_can(string $declared_key): bool {

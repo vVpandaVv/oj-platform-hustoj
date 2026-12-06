@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="650" viewBox="0 0 1000 650">
+<rect width="1000" height="650" fill="white"/><style>text{font-family:'Malgun Gothic',Arial,sans-serif;font-size:30px;fill:#17232a}.t{font-size:36px;font-weight:700}.s{font-size:24px}</style>
+<text x="40" y="55" class="t">성분은 달라도 전체 벡터 크기는 같을 수 있다</text>
+<text x="40" y="98" class="s">설명용 x·z 평면 · y=0 · 아래 화살표는 본문의 제공 벡터다</text>
+<path d="M220 480H800 M220 480V160" stroke="#314650" stroke-width="4" fill="none"/>
+<path d="M780 470L800 480L780 490 M210 180L220 160L230 180" stroke="#314650" stroke-width="4" fill="none"/>
+<path d="M220 480V200" stroke="#007b9e" stroke-width="8"/><path d="M205 227L220 200L235 227" stroke="#007b9e" stroke-width="5" fill="none"/>
+<path d="M220 480H500" stroke="#26775f" stroke-width="8"/><path d="M473 465L500 480L473 495" stroke="#26775f" stroke-width="5" fill="none"/>
+<text x="248" y="220">A = (0, 0, 1000)</text><text x="520" y="464">B = (1000, 0, 0)</text>
+<text x="150" y="158">+z</text><text x="814" y="490">+x</text><text x="161" y="528">원점</text>
+<text x="40" y="580">|A| = |B| = √(1000²) = 1000</text>
+<text x="40" y="625" class="s">추상 좌표의 벡터다. 실제 보드 축·부호·단위는 API 문서와 대조한다.</text>
+</svg>

@@ -14,11 +14,12 @@ $php = if ($env:OJAI_PHP -and (Test-Path -LiteralPath $env:OJAI_PHP)) {
     (Get-Command php -ErrorAction Stop).Source
 }
 $phpArgs = @()
+$loadedExtensions = @(& $php -r 'echo implode(PHP_EOL, get_loaded_extensions());')
 $extensionDir = Join-Path (Split-Path -Parent $php) 'ext'
 if (Test-Path -LiteralPath $extensionDir) {
     $phpArgs += @('-d', "extension_dir=$extensionDir")
     foreach ($extension in @('intl', 'mbstring')) {
-        if (Test-Path -LiteralPath (Join-Path $extensionDir "php_$extension.dll")) {
+        if ($extension -notin $loadedExtensions -and (Test-Path -LiteralPath (Join-Path $extensionDir "php_$extension.dll"))) {
             $phpArgs += @('-d', "extension=$extension")
         }
     }
@@ -81,12 +82,20 @@ Assert-Markers 'resources\js\student-results.js' @(
 
 Assert-Markers 'resources\css\student-results.css' @(
     '.oj-ai-result-pdf'
-    '.oj-ai-result-pdf__button'
     '.oj-ai-result-pdf__status'
-    'min-height: 44px'
-    '@media (max-width: 700px)'
+    '.oj-ai-result-workspace'
+    '@media (max-width: 767px)'
     'overflow-wrap: anywhere'
 ) 'responsive PDF states'
+
+Assert-Markers 'resources\js\student-results.js' @(
+    'oj-ai-result-pdf__button'
+    "button:'ojp-button'"
+) 'PDF shared control binding'
+$hostStyles = [IO.File]::ReadAllText((Join-Path $root '../oj-integration-rebuild/oj-platform/resources/ui/css/oj-ui-system.css'))
+if ($hostStyles -notmatch '--ojp-control-height-large:\s*44px' -or $hostStyles -notmatch '\.ojp-button') {
+    throw 'G4-IMP-07-S04 shared host touch control contract is missing.'
+}
 
 Assert-Markers 'src\Platform\Student_Result_Page_Handler.php' @(
     'data-locale='

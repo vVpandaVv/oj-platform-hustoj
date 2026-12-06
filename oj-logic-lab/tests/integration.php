@@ -7,10 +7,11 @@ require_once $platform . '/src/Kernel/Autoloader.php';
 \CodingPanda\OjPlatform\Kernel\Autoloader::register($platform);
 require_once $root . '/src/Core/Autoloader.php';
 \OjLogicLab\Core\Autoloader::register();
-define('OJ_LOGIC_LAB_VERSION', '1.0.2');
+define('OJ_LOGIC_LAB_VERSION', '1.2.0');
 define('OJ_LOGIC_LAB_FILE', $root . '/oj-logic-lab.php');
 function home_url(string $path): string { return 'https://example.test' . $path; }
 function get_current_user_id(): int { return 7; }
+function user_can(int $actor,string $cap): bool { return $actor === 7 && $cap === Api\AddonCapabilityKeyV1::wordpress(\OjLogicLab\Addon\Registration::LEARN); }
 $builder = new class implements Api\AddonManifestBuilderV1 {
     public array $items = [];
     public function onReady(callable $callback): void {}
@@ -25,7 +26,7 @@ $builder = new class implements Api\AddonManifestBuilderV1 {
 };
 $gateway = new class($builder) implements Api\AddonRegistrationGatewayV1 {
     public function __construct(private Api\AddonManifestBuilderV1 $builder) {}
-    public function apiVersion(): string { return '1.9.0'; }
+    public function apiVersion(): string { return '1.16.0'; }
     public function register(string $addonId, callable $build): void { if ($addonId !== 'oj-logic-lab') throw new RuntimeException('addon id'); $build($this->builder); }
 };
 \OjLogicLab\Addon\Registration::build($gateway);
@@ -34,6 +35,7 @@ foreach (array_merge($builder->items['assets']->styles(), $builder->items['asset
 $request = new Api\AddonPageRequestV1('addon.oj_logic_lab.learn', 7, [], [], 'ko_KR', 'test:logic');
 $response = $builder->items['page']->handler()->handle($request);
 if ($response->status() !== 200 || $response->layout() !== 'immersive' || !str_contains($response->body(), 'data-logic-lab')) throw new RuntimeException('page response');
+if (str_contains($response->body(), 'data-save-logic-design') || str_contains($response->body(), 'data-oj-share-kind')) throw new RuntimeException('Learners cannot change or share teacher designs.');
 $metadata = require $root . '/plugin-package.php';
 if ($metadata['version'] !== OJ_LOGIC_LAB_VERSION) throw new RuntimeException('version mismatch');
 echo "Addon API definitions, capability, asset paths, page response and version checks passed.\n";

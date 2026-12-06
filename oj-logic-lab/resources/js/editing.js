@@ -1,5 +1,5 @@
-import { GRID, canPlace, validateProject, key } from './model.js?v=1.0.2';
-import { routeCircuit } from './router.js?v=1.0.2';
+import { GRID, canPlace, validateProject, key } from './model.js?v=1.0.4';
+import { routeCircuit } from './router.js?v=1.0.4';
 export function moveGroup(project, ids, dx, dy) {
     dx = Math.round(dx / GRID) * GRID; dy = Math.round(dy / GRID) * GRID; const selected = new Set(ids);
     const nodes = project.nodes.map(n => selected.has(n.id) ? { ...n, x: n.x + dx, y: n.y + dy } : n);

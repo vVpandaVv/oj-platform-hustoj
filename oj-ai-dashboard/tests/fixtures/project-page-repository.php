@@ -15,12 +15,31 @@ use OJAI\Dashboard\Assessment\Project\Domain\Project_Failure;
  */
 final class Project_Page_Test_Repository implements Project_Repository_Port_Interface {
 	/**
+	 * Number of review queries issued by the page.
+	 *
+	 * @var int
+	 */
+	public int $check_reads = 0;
+
+	/**
+	 * Read current check metadata through the fixture's ownership guard.
+	 *
+	 * @param int    $actor Requesting user.
+	 * @param string $id    Project identifier.
+	 * @return array
+	 */
+	public function current_checks( int $actor, string $id ): array {
+		++$this->check_reads;
+		return $this->read( $actor, $id )['current_checks'] ?? array();
+	}
+	/**
 	 * Initialize page test repository dependencies and state.
 	 *
-	 * @param array $project Project.
-	 * @param int   $owner Owner.
+	 * @param array      $project Project.
+	 * @param int        $owner Owner.
+	 * @param ?Throwable $read_failure Simulated storage failure.
 	 */
-	public function __construct( private array $project, private int $owner = 41 ) {
+	public function __construct( private array $project, private int $owner = 41, private ?Throwable $read_failure = null ) {
 	}
 	/**
 	 * Read page test repository.
@@ -32,6 +51,9 @@ final class Project_Page_Test_Repository implements Project_Repository_Port_Inte
 	 * @throws \Throwable Propagates validation or dependency failures.
 	 */
 	public function read( int $actor, string $id, ?string $revision = null ): array {
+		if ( null !== $this->read_failure ) {
+			throw $this->read_failure;
+		}
 		if ( $actor !== $this->owner || $id !== ( $this->project['project_id'] ?? '' ) ) {
 			throw new Project_Failure( 404, 'Not found' );
 		}

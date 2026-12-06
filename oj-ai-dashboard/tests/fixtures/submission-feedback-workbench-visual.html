@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="ko">
 <head>
+  <link rel="stylesheet" href="../../../oj-integration-rebuild/oj-platform/resources/ui/css/oj-ui-system.css">
+  <script defer src="../../../oj-integration-rebuild/oj-platform/resources/ui/js/oj-ui.js"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>학생 피드백 검토</title>
@@ -14,7 +16,7 @@
   </style>
   <style data-fixture-icon-style>.oj-ai-icon{width:18px;height:18px;display:inline-block;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}</style>
 </head>
-<body>
+<body class="ojp-app">
   <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
     <symbol id="refresh-cw" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-15.5-6.2L3 8M3 3v5h5M3 12a9 9 0 0 0 15.5 6.2L21 16M16 16h5v5"/></symbol>
     <symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
@@ -32,38 +34,38 @@
       >
         <header class="oj-ai-submission-review__header">
           <div><h1>학생 제출 평가</h1><p data-role="submission-summary">수업을 선택하세요.</p></div>
-          <button type="button" class="oj-ai-submission-review__icon-button" data-review-action="refresh" aria-label="새로고침" title="새로고침"><svg class="oj-ai-icon" aria-hidden="true" focusable="false"><use href="#refresh-cw"></use></svg></button>
+          <button type="button" class="ojp-button oj-ai-submission-review__icon-button" data-review-action="refresh" aria-label="새로고침" title="새로고침"><svg class="oj-ai-icon" aria-hidden="true" focusable="false"><use href="#refresh-cw"></use></svg></button>
         </header>
         <div class="oj-ai-submission-review__filters">
-          <label><span>수업</span><select data-review-field="context"><option value="">수업 선택</option></select></label>
-          <label><span>배포</span><select data-review-field="assignment"><option value="">전체 활동지</option></select></label>
-          <label><span>상태</span><select data-review-field="state"><option value="review_required">검토 대기</option><option value="reviewed" selected>검토 완료</option><option value="failed">평가 실패</option><option value="">전체</option></select></label>
-          <label class="oj-ai-submission-review__search"><span>찾기</span><input type="search" data-review-field="search" placeholder="활동지 또는 학생"></label>
+          <label><span>그룹</span><select class="ojp-select" data-review-field="context"><option value="">그룹 선택</option></select></label>
+          <label><span>배포</span><select class="ojp-select" data-review-field="assignment"><option value="">전체 활동지</option></select></label>
+          <label><span>상태</span><select class="ojp-select" data-review-field="state"><option value="review_required">검토 대기</option><option value="reviewed" selected>검토 완료</option><option value="failed">평가 실패</option><option value="">전체</option></select></label>
+          <label class="oj-ai-submission-review__search"><span>찾기</span><input class="ojp-input" type="search" data-review-field="search" placeholder="활동지 또는 학생"></label>
         </div>
         <p class="oj-ai-submission-review__notice" data-review-role="notice" role="status">수업을 불러오는 중입니다.</p>
         <div class="oj-ai-submission-review__layout" data-review-role="content" hidden>
           <aside class="oj-ai-submission-review__inbox" aria-label="학생 제출 평가 목록">
             <div data-review-role="list"></div>
-            <button type="button" data-review-action="load-more" class="oj-ai-submission-review__load-more" hidden>더 보기</button>
+            <button type="button" data-review-action="load-more" class="ojp-button oj-ai-submission-review__load-more" hidden>더 보기</button>
           </aside>
           <section class="oj-ai-submission-review__detail" data-review-role="detail" aria-live="polite">
             <div class="oj-ai-submission-review__empty"><strong>제출을 선택하세요.</strong></div>
           </section>
         </div>
-        <dialog class="oj-ai-submission-review__dialog" data-review-role="reject-dialog" aria-labelledby="oj-ai-feedback-fixture-review-reject-title">
+        <dialog class="ojp-dialog oj-ai-submission-review__dialog" data-review-role="reject-dialog" aria-labelledby="oj-ai-feedback-fixture-review-reject-title">
           <form method="dialog">
-            <header><h2 id="oj-ai-feedback-fixture-review-reject-title">평가 반려</h2><button type="submit" value="cancel" class="oj-ai-submission-review__dialog-close" aria-label="닫기" title="닫기"><svg class="oj-ai-icon" aria-hidden="true" focusable="false"><use href="#x"></use></svg></button></header>
-            <label><span>반려 사유</span><textarea rows="4" maxlength="2000" data-review-field="reject-reason"></textarea></label>
+            <header><h2 id="oj-ai-feedback-fixture-review-reject-title">평가 반려</h2><button type="submit" value="cancel" class="ojp-button oj-ai-submission-review__dialog-close" aria-label="닫기" title="닫기"><svg class="oj-ai-icon" aria-hidden="true" focusable="false"><use href="#x"></use></svg></button></header>
+            <label><span>반려 사유</span><textarea class="ojp-textarea" rows="4" maxlength="2000" data-review-field="reject-reason"></textarea></label>
             <p data-review-role="reject-status" class="oj-ai-submission-review__dialog-status" role="alert"></p>
-            <footer><button type="submit" value="cancel">취소</button><button type="button" class="oj-ai-submission-review__danger" data-review-action="confirm-reject">반려</button></footer>
+            <footer><button class="ojp-button" type="submit" value="cancel">취소</button><button type="button" class="ojp-button oj-ai-submission-review__danger" data-review-action="confirm-reject">반려</button></footer>
           </form>
         </dialog>
-        <dialog class="oj-ai-submission-review__dialog" data-feedback-role="reject-dialog" aria-labelledby="oj-ai-feedback-fixture-reject-title">
+        <dialog class="ojp-dialog oj-ai-submission-review__dialog" data-feedback-role="reject-dialog" aria-labelledby="oj-ai-feedback-fixture-reject-title">
           <form method="dialog">
-            <header><h2 id="oj-ai-feedback-fixture-reject-title">피드백 기각</h2><button type="submit" value="cancel" class="oj-ai-submission-review__dialog-close" aria-label="닫기" title="닫기"><svg class="oj-ai-icon" aria-hidden="true" focusable="false"><use href="#x"></use></svg></button></header>
-            <label><span>기각 사유</span><textarea rows="4" maxlength="2000" data-feedback-field="reject-reason" placeholder="다시 작성할 이유를 입력하세요."></textarea></label>
+            <header><h2 id="oj-ai-feedback-fixture-reject-title">피드백 기각</h2><button type="submit" value="cancel" class="ojp-button oj-ai-submission-review__dialog-close" aria-label="닫기" title="닫기"><svg class="oj-ai-icon" aria-hidden="true" focusable="false"><use href="#x"></use></svg></button></header>
+            <label><span>기각 사유</span><textarea class="ojp-textarea" rows="4" maxlength="2000" data-feedback-field="reject-reason" placeholder="다시 작성할 이유를 입력하세요."></textarea></label>
             <p data-feedback-role="reject-status" class="oj-ai-submission-review__dialog-status" role="alert"></p>
-            <footer><button type="submit" value="cancel">취소</button><button type="button" class="oj-ai-submission-review__danger" data-feedback-action="confirm-reject">기각</button></footer>
+            <footer><button class="ojp-button" type="submit" value="cancel">취소</button><button type="button" class="ojp-button oj-ai-submission-review__danger" data-feedback-action="confirm-reject">기각</button></footer>
           </form>
         </dialog>
       </section>

@@ -40,7 +40,7 @@
                 window.HttUsageModal.show('문제 풀이 타임어택 사용법', '<ul>'
                     + '<li>문제 번호나 제목으로 검색해 도전할 문제를 선택하세요 — 여러 문제를 검색해 하나씩 추가할 수 있습니다.</li>'
                     + '<li>선택한 문제 목록에서 "×"를 누르면 그 문제를 뺄 수 있습니다.</li>'
-                    + '<li>학급/그룹 명단을 불러오세요 — 제출 여부 확인을 위해 필요하며, 직접 입력한 명단은 쓸 수 없습니다.</li>'
+                    + '<li>그룹 명단을 불러오세요 — 제출 여부 확인을 위해 필요하며, 직접 입력한 명단은 쓸 수 없습니다.</li>'
                     + '<li>시간을 정하고 시작하면, 그 순간부터 낸 정답 제출만 인정됩니다.</li>'
                     + '<li>여러 문제를 선택했다면 교사 화면에 학생별로 어떤 문제를 풀었는지 표로 표시됩니다. 문제를 다 푼 학생은 완료한 순서대로 순위가 매겨집니다.</li>'
                     + '<li>이 사이트에서 채점 데이터에 접근할 수 없으면 기능을 사용할 수 없다는 안내가 뜹니다.</li>'
@@ -104,10 +104,14 @@
                 contextSelect.innerHTML = '';
                 var empty = document.createElement('option');
                 empty.value = '';
-                empty.textContent = '학급/그룹 선택';
+                empty.textContent = '그룹 선택';
                 contextSelect.appendChild(empty);
 
-                (data.items || []).forEach(function (item) {
+                var items = (data.items || []).filter(function (item) { return item.type === 'group'; });
+                if (!items.length) {
+                    showMessages([{ type: 'info', text: '불러올 그룹이 없습니다. 콘솔의 그룹 관리에서 그룹과 학생 명단을 먼저 준비하세요.' }]);
+                }
+                items.forEach(function (item) {
                     var option = document.createElement('option');
                     option.value = JSON.stringify({ type: item.type, id: item.id, revision: item.revision, label: item.label });
                     option.textContent = item.label;
@@ -120,7 +124,7 @@
 
         function loadRoster() {
             if (!contextSelect.value) {
-                showMessages([{ type: 'warning', text: '학급/그룹을 선택하세요.' }]);
+                showMessages([{ type: 'warning', text: '그룹을 선택하세요.' }]);
                 return;
             }
             var selected = JSON.parse(contextSelect.value);
@@ -311,13 +315,25 @@
             container.appendChild(list);
         }
 
+        window.HttAssessmentDesign?.(root, 'timeattack', request, function () {
+            return {problems:selectedProblems.map(p => ({problemId:Number(p.problemId),title:p.title})), minutes:Number(minutesInput.value),
+                mode:root.querySelector('input[name="htt-timeattack-mode"]:checked').value};
+        }, function (data) {
+            selectedProblems = data.problems.slice();
+            minutesInput.value = String(data.minutes);
+            const mode = root.querySelector('input[name="htt-timeattack-mode"][value="'+(data.mode === 'live' ? 'live' : 'solo')+'"]');
+            mode.checked = true;
+            mode.dispatchEvent(new Event('change', {bubbles:true}));
+            renderSelectedProblems();
+        }, function (message) { showMessages([{type:'warning', text:message}]); });
+
         startButton.addEventListener('click', function () {
             if (!selectedProblems.length) {
                 showMessages([{ type: 'warning', text: '문제를 검색해 하나 이상 선택하세요.' }]);
                 return;
             }
             if (!rosterEntries.length) {
-                showMessages([{ type: 'warning', text: '학급/그룹 명단을 불러오세요.' }]);
+                showMessages([{ type: 'warning', text: '그룹 명단을 불러오세요.' }]);
                 return;
             }
 
@@ -329,6 +345,7 @@
 
             request('/sessions', 'POST', {
                 toolType: 'timeattack',
+                designRef: root.dataset.assessmentDesignRef || '',
                 mode: mode,
                 context: selectedContext,
                 state: {

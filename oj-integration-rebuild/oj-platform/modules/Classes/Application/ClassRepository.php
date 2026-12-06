@@ -29,6 +29,8 @@ interface ClassRepository
     /** @return list<ClassProblem> */
     public function problems(int $classId): array;
 
+    public function hasVisibleProblem(int $classId): bool;
+
     /** @return list<int> */
     public function participantUserIds(int $classId, string $status = 'active'): array;
 

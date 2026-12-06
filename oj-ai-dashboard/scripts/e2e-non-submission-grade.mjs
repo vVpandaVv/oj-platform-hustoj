@@ -88,6 +88,7 @@ try {
     assert.equal(await page.getByText('최종 저장된 작성 중 답안', { exact: true }).count(), 0, 'Delayed draft response leaked into another student.');
     fixture.search = '?roster&missing_grade&manual_only&no_exception_scores';
     await page.goto(fixture.href);
+    await page.locator('[data-participant-filters]>summary').click();
     await page.locator('[data-review-field="submission-status"]').selectOption('not_submitted');
     await page.locator('[data-review-field="state"]').selectOption('not_evaluated');
     await page.evaluate(() => Object.assign(document.body.dataset, { projectWorksheet: 'unrelated', scoreNotSubmitted: '0', scoreLongAbsence: '6' }));

@@ -16,7 +16,9 @@ final class GroupSaveCommand
         private readonly bool $enabled,
         private readonly ?string $blocklyProfileKey,
         private readonly string $evaluationMode,
-        private readonly ?string $joinCode
+        private readonly ?string $joinCode,
+        private readonly ?int $schoolKey = null,
+        private readonly ?int $storedSchoolId = null
     ) {
     }
 
@@ -33,6 +35,28 @@ final class GroupSaveCommand
     }
     public function evaluationMode(): string { return $this->evaluationMode; }
     public function joinCode(): ?string { return self::nullable($this->joinCode); }
+    /** D-013: school chosen on the create form (school key), NULL when not chosen. */
+    public function schoolKey(): ?int { return $this->schoolKey; }
+    /** D-013: school id stored for a new group, resolved by the service (NULL = default school). */
+    public function storedSchoolId(): ?int { return $this->storedSchoolId; }
+
+    public function withStoredSchoolId(?int $storedSchoolId): self
+    {
+        return new self(
+            $this->groupId,
+            $this->name,
+            $this->slug,
+            $this->description,
+            $this->visibility,
+            $this->approvalMode,
+            $this->enabled,
+            $this->blocklyProfileKey,
+            $this->evaluationMode,
+            $this->joinCode,
+            $this->schoolKey,
+            $storedSchoolId
+        );
+    }
 
     private static function nullable(?string $value): ?string
     {

@@ -41,11 +41,13 @@ final class Read_Student_Assignments {
 	 * @param Student_Assignment_Repository_Port_Interface $assignments Assignments.
 	 * @param Learning_Context_Query_Port_Interface        $contexts Contexts.
 	 * @param callable|null                                $clock Clock.
+	 * @param Closure|null                                 $publication_results Bounded, source-authorized self publication reader.
 	 */
 	public function __construct(
 		private Student_Assignment_Repository_Port_Interface $assignments,
 		private Learning_Context_Query_Port_Interface $contexts,
-		?callable $clock = null
+		?callable $clock = null,
+		private ?Closure $publication_results = null
 	) {
 		$this->clock = null === $clock ? static fn (): string => gmdate( 'Y-m-d H:i:s' ) : Closure::fromCallable( $clock );
 	}
@@ -63,7 +65,9 @@ final class Read_Student_Assignments {
 		$this->page( $cursor, $limit );
 		$contexts = $this->contexts->for_actor( $actor_user_id );
 
-		return $this->assignments->list_for_actor( $actor_user_id, $contexts, $cursor, $limit, $this->now() );
+		$page          = $this->assignments->list_for_actor( $actor_user_id, $contexts, $cursor, $limit, $this->now() );
+		$page['items'] = $this->public_results( $actor_user_id, $page['items'] );
+		return $page;
 	}
 
 	/**
@@ -95,7 +99,35 @@ final class Read_Student_Assignments {
 			throw Assignment_Failure::because( Assignment_Failure::NOT_FOUND );
 		}
 
+		if ( isset( $result['assignment'] ) ) {
+			$result['assignment'] = $this->public_results( $actor_user_id, array( $result['assignment'] ) )[0];
+		}
 		return $result;
+	}
+
+	/**
+	 * Overlay explicit publication decisions after original membership checks.
+	 *
+	 * @param int   $actor Current student.
+	 * @param array $items Authorized assignment list.
+	 * @return array
+	 */
+	private function public_results( int $actor, array $items ): array {
+		if ( ! $this->publication_results || ! $items ) {
+			return $items;
+		}
+		$ids     = array_column( $items, 'id' );
+		$results = ( $this->publication_results )( $actor, $ids );
+		foreach ( $items as &$item ) {
+			$result = $results[ $item['id'] ] ?? null;
+			if ( $result && true === ( $result['publicationManaged'] ?? false ) ) {
+				$item['result'] = ! empty( $result['published'] ) ? array(
+					'url' => $result['url'] ?? '/oj-addons/oj-ai-dashboard/assignment-results/' . rawurlencode( $item['id'] ),
+				) : null;
+			}
+		}
+		unset( $item );
+		return $items;
 	}
 
 	/**

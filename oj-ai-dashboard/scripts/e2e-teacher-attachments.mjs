@@ -60,11 +60,11 @@ try {
       URL.revokeObjectURL = url => { window.__revokedAttachments.push(url); revoke(url); };
     });
     await page.selectOption('[data-field="context-filter"]', '0');
-    await page.getByRole('button', { name: '지난 배포', exact: true }).click();
-    await page.getByRole('button', { name: '제출 현황', exact: true }).click();
+    await page.getByRole('button', { name: '지난 배포 상세 보기', exact: true }).click();
+    await page.getByRole('button', { name: '제출 관리', exact: true }).click();
     await page.getByRole('button', { name: '보기', exact: true }).click();
     const assessmentHref = new URL(await page.getByRole('link', { name: '평가에서 확인', exact: true }).getAttribute('href'));
-    assert.equal(assessmentHref.searchParams.get('context_id'), 'class-21', 'Copied and new-tab URLs retain class context');
+    assert.equal(assessmentHref.searchParams.get('context_id'), 'group-21', 'Copied and new-tab URLs retain group context');
     assert.ok(assessmentHref.searchParams.get('assignment_id'), 'Actual assessment href retains its deployment');
     assert.equal(assessmentHref.searchParams.get('stage'), 'assessment');
     const preview = page.getByRole('button', { name: 'drawing.png 그림 보기', exact: true });
@@ -79,7 +79,7 @@ try {
     assert.equal(request.options.cache, 'no-store');
     assert.equal(request.options.credentials, 'same-origin');
     assert.ok(request.options.headers['X-WP-Nonce']);
-    assert.match(request.url, /context_id=class-21/);
+    assert.match(request.url, /context_id=group-21/);
     assert.ok(await page.locator('.oj-ai-assignment__attachment-preview').evaluate(image => image.getBoundingClientRect().width <= image.parentElement.getBoundingClientRect().width + 1));
     await page.locator('[data-role="submission-detail"]').screenshot({ path: path.join(root, `tests/artifacts/teacher-attachment-${width}.png`) });
     await page.getByRole('button', { name: '제출 목록', exact: true }).click();
@@ -93,9 +93,9 @@ try {
     await page.waitForFunction(() => !document.querySelector('[aria-label="drawing.png 그림 보기"]').disabled);
     assert.equal(await page.locator('.oj-ai-assignment__attachment-preview').count(), 0, 'late file cannot reappear after leaving');
     await page.locator('[data-action="close-submissions"]').click();
-    await page.getByRole('button', { name: '지난 배포', exact: true }).click();
+    await page.getByRole('button', { name: '지난 배포 상세 보기', exact: true }).click();
     await page.evaluate(() => { window.__holdSubmissions = true; });
-    await page.getByRole('button', { name: '제출 현황', exact: true }).click();
+    await page.getByRole('button', { name: '제출 관리', exact: true }).click();
     await page.waitForFunction(() => typeof window.__releaseSubmissions === 'function');
     await page.locator('[data-action="close-submissions"]').click();
     const beforeLate = await page.evaluate(() => ({url:location.href,title:document.querySelector('[data-role="submission-title"]').textContent}));

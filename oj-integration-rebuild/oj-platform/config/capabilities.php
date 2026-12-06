@@ -10,6 +10,7 @@ $capabilities = [
     ['oj_view_system_status', 'settings', 'settings', 'global', '시스템 상태 조회', 'normal', true],
     ['oj_manage_users', 'auth', 'auth', 'global', '사용자 관리', 'sensitive', true],
     ['oj_create_users', 'auth', 'auth', 'global', '사용자 생성', 'normal', false],
+    ['oj_manage_schools', 'auth', 'auth', 'global', '학교와 학교 관리자 관리 (사이트 운영)', 'sensitive', true],
     ['oj_edit_users', 'auth', 'auth', 'global', '사용자 정보 수정', 'sensitive', false],
     ['oj_deactivate_users', 'auth', 'auth', 'global', '사용자 이용 중지', 'sensitive', false],
     ['oj_manage_roles', 'permission', 'permission', 'global', '역할과 권한 관리', 'sensitive', true],

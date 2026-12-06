@@ -9,7 +9,7 @@ use CodingPanda\OjPlatform\Modules\Settings\Contract\AiProviderException;
 use CodingPanda\OjPlatform\Modules\Settings\Domain\AiProviderProfile;
 use JsonException;
 
-final class OpenAiCompatibleClient implements AiProviderClient
+final class OpenAiCompatibleClient implements AiProviderClient, \CodingPanda\OjPlatform\Modules\Settings\Contract\TextAiProviderClient
 {
     public function __construct(private readonly AiHttpJson $http)
     {
@@ -18,6 +18,11 @@ final class OpenAiCompatibleClient implements AiProviderClient
     public function adapterKey(): string
     {
         return 'openai_compatible';
+    }
+
+    public function generateText(AiProviderProfile $profile, array $messages, int $maxOutputTokens, array $options = [], ?callable $onDelta = null): array
+    {
+        return (new TextChatClient($this->http, 'openai_compatible'))->generate($profile, $messages, $maxOutputTokens, [], $onDelta);
     }
 
     public function models(AiProviderProfile $profile): array
@@ -69,7 +74,16 @@ final class OpenAiCompatibleClient implements AiProviderClient
     ): array {
         $response = $this->http->post($profile, '/v1/chat/completions', [
             'model' => $profile->model(),
-            'messages' => $messages,
+            'messages' => array_map(static function (array $message): array {
+                if (! isset($message['images'])) {
+                    return $message;
+                }
+                $parts = [['type' => 'text', 'text' => $message['content']]];
+                foreach ($message['images'] as $image) {
+                    $parts[] = ['type' => 'image_url', 'image_url' => ['url' => 'data:' . $image['mime'] . ';base64,' . $image['data']]];
+                }
+                return ['role' => $message['role'], 'content' => $parts];
+            }, $messages),
             'temperature' => 0.2,
             'max_tokens' => $maxOutputTokens,
             'stream' => false,

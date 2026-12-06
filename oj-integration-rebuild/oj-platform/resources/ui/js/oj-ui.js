@@ -1,5 +1,91 @@
+/* Clean Workspace v2. Generated tokens and shared UI behavior. Edit the source files. */
+window.OJP=window.OJP||{};window.OJP.designTokens=Object.freeze({version:"clean-workspace-v2",light:Object.freeze({"--ojp-code-dark-bg":"#202a33","--ojp-code-dark-line":"#41505d","--ojp-code-dark-text":"#f7fafc","--ojp-color-ink":"#202538","--ojp-color-ink-2":"#434b60","--ojp-color-muted":"#656d80","--ojp-color-tertiary":"#656d80","--ojp-color-line":"#e5e8ef","--ojp-color-line-strong":"#81899b","--ojp-color-separator":"rgb(32 37 56 / 10%)","--ojp-color-surface":"#ffffff","--ojp-color-elevated":"#ffffff","--ojp-color-subtle":"#f0f2f7","--ojp-color-bg-grouped":"#f8f9fc","--ojp-color-fill":"rgb(101 109 128 / 8%)","--ojp-color-fill-2":"rgb(101 109 128 / 5%)","--ojp-color-fill-strong":"rgb(101 109 128 / 14%)","--ojp-color-material":"rgb(255 255 255 / 96%)","--ojp-color-scrim":"rgb(21 23 29 / 40%)","--ojp-color-accent-bg":"#eeedfb","--ojp-color-primary":"#5650d8","--ojp-color-primary-hover":"#4842c2","--ojp-color-on-accent":"#ffffff","--ojp-color-success":"#26745b","--ojp-color-success-bg":"#eaf5ee","--ojp-color-danger":"#b63b47","--ojp-color-danger-bg":"#fdedef","--ojp-color-warning":"#95621d","--ojp-color-warning-bg":"#fbf1dd","--ojp-color-caution":"#a2400c","--ojp-color-caution-bg":"#fff0e6","--ojp-color-info":"#0066cc","--ojp-color-info-bg":"#eaf3fd","--ojp-verdict-pe":"#7a5c00","--ojp-verdict-pe-bg":"#fbf3d6","--ojp-verdict-limit":"#a2400c","--ojp-verdict-limit-bg":"#fff0e6","--ojp-verdict-re":"#6b3fc0","--ojp-verdict-re-bg":"#f2edfd","--ojp-verdict-ce":"#4a5578","--ojp-verdict-ce-bg":"#eef0f6","--ojp-color-focus":"#5650d8","--ojp-shadow":"0 12px 36px rgb(32 37 56 / 14%)","--ojp-shadow-1":"none","--ojp-shadow-3":"0 24px 64px rgb(21 23 29 / 20%)","--ojp-control-height":"40px","--ojp-control-height-small":"32px","--ojp-control-height-large":"44px","--ojp-header-height":"64px","--ojp-content-width":"1440px","--ojp-radius":"8px","--ojp-radius-xs":"4px","--ojp-radius-sm":"8px","--ojp-radius-md":"12px","--ojp-radius-lg":"12px","--ojp-radius-xl":"12px","--ojp-radius-pill":"999px","--ojp-font-sans":"\"Pretendard Variable\", \"Noto Sans KR\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Malgun Gothic\", sans-serif","--ojp-font-mono":"\"SF Mono\", ui-monospace, \"D2Coding\", Consolas, Monaco, monospace","--ojp-text-large-title":"28px","--ojp-text-title1":"28px","--ojp-text-title2":"20px","--ojp-text-title3":"16px","--ojp-text-headline":"16px","--ojp-text-body":"16px","--ojp-text-callout":"14px","--ojp-text-subhead":"14px","--ojp-text-footnote":"12px","--ojp-text-caption":"12px","--ojp-space-1":"4px","--ojp-space-2":"8px","--ojp-space-3":"12px","--ojp-space-4":"16px","--ojp-space-5":"20px","--ojp-space-6":"24px","--ojp-space-7":"32px","--ojp-space-8":"40px","--ojp-ease":"cubic-bezier(0.25, 0.1, 0.25, 1)","--ojp-ease-spring":"cubic-bezier(0.32, 0.72, 0, 1)","--ojp-duration":"100ms","--ojp-color-app":"#f8f9fc","--ojp-color-navigation":"#f0f2f7","--ojp-color-link":"#5650d8","--ojp-duration-panel":"180ms","--ojp-workspace-gap":"24px","--ojp-workspace-pad":"32px","--ojp-sidebar-size":"240px","--ojp-teacher-radius":"4px","--ojp-space-9":"48px","--ojp-space-10":"64px","--ojp-print-ink":"#202538","--ojp-print-muted":"#656D80","--ojp-print-surface":"#FFFFFF","--ojp-print-accent":"#5650D8"}),dark:Object.freeze({"--ojp-code-dark-bg":"#202a33","--ojp-code-dark-line":"#41505d","--ojp-code-dark-text":"#f7fafc","--ojp-color-ink":"#eef0f7","--ojp-color-ink-2":"#cbd1df","--ojp-color-muted":"#abb3c6","--ojp-color-tertiary":"#abb3c6","--ojp-color-line":"#353b4a","--ojp-color-line-strong":"#6c748a","--ojp-color-separator":"rgb(171 179 198 / 16%)","--ojp-color-surface":"#1c1f27","--ojp-color-elevated":"#262b36","--ojp-color-subtle":"#242935","--ojp-color-bg-grouped":"#15171d","--ojp-color-fill":"rgb(171 179 198 / 10%)","--ojp-color-fill-2":"rgb(171 179 198 / 6%)","--ojp-color-fill-strong":"rgb(171 179 198 / 18%)","--ojp-color-material":"rgb(28 31 39 / 96%)","--ojp-color-scrim":"rgb(0 0 0 / 56%)","--ojp-color-accent-bg":"#302c4b","--ojp-color-primary":"#b3adff","--ojp-color-primary-hover":"#c5c0ff","--ojp-color-on-accent":"#211d48","--ojp-color-success":"#9cd9be","--ojp-color-success-bg":"#203c32","--ojp-color-danger":"#ffabb1","--ojp-color-danger-bg":"#45252b","--ojp-color-warning":"#efc57b","--ojp-color-warning-bg":"#493b25","--ojp-color-caution":"#ffbc8b","--ojp-color-caution-bg":"#493327","--ojp-color-info":"#96beff","--ojp-color-info-bg":"#25354d","--ojp-verdict-pe":"#e6c24a","--ojp-verdict-pe-bg":"rgb(230 194 74 / 16%)","--ojp-verdict-limit":"#ff9f5a","--ojp-verdict-limit-bg":"rgb(255 120 40 / 16%)","--ojp-verdict-re":"#c3a6ff","--ojp-verdict-re-bg":"rgb(160 120 255 / 18%)","--ojp-verdict-ce":"#aab4d4","--ojp-verdict-ce-bg":"rgb(150 165 215 / 16%)","--ojp-color-focus":"#b3adff","--ojp-shadow":"0 12px 40px rgb(0 0 0 / 36%)","--ojp-shadow-1":"none","--ojp-shadow-3":"0 24px 64px rgb(0 0 0 / 48%)","--ojp-control-height":"40px","--ojp-control-height-small":"32px","--ojp-control-height-large":"44px","--ojp-header-height":"64px","--ojp-content-width":"1440px","--ojp-radius":"8px","--ojp-radius-xs":"4px","--ojp-radius-sm":"8px","--ojp-radius-md":"12px","--ojp-radius-lg":"12px","--ojp-radius-xl":"12px","--ojp-radius-pill":"999px","--ojp-font-sans":"\"Pretendard Variable\", \"Noto Sans KR\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Malgun Gothic\", sans-serif","--ojp-font-mono":"\"SF Mono\", ui-monospace, \"D2Coding\", Consolas, Monaco, monospace","--ojp-text-large-title":"28px","--ojp-text-title1":"28px","--ojp-text-title2":"20px","--ojp-text-title3":"16px","--ojp-text-headline":"16px","--ojp-text-body":"16px","--ojp-text-callout":"14px","--ojp-text-subhead":"14px","--ojp-text-footnote":"12px","--ojp-text-caption":"12px","--ojp-space-1":"4px","--ojp-space-2":"8px","--ojp-space-3":"12px","--ojp-space-4":"16px","--ojp-space-5":"20px","--ojp-space-6":"24px","--ojp-space-7":"32px","--ojp-space-8":"40px","--ojp-ease":"cubic-bezier(0.25, 0.1, 0.25, 1)","--ojp-ease-spring":"cubic-bezier(0.32, 0.72, 0, 1)","--ojp-duration":"100ms","--ojp-color-app":"#15171d","--ojp-color-navigation":"#191c24","--ojp-color-link":"#b3adff","--ojp-duration-panel":"180ms","--ojp-workspace-gap":"24px","--ojp-workspace-pad":"32px","--ojp-sidebar-size":"240px","--ojp-teacher-radius":"4px","--ojp-space-9":"48px","--ojp-space-10":"64px","--ojp-print-ink":"#202538","--ojp-print-muted":"#656D80","--ojp-print-surface":"#FFFFFF","--ojp-print-accent":"#5650D8"})});
 (function () {
   'use strict';
+  var root = document.documentElement, config = {}, entry = document.querySelector('[data-ojp-platform-theme]');
+  try { config = JSON.parse(entry ? entry.textContent : '{}'); } catch (error) {}
+  var presets = config.presets || {}, current = config.current || { preset: 'violet', accent: '#5650d8', scheme: 'auto' };
+  var media = window.matchMedia('(prefers-color-scheme:dark)');
+  function normalized(value) {
+    var preset = value.preset, scheme = value.scheme, color = preset === 'custom' ? value.accent : (presets[preset] || [])[1];
+    if (!/^(auto|light|dark)$/.test(scheme) || !/^#[0-9a-f]{6}$/i.test(color || '')) { return null; }
+    return { preset: preset, accent: color.toLowerCase(), scheme: scheme };
+  }
+  function mix(a, b, ratio) {
+    var result = '#'; for (var i = 0; i < 3; i++) { result += Math.round(parseInt(a.slice(1 + i * 2, 3 + i * 2), 16) * (1 - ratio) + parseInt(b.slice(1 + i * 2, 3 + i * 2), 16) * ratio).toString(16).padStart(2, '0'); } return result;
+  }
+  function luminance(color) { return [.2126, .7152, .0722].reduce(function (sum, weight, i) { var v = parseInt(color.slice(1 + i * 2, 3 + i * 2), 16) / 255; return sum + weight * (v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4)); }, 0); }
+  function contrast(a, b) { var x = luminance(a), y = luminance(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }
+  function colors(accent, dark) {
+    var design = window.OJP && window.OJP.designTokens;
+    if (!design) { throw new Error('플랫폼 공통 디자인 자산을 먼저 불러오세요.'); }
+    var roles = dark ? design.dark : design.light, base = roles['--ojp-color-surface'];
+    var canonical = accent.toLowerCase() === design.light['--ojp-color-primary'].toLowerCase();
+    var primary = canonical ? roles['--ojp-color-primary'] : accent;
+    for (var i = 0; i < 40 && contrast(primary, base) < 4.5; i++) { primary = mix(primary, dark ? '#ffffff' : '#000000', .08); }
+    var accentBackground = canonical ? roles['--ojp-color-accent-bg'] : mix(base, primary, dark ? .18 : .08), link = primary;
+    var linkSurfaces = ['app','navigation','surface','elevated','subtle'].map(function(name){return roles['--ojp-color-'+name];}).concat(dark ? ['#151719','#1c1c1e','#232325','#2c2c2e'] : ['#ffffff','#f5f5f7'],[accentBackground]);
+    for (var j = 0; j < 40 && Math.min.apply(null, linkSurfaces.map(function (surface) { return contrast(link, surface); })) < 4.5; j++) { link = mix(link, dark ? '#ffffff' : '#000000', .08); }
+    var preferredOn=roles['--ojp-color-on-accent'],on=contrast(primary,preferredOn)>=4.5?preferredOn:contrast(primary,'#ffffff')>=contrast(primary,'#000000')?'#ffffff':'#000000';
+    return { '--ojp-color-primary': primary, '--ojp-color-primary-hover': mix(primary, dark ? '#ffffff' : '#000000', .12), '--ojp-color-on-accent': on, '--ojp-color-accent-bg': accentBackground, '--ojp-color-link': link, '--ojp-color-focus': primary };
+  }
+  function declarations(value) { return Object.keys(value).map(function (key) { return key + ':' + value[key] + ';'; }).join(''); }
+  function css(value) { var light = declarations(colors(value.accent, false)), dark = declarations(colors(value.accent, true)), d = 'html:root[data-ojp-scheme="dark"]:not(:has([data-ojp-light-only]))', a = 'html:root[data-ojp-scheme="auto"]:not(:has([data-ojp-light-only]))'; return 'html:root,html:root body{' + light + '}' + d + ',' + d + ' body{' + dark + '}@media(prefers-color-scheme:dark){' + a + ',' + a + ' body{' + dark + '}}'; }
+  function get() { var scheme = root.getAttribute('data-ojp-scheme') || 'auto'; return { scheme: scheme, resolvedScheme: scheme === 'dark' || scheme === 'auto' && media.matches ? 'dark' : 'light', preset: current.preset, accent: current.accent }; }
+  function tokens() { var style = getComputedStyle(root), out = {}; for (var i = 0; i < style.length; i++) { var name = style[i]; if (/^--ojp-(color-|font-|radius|control-|space-|text-)/.test(name)) { out[name] = style.getPropertyValue(name).trim(); } } return out; }
+  function notify() { document.dispatchEvent(new CustomEvent('ojp:theme-change', { bubbles: true, detail: get() })); }
+  function preview(value) {
+    var next = normalized(value); if (!next) { throw new TypeError('유효한 플랫폼 테마를 선택하세요.'); }
+    var style = document.getElementById('ojp-platform-theme'); if (!style) { style = document.createElement('style'); style.id = 'ojp-platform-theme'; document.head.append(style); }
+    current = next; style.textContent = css(next); root.setAttribute('data-ojp-scheme', next.scheme); notify(); return get();
+  }
+  function setScheme(value) {
+    if (!/^(auto|light|dark)$/.test(value)) { throw new TypeError('화면 모드를 확인하세요.'); }
+    root.setAttribute('data-ojp-scheme', value);
+    try { if (value === 'auto') { localStorage.removeItem('ojp-color-scheme'); } else { localStorage.setItem('ojp-color-scheme', value); } } catch (error) {}
+    document.querySelectorAll('[data-ojp-scheme-choice]').forEach(function (button) { button.setAttribute('aria-pressed', String(button.dataset.ojpSchemeChoice === value)); }); notify();
+  }
+  window.OJP = window.OJP || {}; window.OJP.theme = { get: get, tokens: tokens, setScheme: setScheme, preview: preview, notify: notify };
+  new MutationObserver(notify).observe(root, { attributes: true, attributeFilter: ['data-ojp-scheme', 'style'] });
+  if (media.addEventListener) { media.addEventListener('change', notify); }
+  function initialize() {
+    document.querySelectorAll('[data-ojp-site-theme]').forEach(function (form) {
+      var preset = form.querySelector('[name=theme_preset]'), accent = form.querySelector('[name=theme_accent]'), scheme = form.querySelector('[name=theme_scheme]'), picker = form.querySelector('[data-theme-picker]'), status = form.querySelector('[data-theme-status]');
+      var original = { preset: preset.value, accent: accent.value, scheme: scheme.value }, oldScheme = root.getAttribute('data-ojp-scheme') || 'auto';
+      function update(event) {
+        if (event && event.target === picker) { preset.value = 'custom'; accent.value = picker.value; }
+        else if (event && event.target === accent) { preset.value = 'custom'; }
+        else if (preset.value !== 'custom') { accent.value = presets[preset.value][1]; }
+        var value = normalized({ preset: preset.value, accent: accent.value, scheme: scheme.value }); accent.setAttribute('aria-invalid', String(!value));
+        if (!value) { status.textContent = '#으로 시작하는 여섯 자리 색상을 입력하세요.'; return; }
+        picker.value = value.accent; preview(value); status.textContent = '새 테마 미리보기 · 저장하면 전체 플러그인에 적용됩니다.';
+      }
+      form.addEventListener('input', update); form.addEventListener('change', update);
+      form.querySelector('[data-theme-reset]').addEventListener('click', function () { preset.value = original.preset; accent.value = original.accent; scheme.value = original.scheme; picker.value = original.accent; accent.removeAttribute('aria-invalid'); preview(original); root.setAttribute('data-ojp-scheme', oldScheme); status.textContent = '저장된 테마로 미리보기를 되돌렸습니다.'; });
+    }); notify();
+  }
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initialize); } else { initialize(); }
+}());
+
+(function () {
+  'use strict';
+
+  // Native disclosure remains usable without script. Escape returns to the view switcher.
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape' || !(event.target instanceof Element)) { return; }
+    var menu = event.target.closest('details.ojp-workbar-switch[open]');
+    if (menu) {
+      event.preventDefault();
+      menu.open = false;
+      menu.querySelector('summary').focus();
+    }
+  });
+
+  document.addEventListener('click', function (event) {
+    if (!(event.target instanceof Element)) { return; }
+    var choice = event.target.closest('.ojp-matrix-tools details[open] a[href^="#assessment-column-"]');
+    if (choice) { choice.closest('details').open = false; }
+  });
 
   function byId(id) {
     return id ? document.getElementById(id) : null;
@@ -148,17 +234,57 @@
 
   // D-010 공용 부품: 시트(확인), 토스트, 찾기(Ctrl/⌘ K), 화면 모드.
   // window.OJP로도 내보내 애드온이 같은 부품을 쓴다.
-  var lastSheetFocus = null;
+  var sheetStates = new WeakMap();
+
+  function attachSheet(scrim, focus) {
+    var nativeModal = null;
+    try { nativeModal = document.querySelector('dialog:modal'); } catch (_) { /* Older browsers keep the regular overlay. */ }
+    var siblings = Array.from(document.body.children).map(function (element) { return {element:element,inert:element.inert}; });
+    var state = {focus:focus,siblings:siblings,overflow:document.body.style.overflow,host:null,portal:null};
+    sheetStates.set(scrim,state);
+    siblings.forEach(function (item) { item.element.inert = true; });
+    document.body.style.overflow = 'hidden';
+    if (nativeModal) {
+      var host = document.createElement('dialog');
+      host.className = 'ojp-app ojp-sheet-native-host';
+      host.setAttribute('role','presentation');
+      host.addEventListener('cancel',function (event) {
+        event.preventDefault();
+        scrim.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+      });
+      host.appendChild(scrim);
+      document.body.appendChild(host);
+      state.host = host;
+      host.showModal();
+    } else {
+      if (document.body.classList.contains('ojp-app')) {
+        document.body.appendChild(scrim);
+      } else {
+        var portal = document.createElement('div');
+        portal.className = 'ojp-app ojp-ui-portal';
+        portal.appendChild(scrim);
+        document.body.appendChild(portal);
+        state.portal = portal;
+      }
+    }
+  }
 
   function closeSheet(scrim) {
     if (!scrim || !scrim.parentNode) {
       return;
     }
+    var state = sheetStates.get(scrim);
     scrim.parentNode.removeChild(scrim);
-    if (lastSheetFocus && typeof lastSheetFocus.focus === 'function') {
-      lastSheetFocus.focus();
+    if (state) {
+      if (state.host) { state.host.close(); state.host.remove(); }
+      if (state.portal) { state.portal.remove(); }
+      state.siblings.forEach(function (item) { item.element.inert = item.inert; });
+      document.body.style.overflow = state.overflow;
+      if (state.focus && state.focus.isConnected && !state.focus.closest('[inert]') && typeof state.focus.focus === 'function') {
+        state.focus.focus({preventScroll:true});
+      }
     }
-    lastSheetFocus = null;
+    sheetStates.delete(scrim);
   }
 
   function trapFocus(container, event) {
@@ -186,7 +312,7 @@
   function confirmSheet(options) {
     options = options || {};
     return new Promise(function (resolve) {
-      lastSheetFocus = document.activeElement;
+      var lastFocus = document.activeElement;
       var scrim = document.createElement('div');
       scrim.className = 'ojp-sheet-scrim';
       var sheet = document.createElement('div');
@@ -239,7 +365,7 @@
         trapFocus(sheet, event);
       });
 
-      document.body.appendChild(scrim);
+      attachSheet(scrim,lastFocus);
       cancel.focus();
     });
   }
@@ -254,7 +380,14 @@
       region.className = 'ojp-toast-region';
       region.setAttribute('role', 'status');
       region.setAttribute('aria-live', 'polite');
-      document.body.appendChild(region);
+      if (document.body.classList.contains('ojp-app')) {
+        document.body.appendChild(region);
+      } else {
+        var portal = document.createElement('div');
+        portal.className = 'ojp-app ojp-ui-portal';
+        portal.appendChild(region);
+        document.body.appendChild(portal);
+      }
     }
     var item = document.createElement('div');
     item.className = 'ojp-toast' + (tone && tone !== 'success' ? ' ojp-toast--' + tone : '');
@@ -383,7 +516,7 @@
       return;
     }
     var items = commandItems();
-    lastSheetFocus = document.activeElement;
+    var lastFocus = document.activeElement;
     var scrim = document.createElement('div');
     scrim.className = 'ojp-sheet-scrim ojp-sheet-scrim--top';
     var palette = document.createElement('div');
@@ -457,6 +590,7 @@
     }
     input.addEventListener('input', function () { active = 0; render(); });
     scrim.addEventListener('keydown', function (event) {
+      if (event.key === 'Tab') { trapFocus(palette,event); }
       if (event.key === 'Escape') {
         event.preventDefault();
         closeSheet(scrim);
@@ -474,7 +608,7 @@
     scrim.addEventListener('click', function (event) {
       if (event.target === scrim) { closeSheet(scrim); }
     });
-    document.body.appendChild(scrim);
+    attachSheet(scrim,lastFocus);
     render();
     input.focus();
   }
@@ -498,10 +632,131 @@
     });
   }
 
+  // Callers supply only authorized student-authored fields, not entire submission objects.
+  function reportStudentWork(options) {
+    var opts = options || {};
+    var sheet = document.createElement('article');
+    sheet.className = 'ojp-report-sheet ojp-report-sheet--student-work';
+    var head = document.createElement('header');
+    head.className = 'ojp-report-sheet__head';
+    var titles = document.createElement('div');
+    var meta = document.createElement('p');
+    meta.className = 'ojp-report-sheet__meta';
+    meta.textContent = typeof opts.activity === 'string' ? opts.activity : '';
+    var heading = document.createElement('h2');
+    heading.textContent = '학생 작성 내용';
+    titles.appendChild(meta);
+    titles.appendChild(heading);
+    var student = document.createElement('div');
+    student.className = 'ojp-report-sheet__student';
+    student.textContent = typeof opts.student === 'string' ? opts.student : '';
+    head.appendChild(titles);
+    head.appendChild(student);
+    sheet.appendChild(head);
+    var count = 0;
+    (Array.isArray(opts.sections) ? opts.sections : []).forEach(function (entry) {
+      if (!entry || !['string', 'number', 'boolean'].includes(typeof entry.text)) { return; }
+      var text = String(entry.text);
+      if (!text.trim()) { return; }
+      var section = document.createElement('section');
+      section.className = 'ojp-report-sheet__section';
+      var label = document.createElement('h3');
+      label.textContent = typeof entry.label === 'string' ? entry.label : '작성 내용';
+      var body = document.createElement('pre');
+      body.className = 'ojp-report-sheet__student-text';
+      body.textContent = text;
+      section.appendChild(label);
+      section.appendChild(body);
+      sheet.appendChild(section);
+      count += 1;
+    });
+    if (!count) {
+      var empty = document.createElement('p');
+      empty.className = 'ojp-report-sheet__empty';
+      empty.textContent = '저장된 학생 작성 내용이 없습니다.';
+      sheet.appendChild(empty);
+    }
+    return sheet;
+  }
+
+  // D-016: one summary sheet per student, followed by an optional original-work appendix.
+  // Callers pass already-authorized sheet markup
+  // (article.ojp-report-sheet) or elements; only the print root is visible while printing.
+  function printReports(sheets, options) {
+    var opts = options || {};
+    var old = document.querySelector('[data-ojp-print-root]');
+    if (old && old.parentNode) { old.parentNode.removeChild(old); }
+    var root = document.createElement('div');
+    root.setAttribute('data-ojp-print-root', '');
+    root.className = 'ojp-app ojp-print-root';
+    if (typeof sheets === 'string') {
+      root.innerHTML = sheets;
+    } else {
+      Array.prototype.forEach.call(sheets || [], function (sheet) {
+        root.appendChild(typeof sheet === 'string'
+          ? document.createRange().createContextualFragment(sheet)
+          : sheet.cloneNode(true));
+      });
+    }
+    if (!root.querySelector('.ojp-report-sheet')) {
+      toast(opts.emptyMessage || '출력할 학생 보고서가 없습니다.', 'warning');
+      return false;
+    }
+    document.body.appendChild(root);
+    document.documentElement.setAttribute('data-ojp-printing', '');
+    var title = document.title;
+    if (opts.title) { document.title = opts.title; }
+    function cleanup() {
+      window.removeEventListener('afterprint', cleanup);
+      document.documentElement.removeAttribute('data-ojp-printing');
+      document.title = title;
+      if (root.parentNode) { root.parentNode.removeChild(root); }
+    }
+    window.addEventListener('afterprint', cleanup);
+    window.print();
+    // Some browsers return from print() without firing afterprint.
+    window.setTimeout(function () { if (document.documentElement.hasAttribute('data-ojp-printing')) { cleanup(); } }, 60000);
+    return true;
+  }
+
   window.OJP = window.OJP || {};
+  var uiAssets = document.querySelector('[data-ojp-ui-assets]'), resolvedAssets = window.OJP.uiAssets || {};
+  try { resolvedAssets = uiAssets ? JSON.parse(uiAssets.textContent) : resolvedAssets; } catch (error) { /* Optional asset metadata must not block core forms. */ }
+  window.OJP.uiAssets = Object.freeze(resolvedAssets);
   window.OJP.confirm = confirmSheet;
   window.OJP.toast = toast;
+  window.OJP.printReports = printReports;
+  window.OJP.reportStudentWork = reportStudentWork;
   window.OJP.openCommandPalette = openCommandPalette;
+  var chatSnapshots = new WeakMap();
+  var chatMarkerRoutes = new WeakMap();
+  function chatRoute() { return window.location ? window.location.href : ''; }
+  var chatInitialRoute = chatRoute();
+  function currentChatMarker() {
+    var markers = document.querySelectorAll('[data-ojp-chat-context]');
+    if (markers.length !== 1) { return null; }
+    var ownerRoute = chatMarkerRoutes.get(markers[0]) || chatInitialRoute;
+    return ownerRoute === chatRoute() ? markers[0] : null;
+  }
+  window.OJP.chatContext = {
+    connect: function (node, selection, capture) {
+      if (!node || !node.isConnected) { return; }
+      var keys = ['provider_key', 'page_key', 'resource_type', 'resource_id'];
+      if (!selection || Object.keys(selection).length !== 4 || !keys.every(function (key) {
+        return typeof selection[key] === 'string' && /^[a-zA-Z0-9_.:-]{1,160}$/.test(selection[key]);
+      })) { throw new Error('화면 자료 식별자가 올바르지 않습니다.'); }
+      node.setAttribute('data-ojp-chat-context', JSON.stringify(selection));
+      chatMarkerRoutes.set(node, chatRoute());
+      if (typeof capture === 'function') { chatSnapshots.set(node, capture); } else { chatSnapshots.delete(node); }
+      document.dispatchEvent(new Event('ojp:chat-context-changed'));
+    },
+    disconnect: function (node) {
+      if (!node) { return; }
+      node.removeAttribute('data-ojp-chat-context'); chatSnapshots.delete(node);
+      chatMarkerRoutes.delete(node);
+      document.dispatchEvent(new Event('ojp:chat-context-changed'));
+    }
+  };
 
   function generateStrongPassword() {
     var groups = [
@@ -678,6 +933,20 @@
   }
 
   function initializeDrawers() {
+    function setOpen(drawer, open) {
+      drawer.setAttribute('data-open', open ? 'true' : 'false');
+      drawer.inert = !open;
+      var opener = null;
+      document.querySelectorAll('[data-ojp-drawer-toggle]').forEach(function (button) {
+        if (button.getAttribute('data-ojp-drawer-toggle') === drawer.id) {
+          button.setAttribute('aria-expanded', open ? 'true' : 'false');
+          if (!drawer.contains(button) && !opener) { opener = button; }
+        }
+      });
+      var target = open ? drawer.querySelector('button, a[href], input, select, textarea, [tabindex="0"]') : opener;
+      if (target) { target.focus(); }
+    }
+
     document.addEventListener('click', function (event) {
       var toggle = event.target.closest('[data-ojp-drawer-toggle]');
       if (!toggle) {
@@ -689,18 +958,14 @@
         return;
       }
 
-      var open = drawer.getAttribute('data-open') !== 'true';
-      drawer.setAttribute('data-open', open ? 'true' : 'false');
-      drawer.inert = !open;
-      document.querySelectorAll('[data-ojp-drawer-toggle]').forEach(function (button) {
-        if (button.getAttribute('data-ojp-drawer-toggle') === drawer.id) {
-          button.setAttribute('aria-expanded', open ? 'true' : 'false');
-        }
-      });
-      if (!open) {
-        var opener = document.querySelector('[data-ojp-drawer-toggle="' + drawer.id + '"]');
-        if (opener) { opener.focus(); }
-      }
+      setOpen(drawer, drawer.getAttribute('data-open') !== 'true');
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape') { return; }
+      var drawer = document.querySelector('.ojp-drawer[data-open="true"]');
+      if (!drawer) { return; }
+      event.preventDefault();
+      setOpen(drawer, false);
     });
   }
 
@@ -757,16 +1022,36 @@
       });
     }
 
-    syncToggles(root.getAttribute('data-ojp-sidebar') === 'collapsed');
+    // Immersive pages show the sidebar as an icon rail (D-011). Expanding it
+    // there lasts for this page only and does not change the saved choice.
+    var immersive = document.querySelector('[data-ojp-layout="immersive"]') !== null;
+    if (immersive) { root.setAttribute('data-ojp-sidebar', 'collapsed'); }
+
+    function isCollapsed() {
+      var state = root.getAttribute('data-ojp-sidebar');
+      if (state === 'expanded') { return false; }
+      if (state === 'collapsed' || immersive) { return true; }
+      return window.matchMedia('(min-width: 1024px) and (max-width: 1279px)').matches;
+    }
+
+    syncToggles(isCollapsed());
 
     toggles.forEach(function (toggle) {
       toggle.addEventListener('click', function () {
-        var collapsed = root.getAttribute('data-ojp-sidebar') === 'collapsed';
-        var next = !collapsed;
+        var next = !isCollapsed();
+        if (immersive) {
+          if (next) {
+            root.setAttribute('data-ojp-sidebar', 'collapsed');
+          } else {
+            root.setAttribute('data-ojp-sidebar', 'expanded');
+          }
+          syncToggles(next);
+          return;
+        }
         if (next) {
           root.setAttribute('data-ojp-sidebar', 'collapsed');
         } else {
-          root.removeAttribute('data-ojp-sidebar');
+          root.setAttribute('data-ojp-sidebar', 'expanded');
         }
         syncToggles(next);
         try {
@@ -777,12 +1062,25 @@
         }
       });
     });
+    window.matchMedia('(min-width: 1024px) and (max-width: 1279px)').addEventListener('change', function () {
+      syncToggles(isCollapsed());
+    });
   }
 
   function initializeMenus() {
     var toggles = Array.prototype.slice.call(
       document.querySelectorAll('[data-ojp-menu-toggle]')
     );
+
+    function placePublicMenu(menu) {
+      if (!menu.classList.contains('ojp-nav-submenu')) { return; }
+      menu.style.setProperty('--ojp-nav-menu-shift', '0px');
+      var bounds = menu.getBoundingClientRect();
+      var shift = Math.min(0, window.innerWidth - 16 - bounds.right);
+      shift = Math.max(shift, 16 - bounds.left);
+      menu.style.setProperty('--ojp-nav-menu-shift', shift + 'px');
+      menu.style.setProperty('--ojp-nav-menu-height', Math.max(44, window.innerHeight - bounds.top - 16) + 'px');
+    }
 
     function closeAll(exceptId) {
       toggles.forEach(function (toggle) {
@@ -810,8 +1108,17 @@
         closeAll(open ? id : '');
         menu.hidden = !open;
         toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) { placePublicMenu(menu); }
       });
     });
+
+    window.addEventListener('resize', function () {
+      toggles.forEach(function (toggle) {
+        var menu = byId(toggle.getAttribute('data-ojp-menu-toggle'));
+        if (menu && !menu.hidden && menu.getClientRects().length) { placePublicMenu(menu); }
+      });
+    });
+    window.matchMedia('(max-width: 1023px)').addEventListener('change', function () { closeAll(''); });
 
     document.addEventListener('click', function (event) {
       if (event.target.closest('[data-ojp-menu-toggle], [data-ojp-menu]')) {
@@ -2859,7 +3166,7 @@
 
   function initializeAiProviderForm(select) {
     var form = select.closest('[data-ojp-provider-form]');
-    var layout = form ? form.closest('.ojp-two-column') : null;
+    var layout = form ? form.closest('[data-ojp-provider-layout]') : null;
     var baseUrl = form
       ? form.querySelector('[data-ojp-provider-base-url]')
       : null;
@@ -3072,14 +3379,847 @@
     }
   }
 
+  /*
+   * Learning chat answers: a small Markdown subset rendered with DOM nodes only
+   * (textContent, never innerHTML), so raw HTML in an answer stays literal text.
+   * Blocks: paragraphs, headings, fenced/indented code, lists (nested), quotes,
+   * rules and pipe tables. Inline: code, bold, italic, strike and http(s) links.
+   */
+  var CHAT_FENCE = /^\s*(`{3,}|~{3,})\s*([\w+#.-]*)\s*$/;
+  var CHAT_LIST = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/;
+  var CHAT_HEADING = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
+  var CHAT_RULE = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/;
+  var CHAT_QUOTE = /^\s{0,3}>\s?/;
+  var CHAT_TABLE_RULE = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
+  function chatIndent(line) {
+    var width = 0;
+    for (var i = 0; i < line.length; i++) {
+      if (line[i] === ' ') { width++; } else if (line[i] === '\t') { width += 4; } else { break; }
+    }
+    return width;
+  }
+  function chatElement(tag, className) {
+    var node = document.createElement(tag);
+    if (className) { node.className = className; }
+    return node;
+  }
+  function chatInline(parent, text) {
+    var pattern = /(`{1,2})([^`\n]+?)\1|\*\*([^\n]+?)\*\*|__([^\s_][^\n]*?)__|~~([^\n]+?)~~|\*([^\s*][^*\n]*?)\*|\[([^\]\n]+)\]\(\s*(https?:\/\/[^\s)]+)\s*\)|(\$\$[\s\S]+?\$\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\]|\$(?![\s$])[^$\n]*?[^\s\\]\$)|\\([\\`*_{}\[\]()#+\-.!~|>])/g;
+    var last = 0;
+    var match;
+    while ((match = pattern.exec(text)) !== null) {
+      if (match.index > last) { parent.append(document.createTextNode(text.slice(last, match.index))); }
+      var node;
+      if (match[2] !== undefined) { node = chatElement('code'); node.textContent = match[2]; }
+      else if (match[3] !== undefined || match[4] !== undefined) { node = chatElement('strong'); chatInline(node, match[3] !== undefined ? match[3] : match[4]); }
+      else if (match[5] !== undefined) { node = chatElement('del'); chatInline(node, match[5]); }
+      else if (match[6] !== undefined) { node = chatElement('em'); chatInline(node, match[6]); }
+      else if (match[7] !== undefined) {
+        node = chatElement('a');
+        node.href = match[8];
+        node.target = '_blank';
+        node.rel = 'noopener noreferrer nofollow';
+        chatInline(node, match[7]);
+      } else if (match[9] !== undefined) {
+        // LaTeX stays verbatim (no Markdown inside) for MathJax to typeset.
+        node = document.createTextNode(match[9]);
+      } else { node = document.createTextNode(match[10]); }
+      parent.append(node);
+      last = pattern.lastIndex;
+    }
+    if (last < text.length) { parent.append(document.createTextNode(text.slice(last))); }
+    return parent;
+  }
+  function chatStartsBlock(line) {
+    return CHAT_FENCE.test(line) || CHAT_HEADING.test(line) || CHAT_RULE.test(line) || CHAT_QUOTE.test(line) || CHAT_LIST.test(line);
+  }
+  function chatCells(line) {
+    var cells = [];
+    var current = '';
+    var trimmed = line.trim().replace(/^\|/, '').replace(/\|$/, '');
+    for (var i = 0; i < trimmed.length; i++) {
+      if (trimmed[i] === '\\' && trimmed[i + 1] === '|') { current += '|'; i++; continue; }
+      if (trimmed[i] === '|') { cells.push(current.trim()); current = ''; continue; }
+      current += trimmed[i];
+    }
+    cells.push(current.trim());
+    return cells;
+  }
+  function chatFence(lines, i, parent) {
+    var open = CHAT_FENCE.exec(lines[i]);
+    var marker = open[1];
+    var body = [];
+    var indent = chatIndent(lines[i]);
+    i++;
+    while (i < lines.length) {
+      var closing = lines[i].trim();
+      if (closing.indexOf(marker) === 0 && closing.replace(/[`~]/g, '') === '') { i++; break; }
+      body.push(lines[i].replace(new RegExp('^ {0,' + indent + '}'), ''));
+      i++;
+    }
+    var pre = chatElement('pre');
+    var code = chatElement('code');
+    if (open[2]) { code.setAttribute('data-language', open[2]); }
+    code.textContent = body.join('\n');
+    pre.append(code);
+    parent.append(pre);
+    return i;
+  }
+  function chatList(lines, i, base) {
+    var first = CHAT_LIST.exec(lines[i]);
+    var ordered = /\d/.test(first[2]);
+    var list = chatElement(ordered ? 'ol' : 'ul');
+    if (ordered && parseInt(first[2], 10) !== 1) { list.start = parseInt(first[2], 10); }
+    while (i < lines.length) {
+      var item = CHAT_LIST.exec(lines[i]);
+      if (!item || chatIndent(item[1]) !== base || /\d/.test(item[2]) !== ordered) { break; }
+      var li = chatElement('li');
+      var buffer = [item[3]];
+      var flush = function () {
+        if (buffer.join('').trim() !== '') { li.append(chatInline(chatElement('p'), buffer.join('\n'))); }
+        buffer = [];
+      };
+      i++;
+      while (i < lines.length) {
+        var line = lines[i];
+        if (line.trim() === '') {
+          var next = i + 1;
+          while (next < lines.length && lines[next].trim() === '') { next++; }
+          if (next < lines.length && chatIndent(lines[next]) > base) { i = next; continue; }
+          break;
+        }
+        var nested = CHAT_LIST.exec(line);
+        if (nested && chatIndent(nested[1]) > base) { flush(); var inner = chatList(lines, i, chatIndent(nested[1])); li.append(inner.node); i = inner.next; continue; }
+        if (nested) { break; }
+        if (CHAT_FENCE.test(line)) { flush(); i = chatFence(lines, i, li); continue; }
+        if (chatIndent(line) <= base && chatStartsBlock(line)) { break; }
+        buffer.push(line.trim());
+        i++;
+      }
+      flush();
+      list.append(li);
+    }
+    return { node: list, next: i };
+  }
+  function chatBlocks(lines, parent) {
+    var i = 0;
+    while (i < lines.length) {
+      var line = lines[i];
+      if (line.trim() === '') { i++; continue; }
+      if (CHAT_FENCE.test(line)) { i = chatFence(lines, i, parent); continue; }
+      var heading = CHAT_HEADING.exec(line);
+      if (heading) {
+        parent.append(chatInline(chatElement('p', 'ojp-learning-chat__heading ojp-learning-chat__heading--' + Math.min(heading[1].length, 3)), heading[2]));
+        i++;
+        continue;
+      }
+      if (CHAT_RULE.test(line)) { parent.append(chatElement('hr')); i++; continue; }
+      if (CHAT_QUOTE.test(line)) {
+        var quoted = [];
+        while (i < lines.length && CHAT_QUOTE.test(lines[i])) { quoted.push(lines[i].replace(CHAT_QUOTE, '')); i++; }
+        var quote = chatElement('blockquote');
+        chatBlocks(quoted, quote);
+        parent.append(quote);
+        continue;
+      }
+      var listItem = CHAT_LIST.exec(line);
+      if (listItem) { var list = chatList(lines, i, chatIndent(listItem[1])); parent.append(list.node); i = list.next; continue; }
+      if (line.indexOf('|') >= 0 && i + 1 < lines.length && CHAT_TABLE_RULE.test(lines[i + 1])) {
+        var wrap = chatElement('div', 'ojp-learning-chat__table');
+        var table = chatElement('table');
+        var head = chatElement('thead');
+        var headRow = chatElement('tr');
+        chatCells(line).forEach(function (cell) { headRow.append(chatInline(chatElement('th'), cell)); });
+        head.append(headRow);
+        var bodyRows = chatElement('tbody');
+        i += 2;
+        while (i < lines.length && lines[i].trim() !== '' && lines[i].indexOf('|') >= 0) {
+          var row = chatElement('tr');
+          chatCells(lines[i]).forEach(function (cell) { row.append(chatInline(chatElement('td'), cell)); });
+          bodyRows.append(row);
+          i++;
+        }
+        table.append(head, bodyRows);
+        wrap.append(table);
+        parent.append(wrap);
+        continue;
+      }
+      if (chatIndent(line) >= 4) {
+        var code = [];
+        while (i < lines.length && (chatIndent(lines[i]) >= 4 || (lines[i].trim() === '' && i + 1 < lines.length && chatIndent(lines[i + 1]) >= 4))) {
+          code.push(lines[i].replace(/^( {4}|\t)/, ''));
+          i++;
+        }
+        var pre = chatElement('pre');
+        var codeNode = chatElement('code');
+        codeNode.textContent = code.join('\n');
+        pre.append(codeNode);
+        parent.append(pre);
+        continue;
+      }
+      var paragraph = [line];
+      i++;
+      while (i < lines.length && lines[i].trim() !== '' && !chatStartsBlock(lines[i]) && chatIndent(lines[i]) < 4
+        && !(lines[i].indexOf('|') >= 0 && i + 1 < lines.length && CHAT_TABLE_RULE.test(lines[i + 1]))) { paragraph.push(lines[i]); i++; }
+      parent.append(chatInline(chatElement('p'), paragraph.join('\n')));
+    }
+    return parent;
+  }
+  function renderChatMarkdown(text) {
+    var fragment = document.createDocumentFragment();
+    chatBlocks(String(text).replace(/\r\n?/g, '\n').split('\n'), fragment);
+    return fragment;
+  }
+  window.ojpRenderChatMarkdown = renderChatMarkdown;
+
+  function initializeLearningAssistance(root) {
+    var dialog = root.querySelector('dialog');
+    var form = root.querySelector('form');
+    var question = form.querySelector('[name="question"]');
+    var launcher = root.querySelector('[data-chat-open]');
+    launcher.setAttribute('aria-controls', 'ojp-learning-dialog');
+    launcher.setAttribute('aria-expanded', 'false');
+    dialog.id = 'ojp-learning-dialog';
+    dialog.setAttribute('aria-labelledby', 'ojp-chat-title');
+    var log = root.querySelector('[data-chat-messages]');
+    var notice = root.querySelector('[data-chat-notice]');
+    var stateText = root.querySelector('[data-chat-status]');
+    var cancel = root.querySelector('[data-chat-cancel]');
+    var retry = root.querySelector('[data-chat-retry]');
+    var scope = '';
+    var contextScope = '';
+    var retryableHere = true;
+    var pending = false;
+    var initialized = false;
+    var pollDelay = 2500;
+    var timer = null;
+    var controller = null;
+    var lastQuestion = '';
+    // Keep the unacknowledged send separate from a previous completed server turn.
+    var retrySend = null;
+    var sending = false;
+    var opening = false;
+    var openGeneration = 0;
+    var requestId = '';
+    var composingQuestion = false;
+    var rendered = '';
+    var historyMinutes = 60;
+    var restoredScroll = null;
+    var recoveredRequestId = '';
+    var sessionId = '';
+    var savedUi = null;
+    var archiveView = false;
+    var displayName = '나';
+    var latestState = {};
+    var streamAllowed = false;
+    var streamController = null;
+    var actorId = document.body.getAttribute('data-ojp-actor-id');
+    var uiKey = actorId ? 'ojp-learning-chat-ui:' + form.action + ':' + actorId : null;
+    var selection = {};
+    var addonContext = null;
+    var addonMarker = null;
+    var contextTimer = null;
+    var query = new URLSearchParams(window.location.search);
+    var completed = document.querySelector('[data-oj-submission-complete]');
+    var submitForm = document.querySelector('[data-oj-submission-form]');
+    var draftChoice = form.querySelector('[name="include_draft"]');
+    var draftChoiceRevision = 0;
+    draftChoice.addEventListener('change', function () { draftChoiceRevision++; });
+    ['problem_id', 'submission_id', 'class_id', 'contest_id'].forEach(function (key) {
+      var field = submitForm && submitForm.querySelector('[name="' + key + '"]');
+      var attr = key.replace(/_/g, '-');
+      selection[key] = Number((completed && completed.getAttribute('data-' + attr))
+        || (field && field.value) || query.get(key) || root.getAttribute('data-' + attr) || 0);
+    });
+    if (selection.contest_id > 0 || root.getAttribute('data-general-only') === '1') {
+      Object.keys(selection).forEach(function (key) { selection[key] = 0; });
+    }
+    var nativeSelection = Object.assign({}, selection);
+    var nativeRoute = window.location.pathname + window.location.search;
+    var nativeRouteActive = true;
+    var lastAddonRoute = null;
+    function syncAddonContext() {
+      if (root.getAttribute('data-general-only') !== '1') {
+        var sameNativePage = nativeRoute === window.location.pathname + window.location.search;
+        if (sameNativePage === nativeRouteActive) { return false; }
+        nativeRouteActive = sameNativePage;
+        Object.keys(selection).forEach(function (key) { selection[key] = sameNativePage ? nativeSelection[key] : 0; });
+        initialized = false; contextScope = ''; draftChoice.checked = false; draftChoiceRevision++;
+        updateDraftChoice();
+        return true;
+      }
+      document.dispatchEvent(new Event('ojp:chat-context-selecting'));
+      var marker = currentChatMarker();
+      var raw = marker ? marker.getAttribute('data-ojp-chat-context') : '';
+      if (raw === addonMarker && lastAddonRoute === chatRoute()) { return false; }
+      lastAddonRoute = chatRoute();
+      addonMarker = raw; addonContext = null;
+      try {
+        var value = raw && raw.length <= 2048 ? JSON.parse(raw) : null;
+        var keys = ['provider_key', 'page_key', 'resource_type', 'resource_id'];
+        if (value && !Array.isArray(value) && Object.keys(value).length === 4
+          && keys.every(function (key) { return typeof value[key] === 'string' && value[key].length <= 160; })) { addonContext = value; }
+      } catch (error) { /* An unregistered or malformed marker stays unconnected. */ }
+      Object.keys(selection).forEach(function (key) { selection[key] = 0; });
+      if (retrySend) { retrySend = null; lastQuestion = ''; requestId = ''; }
+      initialized = false; contextScope = '';
+      draftChoice.checked = false; draftChoiceRevision++;
+      root.querySelector('[data-chat-context]').textContent = addonContext ? '' : '일반 학습 질문';
+      updateDraftChoice();
+      return true;
+    }
+    function updateDraftChoice() {
+      var markers = document.querySelectorAll('[data-ojp-chat-context]');
+      var workspace = Boolean(addonContext && markers.length === 1 && chatSnapshots.has(markers[0]));
+      var available = workspace || selection.problem_id > 0 && selection.class_id === 0
+        && Boolean(document.querySelector('[data-oj-source-editor]'));
+      draftChoice.closest('label').hidden = !available;
+      draftChoice.nextElementSibling.textContent = workspace ? '현재 실습 상태 포함' : '작성 중 코드 포함';
+      if (!available) { draftChoice.checked = false; }
+    }
+    updateDraftChoice();
+    function persistUi() {
+      if (!uiKey) { return; }
+      if (!sessionId && savedUi) { return; }
+      try {
+        window.sessionStorage.setItem(uiKey, JSON.stringify({open:dialog.open, question:question.value,
+          request_id:requestId, session_id:sessionId, sending:sending, at:Date.now(), minutes:historyMinutes, scroll_top:log.scrollTop,
+          follow:log.scrollHeight - log.scrollTop - log.clientHeight < 64}));
+      } catch (error) { /* Optional tab-local state; conversation stays on the server. */ }
+    }
+    function restoreUi() {
+      if (!uiKey) { return false; }
+      try {
+        var saved = JSON.parse(window.sessionStorage.getItem(uiKey) || 'null');
+        if (!saved || !Number.isFinite(saved.at) || Date.now() < saved.at
+          || Date.now() - saved.at > Math.max(5, Math.min(1440, Number(saved.minutes) || 60)) * 60000) {
+          window.sessionStorage.removeItem(uiKey); return false;
+        }
+        savedUi = saved;
+        return saved.open === true;
+      } catch (error) { return false; }
+    }
+    function stop() {
+      window.clearTimeout(timer);
+      timer = null;
+      if (controller) { controller.abort(); controller = null; }
+      stopStream();
+    }
+    function stopStream() {
+      if (streamController) { var connection = streamController; streamController = null; connection.abort(); }
+    }
+    function schedule() {
+      window.clearTimeout(timer);
+      if (pending && dialog.open && !document.hidden && !archiveView) {
+        if (streamAllowed && window.ReadableStream && window.TextDecoder) {
+          if (!streamController) { timer = window.setTimeout(streamAnswer, 0); }
+          return;
+        }
+        timer = window.setTimeout(function () { call('status').catch(showError); }, pollDelay);
+      } else { stopStream(); }
+    }
+    async function streamAnswer() {
+      if (streamController || !pending || !dialog.open || document.hidden || archiveView) { return; }
+      var connection = new AbortController();
+      streamController = connection;
+      var data = new FormData(form);
+      data.delete('question'); data.delete('include_draft');
+      data.set('operation', 'stream'); data.set('session_id', sessionId);
+      data.set('request_id', (latestState.active || {}).request_id || '');
+      var received = false;
+      var watchdog = window.setTimeout(function () {
+        if (!received && streamController === connection) { streamAllowed = false; connection.abort(); }
+      }, 3500);
+      try {
+        var response = await window.fetch(form.getAttribute('action'), {method:'POST', credentials:'same-origin', body:data,
+          headers:{'X-Requested-With':'XMLHttpRequest', 'Accept':'application/x-ndjson'}, signal:connection.signal});
+        if (!response.ok || !(response.headers.get('Content-Type') || '').includes('application/x-ndjson') || !response.body) {
+          throw new Error('stream_unavailable');
+        }
+        var reader = response.body.getReader();
+        var decoder = new TextDecoder('utf-8', {fatal:true});
+        var buffer = '';
+        var frames = 0;
+        while (streamController === connection) {
+          var part = await reader.read();
+          if (part.done) { break; }
+          if (streamController !== connection) { break; }
+          received = true; window.clearTimeout(watchdog);
+          watchdog = window.setTimeout(function () {
+            if (streamController === connection) { streamAllowed = false; connection.abort(); }
+          }, 20000);
+          buffer += decoder.decode(part.value, {stream:true});
+          if (buffer.length > 400000) { throw new Error('stream_too_large'); }
+          var boundary;
+          while ((boundary = buffer.indexOf('\n')) !== -1) {
+            var line = buffer.slice(0, boundary); buffer = buffer.slice(boundary + 1);
+            if (!line.trim()) { continue; }
+            var event = JSON.parse(line);
+            if (!['reset','error','state','progress','reconnect'].includes(event.event)) { throw new Error('stream_invalid_event'); }
+            frames++;
+            if (event.event === 'reset') { stopStream(); initialized = false; call('bootstrap').catch(showError); return; }
+            if (event.event === 'error') { throw new Error('stream_interrupted'); }
+            if (event.event === 'state' || event.event === 'progress') {
+              if (!event.value || event.value.session_id !== sessionId) { throw new Error('stream_session_changed'); }
+              draw(Object.assign({}, latestState, event.value));
+            }
+          }
+        }
+        if (streamController === connection && (decoder.decode() || buffer.trim() || frames === 0)) { throw new Error('stream_incomplete'); }
+      } catch (error) {
+        if (error.name !== 'AbortError') { streamAllowed = false; }
+      } finally {
+        window.clearTimeout(watchdog);
+        if (streamController === connection) { streamController = null; schedule(); }
+      }
+    }
+    function showError(error) {
+      if (error.name === 'AbortError') { return; }
+      stateText.textContent = error.message || '응답을 확인하지 못했습니다. 다시 시도해 주세요.';
+      retry.hidden = !lastQuestion || !retryableHere || archiveView;
+      sending = false;
+      form.querySelector('[type="submit"]').disabled = pending;
+    }
+    function draw(value) {
+      latestState = value;
+      if (Object.prototype.hasOwnProperty.call(value, 'stream_available')) { streamAllowed = value.stream_available === true; }
+      if (value.display_name) { displayName = String(value.display_name); }
+      if (value.enabled === false) {
+        if (uiKey) { try { window.sessionStorage.removeItem(uiKey); } catch (error) {} }
+        root.remove(); stop(); return;
+      }
+      if (value.history_minutes) { historyMinutes = Number(value.history_minutes) || 60; }
+      if (value.session_id) {
+        if (sessionId && sessionId !== value.session_id) {
+          question.value = ''; lastQuestion = ''; requestId = ''; retrySend = null; restoredScroll = null;
+        }
+        sessionId = value.session_id;
+        if (savedUi) {
+          if (savedUi.session_id === sessionId) {
+            if (typeof savedUi.question === 'string' && savedUi.question.length <= 2000) { question.value = savedUi.question; }
+            if (/^[a-f0-9]{64}$/.test(savedUi.request_id || '')) {
+              requestId = savedUi.request_id;
+              if (savedUi.sending === true) { recoveredRequestId = requestId; }
+            }
+            restoredScroll = savedUi.follow ? null : Math.max(0, Number(savedUi.scroll_top) || 0);
+          }
+          savedUi = null;
+        }
+      }
+      if (value.context_scope) {
+        if (retrySend && retrySend.contextScope && retrySend.contextScope !== value.context_scope) {
+          retrySend = null; lastQuestion = ''; requestId = '';
+        }
+        contextScope = value.context_scope;
+      }
+      if (value.context_selection) {
+        Object.keys(selection).forEach(function (key) { selection[key] = Number(value.context_selection[key]) || 0; });
+        addonContext = value.context_selection.addon_context || null;
+        updateDraftChoice();
+      }
+      scope = value.scope || scope;
+      var active = value.active || {};
+      retryableHere = !active.context_scope || !contextScope || active.context_scope === contextScope;
+      if (recoveredRequestId) {
+        if (active.request_id === recoveredRequestId && question.value.trim() === active.question) { question.value = ''; }
+        recoveredRequestId = '';
+      }
+      pending = active.status === 'queued' || active.status === 'running' || active.status === 'cancelling';
+      pollDelay = active.status === 'running' || active.status === 'cancelling' ? 500 : 2500;
+      cancel.hidden = !pending;
+      var earlierTurn = retrySend && active.request_id !== retrySend.requestId;
+      if (active.scope === scope && active.question && !earlierTurn) { lastQuestion = active.question; }
+      if (retrySend && !earlierTurn && (active.status === 'completed' || active.status === 'cancelled')) { retrySend = null; }
+      retry.hidden = pending || !lastQuestion || !retryableHere
+        || (!earlierTurn && (active.status === 'completed' || active.status === 'cancelled'));
+      form.querySelector('[type="submit"]').disabled = pending || sending || opening;
+      if (pending && !retryableHere) {
+        stateText.textContent = '이전 화면에서 보낸 질문의 답변을 기다리고 있습니다.';
+      } else if (pending) {
+        stateText.textContent = active.status === 'queued' ? '답변 순서를 기다리고 있습니다.' : '답변을 생성하고 있습니다.';
+      }
+      else { stateText.textContent = active.status === 'completed' ? '' : (active.message || ''); }
+      schedule();
+      if (value.context_label) { root.querySelector('[data-chat-context]').textContent = value.context_label; }
+      if (value.notice) {
+        notice.textContent = value.notice;
+        notice.hidden = false;
+        root.querySelector('[data-chat-dot]').hidden = false;
+        launcher.setAttribute('aria-label', value.notice + ' AI 챗봇 열기');
+        if (completed && !document.querySelector('[data-learning-repeat-notice]')) {
+          var banner = document.createElement('div');
+          banner.className = 'ojp-learning-repeat-notice';
+          banner.setAttribute('data-learning-repeat-notice', '');
+          banner.setAttribute('role', 'status');
+          var label = document.createElement('span'); label.textContent = value.notice;
+          var show = document.createElement('button'); show.type = 'button'; show.className = 'ojp-button'; show.textContent = 'AI 도움 열기';
+          show.addEventListener('click', open);
+          banner.append(label, show); completed.after(banner);
+        }
+      }
+      if (Object.prototype.hasOwnProperty.call(value, 'chat_enabled')) {
+        form.hidden = !value.chat_enabled;
+        if (value.chat_enabled && !value.model_ready) { stateText.textContent = '학습 챗봇 모델 배정이 필요합니다.'; }
+      }
+      var visibleMessages = (value.messages || []).slice();
+      if ((pending || active.partial) && active.scope === scope && active.question) { visibleMessages.push({role:'user', text:active.question,context_label:active.context_label}); }
+      if (active.partial && active.scope === scope) { visibleMessages.push({role:'assistant', text:active.partial, streaming:true}); }
+      else if (pending && active.scope === scope) { visibleMessages.push({role:'assistant', text:'', typing:true}); }
+      displayMessages(visibleMessages);
+      persistUi();
+    }
+    function displayMessages(visibleMessages) {
+      var signature = JSON.stringify(visibleMessages);
+      if (signature !== rendered) {
+        rendered = signature;
+        var follow = log.scrollHeight - log.scrollTop - log.clientHeight < 64;
+        var previousTop = log.scrollTop;
+        while (log.children.length > visibleMessages.length) { log.lastElementChild.remove(); }
+        visibleMessages.forEach(function (message, index) {
+          var role = message.role === 'user' ? 'user' : 'assistant';
+          var item = log.children[index];
+          if (!item || item.getAttribute('data-chat-role') !== role) {
+            var replacement = document.createElement('section');
+            replacement.className = 'ojp-learning-assistant__message';
+            replacement.setAttribute('data-chat-role', role);
+            var avatar = document.createElement('span');
+            avatar.className = 'ojp-learning-chat__avatar' + (role === 'assistant' ? ' ojp-learning-chat__avatar--bot' : '');
+            avatar.setAttribute('aria-hidden','true');
+            if (role === 'assistant') { avatar.append(root.querySelector('[data-chat-bot-icon]').content.cloneNode(true)); }
+            else { avatar.textContent = Array.from(displayName.trim())[0] || '나'; }
+            var body = document.createElement('div'); body.className = 'ojp-learning-chat__body';
+            var title = document.createElement('strong'); title.className = 'ojp-learning-chat__sender';
+            title.textContent = role === 'user' ? (displayName === '나' ? '나' : displayName + ' · 나') : 'AI 학습 도우미';
+            var content = document.createElement('div'); content.className = 'ojp-learning-chat__bubble';
+            body.append(title, content); replacement.append(avatar, body);
+            if (item) { item.replaceWith(replacement); } else { log.append(replacement); }
+            item = replacement;
+          }
+          var content = item.querySelector('.ojp-learning-chat__bubble');
+          var contentSignature = JSON.stringify([message.text, message.answer, message.typing]);
+          if (item.getAttribute('data-message-content') === contentSignature) { return; }
+          item.setAttribute('data-message-content', contentSignature);
+          if (typeof window.ojpClearLatex === 'function' && content.hasAttribute('data-ojp-latex')) { window.ojpClearLatex([content]); }
+          content.replaceChildren();
+          if (message.typing) {
+            var typing = document.createElement('span'); typing.className = 'ojp-learning-chat__typing';
+            typing.setAttribute('aria-label','답변 작성 중');
+            for (var dot = 0; dot < 3; dot++) { var mark = document.createElement('i'); mark.setAttribute('aria-hidden','true'); typing.append(mark); }
+            content.append(typing);
+          }
+          else if (typeof message.text === 'string' && role === 'assistant') {
+            content.append(renderChatMarkdown(message.text));
+            // Typeset math once the answer is complete, not on every streamed chunk.
+            if (!message.streaming && typeof window.ojpTypesetLatex === 'function' && /[$]|\\[(\[]/.test(message.text)) { window.ojpTypesetLatex([content]); }
+          } else if (typeof message.text === 'string') {
+            var text = document.createElement('p'); text.textContent = message.text; content.append(text);
+          } else if (message.answer) {
+            var understanding = document.createElement('p');
+            understanding.textContent = message.answer.result_understanding;
+            var hints = document.createElement('ol');
+            (message.answer.step_hints || []).forEach(function (hint) {
+              var li = document.createElement('li'); li.textContent = hint; hints.append(li);
+            });
+            var review = document.createElement('p'); review.textContent = message.answer.review_question;
+            content.append(understanding, hints, review);
+          }
+        });
+        log.scrollTop = restoredScroll !== null ? restoredScroll : (follow ? log.scrollHeight : previousTop);
+        restoredScroll = null;
+      }
+    }
+    async function call(operation, extra) {
+      stopStream();
+      if (controller) { controller.abort(); }
+      var requestController = new AbortController();
+      controller = requestController;
+      var data = new FormData(form);
+      data.delete('question'); data.delete('include_draft');
+      Object.keys(selection).forEach(function (key) { data.set(key, selection[key]); });
+      data.set('screen_ticket', root.getAttribute('data-screen-ticket') || '');
+      data.set('screen_path', window.location.pathname.replace(/\/+$/, '') || '/');
+      if ((operation === 'bootstrap' || operation === 'send') && (window.location.pathname === '/problems' || window.location.pathname === '/')) {
+        var ids = new Set();
+        document.querySelectorAll('main a[href]').forEach(function (link) {
+          if (link.origin !== window.location.origin || !link.getClientRects().length) { return; }
+          var match = /^\/problems\/([1-9][0-9]*)\/?$/.exec(link.pathname);
+          if (match && ids.size < 20) { ids.add(match[1]); }
+        });
+        ids.forEach(function (id) { data.append('screen_problem_ids[]', id); });
+      }
+      if (addonContext) { data.set('addon_context', JSON.stringify(addonContext)); }
+      if (operation === 'send' && addonContext && draftChoice.checked) {
+        try {
+          var markers = document.querySelectorAll('[data-ojp-chat-context]');
+          var capture = markers.length === 1 && chatSnapshots.get(markers[0]);
+          if (!capture) { throw new Error('현재 실습 상태 연결을 다시 확인하세요.'); }
+          var selectedMarker = markers[0].getAttribute('data-ojp-chat-context');
+          var selectedRevision = draftChoiceRevision;
+          var fields = await capture();
+          if (!dialog.open || requestController.signal.aborted) { throw new DOMException('Request aborted', 'AbortError'); }
+          if (!draftChoice.checked || draftChoiceRevision !== selectedRevision) {
+            throw new Error('실습 상태 포함 선택이 변경되어 질문을 보내지 않았습니다. 다시 전송하세요.');
+          }
+          var currentMarkers = document.querySelectorAll('[data-ojp-chat-context]');
+          if (currentMarkers.length !== 1 || currentChatMarker() !== markers[0] || chatSnapshots.get(markers[0]) !== capture
+            || markers[0].getAttribute('data-ojp-chat-context') !== selectedMarker) {
+            throw new Error('자료를 확인하는 동안 화면이 바뀌었습니다. 현재 화면에서 다시 질문하세요.');
+          }
+          if (!fields || Array.isArray(fields) || !Object.keys(fields).length || Object.keys(fields).length > 6
+            || !Object.keys(fields).every(function (key) { return /^[a-z][a-z0-9_]{0,39}$/.test(key) && typeof fields[key] === 'string' && fields[key].trim() !== ''; })) {
+            throw new Error('선택한 실습 상태가 비어 있거나 형식이 올바르지 않습니다.');
+          }
+          var encoded = JSON.stringify(fields);
+          if (new TextEncoder().encode(encoded).length > 24000) { throw new Error('실습 상태가 24KB를 초과합니다. 선택 범위를 줄여 주세요.'); }
+          data.set('addon_snapshot', encoded);
+        } catch (error) { return Promise.reject(error); }
+      }
+      data.set('operation', operation); data.set('scope', scope);
+      Object.keys(extra || {}).forEach(function (key) { data.set(key, extra[key]); });
+      var requestRoute = chatRoute();
+      var requestMarker = currentChatMarker();
+      var requestMarkerValue = requestMarker && requestMarker.getAttribute('data-ojp-chat-context');
+      return window.fetch(form.getAttribute('action'), { method: 'POST', credentials: 'same-origin', body: data,
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: requestController.signal })
+        .then(function (response) { return response.json().then(function (value) {
+          if (requestController.signal.aborted || requestRoute !== chatRoute()
+            || (operation === 'bootstrap' && (requestMarker !== currentChatMarker()
+              || (requestMarker && requestMarkerValue !== requestMarker.getAttribute('data-ojp-chat-context'))))) {
+            throw new DOMException('Request aborted', 'AbortError');
+          }
+          if (!response.ok || !value.ok) { throw new Error(value.message || '학습 도움 요청에 실패했습니다.'); }
+          if (operation !== 'archives' && operation !== 'archived') { initialized = true; draw(value); }
+          return value;
+        }); });
+    }
+    function open(restoring) {
+      if (dialog.open) { return; }
+      syncAddonContext();
+      if (archiveView) {
+        archiveView = false; initialized = false;
+        root.querySelector('[data-chat-archives]').hidden = true;
+        root.querySelector('[data-chat-current]').hidden = true;
+        root.querySelector('[data-chat-clear]').hidden = false;
+        log.hidden = false;
+      }
+      if (window.matchMedia('(max-width: 600px)').matches) { dialog.showModal(); } else { dialog.show(); }
+      launcher.setAttribute('aria-expanded', 'true');
+      root.querySelector('[data-chat-dot]').hidden = true;
+      opening = true;
+      var generation = ++openGeneration;
+      form.querySelector('[type="submit"]').disabled = true;
+      (initialized && !addonContext ? call('status') : call('bootstrap')).catch(showError).finally(function () {
+        if (generation !== openGeneration) { return; }
+        opening = false;
+        form.querySelector('[type="submit"]').disabled = pending || sending;
+      });
+      if (restoring === true) { root.querySelector('#ojp-chat-title').focus({ preventScroll: true }); }
+      else if (!form.hidden) { question.focus({ preventScroll: true }); }
+      persistUi();
+    }
+    function close() { dialog.close(); }
+    launcher.addEventListener('click', function () { if (dialog.open) { close(); } else { open(); } });
+    root.querySelector('[data-chat-close]').addEventListener('click', close);
+    dialog.addEventListener('close', function () { stop(); persistUi(); launcher.setAttribute('aria-expanded', 'false'); launcher.focus({ preventScroll: true }); });
+    dialog.addEventListener('keydown', function (event) { if (event.key === 'Escape') { event.preventDefault(); close(); } });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && dialog.open) { event.preventDefault(); close(); }
+    });
+    question.addEventListener('compositionstart', function () { composingQuestion = true; });
+    question.addEventListener('compositionend', function () { composingQuestion = false; });
+    question.addEventListener('input', persistUi);
+    question.addEventListener('keydown', function (event) {
+      if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey
+        || event.isComposing || composingQuestion || event.keyCode === 229) { return; }
+      event.preventDefault();
+      if (!event.repeat) { form.requestSubmit(); }
+    });
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      if (pending || sending || opening || !question.value.trim()) { return; }
+      lastQuestion = question.value.trim();
+      retrySend = null;
+      var bytes = new Uint8Array(32); window.crypto.getRandomValues(bytes);
+      requestId = Array.from(bytes).map(function (byte) { return byte.toString(16).padStart(2, '0'); }).join('');
+      sendQuestion();
+    });
+    function sendQuestion() {
+      if (pending || sending || opening) { return; }
+      if (syncAddonContext()) {
+        var stagedQuestion = lastQuestion;
+        var stagedRequestId = requestId;
+        opening = true;
+        call('bootstrap').then(function () {
+          opening = false;
+          if (stagedQuestion) { lastQuestion = stagedQuestion; requestId = stagedRequestId; sendQuestion(); }
+        })
+          .catch(showError).finally(function () { opening = false; form.querySelector('[type="submit"]').disabled = pending || sending; });
+        return;
+      }
+      sending = true; form.querySelector('[type="submit"]').disabled = true;
+      persistUi();
+      stateText.textContent = '질문 전송 중';
+      displayMessages((latestState.messages || []).concat([{role:'user',text:lastQuestion}, {role:'assistant',text:'',typing:true}]));
+      var source = document.querySelector('[data-oj-source-editor]');
+      var draft = form.querySelector('[name="include_draft"]').checked && source ? source.value : '';
+      if (retrySend && retrySend.requestId === requestId) {
+        lastQuestion = retrySend.question;
+        if (retrySend.includeDraft !== draftChoice.checked || retrySend.draft !== draft) {
+          var replacement = new Uint8Array(32); window.crypto.getRandomValues(replacement);
+          requestId = Array.from(replacement).map(function (byte) { return byte.toString(16).padStart(2, '0'); }).join('');
+          retrySend = null;
+        }
+      }
+      var outgoing = { requestId: requestId, question: lastQuestion, draft: draft, includeDraft: draftChoice.checked, contextScope: contextScope };
+      call('send', { question: outgoing.question, request_id: outgoing.requestId, draft_source: outgoing.draft })
+        .then(function () { if (retrySend && retrySend.requestId === outgoing.requestId) { retrySend = null; } question.value = ''; persistUi(); })
+        .catch(function (error) {
+          if (requestId === outgoing.requestId) { retrySend = outgoing; }
+          displayMessages(latestState.messages || []); showError(error);
+        })
+        .finally(function () { sending = false; form.querySelector('[type="submit"]').disabled = pending; });
+    }
+    function scheduleContextSync() {
+      window.clearTimeout(contextTimer);
+      contextTimer = window.setTimeout(function () {
+        if (!syncAddonContext() || !dialog.open || archiveView) { return; }
+        opening = true;
+        call('bootstrap').catch(showError).finally(function () { opening = false; form.querySelector('[type="submit"]').disabled = pending || sending; });
+      }, 250);
+    }
+    document.addEventListener('ojp:chat-context-changed', scheduleContextSync);
+    window.addEventListener('popstate', scheduleContextSync);
+    window.addEventListener('hashchange', scheduleContextSync);
+    if (window.navigation) { window.navigation.addEventListener('currententrychange', scheduleContextSync); }
+    retry.addEventListener('click', function () {
+      var unacknowledged = retrySend;
+      call('status').then(function (value) {
+        if (pending || !retryableHere || (unacknowledged && retrySend !== unacknowledged)) { return; }
+        var currentRequest = value.active && value.active.request_id === requestId;
+        if (currentRequest && (value.active.status === 'completed' || value.active.status === 'cancelled')) { return; }
+        if (value.active && value.active.status === 'failed' && (currentRequest || !retrySend)) {
+          var bytes = new Uint8Array(32); window.crypto.getRandomValues(bytes);
+          requestId = Array.from(bytes).map(function (byte) { return byte.toString(16).padStart(2, '0'); }).join('');
+          if (retrySend) { retrySend.requestId = requestId; }
+        }
+        sendQuestion();
+      }).catch(showError);
+    });
+    function currentConversation() {
+      archiveView = false;
+      root.querySelector('[data-chat-archives]').hidden = true;
+      root.querySelector('[data-chat-current]').hidden = true;
+      root.querySelector('[data-chat-clear]').hidden = false;
+      log.hidden = false;
+      return call('bootstrap');
+    }
+    root.querySelector('[data-chat-current]').addEventListener('click', function () { currentConversation().catch(showError); });
+    root.querySelector('[data-chat-new]').addEventListener('click', function () {
+      if (sending || opening) { return; }
+      currentConversation().then(function () { return call('new_session'); }).catch(showError);
+    });
+    root.querySelector('[data-chat-history]').addEventListener('click', function () {
+      if (sending || opening) { return; }
+      stop(); archiveView = true;
+      root.querySelector('[data-chat-current]').hidden = false;
+      root.querySelector('[data-chat-clear]').hidden = true;
+      var panel = root.querySelector('[data-chat-archives]'); panel.hidden = false;
+      root.querySelector('[data-chat-archive-title]').textContent = '지난 대화';
+      var list = root.querySelector('[data-chat-archive-list]'); list.replaceChildren();
+      log.hidden = true; form.hidden = true; cancel.hidden = true; retry.hidden = true; stateText.textContent = '';
+      call('archives').then(function (value) {
+        if (!archiveView) { return; }
+        if (!(value.archives || []).length) { list.textContent = '보관된 대화가 없습니다.'; }
+        (value.archives || []).forEach(function (item) {
+          var button = document.createElement('button'); button.type = 'button'; button.className = 'ojp-button';
+          button.textContent = item.ended_label;
+          button.addEventListener('click', function () {
+            call('archived', {archive_id:item.id}).then(function (result) {
+              if (!archiveView) { return; }
+              root.querySelector('[data-chat-archive-title]').textContent = result.archive.ended_label;
+              list.replaceChildren(); log.hidden = false; rendered = ''; restoredScroll = 0;
+              displayMessages(result.archive.messages || []);
+            }).catch(showError);
+          });
+          list.append(button);
+        });
+      }).catch(showError);
+    });
+    cancel.addEventListener('click', function () { call('cancel').catch(showError); });
+    root.querySelector('[data-chat-clear]').addEventListener('click', function () { call('clear').then(function () { lastQuestion = ''; retrySend = null; question.value = ''; notice.hidden = true; persistUi(); }).catch(showError); });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) { stop(); } else if (dialog.open && !archiveView) { call('status').catch(showError); } });
+    window.addEventListener('pagehide', function () { persistUi(); stop(); log.replaceChildren(); question.value = ''; rendered = ''; });
+    window.addEventListener('pageshow', function (event) {
+      if (event.persisted) { initialized = false; restoreUi(); if (dialog.open) { currentConversation().catch(showError); } }
+    });
+    if (restoreUi() && root.getAttribute('data-chat-enabled') === '1') { open(true); }
+    else if (root.getAttribute('data-repeat-enabled') === '1' && selection.submission_id > 0 && !document.querySelector('[data-oj-submission-poll]')) {
+      call('bootstrap').catch(showError);
+    }
+  }
+
+  function initializeAssessmentWidth(button) {
+    if (!button.closest('.ojp-console-layout')) { return; }
+    var site = location.pathname.split('/oj-console/')[0];
+    var key = 'ojp.assessment-width.v1:' + site + ':' + button.dataset.ojpAssessmentWidth;
+    function restore() {
+      try { button.setAttribute('aria-pressed', String(localStorage.getItem(key) === 'wide')); } catch (_) {}
+    }
+    restore();
+    button.hidden = false;
+    button.addEventListener('click', function () {
+      var wide = button.getAttribute('aria-pressed') !== 'true';
+      button.setAttribute('aria-pressed', String(wide));
+      try { localStorage.setItem(key, wide ? 'wide' : 'normal'); } catch (_) {}
+    });
+    window.addEventListener('pageshow', function (e) { if (e.persisted) { restore(); } });
+    window.addEventListener('storage', function (e) { if (e.key === key || e.key === null) { restore(); } });
+  }
+
+  // D-015 S1: learner task cards filter (to do / submitted / results). Without this script the full list stays visible.
+  function initializeTaskFilter(bar) {
+    var list = bar.nextElementSibling;
+    if (!list || !list.hasAttribute('data-ojp-task-list')) { return; }
+    var empty = list.nextElementSibling && list.nextElementSibling.hasAttribute('data-ojp-task-empty') ? list.nextElementSibling : null;
+    var cards = Array.prototype.slice.call(list.querySelectorAll('[data-ojp-task-state]'));
+    var chips = Array.prototype.slice.call(bar.querySelectorAll('[data-ojp-task-filter]'));
+    function count(key) { return cards.filter(function (c) { return key === 'all' || c.getAttribute('data-ojp-task-state') === key; }).length; }
+    function select(key) {
+      var shown = 0;
+      cards.forEach(function (c) { var on = key === 'all' || c.getAttribute('data-ojp-task-state') === key; c.hidden = !on; if (on) { shown++; } });
+      chips.forEach(function (chip) { chip.setAttribute('aria-pressed', chip.getAttribute('data-ojp-task-filter') === key ? 'true' : 'false'); });
+      if (empty) { empty.hidden = shown > 0; }
+    }
+    chips.forEach(function (chip) {
+      var n = chip.querySelector('[data-ojp-task-count]');
+      if (n) { n.textContent = String(count(chip.getAttribute('data-ojp-task-filter'))); }
+      chip.addEventListener('click', function () { select(chip.getAttribute('data-ojp-task-filter')); });
+    });
+    var first = ['todo', 'submitted', 'result'].filter(function (k) { return count(k) > 0; })[0] || 'all';
+    bar.hidden = false;
+    select(first);
+  }
+
+  // D-015 T3: clicking the backdrop of a side sheet closes it; Esc and focus return come from <dialog>.
+  document.addEventListener('click', function (event) {
+    var target = event.target;
+    if (target && target.matches && target.matches('dialog.ojp-side-sheet[open]')) {
+      var r = target.getBoundingClientRect();
+      if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) { target.close(); }
+    }
+  });
+
   function initialize() {
     // Each widget is initialized independently (safeEach/safeCall catch and
     // log per element) so one broken widget elsewhere on the page — e.g. a
     // problem statement's rich-text render, or an unrelated dashboard card —
     // can never prevent critical forms (like code submission) from wiring up.
+    safeEach('[data-ojp-assessment-width]', initializeAssessmentWidth);
     safeEach('[data-ojp-tabs]', initializeTabs);
+    safeEach('[data-ojp-task-filters]', initializeTaskFilter);
     safeEach('[data-ojp-bulk-select]', initializeBulkSelection);
     safeEach('[data-ojp-server-clock]', initializeServerClock);
+    safeEach('[data-ojp-learning-assistant]', initializeLearningAssistance);
     safeEach('[data-ojp-rich-text-editor]', initializeRichTextEditor);
     safeEach('[data-ojp-agreement-document-form]', initializeAgreementDocumentForm);
     safeEach('[data-ojp-code-completion]', initializeCodeCompletion);
@@ -3133,3 +4273,125 @@
     initialize();
   }
 }());
+
+/* Explicit native POST guard. Product-owned drafts and AJAX saves remain product-owned. */
+(function () {
+  'use strict';
+  var OJP = window.OJP = window.OJP || {};
+  var watched = new WeakMap();
+  var active = new Set();
+  var securityName = /^(?:_wpnonce|_wp_http_referer|_ajax_nonce|_oj_nonce|_nonce|nonce|csrf|csrf_token|_token)$/i;
+
+  function watch(form, options) {
+    if (!(form instanceof HTMLFormElement)) { throw new TypeError('저장할 폼이 필요합니다.'); }
+    if (watched.has(form)) { return watched.get(form); }
+    options = options || {};
+    var ignored = new Set(options.ignoreNames || []);
+    var status = options.statusElement || form.querySelector('[data-ojp-form-status]');
+    var baseline, reading = false, pending = false, leaving = false, destroyed = false;
+    var locked = [], confirmation = null;
+    var originalStatus = status ? status.textContent : '';
+
+    function snapshot() {
+      reading = true;
+      try {
+        return JSON.stringify(Array.from(new FormData(form).entries()).filter(function (entry) {
+          return !securityName.test(entry[0]) && !ignored.has(entry[0]);
+        }).map(function (entry) {
+          var value = entry[1];
+          return [entry[0], typeof value === 'string' ? value : {
+            name:value.name, size:value.size, type:value.type, lastModified:value.name ? value.lastModified : 0
+          }];
+        }));
+      } finally { reading = false; }
+    }
+    function isDirty() { return !destroyed && snapshot() !== baseline; }
+    function announce(text) {
+      if (status) { status.textContent = text; status.setAttribute('role', 'status'); }
+    }
+    function refresh() {
+      if (!pending) { announce(isDirty() ? '저장하지 않은 변경 사항이 있습니다.' : originalStatus); }
+      form.toggleAttribute('data-ojp-form-dirty', isDirty());
+      return isDirty();
+    }
+    function restore() {
+      locked.forEach(function (item) { item.element.disabled = item.disabled; });
+      locked = []; pending = false; leaving = false;
+      form.removeAttribute('aria-busy'); form.removeAttribute('data-ojp-form-pending');
+      refresh();
+    }
+    function onSubmit(event) {
+      if (event.defaultPrevented) { return; }
+      if (pending) { event.preventDefault(); return; }
+      pending = true;
+      form.setAttribute('aria-busy', 'true');
+      form.setAttribute('data-ojp-form-pending', 'true');
+      announce('저장 요청을 보내는 중입니다. 결과 화면을 기다려 주세요.');
+      // A later handler may cancel this native submission to perform an AJAX action.
+      window.setTimeout(function () { if (event.defaultPrevented) { restore(); } }, 0);
+    }
+    function onFormData() {
+      if (reading || !pending) { return; }
+      // The browser has already constructed the successful entry list, including
+      // the clicked submitter and CSRF fields. Only now may submit controls lock.
+      Array.from(form.elements).forEach(function (element) {
+        if (!element.matches('button,input:not([type="hidden"]),select,textarea')) { return; }
+        locked.push({element:element, disabled:element.disabled});
+        element.disabled = true;
+      });
+    }
+    function onClick(event) {
+      if (pending && event.target.closest('button,input[type="submit"],input[type="image"]')) {
+        event.preventDefault(); event.stopImmediatePropagation();
+      }
+    }
+    function confirmLeave() {
+      if (!isDirty()) { return Promise.resolve(true); }
+      if (pending) { return Promise.resolve(false); }
+      if (confirmation) { return confirmation; }
+      if (typeof OJP.confirm !== 'function') { return Promise.resolve(false); }
+      confirmation = Promise.resolve(OJP.confirm({
+        title:'변경 사항을 저장하지 않고 이동할까요?',
+        message:'현재 입력한 변경 사항은 저장되지 않습니다.',
+        confirmLabel:'저장하지 않고 이동', cancelLabel:'계속 작성', destructive:true
+      })).then(function (accepted) { return accepted === true; }).finally(function () { confirmation = null; });
+      return confirmation;
+    }
+    function navigate(url) {
+      return confirmLeave().then(function (accepted) {
+        if (accepted) { leaving = true; window.location.assign(url); }
+        return accepted;
+      });
+    }
+    function markSaved() { baseline = snapshot(); restore(); }
+    function needsPrompt() { return !pending && !leaving && isDirty(); }
+    function onPageShow() { restore(); }
+    function destroy() {
+      restore(); destroyed = true; active.delete(api); watched.delete(form);
+      form.removeEventListener('input', refresh); form.removeEventListener('change', refresh);
+      form.removeEventListener('submit', onSubmit); form.removeEventListener('formdata', onFormData);
+      form.removeEventListener('click', onClick, true); window.removeEventListener('pageshow', onPageShow);
+    }
+    var api = {isDirty:isDirty, refresh:refresh, markSaved:markSaved, confirmLeave:confirmLeave,
+      navigate:navigate, destroy:destroy, needsPrompt:needsPrompt};
+    baseline = snapshot();
+    form.addEventListener('input', refresh); form.addEventListener('change', refresh);
+    form.addEventListener('submit', onSubmit); form.addEventListener('formdata', onFormData);
+    form.addEventListener('click', onClick, true); window.addEventListener('pageshow', onPageShow);
+    watched.set(form, api); active.add(api); refresh();
+    return api;
+  }
+  window.addEventListener('beforeunload', function (event) {
+    if (Array.from(active).some(function (guard) { return guard.needsPrompt(); })) {
+      event.preventDefault(); event.returnValue = '';
+    }
+  });
+  function mount(root) {
+    (root || document).querySelectorAll('form[data-ojp-native-form]').forEach(function (form) { watch(form); });
+  }
+  OJP.formGuard = Object.freeze({watch:watch, mount:mount});
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', function () { mount(); }); }
+  else { mount(); }
+  document.dispatchEvent(new CustomEvent('ojp:ui-ready', {detail:{formGuard:OJP.formGuard}}));
+}());
+

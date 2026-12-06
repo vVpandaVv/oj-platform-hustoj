@@ -24,6 +24,34 @@ final class Activity_Repository {
     public const STATUS_CLOSED = 'closed';
     public const STATUS_DELETED = 'deleted';
 
+    /** Serialize matching workspace confirmations; a replay returns the already-created activity. */
+    public static function deploy(array $data): ?array {
+        global $wpdb;
+        if (false === $wpdb->query('START TRANSACTION')) { return null; }
+        try {
+            if (!self::lock_mutations()) { throw new \RuntimeException('activity_lock'); }
+            $rows = $wpdb->get_results($wpdb->prepare('SELECT * FROM '.Installer::activities_table()
+                .' WHERE owner_user_id = %d AND design_version = %d AND context_type = %s AND context_id = %s'
+                .' AND starts_at = %s AND ends_at = %s AND status <> %s', $data['owner_user_id'], $data['design_version'],
+                $data['context_type'], $data['context_id'], $data['starts_at'], $data['ends_at'], self::STATUS_DELETED), ARRAY_A);
+            if ($wpdb->last_error !== '') { throw new \RuntimeException('activity_read'); }
+            $id = null;
+            foreach ($rows as $row) {
+                $row = self::decode($row);
+                if (($row['design_ref'] ?? null) === ($data['design_ref'] ?? null) && $row['name'] === $data['name'] && $row['problem_ids'] === $data['problem_ids'] && $row['target_pages'] === $data['target_pages']
+                    && $row['weight_focus'] === $data['weight_focus'] && $row['weight_selfreg'] === $data['weight_selfreg']
+                    && $row['weight_activity'] === $data['weight_activity'] && $row['observation_policy'] === ($data['observation_policy'] ?? null)) {
+                    if(!empty($row['workflow_snapshot'])&&empty($data['workflow_snapshot'])){$wpdb->query('ROLLBACK');return ['conflict'=>'assessment_mode'];}
+                    if(($row['workflow_snapshot']??null)===($data['workflow_snapshot']??null))$id??=$row['id'];
+                }
+            }
+            $new = $id === null;
+            if ($new) { $id = self::create($data); }
+            if ($id === null || false === $wpdb->query('COMMIT')) { throw new \RuntimeException('activity_create'); }
+            return ['id'=>$id,'new'=>$new];
+        } catch (\Throwable $e) { $wpdb->query('ROLLBACK'); return null; }
+    }
+
     /**
      * @param array{
      *   name: string, owner_user_id: int, context_type: string, context_id: string,
@@ -45,6 +73,7 @@ final class Activity_Repository {
                 'context_type' => $data['context_type'],
                 'context_id' => $data['context_id'],
                 'problem_ids' => $encoded_problem_ids,
+                'target_pages' => wp_json_encode($data['target_pages'] ?? array()),
                 'starts_at' => $data['starts_at'],
                 'ends_at' => $data['ends_at'],
                 'weight_focus' => $data['weight_focus'],
@@ -53,8 +82,12 @@ final class Activity_Repository {
                 'status' => self::STATUS_SCHEDULED,
                 'created_at' => $now,
                 'updated_at' => $now,
+                'design_version' => $data['design_version'] ?? null,
+                'design_ref' => $data['design_ref'] ?? null,
+                'observation_policy' => isset($data['observation_policy']) ? wp_json_encode($data['observation_policy']) : null,
+                'workflow_snapshot' => isset($data['workflow_snapshot']) ? wp_json_encode($data['workflow_snapshot']) : null,
             ),
-            array('%s', '%d', '%s', '%s', '%s', '%s', '%s', '%f', '%f', '%f', '%s', '%s', '%s')
+            array('%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%f', '%f', '%f', '%s', '%s', '%s', '%d', '%s', '%s', '%s')
         );
 
         return false !== $inserted ? (int) $wpdb->insert_id : null;
@@ -101,6 +134,10 @@ final class Activity_Repository {
             $formats[] = '%s';
         }
 
+        if (array_key_exists('target_pages', $data)) {
+            $fields['target_pages'] = wp_json_encode($data['target_pages']);
+            $formats[] = '%s';
+        }
         if (empty($fields)) {
             return true;
         }
@@ -112,15 +149,17 @@ final class Activity_Repository {
     }
 
     /** @return list<array<string, mixed>> */
-    public static function list_for_owner(int $owner_user_id, ?string $status = null, ?string $context_type = null, ?string $context_id = null): array {
+    public static function list_for_owner(int $owner_user_id, ?string $status = null, ?string $context_type = null, ?string $context_id = null, ?string $design_ref = null): array {
         global $wpdb;
 
         $where = 'owner_user_id = %d AND status != %s';
         $params = array($owner_user_id, self::STATUS_DELETED);
         if (null !== $context_type) { $where .= ' AND context_type = %s'; $params[] = $context_type; }
         if (null !== $context_id) { $where .= ' AND context_id = %s'; $params[] = $context_id; }
+        if (null !== $design_ref) { $where .= ' AND design_ref = %s'; $params[] = $design_ref; }
         $rows = $wpdb->get_results($wpdb->prepare(
-            'SELECT * FROM ' . Installer::activities_table() . ' WHERE ' . $where . ' ORDER BY starts_at DESC, id DESC', $params
+            'SELECT a.*, EXISTS (SELECT 1 FROM ' . Installer::scores_table() . ' s WHERE s.activity_id = a.id AND s.raw_events_expired = 1) AS has_archived_scores
+             FROM ' . Installer::activities_table() . ' a WHERE ' . $where . ' ORDER BY starts_at DESC, id DESC', $params
         ), ARRAY_A);
         $activities = array_map(array(__CLASS__, 'decode'), is_array($rows) ? $rows : array());
         return null === $status ? $activities : array_values(array_filter($activities,
@@ -213,6 +252,9 @@ final class Activity_Repository {
         }
 
         $row['problem_ids'] = $problem_ids;
+        $row['target_pages'] = json_decode((string) ($row['target_pages'] ?? ''), true) ?: array();
+        $row['observation_policy'] = json_decode((string) ($row['observation_policy'] ?? ''), true) ?: null;
+        $row['workflow_snapshot'] = json_decode((string)($row['workflow_snapshot']??''),true) ?: null;
         $row['id'] = (int) $row['id'];
         $row['owner_user_id'] = (int) $row['owner_user_id'];
         $row['weight_focus'] = (float) $row['weight_focus'];

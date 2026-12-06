@@ -150,6 +150,11 @@ final class WordPressRouteTransport
                 }
 
                 foreach ($attributeNames as $attributeName) {
+                    // The login action matches platform paths, not mounted WordPress URLs.
+                    if ($attributeName === 'value' && $element->tagName === 'input'
+                        && $element->getAttribute('name') === 'redirect_to') {
+                        continue;
+                    }
                     $value = $element->getAttribute($attributeName);
                     $routeUrl = $this->routeUrl($value);
                     if ($routeUrl !== $value) {

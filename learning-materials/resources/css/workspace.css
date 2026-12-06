@@ -1,0 +1,89 @@
+/* 학습자료: 목록 · 첨부 저작 · 형식별 읽기의 실제 본체 배치. 공통 조작부는 플랫폼이 소유한다. */
+.lmt-workspace { min-width: 0; width: 100%; color: var(--ojp-color-ink); }
+.lmt-workspace [hidden] { display: none; }
+.lmt-workspace input[type='datetime-local'] { max-width: 22rem; }
+.lmt-workspace .lmt-library-heading,
+.lmt-workspace .lmt-editor-heading,
+.lmt-workspace .lmt-document-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; }
+.lmt-workspace .lmt-library-heading h1,
+.lmt-workspace .lmt-editor-heading h1,
+.lmt-workspace .lmt-document-heading h1 { margin: 0; overflow-wrap: anywhere; }
+.lmt-workspace .lmt-library-caption { margin: 8px 0 0; color: var(--ojp-color-muted); }
+.lmt-workspace .lmt-current-resource { max-width: 100%; overflow-wrap: anywhere; color: var(--ojp-color-muted); }
+.lmt-workspace .lmt-catalog-tools { display: grid; gap: 12px; margin-block: 24px; padding-block: 16px; border-block: 1px solid var(--ojp-color-line); }
+.lmt-workspace .lmt-search-field { display: grid; gap: 8px; max-width: 760px; }
+.lmt-workspace .lmt-search-controls { display: flex; gap: 8px; align-items: center; }
+.lmt-workspace .lmt-search-controls input { flex: 1; min-width: 0; }
+.lmt-workspace .lmt-query-meta,
+.lmt-workspace .lmt-query-chips,
+.lmt-workspace .lmt-filter-actions,
+.lmt-workspace .lmt-badges,
+.lmt-workspace .lmt-pagination,
+.lmt-workspace .lmt-row-actions,
+.lmt-workspace .lmt-preview-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.lmt-workspace .lmt-query-meta { justify-content: space-between; color: var(--ojp-color-muted); }
+.lmt-workspace .lmt-query-chips:empty { display: none; }
+.lmt-workspace .lmt-filter-panel { width: min(400px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); box-sizing: border-box; overflow: auto; margin: auto; padding: 24px; background: var(--ojp-color-surface); color: var(--ojp-color-ink); border: 1px solid var(--ojp-color-line); border-radius: 12px; }
+.lmt-workspace .lmt-filter-panel h2 { margin: 0 0 24px; }
+.lmt-workspace .lmt-filter-panel .ojp-field { display: grid; gap: 8px; margin-bottom: 16px; }
+.lmt-workspace .lmt-filter-actions { justify-content: flex-end; margin-top: 24px; }
+.lmt-workspace .lmt-catalog-body { min-width: 0; }
+.lmt-workspace .ojp-table-wrap { overflow-x: auto; }
+.lmt-workspace .lmt-row-actions { justify-content: flex-end; }
+.lmt-workspace .lmt-row-actions form { margin: 0; }
+.lmt-workspace .lmt-pagination { justify-content: center; margin-block: 24px 0; }
+.lmt-workspace .lmt-resource-shelf { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 0 32px; }
+.lmt-workspace .lmt-card { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 16px; align-items: start; padding-block: 24px; border-bottom: 1px solid var(--ojp-color-line); color: var(--ojp-color-ink); text-decoration: none; }
+.lmt-workspace .lmt-card__format { display: grid; place-items: center; min-height: 56px; padding: 4px; border: 1px solid var(--ojp-color-line); border-radius: 8px; color: var(--ojp-color-muted); font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+.lmt-workspace .lmt-card__body { min-width: 0; }
+.lmt-workspace .lmt-card h3 { margin: 0 0 8px; font-size: 16px; line-height: 24px; overflow-wrap: anywhere; }
+.lmt-workspace .lmt-card__description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin: 8px 0; color: var(--ojp-color-muted); font-size: 14px; line-height: 20px; }
+.lmt-workspace .lmt-card__meta { margin: 8px 0 0; color: var(--ojp-color-muted); font-size: 12px; }
+.lmt-workspace .lmt-card__open { align-self: center; color: var(--ojp-color-primary); font-size: 14px; white-space: nowrap; }
+.lmt-workspace .lmt-card:focus-visible { outline: 3px solid var(--ojp-color-focus); outline-offset: 4px; }
+.lmt-workspace .lmt-card:hover h3 { text-decoration: underline; text-underline-offset: 4px; }
+.lmt-workspace .lmt-material-editor { max-width: 760px; }
+.lmt-workspace .lmt-form { display: grid; gap: 32px; width: 100%; max-width: 760px; margin: 32px auto 0; }
+.lmt-workspace .lmt-editor-section { min-width: 0; display: grid; gap: 20px; padding-bottom: 32px; border-bottom: 1px solid var(--ojp-color-line); }
+.lmt-workspace .lmt-editor-section h2 { margin: 0 0 4px; font-size: 20px; line-height: 28px; }
+.lmt-workspace .lmt-editor-section .ojp-field { display: grid; gap: 8px; margin: 0; min-width: 0; }
+.lmt-workspace .lmt-editor-section .ojp-field-help { margin: 0; }
+.lmt-workspace .lmt-editor-section fieldset { min-width: 0; display: grid; gap: 16px; margin: 0; padding: 16px 0 0; border: 0; }
+.lmt-workspace .lmt-editor-section legend { padding: 0; font-weight: 600; }
+.lmt-workspace .lmt-editor-section .ojp-toggle-list { display: grid; gap: 12px; }
+.lmt-workspace .lmt-editor-section .ojp-toggle-row { justify-content: flex-start; gap: 8px; }
+.lmt-workspace .lmt-editor-section textarea { min-height: 112px; }
+.lmt-workspace .lmt-file-input { height: auto; max-width: 100%; }
+.lmt-workspace .lmt-form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.lmt-workspace .lmt-collaboration { width: 100%; max-width: 760px; margin: 32px auto 0; }
+.lmt-workspace .lmt-collaboration:empty { display: none; }
+.lmt-workspace .lmt-document-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 280px); gap: 32px; align-items: start; margin-top: 24px; }
+.lmt-workspace .lmt-content-section { min-width: 0; background: var(--ojp-color-surface); }
+.lmt-workspace .lmt-viewer,
+.lmt-workspace .lmt-preview-frame iframe { display: block; width: 100%; min-height: 72dvh; border: 0; }
+.lmt-workspace .lmt-image-preview { display: block; max-width: 100%; max-height: 80dvh; height: auto; margin-inline: auto; object-fit: contain; }
+.lmt-workspace .lmt-google-preview { min-width: 0; }
+.lmt-workspace .lmt-preview-actions { margin-top: 16px; }
+.lmt-workspace .lmt-document-info { min-width: 0; border-inline-start: 1px solid var(--ojp-color-line); padding-inline-start: 24px; }
+.lmt-workspace .lmt-document-info h2 { margin-top: 0; font-size: 16px; line-height: 24px; }
+.lmt-workspace .lmt-document-info dl > div { display: grid; gap: 4px; margin-bottom: 16px; }
+.lmt-workspace .lmt-document-info dt { color: var(--ojp-color-muted); font-size: 12px; }
+.lmt-workspace .lmt-document-info dd { margin: 0; overflow-wrap: anywhere; }
+.lmt-workspace .lmt-document-info > p { overflow-wrap: anywhere; }
+.lmt-workspace .lmt-diagnostics { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--ojp-color-line); }
+.lmt-workspace .lmt-diagnostics summary { cursor: pointer; }
+.lmt-workspace .lmt-diagnostic-results { overflow-wrap: anywhere; }
+@media (max-width: 1023px) {
+    .lmt-workspace .lmt-document-layout { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+    .lmt-workspace .lmt-document-info { border-inline-start: 0; border-top: 1px solid var(--ojp-color-line); padding: 24px 0 0; }
+}
+@media (max-width: 767px) {
+    .lmt-workspace .lmt-catalog-tools { margin-block: 16px; }
+    .lmt-workspace .lmt-resource-shelf { grid-template-columns: minmax(0, 1fr); }
+    .lmt-workspace .lmt-card { grid-template-columns: 48px minmax(0, 1fr); gap: 12px; padding-block: 20px; }
+    .lmt-workspace .lmt-card__open { grid-column: 2; justify-self: start; }
+    .lmt-workspace .lmt-search-controls { flex-wrap: wrap; }
+    .lmt-workspace .lmt-search-controls input { flex-basis: 100%; }
+    .lmt-workspace .lmt-form { margin-top: 24px; gap: 24px; }
+    .lmt-workspace .lmt-filter-panel { padding: 20px; }
+}

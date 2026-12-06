@@ -38,6 +38,9 @@ final class ProblemEditPageHandler implements RouteHandler
         $problemId = new ProblemId((int) ($route->parameters()['problem_id'] ?? 0));
         $userId = $this->accounts->current()->identity()?->userId() ?? 0;
         $problem = $this->catalog->findManaged($userId, $problemId);
+        if ($problem === null && $this->access->canTransferOwnership($userId, $problemId)) {
+            return $this->transferOnly($userId, $problemId, $request);
+        }
         if ($problem === null) {
             return $this->pages->respond(
                 '문제 수정',
@@ -94,12 +97,53 @@ final class ProblemEditPageHandler implements RouteHandler
                     $problemId->value(),
                     $this->access->canRunAuthoringAi($userId, $problemId),
                     $metadataDraft,
-                    $authoringDraft
+                    $authoringDraft,
+                    ...$this->scopeField($userId, $problem)
                 )
                 . $this->assignmentPanel->render(
                     $assignmentContext['assignment'],
                     $assignmentContext['users'],
-                    $assignmentContext['can_manage']
+                    $assignmentContext['can_manage'],
+                    $assignmentContext['can_transfer'] ?? false
+                ),
+            'problems.index',
+            $request
+        );
+    }
+
+    /**
+     * D-013: the owner picks the scope; others see it.
+     *
+     * @return array{0:?string, 1:?string}
+     */
+    private function scopeField(int $userId, \CodingPanda\OjPlatform\Modules\Problems\Domain\JudgeProblem $problem): array
+    {
+        if (! $this->access->isSharingEnabled()) {
+            return [null, null];
+        }
+        $scope = $this->access->shareOf($problem->id())->scope($problem->visibility());
+        if ($this->access->canChangeScope($userId, $problem->id())) {
+            return [$scope, null];
+        }
+
+        return [null, \CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemShare::label($scope) . ' (소유자만 바꿀 수 있습니다)'];
+    }
+
+    /** D-013: school admins do not edit the problem; they may hand it to another teacher of the school. */
+    private function transferOnly(int $userId, ProblemId $problemId, HttpRequest $request): HttpResponse
+    {
+        $context = $this->assignments->view($userId, $problemId);
+
+        return $this->pages->respond(
+            '문제 소유권',
+            '<header class="ojp-page-header"><div><p class="ojp-eyebrow">문제 '
+                . $problemId->value() . '</p><h1>문제 소유권</h1>'
+                . '<p>학교 관리자는 문제 내용을 고치지 않고, 같은 학교 교사에게 소유권을 넘길 수 있습니다.</p></div></header>'
+                . $this->assignmentPanel->render(
+                    $context['assignment'],
+                    $context['users'],
+                    false,
+                    true
                 ),
             'problems.index',
             $request

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 40">
+ <defs>
+  <g id="body"><path d="M8 18h16v15H8zM4 20h4v10H4zM24 20h4v10h-4zM9 33h6v6H9zM18 33h6v6h-6z" fill="currentColor"/><path d="M12 21h8v8h-8z" fill="#fff"/><path d="M13 23h6v2h-6z" fill="#26313a"/></g>
+ </defs>
+ <symbol id="lumi" viewBox="0 0 32 40"><g color="#0071e3"><use href="#body"/><path d="M6 5h20v14H6zM14 1h4v4h-4z" fill="currentColor"/><path d="M10 9h12v6H10z" fill="#fff"/><path d="M12 10h3v4h-3zM18 10h3v4h-3z" fill="#26313a"/></g></symbol>
+ <symbol id="leaf" viewBox="0 0 32 40"><g color="#15835a"><use href="#body"/><path d="M7 5h18v14H7zM9 1h4v4H9zM20 1h4v4h-4z" fill="currentColor"/><path d="M10 9h12v5H10z" fill="#fff"/><path d="M11 10h4v2h-4zM18 10h4v2h-4z" fill="#26313a"/></g></symbol>
+ <symbol id="sun" viewBox="0 0 32 40"><g color="#bd6517"><use href="#body"/><path d="M10 3h12v3h5v12H5V6h5z" fill="currentColor"/><path d="M9 9h14v6H9z" fill="#fff"/><path d="M11 10h3v3h-3zM18 10h3v3h-3z" fill="#26313a"/></g></symbol>
+ <symbol id="ruby" viewBox="0 0 32 40"><g color="#be3e68"><use href="#body"/><path d="M5 7h22v11H5zM8 3h16v4H8z" fill="currentColor"/><path d="M9 9h14v5H9z" fill="#fff"/><path d="M11 10h3v3h-3zM18 10h3v3h-3z" fill="#26313a"/></g></symbol>
+</svg>

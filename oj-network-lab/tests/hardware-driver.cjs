@@ -1,0 +1,39 @@
+const fs = require('node:fs'), path = require('node:path'), ui = require('./workspace-driver.cjs');
+module.exports = async function hardwareChecks(page, {check, cmd, lesson, evidence, saved}) {
+    const $ = s => page.locator(s);
+    const ready = async () => { await $('[data-ui-view="add"]:not(:disabled)').waitFor({state:'attached'}); await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))); };
+    async function device(id, part) {
+        await ui.closeSheet(page); await $(`[data-node="${id}"]`).press('Enter');
+        if (part?.startsWith('port-') && !await $(`[data-setting="${part}"]`).isVisible()) { await $('[data-setting="ports"]').click(); const i=Number(part.slice(5)); await $('[data-port-search]').fill(`/`+(i+1)); }
+        if (part) await $(`[data-setting="${part}"]`).click();
+    }
+    async function apply() { await $('[data-inspector] form button[type="submit"]').click(); await ready(); }
+    async function command(id,line,expected) { await ui.terminal(page); await $('[data-terminal-node]').selectOption(id); await $('[data-action="clear-terminal"]').click(); await cmd(line,expected); await page.waitForFunction(()=>document.querySelector('[data-clock]').textContent.includes('대기 0')); }
+    async function exportProject() { await ui.openView(page,'project');const next=page.waitForEvent('download');await $('[data-action="export"]').click();const d=await next,p=JSON.parse(fs.readFileSync(await d.path(),'utf8'));await ui.closeSheet(page);return p; }
+    async function save() { await ui.closeSheet(page);await $('[data-action="save"]').click();await page.waitForFunction(()=>document.querySelector('[data-remote]').textContent.startsWith('서버 저장됨'));const p=await exportProject();await saved(p);return p; }
+    async function connect(a,b,ap,bp) { await ui.closeSheet(page);await $('[data-action="links"]').click();await $('[data-link-nodes-form] [name="source"]').selectOption(a);await $('[data-link-nodes-form] [name="target"]').selectOption(b);await $('[data-link-nodes-form] button[type="submit"]').click();await $('[data-link-form] [name="a"]').selectOption(`${a}/${ap}`);await $('[data-link-form] [name="b"]').selectOption(`${b}/${bp}`);await $('[data-link-form] button[type="submit"]').click();await ready();await ui.closeSheet(page); }
+    await lesson('ios-switch');
+    await device('n2','hardware');await $('[name="hardware-count"]').fill('48');await $('[name="hardware-role"]').selectOption('l2');await apply();
+    let p=await exportProject(), sw=p.nodes[1];check(sw.hardware.ports.length===48 && sw.startup.interfaces.length===48 && sw.hardware.role==='l2' && sw.hardware.ports[47].speed===1000,'hardware GUI expands a running switch to 48 ports with preserved startup inventory');
+    await command('n1','ping 192.168.10.20','1 transmitted, 1 received');check(true,'existing packet delivery survives physical port expansion');
+    await device('n2','hardware');await $('[name="hardware-count"]').fill('2');await $('[data-inspector] form button[type="submit"]').click();await page.waitForFunction(()=>document.querySelector('[data-sheet-notice]').textContent.includes('케이블'));check(true,'GUI refuses to remove occupied physical ports');await $('[name="hardware-count"]').fill('48');await apply();
+    await device('n2');check(await $('[data-setting^="port-"]').count()===0 && await $('[data-setting="ports"]').isVisible(),'48-port settings open a compact port menu');await $('[data-setting="ports"]').click();check(await $('[data-port-list] button').count()===8,'port menu displays eight ports per page');await $('[data-port-search]').fill('/48');await $('[data-setting="port-47"]').click();await $('[name="speed-47"]').selectOption('10000');await $('[name="media-47"]').selectOption('fiber');await apply();
+    p=await exportProject();check(p.nodes[1].hardware.ports[47].media==='fiber' && p.nodes[1].hardware.ports[0].media==='copper','individual optical uplink configuration leaves other ports unchanged');
+    await command('n2','enable');await command('n2','configure terminal');await command('n2','ip routing','L2 스위치');await command('n2','interface Gi1/0/1');await command('n2','no switchport','L2 스위치');await command('n2','end');check(true,'L2 hardware rejects routing and routed-port commands in the real Worker');
+    await device('n1','port-0');await $('[name="media-0"]').selectOption('fiber');await $('[name="speed-0"]').selectOption('1000');await apply();await command('n1','ping 192.168.10.20','1 transmitted, 0 received');
+    await ui.closeSheet(page);await $('[data-action="links"]').click();check((await $('[data-inspector]').textContent()).includes('매체 불일치'),'cable details explain copper versus optical mismatch');await ui.closeSheet(page);
+    await device('n2','port-0');await $('[name="media-0"]').selectOption('fiber');await apply();await ui.closeSheet(page);await $('[data-action="links"]').click();check((await $('[data-inspector]').textContent()).includes('고정 속도'),'cable details explain mismatched optical line rates');await ui.closeSheet(page);
+    await device('n2','port-0');await $('[name="speed-0"]').selectOption('1000');await apply();await command('n1','ping 192.168.10.20','1 transmitted, 1 received');check(true,'matching optical ports restore actual simulated packet delivery');
+    await save();await page.reload();await ready();p=await exportProject();check(p.nodes[1].hardware.ports.length===48 && p.nodes[1].hardware.ports[47].media==='fiber' && p.nodes[1].hardware.role==='l2','save and reload preserve 48-port inventory, media and L2 role');
+    await page.setViewportSize({width:390,height:844});await device('n2','hardware');check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'physical hardware controls fit the 390px screen');await page.screenshot({path:path.join(evidence,'hardware-mobile.png'),fullPage:true,animations:'disabled'});await ui.closeSheet(page);await page.setViewportSize({width:1440,height:1100});
+    await lesson('routing');await device('n3','management');await $('[data-action="remove-node"]').click();await $('[data-dialog] button[value="ok"]').click();await ready();
+    await ui.openView(page,'add');await $('[data-add-choice="switch"]').click();await ui.openView(page,'add');await $('[data-add-count]').fill('2');await $('[data-add-role]').selectOption('l3');await $('[data-action="add-node"]').click();await ready();await ui.closeSheet(page);
+    await connect('n2','n3','eth1','eth0');await connect('n3','n4','eth1','eth0');
+    for(const line of ['enable','configure terminal','interface Gi1/0/1','no switchport','ip address 192.168.10.1 255.255.255.0','no shutdown','exit','interface Gi1/0/2','no switchport','ip address 192.168.20.1 255.255.255.0','no shutdown','end'])await command('n3',line);
+    await command('n1','ping 192.168.20.10','1 transmitted, 0 received');check(true,'L3 capability alone does not silently enable IP routing');
+    for(const line of ['configure terminal','ip routing','end','copy running-config startup-config'])await command('n3',line);
+    await command('n1','ping 192.168.20.10','1 transmitted, 1 received');check(true,'new L3 switch routes packets between subnets after CLI configuration');
+    await command('n3','show interfaces','Port capacity 1000 Mbps, media copper');check(true,'device CLI reports physical port speed and medium');
+    p=await save();check(p.nodes.find(n=>n.id==='n3').hardware.role==='l3' && p.nodes.find(n=>n.id==='n3').startup.forwarding,'L3 hardware, routed interfaces and startup routing persist');
+    await page.reload();await ready();await command('n1','ping 192.168.20.10','1 transmitted, 1 received');check(true,'saved L3 switch still forwards after WordPress page reload');await page.screenshot({path:path.join(evidence,'hardware-l3-routing.png'),fullPage:true,animations:'disabled'});
+};

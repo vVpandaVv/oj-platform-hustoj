@@ -48,6 +48,7 @@ final class SiteSettingsPageHandler implements RouteHandler
             . '<label class="ojp-field"><span class="ojp-label">운영 연락 표시</span>'
             . '<input class="ojp-input" name="support_line" maxlength="60" value="'
             . OperationsHtml::escape($site->supportLine()) . '"></label></div>'
+            . $this->themeFields($site->theme())
             . '<div class="ojp-form-section"><h2>사이트 푸터</h2>'
             . '<div class="ojp-form-grid">'
             . '<label class="ojp-field"><span class="ojp-label">저작권 표시</span>'
@@ -86,6 +87,22 @@ final class SiteSettingsPageHandler implements RouteHandler
                 . '<span>' . OperationsHtml::escape($label) . '</span></label>';
         }
         return $html . '</div><p class="ojp-field-help">하단 링크만 숨깁니다. 문서 주소와 동의 절차는 유지됩니다. 공개가 필요한 정책과 라이선스 고지는 다른 접근 경로도 확인하세요.</p></fieldset>';
+    }
+
+    private function themeFields(array $theme): string
+    {
+        $options='';
+        foreach (\CodingPanda\OjPlatform\Shared\Theme\PlatformTheme::presets()+['custom'=>['직접 선택','']] as $key=>$preset) {
+            $options.='<option value="'.$key.'"'.($key===$theme['preset']?' selected':'').'>'.$preset[0].'</option>';
+        }
+        $schemes='';foreach(['auto'=>'기기 설정에 맞춤','light'=>'라이트','dark'=>'다크'] as $key=>$label){$schemes.='<option value="'.$key.'"'.($key===$theme['scheme']?' selected':'').'>'.$label.'</option>';}
+        return '<fieldset class="ojp-form-section ojp-platform-theme" data-ojp-site-theme><legend>플랫폼 테마</legend>'
+            .'<input type="hidden" name="theme_present" value="1"><p class="ojp-field-help">모든 플러그인의 버튼·입력·탭에 같은 색상과 형태를 적용합니다. 정답·오답과 도구의 의미색은 유지합니다.</p><div class="ojp-form-grid">'
+            .'<label class="ojp-field"><span class="ojp-label">기본 색상</span><select class="ojp-select" name="theme_preset">'.$options.'</select></label>'
+            .'<label class="ojp-field"><span class="ojp-label">기본 화면 모드</span><select class="ojp-select" name="theme_scheme">'.$schemes.'</select></label>'
+            .'<label class="ojp-field"><span class="ojp-label">강조색</span><input class="ojp-input" name="theme_accent" pattern="#[0-9a-fA-F]{6}" maxlength="7" required value="'.OperationsHtml::escape($theme['accent']).'"></label>'
+            .'<label class="ojp-field"><span class="ojp-label">색상에서 선택</span><input type="color" data-theme-picker value="'.OperationsHtml::escape($theme['accent']).'"></label></div>'
+            .'<p class="ojp-field-help">읽기 쉽도록 밝기에 맞춰 강조색을 조정합니다. 개인이 선택한 화면 모드는 기본 모드보다 우선합니다.</p><div class="ojp-command-group"><button class="ojp-button ojp-button--plain" type="button" data-theme-reset>테마 미리보기 되돌리기</button><span role="status" data-theme-status>저장된 플랫폼 테마</span></div></fieldset>';
     }
 
     /**

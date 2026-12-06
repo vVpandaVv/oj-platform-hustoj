@@ -1,0 +1,15 @@
+/* 기록 안내는 본문 흐름에 둔다. 제출·모바일 도구를 덮지 않는다. */
+.ftk-privacy-notice {
+    display: flex;
+    align-items: start;
+    justify-content: space-between;
+    gap: 16px;
+    min-width: 0;
+    margin: 0 0 24px;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--ojp-color-line);
+    color: var(--ojp-color-muted);
+    font: 14px/20px var(--ojp-font-sans);
+}
+.ftk-privacy-notice > span { min-width: 0; overflow-wrap: anywhere; }
+.ftk-privacy-notice > button { flex-shrink: 0; }

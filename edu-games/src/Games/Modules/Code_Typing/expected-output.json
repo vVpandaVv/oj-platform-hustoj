@@ -282,7 +282,7 @@
   "c-short-pointer-basic": {
     "sha256": "6a7d77fff187298236f73ed0061482d1c7e7b664a548beb2ef8485198db032fa",
     "stdin": "",
-    "stdout": ""
+    "stdout": "85\n"
   },
   "c-short-switch-grade": {
     "sha256": "d004b8bdc666d082528801a981ecdf1f6379fbe6b4fc937db11da66e3633b784",

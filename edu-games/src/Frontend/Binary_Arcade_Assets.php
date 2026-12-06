@@ -12,14 +12,14 @@ final class Binary_Arcade_Assets {
         wp_register_style(
             'edu-games-binary-arcade',
             plugins_url('blocks/binary-arcade/style.css', EDU_GAMES_FILE),
-            array(),
+            array('oj-platform-ui-system'),
             self::asset_version('blocks/binary-arcade/style.css')
         );
 
         wp_register_script(
             'edu-games-binary-arcade',
             plugins_url('blocks/binary-arcade/view.js', EDU_GAMES_FILE),
-            array('edu-games-rank-pager','edu-games-progress'),
+            array('oj-platform-ui', 'edu-games-rank-pager','edu-games-progress'),
             self::asset_version('blocks/binary-arcade/view.js'),
             true
         );
@@ -30,6 +30,7 @@ final class Binary_Arcade_Assets {
             return;
         }
 
+        \EduGames\Blocks\Game_Shell_Renderer::platform_assets();
         wp_enqueue_style('edu-games-binary-arcade');
         wp_enqueue_script('edu-games-binary-arcade');
     }

@@ -24,22 +24,24 @@ function schedule_error($result, int $status, string $message): void {
 }
 
 $gateway = new class implements Api\AddonAssignmentRosterGatewayV1 {
-    public array $allowed = array('group:1' => true, 'group:2' => true);
-    public array $rosters = array('group:1' => array(1, 2), 'group:2' => array(3, 4));
+    public array $allowed = array('group:1' => true, 'group:2' => true, 'class:7' => true);
+    public array $rosters = array('group:1' => array(1, 2), 'group:2' => array(3, 4), 'class:7' => array(5));
+    public static function type(string $id): string { return str_starts_with($id, 'class:') ? 'class' : 'group'; }
+    public static function label(string $id): string { return $id === 'class:7' ? '1교시 수업' : ($id === 'group:1' ? '첫째 모둠' : '둘째 모둠'); }
     public function context(string $id): Api\AddonContextSnapshotV1 {
-        return new Api\AddonContextSnapshotV1('group', $id, $id === 'group:1' ? '첫째 모둠' : '둘째 모둠', 'active', 'revision-1', 'owner');
+        return new Api\AddonContextSnapshotV1(self::type($id), $id, self::label($id), 'active', 'revision-1', 'owner');
     }
     public function listTeachingContexts(Api\AddonTeachingContextQueryV1 $query): Api\AddonContextPageV1 {
         $items = array();
         if ($query->actorUserId() === 1) {
             foreach ($this->allowed as $id => $allowed) {
-                if ($allowed) { $items[] = new Api\AddonContextSummaryV1('group', $id, $id === 'group:1' ? '첫째 모둠' : '둘째 모둠', 'active', 'revision-1'); }
+                if ($allowed && in_array(self::type($id), $query->types(), true)) { $items[] = new Api\AddonContextSummaryV1(self::type($id), $id, self::label($id), 'active', 'revision-1'); }
             }
         }
         return new Api\AddonContextPageV1(true, $items, '', null);
     }
     public function authorize(Api\AddonContextAccessRequestV1 $request): Api\AddonContextAccessDecisionV1 {
-        $allowed = $request->actorUserId() === 1 && $request->contextType() === 'group' && ($this->allowed[$request->contextId()] ?? false);
+        $allowed = $request->actorUserId() === 1 && $request->contextType() === self::type($request->contextId()) && ($this->allowed[$request->contextId()] ?? false);
         return new Api\AddonContextAccessDecisionV1($allowed, $allowed ? '' : 'addon_context_denied', $allowed ? $this->context($request->contextId()) : null, 'schedule-context');
     }
     public function snapshot(Api\AddonContextSnapshotRequestV1 $request): Api\AddonContextSnapshotResultV1 {
@@ -53,7 +55,7 @@ $gateway = new class implements Api\AddonAssignmentRosterGatewayV1 {
 Runtime_Bridge::connect(new class($gateway) implements Api\AddonRuntimeContextV1 {
     public function __construct(private Api\AddonContextGatewayV1 $gateway) {}
     public function snapshot(): Api\AddonRuntimeSnapshotV1 {
-        return new Api\AddonRuntimeSnapshotV1('focus-tracker', FOCUS_TRACKER_VERSION, '^2.3', '2.3.22', '^1.4', '1.4.0', 'accepted', '', 'schedule-catalog', array(), 'schedule-runtime');
+        return new Api\AddonRuntimeSnapshotV1('focus-tracker', FOCUS_TRACKER_VERSION, '^2.16.0', platform_fixture_core_version(), '^1.16', '1.16.0', 'accepted', '', 'schedule-catalog', array(), 'schedule-runtime');
     }
     public function contexts(): Api\AddonContextGatewayV1 { return $this->gateway; }
     public function aiTasks(): Api\AddonAiTaskGatewayV1 { throw new LogicException('unused'); }
@@ -125,6 +127,18 @@ $fixed['status'] = 'closed';
 schedule_check(Activities::effective_status($fixed, '2026-10-23 23:59:59') === 'closed', 'An explicitly closed schedule stays closed.');
 
 // Invalid edits leave the persisted schedule unchanged.
+$targetPaths = array('/oj-addons/learning-materials/12', '/problems/123', '/problems/123/');
+$planned = $create(array_merge($payload('group:1', 86400000, 90000000), array('target_pages' => $targetPaths)));
+schedule_check(array_column($planned['targetPages'], 'key') === array('learning-materials:12', 'problem:123'), 'Targets are exact, canonical and deduplicated.');
+schedule_check(Activities::find($planned['id'])['target_pages'] === $planned['targetPages'], 'Target selection survives a database round trip.');
+schedule_error($change($planned, array('problem_ids' => array(456))), 400, 'A range edit cannot exclude an exact problem target.');
+$newTargets = $change($planned, array('target_pages' => array('/oj-addons/oj-code-lab/lab')));
+schedule_check($newTargets instanceof WP_REST_Response && $newTargets->data['targetPages'][0]['key'] === 'code-lab', 'A future schedule can change targets.');
+schedule_error($change($a, array('target_pages' => $targetPaths)), 400, 'An active observation cannot retroactively change its targets.');
+foreach (array('/wp-admin', '/login', '/problems/123?key=private', 'https://example.invalid/x') as $path) {
+    schedule_error($change($planned, array('target_pages' => array($path))), 400, 'Only canonical learning pages are accepted.');
+}
+schedule_check(Activities::find($planned['id'])['target_pages'] === $newTargets->data['targetPages'], 'Invalid target writes preserve the old selection.');
 $beforeInvalid = Activities::find($a['id']);
 foreach (array(array('ends_at' => $beforeInvalid['starts_at']), array('starts_at' => 'tomorrow'), array('name' => ''),
     array('name' => array()), array('starts_at' => null), array('weight_focus' => -1), array('weight_activity' => 101),
@@ -183,4 +197,120 @@ schedule_check($renamed instanceof WP_REST_Response && $renamed->data['name'] ==
 schedule_check((int) $wpdb->get_var('SELECT COUNT(*) FROM ' . Installer::scores_table() . ' WHERE activity_id = ' . $b['id'] . ' AND raw_events_expired = 1') === 1, 'A display-name change preserves the archived final aggregate.');
 schedule_check($renamed->data['canEditSchedule'] === false, 'The UI does not offer scoring-parameter edits for erased raw source.');
 
+// 1.2.0: new schedules target groups (그룹) only. A class (수업) is a bundle of
+// problems, never a cohort, so the server rejects it even if a client sends it.
+$countBefore = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . Installer::activities_table());
+$classAttempt = Controller::create(new WP_REST_Request(array_merge($payload(), array('context_type' => 'class', 'context_id' => 'class:7'))));
+schedule_error($classAttempt, 400, 'A class target is rejected on create even when the teacher manages that class.');
+schedule_check($classAttempt->get_error_code() === 'focus_tracker_group_required' && str_contains($classAttempt->get_error_message(), '그룹을 선택'),
+    'The class rejection explains in Korean that new schedules need a group.');
+schedule_check((int) $wpdb->get_var('SELECT COUNT(*) FROM ' . Installer::activities_table()) === $countBefore, 'A rejected class target persists nothing.');
+schedule_error($change($b, array('context_type' => 'class', 'context_id' => 'class:7')), 400, 'An existing group schedule cannot be moved onto a class.');
+$picker = \FocusTracker\Rest\Controllers\Contexts_Controller::index(new WP_REST_Request())->data;
+schedule_check($picker !== array() && array_unique(array_column($picker, 'type')) === array('group') && ! in_array(true, array_column($picker, 'legacy'), true),
+    'The creation picker lists groups only.');
+$filterContexts = \FocusTracker\Rest\Controllers\Contexts_Controller::index(new WP_REST_Request(array(), array('scope' => 'filter')))->data;
+$legacyOption = array_values(array_filter($filterContexts, static fn (array $row): bool => $row['type'] === 'class'));
+schedule_check(count($legacyOption) === 1 && $legacyOption[0]['id'] === 'class:7' && $legacyOption[0]['legacy'] === true,
+    'The schedule filter still offers an older class target, flagged as legacy.');
+
+// A schedule saved by an earlier release against a class keeps working: it
+// is listed, labeled as an older class target, editable and reconciled
+// against that class roster exactly as before. Nothing converts it.
+$legacyStart = gmdate('Y-m-d H:i:s', intdiv($now - 60000, 1000));
+$legacyEnd = gmdate('Y-m-d H:i:s', intdiv($now + 3600000, 1000));
+$legacySession = Participations::find_or_create(array('activity_id' => null, 'user_id' => 5, 'problem_id' => 123, 'session_uid' => 'schedule-legacy', 'started_at_ms' => $now - 30000));
+Participations::touch_heartbeat($legacySession['id'], $now);
+$legacyId = Activities::create(array('name' => '이전 수업 일정', 'owner_user_id' => 1, 'context_type' => 'class', 'context_id' => 'class:7',
+    'problem_ids' => array(123), 'starts_at' => $legacyStart, 'ends_at' => $legacyEnd, 'weight_focus' => 8.0, 'weight_selfreg' => 6.0, 'weight_activity' => 6.0));
+$legacyList = Controller::index(new WP_REST_Request(array(), array('context_type' => 'class', 'context_id' => 'class:7')));
+schedule_check($legacyList instanceof WP_REST_Response && count($legacyList->data) === 1 && $legacyList->data[0]['id'] === $legacyId
+    && $legacyList->data[0]['contextType'] === 'class' && $legacyList->data[0]['legacyTarget'] === true && $legacyList->data[0]['contextLabel'] === '1교시 수업',
+    'An older class-targeted schedule stays listed with its label and a legacy-target flag.');
+$groupRows = array_values(array_filter(Controller::index(new WP_REST_Request())->data, static fn (array $row): bool => $row['contextType'] === 'group'));
+schedule_check($groupRows !== array() && ! in_array(true, array_column($groupRows, 'legacyTarget'), true), 'Group schedules are never flagged as legacy targets.');
+$legacyEdit = $change(array('id' => $legacyId), array('name' => '이전 수업 일정 수정', 'ends_at' => gmdate('c', intdiv($now + 1800000, 1000))));
+schedule_check($legacyEdit instanceof WP_REST_Response && $legacyEdit->data['name'] === '이전 수업 일정 수정' && $legacyEdit->data['contextType'] === 'class',
+    'The owner can still edit an older class-targeted schedule without it being converted.');
+schedule_check(Activities::find($legacyId)['context_type'] === 'class' && Activities::find($legacyId)['context_id'] === 'class:7', 'The stored class target is never auto-converted.');
+schedule_check(in_array($legacyId, Participations::activity_ids($legacySession['id']), true), 'The edited class schedule still reconciles against the class roster.');
+$legacyDelete = Controller::delete(new WP_REST_Request(array(), array('id' => $legacyId, '_wpnonce' => 'focus-test-nonce')));
+schedule_check($legacyDelete instanceof WP_REST_Response && $legacyDelete->data['deleted'] === true, 'An older class-targeted schedule can still be deleted (hidden) by its owner.');
+
+// Reuse the closed first deployment, without a WordPress site or network.
+$journal = static fn (array $body) => \FocusTracker\Rest\Controllers\Teacher_Journal_Controller::handle(new WP_REST_Request($body, ['id' => $a['id']]));
+$call = static function (array $input) use ($journal) {
+    $res = $journal($input);
+    schedule_check($res instanceof WP_REST_Response, 'Journal ' . $input['action'] . ': ' . ($res instanceof WP_Error ? $res->message : 'ok'));
+    return $res->data;
+};
+$group = $call(['action' => 'open']);
+$settings = ['prepare' => true, 'sources' => ['actions'], 'direction' => 'actions'];
+$group = $call(['action' => 'settings', 'settings' => $settings] + $group);
+schedule_check((bool) wp_next_scheduled(\FocusTracker\Rest\Controllers\Teacher_Journal_Controller::JOB), 'Closing preparation has a scheduled server task.');
+$events = \FocusTracker\Database\Event_Repository::class;
+schedule_check($events::insert_batch($first['id'], [['type' => 'run', 'occurred_at' => $now - 45000]]) === 1, 'Persist a dated observation.');
+function user_can($user, $cap): bool { return $user === 1 && current_user_can($cap); }
+\FocusTracker\Rest\Controllers\Teacher_Journal_Controller::prepare($a['id']);
+schedule_check(\FocusTracker\Database\Teacher_Journal::read($a['id'], 1)['revision'] === 1, 'Cron stored an actual unapproved draft before a teacher opened it.');
+$note = $call(['action' => 'open', 'student' => 1]);
+schedule_check($note['text'] === '관측된 동작: 실행 1회.' && !$note['approved'], 'Only observed selected facts in auto draft.');
+schedule_check($call(['action' => 'open', 'student' => 2])['revision'] === 0, 'No evidence means no draft.');
+schedule_error($journal(['action' => 'include', 'student' => 1] + $note), 409, 'Inclusion requires earlier approval.');
+$note = $call(['action' => 'save', 'student' => 1, 'text' => '교사 전용 확인 문장'] + $note);
+$note = $call(['action' => 'approve', 'student' => 1] + $note);
+schedule_check(!$note['included'], 'Approval alone never includes a note.');
+$note = $call(['action' => 'include', 'student' => 1] + $note);
+$draft = $call(['action' => 'draft']);
+$group = $call(['action' => 'save', 'text' => $draft['draft']] + $group);
+schedule_error($journal(['action' => 'save', 'text' => 'stale', 'revision' => 0, 'scope' => $group['scope']]), 409, 'Concurrent edit rejected.');
+schedule_check(str_contains($call(['action' => 'download'])['download'], '교사 전용 확인 문장'), 'Server download projects included notes.');
+$status = \FocusTracker\Rest\Controllers\Scores_Controller::activity_scores(new WP_REST_Request([], ['id'=>$a['id']]));
+schedule_check($status instanceof WP_REST_Response && count($status->data['rows']) === 2, 'Observation status uses the authorized roster.');
+schedule_check(array_keys($status->data) === ['activity','rows'] && !array_diff(array_keys($status->data['activity']), ['id','name','status','weightFocus','weightSelfreg','weightActivity']), 'No journal or teacher-only fields in the status envelope or activity.');
+$allowedFields = explode(' ', 'userId displayName totalActiveSeconds totalHiddenSeconds focusRatio blurCount avgRecoverySeconds activityWindowRatio scoreFocus scoreSelfreg scoreActivity activityEligible scoreTotal scoreEligible needsReview dataStatus finalized hasDeliveryGaps hasObservationGaps abandonedWithoutReturn');
+foreach ($status->data['rows'] as $row) { schedule_check(!array_diff(array_keys($row), $allowedFields), 'Status rows only contain roster and observational metrics.'); }
+schedule_check(!str_contains(json_encode($status->data, JSON_UNESCAPED_UNICODE), '교사 전용 확인 문장'), 'Approved and included private text stays out of status.');
+$draftScope = ['revision'=>'','name'=>'두 문제 관찰','problem_ids'=>[123,124],'target_pages'=>['/problems/123','/oj-addons/learning-materials/12'],'weight_activity'=>0];
+$saveDesign = static fn(array $data) => Controller::save_design(new WP_REST_Request($data));
+$draft = $saveDesign($draftScope + ['context_id'=>'group:1','student'=>2])->data['design'];
+schedule_check($draft['version'] === 1 && !isset($draft['scope']['context_id'], $draft['scope']['student']) && Controller::read_design()->data['design']['revision'] === $draft['revision'], 'Durable teacher design excludes group and student fields.');
+schedule_error($saveDesign($draftScope), 409, 'A stale editor cannot overwrite the working copy.');
+schedule_error($saveDesign(array_merge($draftScope, ['target_pages'=>['/problems/125']])), 400, 'A target outside the problem scope cannot pass review.');
+$deploy = ['design_revision'=>$draft['revision'],'context_type'=>'group','context_id'=>'group:2','starts_at'=>gmdate('c',time()+60),'ends_at'=>gmdate('c',time()+3600)];
+$preview = static fn($id) => \FocusTracker\Rest\Controllers\Contexts_Controller::index(new WP_REST_Request([],['scope'=>'review','context_id'=>$id]));
+schedule_check($preview('group:2')->data === ['learnerCount'=>count($gateway->rosters['group:2'])], 'Review exposes only an authorized count, never roster identities.');
+schedule_error($preview('group:999'),403,'Another group cannot be previewed.');
+$frozen = $create($deploy + ['name'=>'ignored','weight_activity'=>91]);
+schedule_check($create($deploy)['id'] === $frozen['id'], 'A repeated confirmation for the same revision, group and window reuses the deployment.');
+schedule_check($frozen['designVersion'] === 1, 'Deployed version is stored.');
+schedule_error($change($frozen,['weight_focus'=>99]),409,'Direct edits cannot change deployed observation criteria.');
+schedule_check($change($frozen,['ends_at'=>gmdate('c',time()+3700)]) instanceof WP_REST_Response,'Frozen designs retain schedule management.');
+schedule_check($frozen['contextId'] === 'group:2' && $frozen['name'] === $draft['scope']['name'] && $frozen['weightActivity'] == 0 && count($frozen['targetPages']) === 2, 'Deployment copies the reviewed scope, not spoofed scope fields.');
+$nextDraft = $saveDesign(array_merge($draftScope, ['revision'=>$draft['revision'],'name'=>'다음 관찰','target_pages'=>[]]))->data['design'];
+schedule_check($nextDraft['version'] === 2 && count(Activities::find($frozen['id'])['target_pages']) === 2, 'Changing the working copy leaves the deployed targets intact.');
+schedule_error(Controller::create(new WP_REST_Request($deploy)),409,'Superseded review cannot deploy.');
+schedule_error(Controller::create(new WP_REST_Request(array_merge($deploy,['design_revision'=>$nextDraft['revision'],'context_id'=>'group:999']))),403,'Deployment reauthorizes the selected group.');
+$GLOBALS['focus_test_user_id'] = 3;
+schedule_check(Controller::read_design()->data['design'] === null,'Another teacher does not receive the working copy.');
+$GLOBALS['focus_test_allowed'] = false;
+schedule_error(Controller::read_design(),403,'Learners cannot read teacher drafts.');
+unset($GLOBALS['focus_test_allowed'], $GLOBALS['focus_test_user_id']);
+$settings['sources'] = [];
+$group = $call(['action' => 'settings', 'settings' => $settings] + $group);
+schedule_check($group['included'] !== [] && $call(['action' => 'open', 'student' => 1])['text'] === $note['text'], 'New settings do not overwrite an approved note.');
+$events::insert_batch($first['id'], [['type' => 'submit', 'occurred_at' => $now - 44000]]);
+schedule_check(!str_contains($call(['action' => 'download'])['download'], '교사 전용 확인 문장'), 'Changed underlying evidence is excluded on download without opening the student.');
+$stale = $call(['action' => 'open', 'student' => 1]);
+schedule_check($stale['stale'] && !$stale['approved'] && !$stale['included'], 'Invalidation is durable.');
+schedule_error($journal(['action' => 'open', 'student' => 3]), 403, 'Other group denied.');
+$gateway->allowed['group:1'] = false;
+schedule_error($journal(['action' => 'download']), 403, 'Access revoked after save.');
+$gateway->allowed['group:1'] = true;
+$GLOBALS['focus_test_allowed'] = false;
+schedule_error($journal(['action' => 'open']), 403, 'No teacher capability, no private record.');
+unset($GLOBALS['focus_test_allowed']);
+$gateway->rosters['group:1'] = [2];
+schedule_error($journal(['action' => 'download']), 409, 'A changed roster cannot download prior group free text.');
+schedule_check(\FocusTracker\Privacy\Personal_Data::erase_user(1) && !\FocusTracker\Database\Teacher_Journal::read($a['id'], 0)['revision'], 'Erasure removes bound private records.');
 fwrite(STDOUT, "Activity schedules: {$checks} SQL-backed checks passed\n");

@@ -59,9 +59,32 @@ if (in_array('--baseline', $argv, true)) { echo json_encode($evidence, JSON_THRO
 
 sqp_check($first === $second, 'Repeated unchanged reports preserve every metric, category, comparison, and status.');
 sqp_check($evidence['reportSha256'] === '51bf6f23bfc9791e980db2168c2f5c7a46cae50dc19d80b75cb1ca7f6c817db6', 'The complete response matches the pre-optimization baseline byte for byte.');
-sqp_check($first_counts['total'] < 220 && $second_counts['total'] < 160, 'Seven-day metadata batches reduce two-month query counts without widening raw event reads.');
+sqp_check($first_counts['total'] <= 131 && $second_counts['total'] <= 70, 'The two-month fixture stays within the bounded metadata and event query budget.');
 sqp_check($second_counts['dailyWrites'] === 0, 'Unchanged metrics and signatures never issue a daily upsert.');
-sqp_check($first_counts['eventReads'] === 61 && $second_counts['eventReads'] === 61, 'Raw observations keep the original one-day read scope.');
+sqp_check($first_counts['eventReads'] === 10 && $second_counts['eventReads'] === 10, 'Only one raw event query is needed per nonempty seven-day chunk.');
+
+// An observation before midnight can establish state for both days.
+statistics_fixture_session(11, 123, sqp_ms('2026-04-07 23:59:30'), 60, 'sqp-midnight');
+$midnight = Statistics::report(11, 'month', '2026-04-12', array('type' => 'self', 'id' => ''), $now);
+foreach (array('2026-04-07','2026-04-08') as $date) {
+    $day = new DateTimeImmutable($date, wp_timezone());
+    $standalone = Statistics::day(11, array('type' => 'self', 'id' => ''), $day, $day->modify('+1 day')->getTimestamp()*1000, $now, false);
+    $actual = sqp_day($midnight, $date);
+    foreach (array('activeSeconds','observedSeconds','pageCategories','status','editCount') as $key) {
+        sqp_check($actual[$key] === $standalone[$key], 'Cross-chunk midnight calculation differs: '.$date.' '.$key);
+    }
+}
+
+// An unexpectedly dense week must fall back without losing its last observations.
+statistics_fixture_session(12, 123, sqp_ms('2026-04-13 10:00:00'), 60, 'sqp-dense');
+$dense_id = (int)$wpdb->pdo->query('SELECT id FROM '.Installer::participations_table().' WHERE user_id=12')->fetchColumn();
+$dense_at = sqp_ms('2026-04-13 10:00:01');
+$wpdb->pdo->exec("WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<4100)
+    INSERT INTO ".Installer::events_table()." (participation_id,sequence_number,event_type,occurred_at,occurred_at_ms,received_at,meta)
+    SELECT {$dense_id},100+n,'activity','2026-04-13 10:00:01',{$dense_at}+n,'2026-04-13 10:00:05','{}' FROM seq");
+$wpdb->queries = array();
+$dense = Statistics::report(12, 'month', '2026-04-12', array('type' => 'self', 'id' => ''), $now);
+sqp_check(sqp_day($dense,'2026-04-13')['editCount'] >= 4100 && sqp_query_counts($wpdb->queries)['eventReads'] === 2, 'Oversize batch falls back to a complete day, not a truncated total.');
 
 // A daily source signature does not include mutable question states.
 $check_at = sqp_ms('2026-04-15 10:00:00');
@@ -109,7 +132,9 @@ $archive_day = new DateTimeImmutable('2026-04-10', wp_timezone());
 $before_archive = Statistics::day(5, array('type' => 'self', 'id' => ''), $archive_day, sqp_ms('2026-04-11'), $now, true, true);
 $wpdb->pdo->exec('DELETE FROM ' . Installer::events_table() . ' WHERE participation_id IN (SELECT id FROM ' . Installer::participations_table() . ' WHERE user_id=5)');
 $wpdb->pdo->exec('UPDATE ' . Installer::participations_table() . ' SET raw_events_expired=1 WHERE user_id=5');
+$wpdb->queries = array();
 $archived_report = Statistics::report(5, 'month', '2026-04-12', array('type' => 'self', 'id' => ''), $now);
+sqp_check(sqp_query_counts($wpdb->queries)['eventReads'] === 0, 'Archived-only ranges do not read raw events.');
 $archived_day = sqp_day($archived_report, '2026-04-10');
 sqp_check($archived_day['status'] === 'archived' && $archived_day['activeSeconds'] === 60.0, 'Raw expiry preserves the frozen daily aggregate through a batched report.');
 sqp_check($archived_day['pageCategories'] === $before_archive['pageCategories'], 'Every frozen category survives raw-event expiry unchanged.');
@@ -122,6 +147,16 @@ sqp_check(sqp_day($expired_aggregate, '2026-04-10')['status'] === 'unavailable',
 Settings::update($settings_before);
 
 // Query errors and invalid snapshots abort the report rather than return partial metrics.
+$wpdb->before_results = static function (string $sql): void {
+    if (str_contains($sql, 'FROM '.Installer::events_table()) && str_contains($sql, 'LIMIT 4097')) {
+        $GLOBALS['wpdb']->last_error = 'Injected raw batch failure';
+    }
+};
+$wpdb->queries = array(); $failed = false;
+try { Statistics::report(1, 'month', '2026-04-12', array('type' => 'self', 'id' => ''), $now); }
+catch (RuntimeException $error) { $failed = true; }
+sqp_check($failed && sqp_query_counts($wpdb->queries)['dailyWrites'] === 0, 'Failed raw query must not persist empty statistics.');
+$wpdb->last_error = '';
 $wpdb->before_results = static function (string $sql): void {
     if (str_contains($sql, 'SELECT id, problem_id, context_type, context_id, issued_at_ms') && str_contains($sql, Installer::checks_table())) { $GLOBALS['wpdb']->last_error = 'Injected batch read failure'; }
 };

@@ -97,3 +97,10 @@ FortiOS 기본 `grep`은 `-i -n -v -f -c -A/-B/-C N`을 지원합니다. **여�
 셸 스크립트·리다이렉션·`;`, `&&`, `||`·명령 치환·와일드카드 파일 확장·쓰기·설치 명령·`tail -f`는 지원하지 않습니다. 미지원 명령과 옵션은 오류로 표시합니다. 이 기능으로 실제 운영 네트워크나 서버를 관리하지는 않습니다.
 
 문법 참고: [GNU grep](https://www.gnu.org/software/grep/manual/grep.html), [GNU coreutils](https://www.gnu.org/software/coreutils/manual/coreutils.html), [Cisco IOS XE 출력 필터](https://www.cisco.com/c/en/us/td/docs/routers/access/isr1100/software/configuration/guide/isr1100-sw-config/using_iosxe_software.html), [FortiOS CLI 기본](https://docs.fortinet.com/document/fortigate/7.4.5/administration-guide/896276/cli-basics).
+
+
+장비 용량은 `lab cat /state/capacity.json`, 최근 부하 실험은 `lab cat /state/load-tests.json`으로 확인합니다. `lab load IPv4 [개수 바이트 pps 흐름수]`는 실시간 실험을 시작하므로 파이프 필터에 연결하지 않습니다. Linux의 `conntrack -F`는 추적·NAT 실행 항목만 비우며 조회 파이프에서는 허용하지 않습니다. 상세 범위는 CAPACITY-GUIDE.md를 따릅니다.
+
+## 운영 기능 확장
+
+원격 관리·SCP/SFTP·RSTP/LACP·QoS·DHCP/IPv6 자동 설정·HA·감시·PoE/무선·장애·스냅샷·실습 문제·PCAP의 새 명령과 실제 모델 한계는 [OPERATIONS-GUIDE.md](OPERATIONS-GUIDE.md)를 기준으로 합니다. AP·전화·카메라는 기반 장비의 운영/소비 역할이며 구성도에 자체 기호와 역할을 표시합니다.

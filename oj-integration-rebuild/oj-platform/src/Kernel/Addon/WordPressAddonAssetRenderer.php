@@ -33,8 +33,10 @@ final class WordPressAddonAssetRenderer implements AddonAssetRenderer
             return '';
         }
 
+        $styles = wp_styles();
+        $this->markDocumentAssetsDone($styles, ['oj-platform-ui-system']);
         ob_start();
-        wp_styles()->do_items($styleHandles);
+        $styles->do_items($styleHandles);
 
         return (string) ob_get_clean();
     }
@@ -54,6 +56,9 @@ final class WordPressAddonAssetRenderer implements AddonAssetRenderer
                     ? $bundle->dependencies()
                     : array_merge($bundle->dependencies(), [$previousScriptHandle]);
                 wp_register_script($handle, $this->url($pluginFile, $relativePath), $dependencies, $bundle->version(), true);
+                if (function_exists('wp_script_add_data')) {
+                    wp_script_add_data($handle, 'strategy', 'defer');
+                }
                 $scriptHandles[] = $handle;
                 $previousScriptHandle = $handle;
             }
@@ -63,8 +68,10 @@ final class WordPressAddonAssetRenderer implements AddonAssetRenderer
             return '';
         }
 
+        $scripts = wp_scripts();
+        $this->markDocumentAssetsDone($scripts, ['oj-platform-ui', 'oj-platform-mathjax-loader']);
         ob_start();
-        wp_scripts()->do_items($scriptHandles);
+        $scripts->do_items($scriptHandles);
 
         return (string) ob_get_clean();
     }
@@ -91,6 +98,15 @@ final class WordPressAddonAssetRenderer implements AddonAssetRenderer
         }
 
         return $ordered;
+    }
+
+    /** HtmlDocumentRenderer supplies these tags before/after the addon slots. */
+    private function markDocumentAssetsDone(object $registry, array $handles): void
+    {
+        $properties = get_object_vars($registry);
+        if (isset($properties['done']) && is_array($properties['done'])) {
+            $registry->done = array_values(array_unique(array_merge($properties['done'], $handles)));
+        }
     }
 
     private function url(string $pluginFile, string $relativePath): string

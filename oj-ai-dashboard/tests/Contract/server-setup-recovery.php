@@ -11,13 +11,22 @@ require dirname( __DIR__, 3 ) . '/oj-integration-rebuild/oj-platform/src/Kernel/
 \CodingPanda\OjPlatform\Kernel\Autoloader::register( dirname( __DIR__, 3 ) . '/oj-integration-rebuild/oj-platform' );
 $GLOBALS['serverAdmin'] = true;
 /**
- * Check the fixture administrator capability.
+ * Check the fixture operator capability (D-012: the granted manage_migrations key).
+ *
+ * @param int    $user_id User ID.
+ * @param string $cap Capability.
+ * @return bool
+ */
+function user_can( int $user_id, string $cap ): bool {
+	return $GLOBALS['serverAdmin'] && 1 === $user_id && \CodingPanda\OjPlatform\AddonApi\V1\AddonCapabilityKeyV1::wordpress( 'oj_ai_dashboard_manage_migrations' ) === $cap; }
+/**
+ * Check the fixture current-user capability.
  *
  * @param string $cap Capability.
  * @return bool
  */
 function current_user_can( string $cap ): bool {
-	return $GLOBALS['serverAdmin'] && 'install_plugins' === $cap; }
+	return user_can( 1, $cap ); }
 /**
  * Escape fixture attributes.
  *

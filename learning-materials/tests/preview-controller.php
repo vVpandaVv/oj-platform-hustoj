@@ -102,6 +102,7 @@ function __(string $text, string $domain): string { return $text; }
 function esc_html__(string $text, string $domain): string { return $text; }
 function is_user_logged_in(): bool { return ! in_array($GLOBALS['scenario'], array('logged-out', 'file', 'head', 'range', 'suffix', 'range-invalid'), true); }
 function get_current_user_id(): int { return 1; }
+function user_can(int $actor, string $key): bool { return $actor === get_current_user_id() && current_user_can($key); }
 function current_user_can(string $key): bool {
     if (in_array($GLOBALS['scenario'], array('no-view-capability', 'diagnostics-denied'), true)) return false;
     if (in_array($GLOBALS['scenario'], array('draft-view', 'draft-download', 'expired-download'), true)) return $key === 'learning_materials_view';
@@ -187,7 +188,7 @@ $wpdb = new class {
 };
 // Load explicitly: Windows PHP is_readable() can reject the workspace ACL.
 foreach (array('Database/Installer', 'Materials/Material', 'Materials/Material_Settings', 'Materials/Preview_Link', 'Materials/Google_Link',
-    'Addon/Runtime_Bridge', 'Support/Capabilities', 'Materials/Material_Access',
+    'Addon/Runtime_Bridge', 'Addon/Material_List_Ui', 'Support/Capabilities', 'Materials/Material_Sharing', 'Materials/Material_Access',
     'Materials/Material_Repository', 'Materials/Material_Storage', 'Http/Materials_Action_Controller', 'Http/Preview_Diagnostics_Controller') as $class) {
     require_once LEARNING_MATERIALS_PATH . 'src/' . $class . '.php';
 }

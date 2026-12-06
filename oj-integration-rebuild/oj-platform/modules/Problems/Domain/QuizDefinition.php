@@ -21,7 +21,8 @@ final class QuizDefinition
         private readonly bool $publicStatistics,
         private readonly bool $protectPublished,
         private readonly bool $enabled,
-        private readonly array $questions
+        private readonly array $questions,
+        bool $allowUnscheduledDraft = false
     ) {
         if (
             trim($this->title) === ''
@@ -34,6 +35,7 @@ final class QuizDefinition
             || count($this->questions) > 50
             || (
                 $this->resultPolicy === QuizResultPolicy::AfterEnd
+                && !($allowUnscheduledDraft && $this->resultsAvailableAt === null)
                 && ! $this->validDateTime($this->resultsAvailableAt)
             )
         ) {
@@ -142,6 +144,15 @@ final class QuizDefinition
             'protect_published' => $this->protectPublished,
             'enabled' => $this->enabled,
         ];
+    }
+
+    public function hasSameContent(self $other): bool
+    {
+        if (! hash_equals($this->contentHash(), $other->contentHash())) { return false; }
+        foreach ($this->questions as $index => $question) {
+            if ($question->acceptedAnswers() !== $other->questions[$index]->acceptedAnswers()) { return false; }
+        }
+        return true;
     }
 
     public function contentHash(): string

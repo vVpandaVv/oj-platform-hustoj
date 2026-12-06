@@ -19,6 +19,8 @@ enum MigrationWave: string
     case Messaging = 'messaging';
     case Research = 'research';
     case Settings = 'settings';
+    case AssessmentWorkflow = 'assessment_workflow';
+    case AssessmentParticipation = 'assessment_participation';
 
     public function order(): int
     {
@@ -34,6 +36,8 @@ enum MigrationWave: string
             self::Messaging => 8,
             self::Research => 9,
             self::Settings => 10,
+            self::AssessmentWorkflow => 11,
+            self::AssessmentParticipation => 12,
         };
     }
 
@@ -51,6 +55,8 @@ enum MigrationWave: string
             self::Messaging => '쪽지',
             self::Research => '수업 연구',
             self::Settings => '공통 운영',
+            self::AssessmentWorkflow => '통합 평가 기록',
+            self::AssessmentParticipation => '평가 참여 규칙',
         };
     }
 
@@ -72,7 +78,9 @@ enum MigrationWave: string
             self::AiFeedback => self::Messaging,
             self::Messaging => self::Research,
             self::Research => self::Settings,
-            self::Settings => null,
+            self::Settings => self::AssessmentWorkflow,
+            self::AssessmentWorkflow => self::AssessmentParticipation,
+            self::AssessmentParticipation => null,
         };
     }
 

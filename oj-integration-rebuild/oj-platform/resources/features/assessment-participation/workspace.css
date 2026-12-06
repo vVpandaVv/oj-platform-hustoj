@@ -1,0 +1,153 @@
+.ojp-participation-settings,
+.ojp-participation-monitor {
+    display: grid;
+    gap: var(--ojp-space-3, 12px);
+    padding: var(--ojp-space-4, 16px);
+    border: 1px solid var(--ojp-color-line);
+    border-radius: var(--ojp-radius, 8px);
+    background: var(--ojp-color-surface);
+    color: var(--ojp-color-ink);
+}
+.ojp-participation-settings__fields,
+.ojp-participation-resources,
+.ojp-participation-monitor__list {
+    display: grid;
+    gap: var(--ojp-space-3, 12px);
+    min-width: 0;
+}
+.ojp-participation-settings__fields > button {
+    justify-self: start;
+}
+.ojp-participation-field {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--ojp-space-2, 8px);
+    min-width: 0;
+}
+.ojp-participation-field > span {
+    flex: 0 1 12rem;
+}
+.ojp-participation-field > :is(select, input:not([type="checkbox"])) {
+    width: min(100%, 26rem);
+    min-width: 0;
+}
+.ojp-participation-resource,
+.ojp-participation-actions,
+.ojp-participation-banner {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--ojp-space-2, 8px);
+}
+.ojp-participation-monitor__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content max-content;
+    align-items: center;
+    gap: var(--ojp-space-2, 8px);
+    padding: var(--ojp-space-3, 12px);
+    border: 1px solid var(--ojp-color-line);
+    border-radius: var(--ojp-radius, 8px);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.ojp-participation-monitor__identity {
+    display: grid;
+    grid-template-columns: minmax(8rem, 0.8fr) minmax(10rem, 1.2fr);
+    align-items: center;
+    gap: var(--ojp-space-3, 12px);
+    min-width: 0;
+}
+.ojp-participation-monitor__row > .ojp-participation-warning {
+    grid-column: 1 / -1;
+    grid-row: 2;
+}
+.ojp-participation-monitor__row > .ojp-participation-actions {
+    grid-column: 3;
+    grid-row: 1;
+}
+.ojp-participation-monitor__row :is(h3, p) {
+    margin: 0;
+}
+.ojp-participation-banner {
+    margin: var(--ojp-space-3, 12px);
+    padding: var(--ojp-space-3, 12px) var(--ojp-space-4, 16px);
+    border: 1px solid var(--ojp-color-line);
+    border-radius: var(--ojp-radius, 8px);
+    background: var(--ojp-color-surface);
+    color: var(--ojp-color-ink);
+}
+.ojp-participation-warning {
+    color: var(--ojp-color-warning-text, var(--ojp-color-ink));
+}
+.ojp-participation-dialog {
+    box-sizing: border-box;
+    width: min(44rem, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+    padding: var(--ojp-space-6, 24px);
+    border: 1px solid var(--ojp-color-line);
+    border-radius: var(--ojp-radius-md, 12px);
+    background: var(--ojp-color-surface);
+    color: var(--ojp-color-ink);
+    overflow: auto;
+}
+.ojp-participation-dialog[open] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ojp-space-4, 16px);
+}
+.ojp-participation-dialog__header,
+.ojp-participation-dialog__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--ojp-space-2, 8px);
+    flex: 0 0 auto;
+}
+.ojp-participation-dialog__header h2 {
+    margin: 0;
+    font-size: var(--ojp-text-title2, 20px);
+    overflow-wrap: anywhere;
+}
+.ojp-participation-dialog__body {
+    display: grid;
+    gap: var(--ojp-space-3, 12px);
+    min-height: 0;
+    overflow: auto;
+    min-width: 0;
+}
+@media (max-width: 480px) {
+    .ojp-participation-dialog {
+        padding: var(--ojp-space-4, 16px);
+    }
+    .ojp-participation-field > span {
+        flex-basis: 100%;
+    }
+}
+@media (max-width: 767px) {
+    .ojp-participation-monitor__row {
+        grid-template-columns: minmax(0, 1fr) max-content;
+    }
+    .ojp-participation-monitor__identity {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--ojp-space-1, 4px);
+    }
+    .ojp-participation-monitor__row > .ojp-participation-actions {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
+    .ojp-participation-monitor__row > .ojp-participation-warning {
+        grid-row: 3;
+    }
+}
+@media (pointer: coarse) {
+    .ojp-participation-field {
+        min-height: var(--ojp-control-height-large, 44px);
+    }
+}
+@media print {
+    .ojp-participation-banner {
+        display: none;
+    }
+}

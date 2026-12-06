@@ -79,4 +79,15 @@ menuSame('puzzle', $iconMethod->invoke($console, 'addon.example', '<svg>'), 'Inv
 menuSame(0, $xpath->query('//*[contains(@class,"ojp-console-nav__children")]//svg')->length, 'Second-level menu entries remain text-only.');
 $iconDefinition = \CodingPanda\OjPlatform\Modules\AdminConsole\Contract\MenuDefinition::fromArray(['key' => 'example', 'label' => 'Example', 'route' => 'first_accessible_child', 'order' => 1, 'icon' => 'trophy']);
 menuSame('trophy', $iconDefinition->icon(), 'Menu definitions preserve the optional icon.');
+$slots=\CodingPanda\OjPlatform\Ui\View\PageHeaderSlots::class;
+foreach(['ojp-page-header extra','extra ojp-workspace__header after'] as $headerClass){
+    $sample='<header class="'.$headerClass.'"><div><h1>평가</h1><header>내부 제목</header></div><div class="extra ojp-workspace__actions after"><button id="old-action">저장</button></div></header><section id="content">본문</section>';
+    $joined=$slots::withHeaderActions($sample,'<button id="new-action">새 평가</button>');
+    menuAssert(is_string($joined)&&substr_count($joined,'ojp-workspace__actions')===1,'New and legacy headers share one action slot.');
+    $joinedDocument=new DOMDocument();$joinedDocument->loadHTML($joined,LIBXML_NONET|LIBXML_NOERROR|LIBXML_NOWARNING);$joinedXpath=new DOMXPath($joinedDocument);
+    menuSame(1,$joinedXpath->query('//div[contains(@class,"ojp-workspace__actions")]/button[@id="new-action"]')->length,'Class order never sends the new action into the nested title.');
+    $navJoined=$slots::afterHeader($sample,'<nav id="local-navigation">단계</nav>');
+    menuAssert(strpos($navJoined,'id="local-navigation"')>strpos($navJoined,'id="old-action"')&&strpos($navJoined,'id="local-navigation"')<strpos($navJoined,'id="content"'),'Local navigation follows the outer header, preserving the nested header.');
+}
+menuSame(null,$slots::withHeaderActions('<header data-class="ojp-workspace__header"><h1>일반 제목</h1></header>','<button>추가</button>'),'A data-class attribute does not declare a workspace header.');
 echo "Console shell: $menuAssertions checks passed.\n";

@@ -35,6 +35,15 @@ final class MigrationPlanService
             throw new DomainException('현재 이전 작업이 끝난 뒤 다음 계획을 만들 수 있습니다.');
         }
 
+        if ($state->canResumeParticipationWave()) {
+            if ($requested !== null && ! in_array($requested, [$state->stage(), MigrationStage::TargetSchema], true)) {
+                throw new DomainException('추가된 평가 참여 원장의 목표 스키마 계획부터 검토해 주세요.');
+            }
+            return new MigrationPlan(MigrationWave::AssessmentParticipation, MigrationStage::TargetSchema,
+                $fingerprint, $this->catalog->forWave(MigrationWave::AssessmentParticipation),
+                $state->recoveryEvidence(), $state->ownerAssignments());
+        }
+
         $stage = $this->nextStage($state);
         if ($requested !== null && $requested !== $stage) {
             throw new DomainException(sprintf(
@@ -48,27 +57,37 @@ final class MigrationPlanService
                 '최종 복사 전에 사전 검사에 표시된 기존 플러그인을 수동으로 비활성화한 뒤 다시 검사해 주세요.'
             );
         }
-        if ($stage === MigrationStage::JudgeCompatibility
-            && count($state->completedWaves()) !== 7) {
+        if (in_array($stage, [MigrationStage::JudgeCompatibility, MigrationStage::Cleanup], true)
+            && ! $state->hasCompletedRequiredWaves()) {
             throw new DomainException('모든 데이터 파동의 7일 관찰을 먼저 완료해 주세요.');
         }
+        $plan = new MigrationPlan($state->wave(), $stage, $fingerprint,
+            $this->catalog->forWave($state->wave()), $state->recoveryEvidence(), $state->ownerAssignments());
+        $receipt = $state->toArray();
+        $cleanupReceipt = ($state->status() === 'planned' && $state->lastResultCode() === 'migration.plan_created'
+                && $state->approvedPlanHash() === null)
+            || ($state->status() === 'needs_attention'
+                && in_array($state->lastResultCode(), ['migration.dispatch_failed', 'migration.execution_failed'], true)
+                && $state->isApprovedFor($plan) && ($receipt['approved_by_user_id'] ?? 0) > 0
+                && is_string($receipt['approved_at'] ?? null) && $receipt['approved_at'] !== '');
+        $sameCleanupPlan = in_array($state->wave(), [MigrationWave::AiFeedback, MigrationWave::AssessmentParticipation], true)
+            && $state->stage() === MigrationStage::Cleanup && $stage === MigrationStage::Cleanup
+            && $cleanupReceipt
+            && $state->planHash() !== null && hash_equals($plan->hash(), $state->planHash());
         if ($stage === MigrationStage::Cleanup
-            && $state->lastResultCode() !== 'migration.judge_compatible') {
+            && $state->lastResultCode() !== 'migration.judge_compatible' && ! $sameCleanupPlan) {
             throw new DomainException('Judge 호환 검증을 먼저 완료해 주세요.');
         }
-
-        return new MigrationPlan(
-            $state->wave(),
-            $stage,
-            $fingerprint,
-            $this->catalog->forWave($state->wave()),
-            $state->recoveryEvidence(),
-            $state->ownerAssignments()
-        );
+        return $plan;
     }
 
     private function nextStage(MigrationState $state): MigrationStage
     {
+        if ($state->wave() === MigrationWave::AssessmentParticipation
+            && (($state->stage() === MigrationStage::TargetSchema && $state->lastResultCode() === 'migration.next_wave_ready')
+                || ($state->stage() === MigrationStage::JudgeCompatibility && $state->lastResultCode() === 'migration.all_waves_observed'))) {
+            return $state->stage();
+        }
         if ($state->status() === 'ready_for_next') {
             return $state->wave()->next() === null
                 ? MigrationStage::JudgeCompatibility

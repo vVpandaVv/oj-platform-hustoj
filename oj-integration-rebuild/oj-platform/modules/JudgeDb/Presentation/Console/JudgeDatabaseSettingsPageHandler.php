@@ -63,7 +63,7 @@ final class JudgeDatabaseSettingsPageHandler implements RouteHandler
         $content = '<header class="ojp-page-header"><div><p class="ojp-eyebrow">'
             . $eyebrow . '</p><h1>저지 데이터베이스</h1>'
             . '<p>채점 테이블은 유지하고 problem 확장 필드가 없을 때만 검사한 연결의 적용 단계에서 생성합니다.</p>'
-            . '</div></header><div class="ojp-two-column"><section class="ojp-section">'
+            . '</div></header><div class="ojp-form-stack"><section class="ojp-section">'
             . '<form class="ojp-form-stack" method="post" action="'
             . $this->escape($this->actionUrls->actionUrl()) . '">'
             . $this->security->hiddenFields('oj_save_judge_db_settings')

@@ -1,10 +1,10 @@
 {
     "schemaVersion": 1,
-    "platformVersion": "2.5.9",
-    "addonApiVersion": "1.9.0",
+    "platformVersion": "2.18.0",
+    "addonApiVersion": "1.17.0",
     "namespace": "CodingPanda\\OjPlatform\\AddonApi\\V1",
     "sourceHashFormat": "SHA-256 of UTF-8 source with LF line endings",
-    "symbolCount": 102,
+    "symbolCount": 127,
     "symbols": [
         {
             "name": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonAcceptedSubmissionPageV1",
@@ -871,7 +871,7 @@
             "interfaces": [],
             "parent": null,
             "source": "src/AddonApi/V1/AddonAiTaskRequestV1.php",
-            "sourceSha256": "349c5064bd5155262090565d6e5c62a21a064ee13152372f1a506980f4f2157b",
+            "sourceSha256": "d8f2d183a378eb9b85374242fcf11d173c7d068c52a0d4b18c9f53cdc7fde7dd",
             "doc": null,
             "constants": [],
             "methods": [
@@ -914,10 +914,18 @@
                             "required": true,
                             "byReference": false,
                             "variadic": false
+                        },
+                        {
+                            "name": "images",
+                            "type": "array",
+                            "required": false,
+                            "byReference": false,
+                            "variadic": false,
+                            "default": []
                         }
                     ],
                     "returnType": null,
-                    "doc": "@param array<string, mixed> $input"
+                    "doc": "@param array<string, mixed> $input\n@param list<array{mime:string,data:string}> $images Base64 images for vision models (Addon API 1.12)."
                 },
                 {
                     "name": "actorUserId",
@@ -942,6 +950,14 @@
                     "parameters": [],
                     "returnType": "string",
                     "doc": null
+                },
+                {
+                    "name": "images",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonAiTaskRequestV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "array",
+                    "doc": "@return list<array{mime:string,data:string}>"
                 },
                 {
                     "name": "input",
@@ -1361,6 +1377,443 @@
                     "static": false,
                     "parameters": [],
                     "returnType": "bool",
+                    "doc": null
+                }
+            ]
+        },
+        {
+            "name": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonAssessmentProblemsV1",
+            "kind": "class",
+            "final": true,
+            "interfaces": [],
+            "parent": null,
+            "source": "src/AddonApi/V1/AddonAssessmentProblemsV1.php",
+            "sourceSha256": "a4da17388522bd51e99d6893287f587a0fecf92685eccbde0ebe2d20b944912f",
+            "doc": "Pack the exact OJ problems an assessment uses. Called inside the assessment import transaction.",
+            "constants": [],
+            "methods": [
+                {
+                    "name": "export",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonAssessmentProblemsV1",
+                    "static": true,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "ids",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "files",
+                            "type": "array",
+                            "required": true,
+                            "byReference": true,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": "@param list<int> $ids @param array<string,string> $files"
+                },
+                {
+                    "name": "restore",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonAssessmentProblemsV1",
+                    "static": true,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "expected",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "items",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "files",
+                            "type": "array",
+                            "required": true,
+                            "byReference": true,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": "@param list<int> $expected @return array<int,int> original ID to new ID"
+                }
+            ]
+        },
+        {
+            "name": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonAssessmentWorkflowCommandGatewayV1",
+            "kind": "interface",
+            "final": false,
+            "interfaces": [
+                "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonAssessmentWorkflowGatewayV1"
+            ],
+            "parent": null,
+            "source": "src/AddonApi/V1/AddonAssessmentWorkflowCommandGatewayV1.php",
+            "sourceSha256": "4f17839231f06c36307a567fc5579dea46bef70cbfe64a23a48505abf380d69e",
+            "doc": "Optional API 1.16: native screens reuse shared drafts/documents inside their existing UI.",
+            "constants": [],
+            "methods": [
+                {
+                    "name": "aiRouting",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonAssessmentWorkflowCommandGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "context",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "task",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": "Authorized preview of the current AI destination; no submission is sent."
+                },
+                {
+                    "name": "assets",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonAssessmentWorkflowCommandGatewayV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "array",
+                    "doc": "Core-owned styles, embeddable controller and PDF renderer URLs."
+                },
+                {
+                    "name": "deploymentSnapshot",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonAssessmentWorkflowGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "designContext",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": "Authorized design at student=0. Persist this immutable snapshot inside the native deployment transaction."
+                },
+                {
+                    "name": "execute",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonAssessmentWorkflowCommandGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "command",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": "Source-bound commands retain source authorization, optimistic revision checks and idempotency."
+                },
+                {
+                    "name": "publishedResult",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonAssessmentWorkflowGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "context",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": "Authorized publication projection only. Managed revocation must suppress legacy publication fallback."
+                },
+                {
+                    "name": "publishedResults",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonAssessmentWorkflowGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "contexts",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": "Bounded, source-authorized self results. No per-row source/storage fallback."
+                },
+                {
+                    "name": "read",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonAssessmentWorkflowCommandGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "context",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": null
+                },
+                {
+                    "name": "reportSnapshot",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonAssessmentWorkflowCommandGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "context",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "version",
+                            "type": "string",
+                            "required": false,
+                            "byReference": false,
+                            "variadic": false,
+                            "default": "approved"
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": "Authorized immutable report data for a native viewer/PDF renderer; never a private file URL."
+                }
+            ]
+        },
+        {
+            "name": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonAssessmentWorkflowGatewayV1",
+            "kind": "interface",
+            "final": false,
+            "interfaces": [],
+            "parent": null,
+            "source": "src/AddonApi/V1/AddonAssessmentWorkflowGatewayV1.php",
+            "sourceSha256": "e45c792a1254be949a16b1442e1590192a116e48fb490883878d193baa6c98ca",
+            "doc": null,
+            "constants": [],
+            "methods": [
+                {
+                    "name": "deploymentSnapshot",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonAssessmentWorkflowGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "designContext",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": "Authorized design at student=0. Persist this immutable snapshot inside the native deployment transaction."
+                },
+                {
+                    "name": "publishedResult",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonAssessmentWorkflowGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "context",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": "Authorized publication projection only. Managed revocation must suppress legacy publication fallback."
+                },
+                {
+                    "name": "publishedResults",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonAssessmentWorkflowGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "contexts",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": "Bounded, source-authorized self results. No per-row source/storage fallback."
+                }
+            ]
+        },
+        {
+            "name": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonAssessmentWorkflowManifestBuilderV1",
+            "kind": "interface",
+            "final": false,
+            "interfaces": [],
+            "parent": null,
+            "source": "src/AddonApi/V1/AddonAssessmentWorkflowManifestBuilderV1.php",
+            "sourceSha256": "28abcebb07d5438f9361ebd14c21b8272145caaac9341a67fa43cd796e74ed7b",
+            "doc": "Optional manifest extension; the platform binds the source to the accepted addon ID.",
+            "constants": [],
+            "methods": [
+                {
+                    "name": "registerAssessmentWorkflowSource",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonAssessmentWorkflowManifestBuilderV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "loader",
+                            "type": "callable",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "void",
+                    "doc": "The loader must authorize actor/context on every read and command, then return\nteacher, sourceRevision, rubricRevision, rubric, evidence and metadata.\nContext has source/evaluation/assignment/student. Never trust client evidence.\n@param callable(int,array,string):array $loader"
+                }
+            ]
+        },
+        {
+            "name": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonAssessmentWorkflowRuntimeContextV1",
+            "kind": "interface",
+            "final": false,
+            "interfaces": [
+                "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonRuntimeContextV1"
+            ],
+            "parent": null,
+            "source": "src/AddonApi/V1/AddonAssessmentWorkflowRuntimeContextV1.php",
+            "sourceSha256": "be9a0288d009559897303446c5c38d03432c349439980f233bab25b6869dafa9",
+            "doc": null,
+            "constants": [],
+            "methods": [
+                {
+                    "name": "aiTasks",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonRuntimeContextV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonAiTaskGatewayV1",
+                    "doc": null
+                },
+                {
+                    "name": "assessmentWorkflow",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonAssessmentWorkflowRuntimeContextV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonAssessmentWorkflowGatewayV1",
+                    "doc": null
+                },
+                {
+                    "name": "contexts",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonRuntimeContextV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonContextGatewayV1",
+                    "doc": null
+                },
+                {
+                    "name": "snapshot",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonRuntimeContextV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonRuntimeSnapshotV1",
                     "doc": null
                 }
             ]
@@ -1959,6 +2412,693 @@
                         }
                     ],
                     "returnType": "string",
+                    "doc": null
+                }
+            ]
+        },
+        {
+            "name": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextCallbackV1",
+            "kind": "class",
+            "final": true,
+            "interfaces": [
+                "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextProviderV1",
+                "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatSnapshotProviderV1"
+            ],
+            "parent": null,
+            "source": "src/AddonApi/V1/AddonChatContextCallbackV1.php",
+            "sourceSha256": "559f022a90bc270b735f8a591ed215991461c03eab90b2da31c15256979244fc",
+            "doc": "Shares bounded snapshot validation while each addon owns its access checks.",
+            "constants": [],
+            "methods": [
+                {
+                    "name": "__construct",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextCallbackV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "read",
+                            "type": "callable",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "fields",
+                            "type": "array",
+                            "required": false,
+                            "byReference": false,
+                            "variadic": false,
+                            "default": []
+                        }
+                    ],
+                    "returnType": null,
+                    "doc": "@param array<string,array{label:string,kind:string}> $fields"
+                },
+                {
+                    "name": "context",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextCallbackV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "query",
+                            "type": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextQueryV1",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "?CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextV1",
+                    "doc": null
+                },
+                {
+                    "name": "snapshot",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextCallbackV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "query",
+                            "type": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextQueryV1",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "fields",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "?CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextV1",
+                    "doc": null
+                },
+                {
+                    "name": "workspace",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextCallbackV1",
+                    "static": true,
+                    "parameters": [
+                        {
+                            "name": "title",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "description",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "fields",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextCallbackV1",
+                    "doc": null
+                }
+            ]
+        },
+        {
+            "name": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextManifestBuilderV1",
+            "kind": "interface",
+            "final": false,
+            "interfaces": [
+                "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonManifestBuilderV1"
+            ],
+            "parent": null,
+            "source": "src/AddonApi/V1/AddonChatContextManifestBuilderV1.php",
+            "sourceSha256": "da17f82c67aa5a0f76147bab7c2c6cd68693e3090573ad2ad70527b9cb9f2d2f",
+            "doc": "Optional Addon API 1.10: authorized current-page evidence for learning chat.",
+            "constants": [],
+            "methods": [
+                {
+                    "name": "aiTask",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonManifestBuilderV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "definition",
+                            "type": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonAiTaskDefinitionV1",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "void",
+                    "doc": null
+                },
+                {
+                    "name": "assetBundle",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonManifestBuilderV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "definition",
+                            "type": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonAssetBundleDefinitionV1",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "void",
+                    "doc": null
+                },
+                {
+                    "name": "capability",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonManifestBuilderV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "definition",
+                            "type": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonCapabilityDefinitionV1",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "void",
+                    "doc": null
+                },
+                {
+                    "name": "chatContextProvider",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextManifestBuilderV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "definition",
+                            "type": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextProviderDefinitionV1",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "void",
+                    "doc": null
+                },
+                {
+                    "name": "consoleMenu",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonManifestBuilderV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "definition",
+                            "type": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonConsoleMenuDefinitionV1",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "void",
+                    "doc": null
+                },
+                {
+                    "name": "consolePage",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonManifestBuilderV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "definition",
+                            "type": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonConsolePageDefinitionV1",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "void",
+                    "doc": null
+                },
+                {
+                    "name": "manifest",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonManifestBuilderV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "namespace",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "version",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "pluginFile",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "requiresPlatform",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "requiresAddonApi",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "diagnosticLabel",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "supportReference",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "void",
+                    "doc": null
+                },
+                {
+                    "name": "onReady",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonManifestBuilderV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "callback",
+                            "type": "callable",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "void",
+                    "doc": "Supplies the callback the platform invokes once this addon's manifest\nhas been validated and accepted, handing it an AddonRuntimeContextV1\nscoped to THIS addon only. Called at most once per registration.\n\nInvoked as a plain PHP function call, never via a WordPress action —\nno other addon can intercept, spoof, or receive this callback, since\nthe platform only ever holds the exact callable this addon supplied.\nIf the manifest is rejected, this callback is never invoked. If\nomitted, the addon gets no runtime context (no Context/AI Task\ngateway access) — this is the safe default.\n\n@param callable(AddonRuntimeContextV1): void $callback"
+                },
+                {
+                    "name": "publicMenu",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonManifestBuilderV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "definition",
+                            "type": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonPublicMenuDefinitionV1",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "void",
+                    "doc": null
+                },
+                {
+                    "name": "publicPage",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonManifestBuilderV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "definition",
+                            "type": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonPublicPageDefinitionV1",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "void",
+                    "doc": null
+                }
+            ]
+        },
+        {
+            "name": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextProviderDefinitionV1",
+            "kind": "class",
+            "final": true,
+            "interfaces": [],
+            "parent": null,
+            "source": "src/AddonApi/V1/AddonChatContextProviderDefinitionV1.php",
+            "sourceSha256": "7626724d4ec2f96c1a0b9b4b4f16b703a0b6d22278ff90f5d3bda6df7b210fb6",
+            "doc": null,
+            "constants": [],
+            "methods": [
+                {
+                    "name": "__construct",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextProviderDefinitionV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "key",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "pageKeys",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "provider",
+                            "type": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextProviderV1",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": null,
+                    "doc": null
+                },
+                {
+                    "name": "key",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextProviderDefinitionV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "string",
+                    "doc": null
+                },
+                {
+                    "name": "pageKeys",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextProviderDefinitionV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "array",
+                    "doc": null
+                },
+                {
+                    "name": "provider",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextProviderDefinitionV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextProviderV1",
+                    "doc": null
+                }
+            ]
+        },
+        {
+            "name": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextProviderV1",
+            "kind": "interface",
+            "final": false,
+            "interfaces": [],
+            "parent": null,
+            "source": "src/AddonApi/V1/AddonChatContextProviderV1.php",
+            "sourceSha256": "cc0d7c23f9bf457563635f874c8729805a0a2b15b9f0254937612ba66ac68607",
+            "doc": null,
+            "constants": [],
+            "methods": [
+                {
+                    "name": "context",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextProviderV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "query",
+                            "type": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextQueryV1",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "?CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextV1",
+                    "doc": "Recheck resource access. Never return hidden tests, secrets or another learner's data."
+                }
+            ]
+        },
+        {
+            "name": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextQueryV1",
+            "kind": "class",
+            "final": true,
+            "interfaces": [],
+            "parent": null,
+            "source": "src/AddonApi/V1/AddonChatContextQueryV1.php",
+            "sourceSha256": "fa0cc2d4b868f4b47a68c418b5313e549290c2f830f7f32cdad57f8d7bbde1cb",
+            "doc": null,
+            "constants": [],
+            "methods": [
+                {
+                    "name": "__construct",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextQueryV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actorUserId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "pageKey",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "resourceType",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "resourceId",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": null,
+                    "doc": null
+                },
+                {
+                    "name": "actorUserId",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextQueryV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "int",
+                    "doc": null
+                },
+                {
+                    "name": "pageKey",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextQueryV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "string",
+                    "doc": null
+                },
+                {
+                    "name": "resourceId",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextQueryV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "string",
+                    "doc": null
+                },
+                {
+                    "name": "resourceType",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextQueryV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "string",
+                    "doc": null
+                }
+            ]
+        },
+        {
+            "name": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextV1",
+            "kind": "class",
+            "final": true,
+            "interfaces": [],
+            "parent": null,
+            "source": "src/AddonApi/V1/AddonChatContextV1.php",
+            "sourceSha256": "fdef4630e2105727d1b5ff80d6e72284a8e083fec3a6635cc040941d9f57a40d",
+            "doc": null,
+            "constants": [],
+            "methods": [
+                {
+                    "name": "__construct",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "resourceType",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "resourceId",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "title",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "version",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "sections",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "visibility",
+                            "type": "string",
+                            "required": false,
+                            "byReference": false,
+                            "variadic": false,
+                            "default": "public"
+                        },
+                        {
+                            "name": "ownerUserId",
+                            "type": "int",
+                            "required": false,
+                            "byReference": false,
+                            "variadic": false,
+                            "default": 0
+                        }
+                    ],
+                    "returnType": null,
+                    "doc": "@param list<array{label:string,kind:string,content:string}> $sections"
+                },
+                {
+                    "name": "ownerUserId",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "int",
+                    "doc": null
+                },
+                {
+                    "name": "resourceId",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "string",
+                    "doc": null
+                },
+                {
+                    "name": "resourceType",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "string",
+                    "doc": null
+                },
+                {
+                    "name": "sections",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "array",
+                    "doc": null
+                },
+                {
+                    "name": "title",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "string",
+                    "doc": null
+                },
+                {
+                    "name": "version",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "string",
+                    "doc": null
+                },
+                {
+                    "name": "visibility",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "string",
+                    "doc": null
+                }
+            ]
+        },
+        {
+            "name": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatSnapshotProviderV1",
+            "kind": "interface",
+            "final": false,
+            "interfaces": [
+                "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextProviderV1"
+            ],
+            "parent": null,
+            "source": "src/AddonApi/V1/AddonChatSnapshotProviderV1.php",
+            "sourceSha256": "4b2ce03e1c710df2cc2ecf3d57eb0ba775ffc57f058f689e242a81673b0f97a8",
+            "doc": "Optional API 1.11: explicitly selected, untrusted learner workspace data.",
+            "constants": [],
+            "methods": [
+                {
+                    "name": "context",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextProviderV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "query",
+                            "type": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextQueryV1",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "?CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextV1",
+                    "doc": "Recheck resource access. Never return hidden tests, secrets or another learner's data."
+                },
+                {
+                    "name": "snapshot",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatSnapshotProviderV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "query",
+                            "type": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextQueryV1",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "fields",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "?CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonChatContextV1",
                     "doc": null
                 }
             ]
@@ -4876,6 +6016,35 @@
             ]
         },
         {
+            "name": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonLearnerTeachersV1",
+            "kind": "interface",
+            "final": false,
+            "interfaces": [],
+            "parent": null,
+            "source": "src/AddonApi/V1/AddonLearnerTeachersV1.php",
+            "sourceSha256": "e967ea61507891ff1b164b2ac314f598f1a6ea029ace93b84b2a4ba49d82ac21",
+            "doc": "Addon API 1.14 (D-013): optional extra of AddonSchoolGatewayV1. Addons check\n`$gateway instanceof AddonLearnerTeachersV1`.\n\nTeachers of a learner: owners and active managers of the learner's active\ngroups (학급), and owners and active co-instructors of classes (수업) the\nlearner is enrolled in or that are linked to those groups. Use it to apply\na teacher's own version of a school default to that teacher's students.",
+            "constants": [],
+            "methods": [
+                {
+                    "name": "learnerTeacherIds",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonLearnerTeachersV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "learnerUserId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": "@return list<int> user ids, without the learner, sorted"
+                }
+            ]
+        },
+        {
             "name": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonLearningCheckContextQueryV1",
             "kind": "class",
             "final": true,
@@ -5310,6 +6479,50 @@
                     "parameters": [],
                     "returnType": "array",
                     "doc": "@return list<string>"
+                }
+            ]
+        },
+        {
+            "name": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonLearningWorkspaceManifestBuilderV1",
+            "kind": "interface",
+            "final": false,
+            "interfaces": [],
+            "parent": null,
+            "source": "src/AddonApi/V1/AddonLearningWorkspaceManifestBuilderV1.php",
+            "sourceSha256": "7f25670fc68c5c25ff2d4b10deaf221459d95585d0c22b9ea2551216d0a41a93",
+            "doc": "Optional extension; existing add-ons and older manifest builders remain compatible.",
+            "constants": [],
+            "methods": [
+                {
+                    "name": "registerLearningWorkspace",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonLearningWorkspaceManifestBuilderV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "label",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "provider",
+                            "type": "callable",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "assessments",
+                            "type": "bool",
+                            "required": false,
+                            "byReference": false,
+                            "variadic": false,
+                            "default": true
+                        }
+                    ],
+                    "returnType": "void",
+                    "doc": "@param callable(array<string,mixed>):list<array<string,mixed>> $provider"
                 }
             ]
         },
@@ -6405,7 +7618,7 @@
             "interfaces": [],
             "parent": null,
             "source": "src/AddonApi/V1/AddonPageResponseV1.php",
-            "sourceSha256": "c05bf424ac6127b5d7e98b86682459d5d43e8e5997e790292da8a8d64745b6ef",
+            "sourceSha256": "5bcc16da8fb15af0e479e502a95aed57ab1246be084d232cc84168a1a796d741",
             "doc": null,
             "constants": [],
             "methods": [
@@ -6612,6 +7825,542 @@
                         }
                     ],
                     "returnType": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonPageResponseV1",
+                    "doc": "Always 503. Use html() or page() with an explicit status for a denial or missing resource."
+                }
+            ]
+        },
+        {
+            "name": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonParticipationGatewayV1",
+            "kind": "interface",
+            "final": false,
+            "interfaces": [],
+            "parent": null,
+            "source": "src/AddonApi/V1/AddonParticipationGatewayV1.php",
+            "sourceSha256": "1925d091f16fc997fbd7b2dd2d7eaf53c1675a658ab2cf1a12345d182730a4b4",
+            "doc": "Source-bound participation policy, separate from grading and original access rights.",
+            "constants": [],
+            "methods": [
+                {
+                    "name": "assets",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonParticipationGatewayV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "array",
+                    "doc": null
+                },
+                {
+                    "name": "begin",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonParticipationGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "context",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "reservationId",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "requestId",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": null
+                },
+                {
+                    "name": "command",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonParticipationGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "command",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": null
+                },
+                {
+                    "name": "end",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonParticipationGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "context",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "requestId",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": null
+                },
+                {
+                    "name": "events",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonParticipationGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "participationId",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "batch",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": null
+                },
+                {
+                    "name": "freezePolicy",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonParticipationGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "scope",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "expectedRevision",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "requestId",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": null
+                },
+                {
+                    "name": "guard",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonParticipationGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "request",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": "Server-derived request descriptor; callers must first apply the original resource/action ACL."
+                },
+                {
+                    "name": "handoff",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonParticipationGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "participationId",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "resource",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "requestId",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": null
+                },
+                {
+                    "name": "monitor",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonParticipationGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "scope",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "query",
+                            "type": "array",
+                            "required": false,
+                            "byReference": false,
+                            "variadic": false,
+                            "default": []
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": null
+                },
+                {
+                    "name": "policy",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonParticipationGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "scope",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": null
+                },
+                {
+                    "name": "prepare",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonParticipationGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "scope",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "requestId",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "options",
+                            "type": "array",
+                            "required": false,
+                            "byReference": false,
+                            "variadic": false,
+                            "default": []
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": null
+                },
+                {
+                    "name": "resources",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonParticipationGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "scope",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "query",
+                            "type": "array",
+                            "required": false,
+                            "byReference": false,
+                            "variadic": false,
+                            "default": []
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": null
+                },
+                {
+                    "name": "resume",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonParticipationGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "context",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": null
+                },
+                {
+                    "name": "savePolicy",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonParticipationGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "scope",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "policy",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "expectedRevision",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "requestId",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": null
+                },
+                {
+                    "name": "state",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonParticipationGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": null
+                }
+            ]
+        },
+        {
+            "name": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonParticipationManifestBuilderV1",
+            "kind": "interface",
+            "final": false,
+            "interfaces": [],
+            "parent": null,
+            "source": "src/AddonApi/V1/AddonParticipationManifestBuilderV1.php",
+            "sourceSha256": "0b25f3d220592d4603fa6525c250e9de210f86ed520f8777b5f914abe053ebdb",
+            "doc": "Optional API 1.17. Both callbacks are bound to the accepted addon ID.",
+            "constants": [],
+            "methods": [
+                {
+                    "name": "registerParticipationResources",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonParticipationManifestBuilderV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "resolver",
+                            "type": "callable",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "void",
+                    "doc": "@param callable(int,array,string,array):array $resolver"
+                },
+                {
+                    "name": "registerParticipationSource",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonParticipationManifestBuilderV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "authorizer",
+                            "type": "callable",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "void",
+                    "doc": "@param callable(int,array,string,array):array $authorizer"
+                }
+            ]
+        },
+        {
+            "name": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonParticipationRuntimeContextV1",
+            "kind": "interface",
+            "final": false,
+            "interfaces": [
+                "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonRuntimeContextV1"
+            ],
+            "parent": null,
+            "source": "src/AddonApi/V1/AddonParticipationRuntimeContextV1.php",
+            "sourceSha256": "7533e267cfc03f14c60f5de8dcbae36d2a0b95963a6ffa27feb4662a40e51708",
+            "doc": "Optional API 1.17; existing runtime contexts retain their original required methods.",
+            "constants": [],
+            "methods": [
+                {
+                    "name": "aiTasks",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonRuntimeContextV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonAiTaskGatewayV1",
+                    "doc": null
+                },
+                {
+                    "name": "contexts",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonRuntimeContextV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonContextGatewayV1",
+                    "doc": null
+                },
+                {
+                    "name": "participation",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonParticipationRuntimeContextV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonParticipationGatewayV1",
+                    "doc": null
+                },
+                {
+                    "name": "snapshot",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonRuntimeContextV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonRuntimeSnapshotV1",
                     "doc": null
                 }
             ]
@@ -6996,6 +8745,309 @@
                     "static": false,
                     "parameters": [],
                     "returnType": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonRuntimeSnapshotV1",
+                    "doc": null
+                }
+            ]
+        },
+        {
+            "name": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonPracticeTemplateV1",
+            "kind": "class",
+            "final": true,
+            "interfaces": [],
+            "parent": "CodingPanda\\OjPlatform\\Kernel\\WordPress\\WordPressPracticeTemplate",
+            "source": "src/AddonApi/V1/AddonPracticeTemplateV1.php",
+            "sourceSha256": "df580bee4672cc8dbc5b5d8417beb692cf5e12290538b2d876a8c559800fb49f",
+            "doc": "Native practice workbench adapter for portable, teacher-authored starting states.",
+            "constants": [],
+            "methods": [
+                {
+                    "name": "__construct",
+                    "declaredBy": "CodingPanda\\OjPlatform\\Kernel\\WordPress\\WordPressPracticeTemplate",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "kind",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "path",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "assets",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "teacher",
+                            "type": "Closure",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "sources",
+                            "type": "Closure",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "snapshot",
+                            "type": "Closure",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "validate",
+                            "type": "Closure",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": null,
+                    "doc": null
+                },
+                {
+                    "name": "allowed",
+                    "declaredBy": "CodingPanda\\OjPlatform\\Kernel\\WordPress\\WordPressPracticeTemplate",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "bool",
+                    "doc": null
+                },
+                {
+                    "name": "controls",
+                    "declaredBy": "CodingPanda\\OjPlatform\\Kernel\\WordPress\\WordPressPracticeTemplate",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "string",
+                    "doc": null
+                },
+                {
+                    "name": "designTitles",
+                    "declaredBy": "CodingPanda\\OjPlatform\\Kernel\\WordPress\\WordPressPracticeTemplate",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "offset",
+                            "type": "int",
+                            "required": false,
+                            "byReference": false,
+                            "variadic": false,
+                            "default": 0
+                        },
+                        {
+                            "name": "limit",
+                            "type": "?int",
+                            "required": false,
+                            "byReference": false,
+                            "variadic": false,
+                            "default": null
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": null
+                },
+                {
+                    "name": "pack",
+                    "declaredBy": "CodingPanda\\OjPlatform\\Kernel\\WordPress\\WordPressPracticeTemplate",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "ref",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": null
+                },
+                {
+                    "name": "pageState",
+                    "declaredBy": "CodingPanda\\OjPlatform\\Kernel\\WordPress\\WordPressPracticeTemplate",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "params",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "?array",
+                    "doc": null
+                },
+                {
+                    "name": "providers",
+                    "declaredBy": "CodingPanda\\OjPlatform\\Kernel\\WordPress\\WordPressPracticeTemplate",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "registry",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": null
+                },
+                {
+                    "name": "restore",
+                    "declaredBy": "CodingPanda\\OjPlatform\\Kernel\\WordPress\\WordPressPracticeTemplate",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "design",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "files",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": null
+                },
+                {
+                    "name": "saveStart",
+                    "declaredBy": "CodingPanda\\OjPlatform\\Kernel\\WordPress\\WordPressPracticeTemplate",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actor",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "state",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": null
+                },
+                {
+                    "name": "workspace",
+                    "declaredBy": "CodingPanda\\OjPlatform\\Kernel\\WordPress\\WordPressPracticeTemplate",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "q",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": null
+                }
+            ]
+        },
+        {
+            "name": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonPracticeWorkspaceV1",
+            "kind": "class",
+            "final": true,
+            "interfaces": [],
+            "parent": null,
+            "source": "src/AddonApi/V1/AddonPracticeWorkspaceV1.php",
+            "sourceSha256": "72471f34f87e4396b4595c4b825ca1c0062411ef580c3a3e6a1b34214ce67f80",
+            "doc": "Opt-in link to a public practice surface. A visit is not an assignment, grade or submission.",
+            "constants": [],
+            "methods": [
+                {
+                    "name": "page",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonPracticeWorkspaceV1",
+                    "static": true,
+                    "parameters": [
+                        {
+                            "name": "label",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "path",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "kind",
+                            "type": "string",
+                            "required": false,
+                            "byReference": false,
+                            "variadic": false,
+                            "default": "실습"
+                        }
+                    ],
+                    "returnType": "Closure",
                     "doc": null
                 }
             ]
@@ -7857,6 +9909,1101 @@
             ]
         },
         {
+            "name": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolDefaultV1",
+            "kind": "class",
+            "final": true,
+            "interfaces": [],
+            "parent": null,
+            "source": "src/AddonApi/V1/AddonSchoolDefaultV1.php",
+            "sourceSha256": "00d875d5e8c0929441f65f2f5bb45d8cb4c383b6705452f04c916ccec2f2bea7",
+            "doc": "A school's common value for one addon setting (API 1.14). Revision 0 = never saved.",
+            "constants": [],
+            "methods": [
+                {
+                    "name": "__construct",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolDefaultV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "revision",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "value",
+                            "type": "mixed",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": null,
+                    "doc": null
+                },
+                {
+                    "name": "revision",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolDefaultV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "int",
+                    "doc": null
+                },
+                {
+                    "name": "value",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolDefaultV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "mixed",
+                    "doc": null
+                }
+            ]
+        },
+        {
+            "name": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolExceptionV1",
+            "kind": "class",
+            "final": true,
+            "interfaces": [
+                "Stringable",
+                "Throwable"
+            ],
+            "parent": "RuntimeException",
+            "source": "src/AddonApi/V1/AddonSchoolExceptionV1.php",
+            "sourceSha256": "ff0e858e49546f0dd1f9fa46c06a0164a5889ed45470a016cdae6c134e272eb9",
+            "doc": "Thrown by AddonSchoolGatewayV1 (API 1.14). `problem()->code()` is\n`addon_access_denied` when the platform refused the request (its message is\nsafe to show to the user) or `addon_runtime_unavailable` when the school\nruntime is missing or failed (retryable).",
+            "constants": [],
+            "methods": [
+                {
+                    "name": "__construct",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolExceptionV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "problem",
+                            "type": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonApiProblemV1",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "previous",
+                            "type": "?Throwable",
+                            "required": false,
+                            "byReference": false,
+                            "variadic": false,
+                            "default": null
+                        }
+                    ],
+                    "returnType": null,
+                    "doc": null
+                },
+                {
+                    "name": "__toString",
+                    "declaredBy": "Exception",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "string",
+                    "doc": null
+                },
+                {
+                    "name": "__wakeup",
+                    "declaredBy": "Exception",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": null,
+                    "doc": null
+                },
+                {
+                    "name": "getCode",
+                    "declaredBy": "Exception",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": null,
+                    "doc": null
+                },
+                {
+                    "name": "getFile",
+                    "declaredBy": "Exception",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "string",
+                    "doc": null
+                },
+                {
+                    "name": "getLine",
+                    "declaredBy": "Exception",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "int",
+                    "doc": null
+                },
+                {
+                    "name": "getMessage",
+                    "declaredBy": "Exception",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "string",
+                    "doc": null
+                },
+                {
+                    "name": "getPrevious",
+                    "declaredBy": "Exception",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "?Throwable",
+                    "doc": null
+                },
+                {
+                    "name": "getTrace",
+                    "declaredBy": "Exception",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "array",
+                    "doc": null
+                },
+                {
+                    "name": "getTraceAsString",
+                    "declaredBy": "Exception",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "string",
+                    "doc": null
+                },
+                {
+                    "name": "problem",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolExceptionV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonApiProblemV1",
+                    "doc": null
+                }
+            ]
+        },
+        {
+            "name": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolGatewayV1",
+            "kind": "interface",
+            "final": false,
+            "interfaces": [],
+            "parent": null,
+            "source": "src/AddonApi/V1/AddonSchoolGatewayV1.php",
+            "sourceSha256": "1d6525a08285a48494ece40d460093e377d9f856f3b4858405e23c69680c860b",
+            "doc": "School facts, change log, school defaults with teacher forks, and shared\nmaterials for one addon (API 1.14, docs/addon-api-1.14.md).\n\nThe platform binds the gateway to the calling addon; the addon never names\nan owner. School key 0 is the default school.\n\nErrors: malformed arguments throw \\InvalidArgumentException; a platform\nrefusal (not a school admin, not a member, not the creator …) throws\nAddonSchoolExceptionV1 with code `addon_access_denied` and a message that\nmay be shown to the user; an unavailable or failing runtime throws\nAddonSchoolExceptionV1 with code `addon_runtime_unavailable`.",
+            "constants": [],
+            "methods": [
+                {
+                    "name": "belongsTo",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "userId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "schoolKey",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "bool",
+                    "doc": null
+                },
+                {
+                    "name": "canEditShared",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "userId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "itemType",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "itemId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "?bool",
+                    "doc": "null when the item is not registered. Only the creator and co-editors edit."
+                },
+                {
+                    "name": "canViewShared",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "userId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "itemType",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "itemId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "?bool",
+                    "doc": "null when the item is not registered."
+                },
+                {
+                    "name": "defaultForkStatus",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actorUserId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "key",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "schoolKey",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": "School admins only: teachers using their own version.\n\n@return list<array{userId: int, baseRevision: int, changedKeys: list<string>, updatedAt: string}>"
+                },
+                {
+                    "name": "forgetShared",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "itemType",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "itemId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "void",
+                    "doc": "Call when the addon deletes the item."
+                },
+                {
+                    "name": "homeSchoolKey",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "userId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "int",
+                    "doc": "The school new things made by this person belong to."
+                },
+                {
+                    "name": "isSchoolAdmin",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "userId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "schoolKey",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "bool",
+                    "doc": "May this person act on everything in the school (that school's admin, or a site operator)?"
+                },
+                {
+                    "name": "isSiteOperator",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "userId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "bool",
+                    "doc": null
+                },
+                {
+                    "name": "recordSchoolChange",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actorUserId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "schoolKey",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "key",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "label",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "before",
+                            "type": "mixed",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "after",
+                            "type": "mixed",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "void",
+                    "doc": "Records a school-scoped change outside school defaults; the school's other admins get a notice."
+                },
+                {
+                    "name": "recordSiteChange",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actorUserId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "key",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "label",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "before",
+                            "type": "mixed",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "after",
+                            "type": "mixed",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "sensitive",
+                            "type": "bool",
+                            "required": false,
+                            "byReference": false,
+                            "variadic": false,
+                            "default": false
+                        }
+                    ],
+                    "returnType": "void",
+                    "doc": "Records a change of an addon site-policy setting; other site admins get a notice."
+                },
+                {
+                    "name": "registerShared",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "creatorUserId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "itemType",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "itemId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "scope",
+                            "type": "?string",
+                            "required": false,
+                            "byReference": false,
+                            "variadic": false,
+                            "default": null
+                        },
+                        {
+                            "name": "schoolKey",
+                            "type": "?int",
+                            "required": false,
+                            "byReference": false,
+                            "variadic": false,
+                            "default": null
+                        }
+                    ],
+                    "returnType": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSharedItemV1",
+                    "doc": "Registers a new item (creator's home school unless given, default scope \"school\"); an existing item is returned unchanged."
+                },
+                {
+                    "name": "restoreTeacherDefault",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actorUserId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "key",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "schoolKey",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "void",
+                    "doc": "The actor uses their kept version again."
+                },
+                {
+                    "name": "returnToSchoolDefault",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actorUserId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "key",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "schoolKey",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "void",
+                    "doc": "The actor follows the school default again; their version is kept."
+                },
+                {
+                    "name": "saveSchoolDefault",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actorUserId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "key",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "label",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "schoolKey",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "value",
+                            "type": "mixed",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "int",
+                    "doc": "School admins only; returns the new revision. Recorded and notified."
+                },
+                {
+                    "name": "saveTeacherDefault",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actorUserId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "key",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "schoolKey",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "value",
+                            "type": "mixed",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "void",
+                    "doc": "Saves the actor's own version (members of the school); the school default stays."
+                },
+                {
+                    "name": "schoolDefault",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "key",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "schoolKey",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "builtIn",
+                            "type": "mixed",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolDefaultV1",
+                    "doc": "The school's common value, or `$builtIn` with revision 0 when never saved."
+                },
+                {
+                    "name": "schoolKeysOf",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "userId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": "@return list<int> school keys the person belongs to, never empty (0 = default school)"
+                },
+                {
+                    "name": "schoolName",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "schoolKey",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "string",
+                    "doc": "The school's display name, or '' for an unknown school."
+                },
+                {
+                    "name": "sharedItem",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "itemType",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "itemId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "?CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSharedItemV1",
+                    "doc": "null = never registered: the addon applies its legacy rule."
+                },
+                {
+                    "name": "sharingPanelHtml",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "viewerUserId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "itemType",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "itemId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "returnPath",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "string",
+                    "doc": "The \"공개 범위 · 편집 권한\" panel; empty for an unregistered item."
+                },
+                {
+                    "name": "teacherDefault",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "key",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "userId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "schoolKey",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "builtIn",
+                            "type": "mixed",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonTeacherDefaultV1",
+                    "doc": "Where this teacher's value comes from: the school default or their own version."
+                },
+                {
+                    "name": "teacherDefaultBannerHtml",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "userId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "key",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "schoolKey",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "builtIn",
+                            "type": "mixed",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "returnPath",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "string",
+                    "doc": "The `.ojp-fork-banner` status line for a teacher's settings screen; its\nbuttons post to the platform and come back to `$returnPath` (same site).\nEmpty when the person does not belong to the school."
+                },
+                {
+                    "name": "transferShared",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "actorUserId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "itemType",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "itemId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "newCreatorUserId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "void",
+                    "doc": "A school admin hands the item to another teacher of its school."
+                },
+                {
+                    "name": "visibleSharedIds",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolGatewayV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "userId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "itemType",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "limit",
+                            "type": "int",
+                            "required": false,
+                            "byReference": false,
+                            "variadic": false,
+                            "default": 200
+                        },
+                        {
+                            "name": "offset",
+                            "type": "int",
+                            "required": false,
+                            "byReference": false,
+                            "variadic": false,
+                            "default": 0
+                        }
+                    ],
+                    "returnType": "array",
+                    "doc": "@return list<int> registered item ids the person may open, newest first"
+                }
+            ]
+        },
+        {
+            "name": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolRuntimeContextV1",
+            "kind": "interface",
+            "final": false,
+            "interfaces": [
+                "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonRuntimeContextV1"
+            ],
+            "parent": null,
+            "source": "src/AddonApi/V1/AddonSchoolRuntimeContextV1.php",
+            "sourceSha256": "b75fb8d8f31697fb19ff34e35a6aeeff3cc2b7cc7425d46a4d000c80abab6d70",
+            "doc": "Optional school extension since API 1.14 (D-013 phase 6a). Addons check\n`$context instanceof AddonSchoolRuntimeContextV1` before calling it. The\ngateway is bound to the calling addon: every school default, change record\nand shared item it touches belongs to that addon only.",
+            "constants": [],
+            "methods": [
+                {
+                    "name": "aiTasks",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonRuntimeContextV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonAiTaskGatewayV1",
+                    "doc": null
+                },
+                {
+                    "name": "contexts",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonRuntimeContextV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonContextGatewayV1",
+                    "doc": null
+                },
+                {
+                    "name": "schools",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolRuntimeContextV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSchoolGatewayV1",
+                    "doc": null
+                },
+                {
+                    "name": "snapshot",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonRuntimeContextV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonRuntimeSnapshotV1",
+                    "doc": null
+                }
+            ]
+        },
+        {
+            "name": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSharedItemV1",
+            "kind": "class",
+            "final": true,
+            "interfaces": [],
+            "parent": null,
+            "source": "src/AddonApi/V1/AddonSharedItemV1.php",
+            "sourceSha256": "efa6a2f3920e89987bf64e2aee4299c25c301af089431613728fa1cf3060d299",
+            "doc": "A registered shared material of the calling addon (API 1.14): its school,\ncreator and scope — \"private\" (나만: creator and co-editors), \"school\"\n(학교 내부) or \"site\" (사이트 공개).",
+            "constants": {
+                "SCOPES": [
+                    "private",
+                    "school",
+                    "site"
+                ]
+            },
+            "methods": [
+                {
+                    "name": "__construct",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSharedItemV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "itemType",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "itemId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "schoolKey",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "creatorUserId",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "scope",
+                            "type": "string",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": null,
+                    "doc": null
+                },
+                {
+                    "name": "creatorUserId",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSharedItemV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "int",
+                    "doc": null
+                },
+                {
+                    "name": "itemId",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSharedItemV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "int",
+                    "doc": null
+                },
+                {
+                    "name": "itemType",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSharedItemV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "string",
+                    "doc": null
+                },
+                {
+                    "name": "schoolKey",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSharedItemV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "int",
+                    "doc": null
+                },
+                {
+                    "name": "scope",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSharedItemV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "string",
+                    "doc": null
+                }
+            ]
+        },
+        {
             "name": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonSiteAssetConfigProviderV1",
             "kind": "interface",
             "final": false,
@@ -8223,6 +11370,165 @@
             ]
         },
         {
+            "name": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonTeacherDefaultV1",
+            "kind": "class",
+            "final": true,
+            "interfaces": [],
+            "parent": null,
+            "source": "src/AddonApi/V1/AddonTeacherDefaultV1.php",
+            "sourceSha256": "a7d3427959b9b2519c9c71643c1a5f0518305a91e02f892e04d4e4750e64e035",
+            "doc": "A teacher's value for one school-common addon setting (API 1.14): the\nschool default, or their own version forked from a school revision. A\nversion stays kept (hasOwn) after the teacher goes back to the school.",
+            "constants": [],
+            "methods": [
+                {
+                    "name": "__construct",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonTeacherDefaultV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "schoolValue",
+                            "type": "mixed",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "schoolRevision",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "ownValue",
+                            "type": "mixed",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "hasOwn",
+                            "type": "bool",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "usingOwn",
+                            "type": "bool",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "baseRevision",
+                            "type": "int",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "changedKeys",
+                            "type": "array",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        },
+                        {
+                            "name": "ownUpdatedAt",
+                            "type": "string",
+                            "required": false,
+                            "byReference": false,
+                            "variadic": false,
+                            "default": ""
+                        }
+                    ],
+                    "returnType": null,
+                    "doc": "@param list<string> $changedKeys top-level keys where the own version differs from the school's ('*' for non-arrays)"
+                },
+                {
+                    "name": "baseRevision",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonTeacherDefaultV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "int",
+                    "doc": "The school revision the own version was forked from (0 = none or before any save)."
+                },
+                {
+                    "name": "changedKeys",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonTeacherDefaultV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "array",
+                    "doc": "@return list<string>"
+                },
+                {
+                    "name": "effectiveValue",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonTeacherDefaultV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "mixed",
+                    "doc": "What applies now: the own version while it is used, otherwise the school default."
+                },
+                {
+                    "name": "hasOwn",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonTeacherDefaultV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "bool",
+                    "doc": null
+                },
+                {
+                    "name": "ownUpdatedAt",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonTeacherDefaultV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "string",
+                    "doc": "When the own version was last saved or switched ('' when none)."
+                },
+                {
+                    "name": "ownValue",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonTeacherDefaultV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "mixed",
+                    "doc": null
+                },
+                {
+                    "name": "schoolChangedSinceFork",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonTeacherDefaultV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "bool",
+                    "doc": "The school default changed after this teacher forked."
+                },
+                {
+                    "name": "schoolRevision",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonTeacherDefaultV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "int",
+                    "doc": null
+                },
+                {
+                    "name": "schoolValue",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonTeacherDefaultV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "mixed",
+                    "doc": null
+                },
+                {
+                    "name": "usingOwn",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonTeacherDefaultV1",
+                    "static": false,
+                    "parameters": [],
+                    "returnType": "bool",
+                    "doc": null
+                }
+            ]
+        },
+        {
             "name": "CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonTeachingContextQueryV1",
             "kind": "class",
             "final": true,
@@ -8366,7 +11672,7 @@
             "interfaces": [],
             "parent": null,
             "source": "src/AddonApi/V1/Research/ResearchHostV1.php",
-            "sourceSha256": "26b775b07f3444e412bb2994a0e4318a2d8b2b647e8d68313c4cd77f269cdc7a",
+            "sourceSha256": "449aeef6436f1cfa6ef72a613058d08e60d123f35bcc80ab0a330c958ef33eb9",
             "doc": null,
             "constants": [],
             "methods": [
@@ -8486,9 +11792,65 @@
                             "required": true,
                             "byReference": false,
                             "variadic": false
+                        },
+                        {
+                            "name": "participation",
+                            "type": "?CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonParticipationGatewayV1",
+                            "required": false,
+                            "byReference": false,
+                            "variadic": false,
+                            "default": null
+                        },
+                        {
+                            "name": "participationSourceRegistration",
+                            "type": "?Closure",
+                            "required": false,
+                            "byReference": false,
+                            "variadic": false,
+                            "default": null
+                        },
+                        {
+                            "name": "participationResourceRegistration",
+                            "type": "?Closure",
+                            "required": false,
+                            "byReference": false,
+                            "variadic": false,
+                            "default": null
                         }
                     ],
                     "returnType": null,
+                    "doc": null
+                },
+                {
+                    "name": "registerParticipationResources",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\Research\\ResearchHostV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "source",
+                            "type": "callable",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "void",
+                    "doc": null
+                },
+                {
+                    "name": "registerParticipationSource",
+                    "declaredBy": "CodingPanda\\OjPlatform\\AddonApi\\V1\\Research\\ResearchHostV1",
+                    "static": false,
+                    "parameters": [
+                        {
+                            "name": "source",
+                            "type": "callable",
+                            "required": true,
+                            "byReference": false,
+                            "variadic": false
+                        }
+                    ],
+                    "returnType": "void",
                     "doc": null
                 }
             ]
@@ -8620,7 +11982,7 @@
             "interfaces": [],
             "parent": null,
             "source": "src/AddonApi/V1/Research/ResearchRuntimeV1.php",
-            "sourceSha256": "6010963b01f0f03612d12b901049d3646bb8b59e9b9f7288ffa14c22a3ac66e9",
+            "sourceSha256": "0f8470683f72ddac6e46bfa5cd378effa4585f173bb7721b3f2a1dd5cc9425af",
             "doc": null,
             "constants": [],
             "methods": [
@@ -8706,6 +12068,14 @@
                             "byReference": false,
                             "variadic": false,
                             "default": []
+                        },
+                        {
+                            "name": "workspace",
+                            "type": "?Closure",
+                            "required": false,
+                            "byReference": false,
+                            "variadic": false,
+                            "default": null
                         }
                     ],
                     "returnType": null,

@@ -53,6 +53,21 @@ final class WordPress_Schema_Runtime_Readiness implements Schema_Runtime_Readine
 	 * @return Schema_Runtime_Readiness_Result
 	 */
 	public function verify(): Schema_Runtime_Readiness_Result {
+		return $this->inspect( true );
+	}
+
+	/** Registration alone never grants access to the runtime gateways. */
+	public function registration_failure(): ?Schema_Runtime_Readiness_Result {
+		return $this->inspect( false );
+	}
+
+	/**
+	 * Check registration or run the full readiness verifier against WordPress.
+	 *
+	 * @param bool $physical Whether to verify physical schema postconditions.
+	 * @return Schema_Runtime_Readiness_Result|null Null means registration alone did not fail.
+	 */
+	private function inspect( bool $physical ): ?Schema_Runtime_Readiness_Result {
 		try {
 			$database = ( $this->database_provider )();
 			if ( ! is_object( $database ) ) {
@@ -70,7 +85,7 @@ final class WordPress_Schema_Runtime_Readiness implements Schema_Runtime_Readine
 				new Schema_Postcondition_Verifier( $catalog, $inspector )
 			);
 
-			return $verifier->verify();
+			return $physical ? $verifier->verify() : $verifier->registration_failure();
 		} catch ( Throwable ) {
 			return $this->unavailable( 'schema_runtime_verification_failed' );
 		}

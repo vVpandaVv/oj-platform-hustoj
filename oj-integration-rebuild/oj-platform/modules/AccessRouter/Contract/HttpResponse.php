@@ -14,7 +14,8 @@ final class HttpResponse
     public function __construct(
         private readonly int $status,
         private readonly array $headers,
-        private readonly string $body
+        private readonly string $body,
+        private readonly ?\Closure $stream = null
     ) {
         if ($this->status < 100 || $this->status > 599) {
             throw new InvalidArgumentException('HTTP 응답 상태 코드가 올바르지 않습니다.');
@@ -76,6 +77,23 @@ final class HttpResponse
     public static function notFound(string $body = ''): self
     {
         return self::html($body, 404);
+    }
+
+    /** @param \Closure(): iterable<string> $chunks */
+    public static function eventStream(\Closure $chunks): self
+    {
+        return new self(200, [
+            'Content-Type' => 'application/x-ndjson; charset=UTF-8',
+            'Cache-Control' => 'private, no-store, no-transform',
+            'X-Content-Type-Options' => 'nosniff',
+            'X-Accel-Buffering' => 'no',
+        ], '', $chunks);
+    }
+
+    /** @return iterable<string>|null */
+    public function chunks(): ?iterable
+    {
+        return $this->stream === null ? null : ($this->stream)();
     }
 
     public static function unauthorized(string $body = ''): self

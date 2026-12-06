@@ -9,6 +9,7 @@ use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\HttpResponse;
 use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\RouteHandler;
 use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\RouteMatch;
 use CodingPanda\OjPlatform\Modules\Auth\Contract\CurrentAccountProvider;
+use CodingPanda\OjPlatform\Modules\JudgeDb\Contract\JudgeDatabaseNotConfigured;
 use CodingPanda\OjPlatform\Modules\LearningDashboard\Application\LearningDashboardService;
 use CodingPanda\OjPlatform\Modules\LearningDashboard\Domain\DashboardProblemItem;
 use CodingPanda\OjPlatform\Modules\LearningDashboard\Domain\LearningDashboardSnapshot;
@@ -22,7 +23,8 @@ final class LearningDashboardPageHandler implements RouteHandler
         private readonly PageResponder $pages,
         private readonly CurrentAccountProvider $accounts,
         private readonly LearningDashboardService $dashboard,
-        private readonly SiteDateFormatter $dates = new SiteDateFormatter()
+        private readonly SiteDateFormatter $dates = new SiteDateFormatter(),
+        private readonly ?\Closure $assessmentToday = null
     ) {
     }
 
@@ -37,13 +39,20 @@ final class LearningDashboardPageHandler implements RouteHandler
             0,
             min(100, (int) $request->queryString('recommendation_page', '0'))
         );
-        $snapshot = $this->dashboard->snapshot($identity, $page);
-        $content = '<header class="ojp-page-header"><div>'
+        $content = '<section class="ojp-workspace ojp-workspace--list"><header class="ojp-workspace__header"><div class="ojp-workspace__identity">'
             . '<p class="ojp-eyebrow">내 정보</p><h1>내 학습</h1>'
             . '<p>풀이 기록을 바탕으로 현재 학습 흐름과 다음 문제를 확인합니다.</p>'
             . '</div></header>'
-            . $this->summary($snapshot)
-            . $this->level($snapshot)
+            . ($this->assessmentToday ? ($this->assessmentToday)($identity->userId()) : '');
+        try {
+            $snapshot = $this->dashboard->snapshot($identity, $page);
+        } catch (JudgeDatabaseNotConfigured) {
+            return $this->pages->authenticated('내 학습', $content
+                . '<section class="ojp-section"><h2>문제 풀이 기록</h2>'
+                . '<p>채점 DB가 아직 설정되지 않아 풀이 기록과 추천 문제를 표시할 수 없습니다.</p></section></section>', $request);
+        }
+        $content .= $this->summary($snapshot)
+            . '<div class="ojp-learning-overview"><div class="ojp-learning-overview__tasks">'
             . $this->problemSection(
                 '이어서 풀기',
                 '아직 정답을 제출하지 않은 최근 문제입니다.',
@@ -54,7 +63,6 @@ final class LearningDashboardPageHandler implements RouteHandler
                 '정답까지 여러 번 시도한 문제입니다.',
                 $snapshot->reviewProblems()
             )
-            . $this->distribution($snapshot)
             . $this->problemSection(
                 '추천 문제',
                 '현재 수준과 풀이 주제를 기준으로 고른 문제입니다.',
@@ -64,7 +72,9 @@ final class LearningDashboardPageHandler implements RouteHandler
                     . ($snapshot->recommendationPage() + 1)
                     . '">다른 추천 보기</a>'
             )
-            . $this->recent($snapshot->recentSubmissions());
+            . '</div><aside class="ojp-learning-overview__context">'
+            . $this->level($snapshot) . $this->distribution($snapshot)
+            . '</aside></div>' . $this->recent($snapshot->recentSubmissions()) . '</section>';
 
         return $this->pages->authenticated('내 학습', $content, $request);
     }
@@ -155,19 +165,17 @@ final class LearningDashboardPageHandler implements RouteHandler
                 . '<span class="ojp-table-subvalue">'
                 . $this->escape($item->reason()) . '</span></td>'
                 . '<td>' . $this->escape($difficulty) . '</td>'
-                . '<td>' . $this->escape($topics) . '</td>'
-                . '<td><a class="ojp-button ojp-button--small" href="/problems/'
-                . $item->problemId() . '">풀기</a></td></tr>';
+                . '<td>' . $this->escape($topics) . '</td></tr>';
         }
         if ($rows === '') {
-            $rows = '<tr><td colspan="4">표시할 문제가 없습니다.</td></tr>';
+            $rows = '<tr><td colspan="3">표시할 문제가 없습니다.</td></tr>';
         }
 
         return '<section class="ojp-section"><div class="ojp-section-heading">'
             . '<div><h2>' . $this->escape($title) . '</h2><p>'
             . $this->escape($description) . '</p></div>' . $action
             . '</div><div class="ojp-table-wrap"><table class="ojp-table">'
-            . '<thead><tr><th>문제</th><th>난이도</th><th>주제</th><th>작업</th>'
+            . '<thead><tr><th>문제</th><th>난이도</th><th>주제</th>'
             . '</tr></thead><tbody>' . $rows . '</tbody></table></div></section>';
     }
 
@@ -208,7 +216,7 @@ final class LearningDashboardPageHandler implements RouteHandler
             $rows .= '<tr><td><a class="ojp-row-link" href="/submissions/'
                 . $submission->submissionId() . '">#'
                 . $submission->submissionId() . '</a></td>'
-                . '<td><a href="/problems/' . $submission->problemId() . '">'
+                . '<td><a class="ojp-table-title" href="/problems/' . $submission->problemId() . '">'
                 . $submission->problemId() . '</a></td>'
                 . '<td>' . $this->escape($label) . '</td>'
                 . '<td>' . $this->escape(

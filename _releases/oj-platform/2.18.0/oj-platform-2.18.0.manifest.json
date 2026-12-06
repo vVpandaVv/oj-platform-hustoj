@@ -1,0 +1,24 @@
+{
+    "schema_version":  1,
+    "plugin":  "oj-platform",
+    "version":  "2.18.0",
+    "package":  "oj-platform-2.18.0.zip",
+    "sha256":  "1175c8410bb8b94563e62619d9978c72be12a1ae2eed9438c2ac7c63d76dd355",
+    "bytes":  11042460,
+    "entries":  2116,
+    "source_commit":  "2cc35f6433ed8c914a9f242ea41b479b6d219034",
+    "source_dirty":  false,
+    "source_tag":  "oj-platform-v2.18.0",
+    "tests":  "test:fast passed; required PHP extensions verified",
+    "built_at_utc":  "2026-12-05T15:03:05Z",
+    "included":  [
+                     "THIRD_PARTY_NOTICES.txt",
+                     "LICENSE.txt",
+                     "composer.json",
+                     "oj-platform.php",
+                     "config/",
+                     "modules/",
+                     "resources/",
+                     "src/"
+                 ]
+}

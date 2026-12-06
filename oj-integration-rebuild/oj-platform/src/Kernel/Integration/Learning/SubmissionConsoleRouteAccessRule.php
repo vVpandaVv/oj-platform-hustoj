@@ -43,7 +43,7 @@ final class SubmissionConsoleRouteAccessRule implements ConsoleRouteAccessRule
     {
         if (
             $this->classes->managedBy($userId) === []
-            && $this->contests->managedBy($userId) === []
+            && ! $this->contests->hasManagedContest($userId)
             && $this->groups->managedBy($userId) === []
         ) {
             return false;

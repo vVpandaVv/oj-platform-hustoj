@@ -47,10 +47,12 @@ final class Addon_Runtime_Readiness_Gate {
 	 *
 	 * @param Addon_Runtime_Bridge                    $runtime Runtime.
 	 * @param Schema_Runtime_Readiness_Port_Interface $schema_readiness Schema readiness.
+	 * @param \Closure|null                           $registration_failure Optional check returning a registration failure or null.
 	 */
 	public function __construct(
 		Addon_Runtime_Bridge $runtime,
-		Schema_Runtime_Readiness_Port_Interface $schema_readiness
+		Schema_Runtime_Readiness_Port_Interface $schema_readiness,
+		private ?\Closure $registration_failure = null
 	) {
 		$this->runtime          = $runtime;
 		$this->schema_readiness = $schema_readiness;
@@ -70,17 +72,17 @@ final class Addon_Runtime_Readiness_Gate {
 		$this->attempted = true;
 
 		try {
-			$result = $this->schema_readiness->verify();
+			$result = $this->registration_failure ? ( $this->registration_failure )() : $this->schema_readiness->verify();
 		} catch ( Throwable ) {
 			$this->runtime->mark_unavailable( 'schema_runtime_verification_failed' );
 			throw new RuntimeException( 'schema_runtime_verification_failed' );
 		}
 
-		if ( ! $result->is_ready() ) {
+		if ( null !== $result && ! $result->is_ready() ) {
 			$this->runtime->mark_unavailable( $result->code() );
 			throw new RuntimeException( $result->code() ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Exception details stay in the application failure channel; presentation maps and escapes displayed errors.
 		}
 
-		$this->runtime->connect( $context );
+		$this->runtime->connect( $context, $this->registration_failure ? $this->schema_readiness : null );
 	}
 }

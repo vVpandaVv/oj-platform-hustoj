@@ -12,6 +12,7 @@ require __DIR__ . '/submission-result-release-g4-imp-06-s01.php';
 ob_end_clean();
 
 use OJAI\Dashboard\Submission\Assessment\Application\Release_Submission_Result;
+use OJAI\Dashboard\Submission\Assessment\Application\Release_Submission_Result_Command;
 use OJAI\Dashboard\Submission\Assessment\Application\Submission_Evaluation_Failure;
 use OJAI\Dashboard\Submission\Assessment\Domain\Submission_Feedback_Input_Builder;
 use OJAI\Dashboard\Submission\Assessment\Domain\Submission_Feedback_Output_Normalizer;
@@ -72,6 +73,13 @@ final class G4_Result_Release_Database {
 	 * @var bool
 	 */
 	public bool $fail_pointer = false;
+
+	/**
+	 * Latest student-note row for D-017 special-note releases (null = no note).
+	 *
+	 * @var array<string,mixed>|null
+	 */
+	public ?array $note_row = null;
 	/**
 	 * Transaction.
 	 *
@@ -155,6 +163,9 @@ final class G4_Result_Release_Database {
 		}
 		if ( str_starts_with( $sql, 'SELECT e.id AS evaluation_pk' ) ) {
 			return $this->source_row;
+		}
+		if ( str_starts_with( $sql, 'SELECT note.public_id AS note_id' ) ) {
+			return $this->note_row;
 		}
 		if ( str_starts_with( $sql, 'SELECT release_row.content_hash AS release_hash' ) ) {
 			$args    = $this->arguments( $sql );
@@ -423,6 +434,7 @@ g4_release_same( array( 'evaluation_id', 'release_id', 'release_path', 'request_
 foreach ( array( 'visible_score', 'overall_feedback', 'criterion_feedback', 'student_projection_json', 'feedback_json' ) as $forbidden ) {
 	g4_release_assert( ! str_contains( $storage_outbox['payload_json'], $forbidden ), 'C43 outbox leaked result content: ' . $forbidden );
 }
+g4_release_assert( ! str_contains( (string) $storage_db->release['student_projection_json'], 'special_note' ), 'D-017 releases without the opt-in must not carry a special note.' );
 $storage_event_count = count( $storage_db->events );
 $storage_replay      = $storage_application->execute( $storage_command );
 g4_release_same( true, $storage_replay->replayed(), 'C43 storage receipt must replay.' );
@@ -475,3 +487,54 @@ g4_release_assert( str_contains( $storage_repository_source, 'START TRANSACTION'
 g4_release_assert( ! str_contains( $storage_repository_source, '$wpdb->prefix' ) && ! str_contains( $storage_repository_source, 'wp_oj_ai_' ), 'C43 storage must use literal oj_ai_* table names.' );
 
 fwrite( STDOUT, "G4-IMP-06-S01 C43 storage passed: release, pointer CAS, audit, body-free outbox, receipt replay, append-only history, and rollback are atomic.\n" );
+
+// D-017: the approved special note is released only on request, only for the current official score.
+$note_json                      = $storage_canonical->encode(
+	array(
+		'summary' => array(
+			'evidence_keys' => array( 'E1' ),
+			'text'          => '자료 두 개를 비교하여 근거를 설명함.',
+		),
+	)
+);
+$note_id                        = ( new Public_Id_Generator() )->create()->value();
+$note_command                   = static function ( string $command_id, string $revision_id ) use ( $storage_source, $storage_canonical ): Release_Submission_Result_Command {
+	return new Release_Submission_Result_Command( 42, $storage_source['evaluation_id'], $command_id, 'release', 'total_and_criteria', 'hidden', $storage_source['official_review_id'], $storage_source['official_review_hash'], null, null, null, null, str_repeat( 'd', 64 ), 'correlation-g4-release', $storage_source['context_type'], $storage_source['context_id'], $storage_source['context_revision'], (string) $storage_source['evaluation_lock_version'], 'reviewed', 'context_staff', $storage_canonical, null, null, 'shown', $revision_id );
+};
+$note_case                      = static function ( ?array $note_row ) use ( $storage_source, $storage_snapshot, $storage_canonical ): array {
+	$db           = new G4_Result_Release_Database( g4_release_storage_row( $storage_source, $storage_snapshot, $storage_canonical ) );
+	$db->note_row = $note_row;
+	$application  = new Release_Submission_Result( new G4_Feedback_Review_Source( $storage_source ), new WordPress_Submission_Result_Release_Repository( $storage_canonical, $db ), new Submission_Result_Projection_Builder( new Submission_Feedback_Input_Builder( $storage_canonical ), new Submission_Feedback_Output_Normalizer( $storage_canonical ), $storage_canonical ), new Public_Id_Generator(), $storage_canonical, static fn (): string => '2026-12-01 09:00:00' );
+	return array( $db, $application );
+};
+$approved_note                  = array(
+	'note_id'        => $note_id,
+	'note_state'     => 'approved',
+	'note_json'      => $note_json,
+	'note_hash'      => hash( 'sha256', $note_json ),
+	'note_review_id' => $storage_source['official_review_id'],
+);
+[ $note_db, $note_application ] = $note_case( $approved_note );
+$note_application->execute( $note_command( 'command-d017-note-shown', $note_id ) );
+$note_projection = json_decode( (string) $note_db->release['student_projection_json'], true, 128, JSON_THROW_ON_ERROR );
+g4_release_same(
+	array(
+		'text'       => '자료 두 개를 비교하여 근거를 설명함.',
+		'visibility' => 'shown',
+	),
+	$note_projection['special_note'] ?? null,
+	'D-017 opt-in release must store the approved note text with the release.'
+);
+g4_release_same( 'hidden', $note_projection['feedback']['visibility'], 'D-017 special note must not change feedback visibility.' );
+foreach ( array(
+	'draft note'         => array_merge( $approved_note, array( 'note_state' => 'teacher_draft' ) ),
+	'note for old score' => array_merge( $approved_note, array( 'note_review_id' => ( new Public_Id_Generator() )->create()->value() ) ),
+	'missing note'       => null,
+) as $label => $row ) {
+	[ $stale_db, $stale_application ] = $note_case( $row );
+	g4_release_failure( static fn () => $stale_application->execute( $note_command( 'command-d017-' . str_replace( ' ', '-', $label ), $note_id ) ), Submission_Evaluation_Failure::RELEASE_SOURCE_STALE, 'D-017 ' . $label . ' must not be released.' );
+	g4_release_same( null, $stale_db->release, 'D-017 rejected special-note release must persist nothing: ' . $label );
+}
+[ $other_db, $other_application ] = $note_case( $approved_note );
+g4_release_failure( static fn () => $other_application->execute( $note_command( 'command-d017-other-revision', ( new Public_Id_Generator() )->create()->value() ) ), Submission_Evaluation_Failure::RELEASE_SOURCE_STALE, 'D-017 a different expected note revision must be stale.' );
+echo "D-017 special-note release passed: opt-in only, approved note for the current score, stale/draft/missing rejected, feedback unchanged.\n";

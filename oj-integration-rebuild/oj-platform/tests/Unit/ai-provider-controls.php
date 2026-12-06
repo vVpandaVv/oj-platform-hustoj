@@ -321,6 +321,9 @@ aiControlAssert($xpath->query('//form[@method="post"]//button[@name="operation"]
 aiControlAssert($xpath->query('//input[@name="operation"][@value="test"]')->length === 0, 'Test and reset must not submit conflicting operation fields.');
 aiControlAssert(str_contains($html, '자체 서버·외부 AI 모두 기본 차단') && str_contains($html, '10초'), 'UI must describe approval and retry rules consistently.');
 aiControlAssert(! str_contains($html, '<style') && ! str_contains($html, 'style="'), 'Use shared UI styling.');
+aiControlAssert($xpath->query('//*[@data-ojp-provider-layout][contains(concat(" ",normalize-space(@class)," ")," ojp-form-stack ")]//form[@data-ojp-provider-form]')->length === 1, 'Provider form uses the full-width semantic layout, not a navigation rail.');
+aiControlAssert(! str_contains($html, 'ojp-two-column'), 'AI settings must not reuse the 240px navigation layout for forms or examples.');
+aiControlAssert($xpath->query('//*[@data-ojp-provider-example]/div[@class="ojp-form-grid"]/pre')->length === count($catalog->all()) * 2, 'Every provider retains both examples in the equal-column responsive form grid.');
 
 // Cloning a connection must never replace its already-tested task set or routing.
 $oldTasks = $catalog->allTaskKeys();

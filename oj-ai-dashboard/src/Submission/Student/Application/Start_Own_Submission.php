@@ -34,16 +34,18 @@ final class Start_Own_Submission {
 	/**
 	 * Initialize start own submission dependencies and state.
 	 *
-	 * @param Student_Assignment_Repository_Port_Interface $assignments Assignments.
-	 * @param Learning_Context_Query_Port_Interface        $contexts Contexts.
-	 * @param Public_Id_Generator                          $ids Ids.
-	 * @param callable|null                                $clock Clock.
+	 * @param Student_Assignment_Repository_Port_Interface                                        $assignments Assignments.
+	 * @param Learning_Context_Query_Port_Interface                                               $contexts Contexts.
+	 * @param Public_Id_Generator                                                                 $ids Ids.
+	 * @param callable|null                                                                       $clock Clock.
+	 * @param \OJAI\Dashboard\Submission\Student\Port\Participation_Lifecycle_Port_Interface|null $participation Optional native participation lifecycle.
 	 */
 	public function __construct(
 		private Student_Assignment_Repository_Port_Interface $assignments,
 		private Learning_Context_Query_Port_Interface $contexts,
 		private Public_Id_Generator $ids,
-		?callable $clock = null
+		?callable $clock = null,
+		private ?\OJAI\Dashboard\Submission\Student\Port\Participation_Lifecycle_Port_Interface $participation = null
 	) {
 		$this->clock = null === $clock ? static fn (): string => gmdate( 'Y-m-d H:i:s' ) : Closure::fromCallable( $clock );
 	}
@@ -69,6 +71,7 @@ final class Start_Own_Submission {
 		}
 		$receipt = $this->assignments->find_start_receipt( $command->idempotency_storage_key(), $command->request_digest() );
 		if ( $receipt instanceof Start_Own_Submission_Result ) {
+			$this->participation?->synchronize( $command->actor_user_id(), $command->assignment_id() );
 			return $receipt;
 		}
 		$occurred_at = ( $this->clock )();
@@ -82,7 +85,8 @@ final class Start_Own_Submission {
 			throw new InvalidArgumentException( 'StartOwnSubmission generated duplicate public IDs.' );
 		}
 
-		return $this->assignments->start(
+		$reservation = $this->participation?->prepare( $command->actor_user_id(), $command->assignment_id(), $command->command_id() );
+		$result      = $this->assignments->start(
 			array(
 				'actor_user_id'               => $command->actor_user_id(),
 				'assignment_public_id'        => $command->assignment_id(),
@@ -100,7 +104,9 @@ final class Start_Own_Submission {
 				'expected_schedule_hash'      => $command->expected_schedule_hash(),
 				'expected_publication_hash'   => $command->expected_publication_hash(),
 				'authorized_context_revision' => (string) $context['revision'],
-			)
+			) + ( ( $reservation['managed'] ?? false ) ? array( 'participation_reservation_id' => (string) $reservation['reservationId'] ) : array() )
 		);
+		$this->participation?->begun( $command->actor_user_id(), $command->assignment_id(), $reservation );
+		return $result;
 	}
 }

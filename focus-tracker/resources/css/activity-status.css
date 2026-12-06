@@ -21,6 +21,7 @@
 }
 
 .ftk-activity-status [data-ftk-gate-detail],
+.ftk-activity-status [data-ftk-gate-cause],
 .ftk-activity-status [data-ftk-gate-time] {
     margin: var(--ojp-space-1, 4px) 0 0;
     color: var(--ojp-color-muted);

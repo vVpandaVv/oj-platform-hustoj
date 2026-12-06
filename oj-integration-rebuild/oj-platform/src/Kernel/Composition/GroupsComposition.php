@@ -11,6 +11,9 @@ use CodingPanda\OjPlatform\Kernel\Integration\Learning\GroupConsoleRouteAccessRu
 use CodingPanda\OjPlatform\Kernel\Integration\Learning\GroupPerformanceModePolicy;
 use CodingPanda\OjPlatform\Kernel\Integration\Learning\GroupSubmissionStaffScope;
 use CodingPanda\OjPlatform\Kernel\Registry\DefinitionRegistry;
+use CodingPanda\OjPlatform\Modules\Auth\Contract\SchoolScope;
+use CodingPanda\OjPlatform\Modules\Auth\Domain\School;
+use CodingPanda\OjPlatform\Modules\Auth\Infrastructure\WordPress\WordPressSchoolRepository;
 use CodingPanda\OjPlatform\Modules\Groups\Application\GroupAccountErasureParticipant;
 use CodingPanda\OjPlatform\Modules\Groups\Application\GroupBulkMemberImportJobAccessRule;
 use CodingPanda\OjPlatform\Modules\Groups\Application\GroupBulkMemberImportJobHandler;
@@ -20,6 +23,7 @@ use CodingPanda\OjPlatform\Modules\Groups\Application\GroupService;
 use CodingPanda\OjPlatform\Modules\Groups\Application\GroupMemberNamesService;
 use CodingPanda\OjPlatform\Modules\Groups\Contract\GroupSubmissionAccess;
 use CodingPanda\OjPlatform\Modules\Groups\Infrastructure\WordPress\WordPressGroupRepository;
+use CodingPanda\OjPlatform\Modules\Groups\Infrastructure\WordPress\WordPressVisibleGroupLabelsHookHandler;
 use CodingPanda\OjPlatform\Modules\Groups\Module;
 use CodingPanda\OjPlatform\Modules\Groups\Presentation\Action\GroupBulkMembersActionHandler;
 use CodingPanda\OjPlatform\Modules\Groups\Presentation\Action\GroupLifecycleActionHandler;
@@ -42,6 +46,10 @@ use CodingPanda\OjPlatform\Modules\PlatformDb\Contract\ApplicationDatabase;
 use CodingPanda\OjPlatform\Modules\PlatformDb\Contract\SchemaTableDefinition;
 use CodingPanda\OjPlatform\Modules\Settings\Contract\FeatureFlags;
 use CodingPanda\OjPlatform\Shared\Clock\Clock;
+use CodingPanda\OjPlatform\Shared\Learning\WorkspaceCatalog;
+use CodingPanda\OjPlatform\Modules\Groups\Application\GroupWorkspaceAssessments;
+use CodingPanda\OjPlatform\Modules\Groups\Presentation\WorkspaceAssessmentView;
+use CodingPanda\OjPlatform\Modules\AdminConsole\Dashboard\AssessmentTodayDashboardProvider;
 
 final class GroupsComposition
 {
@@ -60,7 +68,11 @@ final class GroupsComposition
         SubmissionsBundle $submissions,
         JobDispatcher $jobs,
         JobHandlerRegistry $jobHandlers,
-        Clock $siteClock
+        Clock $siteClock,
+        ?WorkspaceCatalog $workspace = null,
+        ?\Closure $classResults = null,
+        ?\CodingPanda\OjPlatform\Modules\AssessmentWorkflow\Application\WorkflowService $workflow = null,
+        array $featureAssets = []
     ): GroupsBundle {
         $repository = new WordPressGroupRepository($database);
         $accountErasure = new GroupAccountErasureParticipant($database);
@@ -72,8 +84,36 @@ final class GroupsComposition
             $accountShell->learnerAccountProvisioner(),
             $accountShell->authorizedPasswordResetter(),
             $submissions->projections(),
-            $siteClock
+            $siteClock,
+            $accountShell->schoolScope(),
+            self::schoolNames($database, $accountShell->schoolScope())
         );
+        $visibleGroupLabels = new WordPressVisibleGroupLabelsHookHandler(
+            $service,
+            $accountShell->currentAccounts(),
+            $loader->load('groups-hooks')
+        );
+        $workflowRows = $workflow === null ? null : new \CodingPanda\OjPlatform\Kernel\Integration\Learning\WorkflowAssessmentRows($database,$workflow,$service);
+        $assessmentSources = $workspace === null ? new class implements \CodingPanda\OjPlatform\Modules\Groups\Contract\AssessmentSourceReader {
+            public function group(int $actor,int $group,array $selection):array { throw new \DomainException('평가 자료 연결을 확인할 수 없습니다.'); }
+        } : new \CodingPanda\OjPlatform\Modules\Groups\Infrastructure\Assessment\WorkspaceAssessmentSourceReader(
+            $workspace,$service,$accountShell->currentAccounts(),$features,$classResults,$workflowRows === null ? null : $workflowRows->query(...));
+        $assessmentLedger = new \CodingPanda\OjPlatform\Modules\Groups\Application\AssessmentLedger(
+            $database,$service,$accountShell->currentAccounts(),$accountShell->users(),$siteClock);
+        $manualAssessments = new \CodingPanda\OjPlatform\Modules\Groups\Application\ManualAssessmentService($assessmentLedger,$assessmentSources);
+        $integratedReports = new \CodingPanda\OjPlatform\Modules\Groups\Application\IntegratedReportService($assessmentLedger,$assessmentSources,$manualAssessments);
+        $assessmentPages = new \CodingPanda\OjPlatform\Modules\Groups\Presentation\Console\AssessmentWorkspacePageHandler(
+            $assessmentLedger,$manualAssessments,$integratedReports,$accountShell->currentAccounts(),$accountShell->consolePages(),$accountShell->publicPages(),
+            $accountShell->actionUrls(),$accountShell->actionSecurity(),
+            $featureAssets['css']??'/resources/features/group-assessment/workspace.css',
+            $featureAssets['js']??'/resources/features/group-assessment/workspace.js',
+            $featureAssets['pdf']??'/resources/features/assessment-workflow/report-pdf.js');
+        foreach (['console.assessments.manual.index','console.assessments.manual.edit','console.assessments.reports.index',
+            'console.assessments.reports.show','assessment_reports.student'] as $assessmentRoute) {
+            $accountShell->routeHandlers()->register($assessmentRoute,$assessmentPages);
+        }
+        $accountShell->actionHandlers()->register('oj_group_assessment',new \CodingPanda\OjPlatform\Modules\Groups\Presentation\Action\AssessmentWorkspaceAction(
+            $manualAssessments,$integratedReports,$accountShell->actionGuard(),$errors));
         $bulkImports = new GroupBulkMemberImportService(
             $service,
             $accountShell->users(),
@@ -92,6 +132,12 @@ final class GroupsComposition
         $html = new GroupHtml($judgeResults, features: $features);
         $requests = new GroupRequestFactory();
         $routes = $accountShell->routeHandlers();
+        $assessmentView = null;
+        if ($workspace !== null) {
+            $feed = new GroupWorkspaceAssessments($workspace, $service, $features, $accountShell->users(), $siteClock, $accountShell->currentAccounts(), $classResults);
+            $assessmentView = new WorkspaceAssessmentView($feed);
+            $accountShell->dashboardBlocks()->register(new AssessmentTodayDashboardProvider($feed));
+        }
 
         $public = new GroupPageHandler(
             $accountShell->publicPages(),
@@ -101,7 +147,8 @@ final class GroupsComposition
             $submissions->performanceModePolicy(),
             $accountShell->actionUrls(),
             $accountShell->actionSecurity(),
-            $html
+            $html,
+            $assessmentView
         );
         foreach ([
             'groups.index',
@@ -153,10 +200,12 @@ final class GroupsComposition
             $accountShell->currentAccounts(),
             $service,
             $submissions->rejudgeControls(),
-            $html
+            $html,
+            $assessmentView
         );
         foreach ([
             'console.groups.submissions',
+            'console.groups.gradebook',
             'console.groups.ranking',
             'console.groups.deleted_submissions',
         ] as $routeName) {
@@ -268,14 +317,19 @@ final class GroupsComposition
             $consoleMenuRule
         );
         return new GroupsBundle(
-            new Module($tableSchemas, $loader->load('groups-schema')),
+            new Module($tableSchemas, $loader->load('groups-schema'), $visibleGroupLabels->connect(...)),
             [
+                \CodingPanda\OjPlatform\Modules\Groups\Contract\AssessmentSourceReader::class => $assessmentSources,
+                \CodingPanda\OjPlatform\Modules\Groups\Application\AssessmentLedger::class => $assessmentLedger,
+                \CodingPanda\OjPlatform\Modules\Groups\Application\ManualAssessmentService::class => $manualAssessments,
+                \CodingPanda\OjPlatform\Modules\Groups\Application\IntegratedReportService::class => $integratedReports,
                 GroupRepository::class => $repository,
                 GroupAccountErasureParticipant::class => $accountErasure,
                 GroupBulkMemberImportService::class => $bulkImports,
                 GroupBulkMemberImportJobHandler::class => $bulkImportHandler,
                 GroupBulkMemberImportJobAccessRule::class => $bulkImportAccess,
                 GroupService::class => $service,
+                WordPressVisibleGroupLabelsHookHandler::class => $visibleGroupLabels,
                 GroupMemberNamesService::class => $memberNames,
                 GroupSubmissionAccess::class => $service,
                 GroupHtml::class => $html,
@@ -286,5 +340,27 @@ final class GroupsComposition
                 GroupConsoleMenuAccessRule::class => $consoleMenuRule,
             ]
         );
+    }
+
+    /**
+     * D-013: school names for the "학교" choice on the create form, read once
+     * per request and only when someone belongs to several schools.
+     *
+     * @return \Closure(): array<int, string> school key => name
+     */
+    private static function schoolNames(ApplicationDatabase $database, SchoolScope $schools): \Closure
+    {
+        $names = null;
+
+        return static function () use (&$names, $database, $schools): array {
+            if ($names === null) {
+                $names = [SchoolScope::DEFAULT_SCHOOL => School::DEFAULT_NAME];
+                foreach ((new WordPressSchoolRepository($database))->all() as $school) {
+                    $names[$schools->keyOf($school->id())] = $school->name();
+                }
+            }
+
+            return $names;
+        };
     }
 }

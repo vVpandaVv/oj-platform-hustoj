@@ -1,5 +1,5 @@
-import {compilePattern} from './text-pattern.js?ver=1.4.0-rc.4';
-import {TOOLS_HELP} from './text-help.js?ver=1.4.0-rc.4';
+import {compilePattern} from './text-pattern.js?ver=2.0.0-rc.5';
+import {TOOLS_HELP} from './text-help.js?ver=2.0.0-rc.5';
 export const UTILITIES = ['grep', 'head', 'tail', 'wc', 'sort', 'uniq', 'cut', 'cat', 'ls', 'pwd', 'echo', 'hostname', 'history', 'diff'];
 export const requireText = (ok, message) => { if (!ok) throw new Error(message); };
 export function bounded(text, meter) { requireText(typeof text === 'string' && text.length <= 200000, '분석 텍스트는 200,000자 이내입니다.'); meter.spend(text.length + 1); requireText(text.split('\n').length <= 4001, '분석 텍스트는 4000줄 이내입니다.'); return text; }

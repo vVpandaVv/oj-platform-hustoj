@@ -104,7 +104,7 @@ try {
       await page.keyboard.press('Escape');
       await page.locator('[data-action="preview-open"]').evaluate(button => button.click());
       const relativeGeometry = await previewTable.evaluate(element => ({
-        width: element.getBoundingClientRect().width, available: element.parentElement.clientWidth,
+        width: element.getBoundingClientRect().width, available: element.parentElement.clientWidth - parseFloat(getComputedStyle(element.parentElement).paddingLeft) - parseFloat(getComputedStyle(element.parentElement).paddingRight),
         columns: [...element.querySelector('tr').children].map(cell => cell.getBoundingClientRect().width),
       }));
       assert.ok(Math.abs(relativeGeometry.width / relativeGeometry.available - percent / 100) < 0.02, JSON.stringify(relativeGeometry));
@@ -152,7 +152,7 @@ try {
     for (const percent of [80, 100]) {
       await page.goto(`${pathToFileURL(path.join(root, 'tests/fixtures/student-assignments-visual.html')).href}?mode=detail&table_widths=1&table_percent=${percent}`);
       await studentTable.waitFor({ state: 'visible' });
-      const ratio = await studentTable.evaluate(element => element.getBoundingClientRect().width / element.parentElement.clientWidth);
+      const ratio = await studentTable.evaluate(element => element.getBoundingClientRect().width / (element.parentElement.clientWidth - parseFloat(getComputedStyle(element.parentElement).paddingLeft) - parseFloat(getComputedStyle(element.parentElement).paddingRight)));
       assert.ok(Math.abs(ratio - percent / 100) < 0.02, `Student percentage: ${ratio}`);
       await page.screenshot({ path: path.join(root, `tests/artifacts/table-percent-${viewport.width}-${percent}-student.png`) });
     }

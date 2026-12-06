@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile, readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { browserLaunchOptions, loadPlaywright } from './lib/playwright-runtime.mjs';
@@ -17,6 +18,8 @@ function intersects(a, b) {
 
 async function prepareAdjustedReview(page) {
   await page.waitForFunction(() => document.querySelectorAll('[data-review-field="official-points"]').length === 3);
+  if((page.viewportSize()?.width||1440)<=850)await page.locator('[data-review-action="grade-rubric"]').click();
+  await page.getByRole('button',{name:'AI 제안을 초안에 채택',exact:true}).click();
   const criteria = page.locator('[data-binding-key]');
   await criteria.nth(0).locator('[data-review-field="official-points"]').fill('3');
   await criteria.nth(0).locator('[data-review-field="reason-code"]').selectOption('evidence_checked');
@@ -29,6 +32,7 @@ async function inspectPage(browser, viewport, label) {
   const pageErrors = [];
   const page = await browser.newPage({ viewport });
   page.on('pageerror', (error) => pageErrors.push(error.message));
+  page.on('dialog',dialog=>dialog.accept());
   page.on('console', (message) => {
     if (message.type() === 'error') pageErrors.push(message.text());
   });
@@ -211,6 +215,7 @@ async function inspectApprovalLifecycle(browser, viewport, label) {
   try {
     await page.goto(fixtureUrl, { waitUntil: 'load' });
     await page.waitForFunction(() => window.__reviewFixture && document.querySelector('[data-review-action="adjust"]'));
+    if(viewport.width<=850)await page.locator('[data-review-action="grade-rubric"]').click();
     await page.evaluate(() => { window.__reviewPersistTransitions = true; });
     await prepareAdjustedReview(page);
     await page.getByRole('button', { name: '선택 점수 확정', exact: true }).click();
@@ -257,10 +262,12 @@ async function inspectApprovalLifecycle(browser, viewport, label) {
       detail.evaluation.review = { official_scope: 'none', official_id: null };
       Object.assign(detail.review_precondition, { expected_review_no: 0, expected_official_review_id: null, expected_official_review_hash: null });
       detail.selected_result.safety_flagged = false;
-      detail.selected_result.items.forEach(item => { item.flags = []; item.candidate_points ??= '1.0000'; });
+      detail.selected_result.abstained = false;
+      detail.selected_result.items.forEach(item => { item.flags = []; item.candidate_points ??= '1.0000';item.decision='score';item.abstain_reason=null; });
     });
     await page.getByRole('button', { name: '평가 새로고침', exact: true }).click();
-    await page.getByRole('button', { name: 'AI 점수 승인', exact: true }).click();
+    await page.getByRole('button',{name:'AI 제안을 초안에 채택',exact:true}).click();
+    await page.getByRole('button', { name: 'AI 제안 검토·확정', exact: true }).click();
     await page.getByRole('button', { name: '점수 승인 회수', exact: true }).waitFor();
     assert.equal(await page.locator('[data-review-action="accept"]').count(), 0);
     assert.ok((await page.locator('[data-review-role="detail"]').innerText()).includes('AI 점수 승인 완료'));
@@ -275,13 +282,14 @@ async function inspectRubricScoring(browser, viewport, label, manual) {
   try {
     await page.goto(fixtureUrl + (manual ? '?manual_only=1' : ''), { waitUntil: 'load' });
     await page.waitForFunction(() => window.__reviewFixture && document.querySelector('[data-review-action="adjust"]'));
+    if(viewport.width<=850)await page.locator('[data-review-action="grade-rubric"]').click();
     await page.evaluate(() => { window.__reviewPersistTransitions = true; });
     if (manual) {
       await page.locator('[data-item-type="candidate"]').click();
       assert.equal(await page.locator('[data-review-action="evaluate-submission"]').count(), 0, 'Reviewer-only users do not need AI permission');
       await page.getByRole('button', { name: '채점 점수 확정', exact: true }).waitFor();
       await page.waitForFunction(() => document.querySelector('[data-review-field="rubric-level"]')?.disabled === false);
-      assert.equal(await page.locator('[data-review-field="rubric-level"]:checked').count(), 0, 'Manual score starts blank, not zero');
+      assert.equal(await page.locator('[data-review-field="rubric-level"]:checked:not([value=""])').count(), 0, 'Manual score starts blank, not zero');
       assert.equal(await page.locator('[data-review-action="accept"], [data-review-action="retry-score"]').count(), 0);
       await page.getByRole('button', { name: '채점 점수 확정', exact: true }).click();
       assert.equal(await page.evaluate(() => window.__reviewRequests.length), 0, 'Incomplete manual scores must not be saved');
@@ -301,11 +309,12 @@ async function inspectRubricScoring(browser, viewport, label, manual) {
       await page.getByRole('button', { name: '평가 새로고침', exact: true }).click();
       await page.waitForFunction(() => document.querySelectorAll('[data-review-field="rubric-level"]:checked').length === 3);
       assert.equal(await page.getByText('AI 선택', { exact: true }).count(), 3);
+      await page.getByRole('button',{name:'AI 제안을 초안에 채택',exact:true}).click();
     }
     const criteria = page.locator('[data-binding-key]');
     await criteria.nth(0).locator('[data-review-field="rubric-level"][value="0"]').check();
     if (!manual) {
-      assert.equal(await page.getByRole('button', { name: 'AI 점수 승인', exact: true }).isDisabled(), true, 'Adjusted radio must not silently accept the AI score');
+      assert.equal(await page.getByRole('button', { name: 'AI 제안 검토·확정', exact: true }).isDisabled(), true, 'Adjusted radio must not silently accept the AI score');
       await criteria.nth(0).locator('[data-review-field="reason-code"]').selectOption('evidence_checked');
     } else {
       await criteria.nth(1).locator('[data-review-field="rubric-level"][value="3"]').check();
@@ -344,6 +353,84 @@ async function inspectRubricScoring(browser, viewport, label, manual) {
   } finally { await page.close(); }
 }
 
+async function inspectExpandedScoreBody(browser, viewport, label) {
+  const page = await browser.newPage({ viewport });
+  const markers = { answer: '제출 근거 마지막 문단', summary: 'AI 요약 마지막 문단', rubric: '루브릭 마지막 문단' };
+  page.on('pageerror', error => errors.push(`${label} expanded score: ${error.message}`));
+  try {
+    await page.goto(fixtureUrl, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__reviewFixture && document.querySelectorAll('[data-binding-key]').length === 3);
+    await page.evaluate(markers => {
+      const detail = window.__reviewFixture;
+      window.__reviewPersistTransitions = true;
+      detail.source.responses[0].answer.text = Array.from({ length: 35 }, (_, i) => `${i + 1}. 학생이 관찰한 장소·생물·환경과 설명 근거를 끝까지 확인합니다.`).join('\n') + '\n' + markers.answer;
+      const result = detail.selected_result;
+      result.safety_flagged = false;
+      result.abstained = false;
+      result.summary = Array.from({ length: 24 }, (_, i) => `${i + 1}. AI가 제시한 요약은 교사가 학생 원문과 대조하는 보조 자료입니다.`).join('\n') + '\n' + markers.summary;
+      result.items.forEach((item, i) => {
+        item.candidate_points ??= '1.0000';
+        item.flags = [];
+        item.decision = 'score';
+        item.abstain_reason = null;
+        item.rationale = Array.from({ length: 20 }, (_, row) => `${row + 1}. 기준 ${i + 1}의 학생 응답과 배점 근거를 마지막 문장까지 읽습니다.`).join('\n') + '\n' + markers.rubric;
+      });
+    }, markers);
+    await page.getByRole('button', { name: '평가 새로고침', exact: true }).click();
+    if (viewport.width <= 850) await page.locator('[data-review-action="grade-rubric"]').click();
+    await page.getByRole('button', { name: 'AI 제안을 초안에 채택', exact: true }).click();
+    await page.getByRole('button', { name: 'AI 제안 검토·확정', exact: true }).click();
+    await page.getByRole('button', { name: '점수 승인 회수', exact: true }).waitFor();
+    assert.match(await page.locator('.oj-ai-submission-review__review-actions--confirmed').innerText(), /AI 점수 승인 완료/);
+    const geometry = [];
+    for (const [pane, selector, endsWith] of [
+      ['evidence', '.oj-ai-submission-review__answer', markers.answer],
+      ['evidence', '.oj-ai-submission-review__summary-text', markers.summary],
+      ['rubric', '.oj-ai-submission-review__rationale', markers.rubric],
+    ]) {
+      if (viewport.width <= 850) await page.locator(`[data-review-action="grade-${pane}"]`).click();
+      const target = page.locator(selector).filter({ hasText: endsWith }).last();
+      assert.ok((await target.innerText()).endsWith(endsWith), `${label}: complete ${pane} text remains rendered`);
+      await target.scrollIntoViewIfNeeded();
+      const item = await target.evaluate(element => {
+        const blockers = [];
+        const ancestors = [];
+        for (let parent = element.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+          const style = getComputedStyle(parent);
+          if (parent.matches('.oj-ai-review-evidence,.oj-ai-review-rubric,.oj-ai-review-grade-workspace,.oj-ai-submission-review__detail,.oj-ai-submission-review__layout')) {
+            ancestors.push({ className: parent.className, overflowY: style.overflowY, maxHeight: style.maxHeight, clientHeight: parent.clientHeight, scrollHeight: parent.scrollHeight });
+            if (style.overflowY !== 'visible' || style.maxHeight !== 'none' || parent.scrollHeight > parent.clientHeight + 1) blockers.push(parent.className);
+          }
+        }
+        const rect = element.getBoundingClientRect();
+        return { ancestors, blockers, bottom: rect.bottom, pageScroll: window.scrollY, pageHeight: document.documentElement.scrollHeight, viewportHeight: innerHeight };
+      });
+      assert.deepEqual(item.blockers, [], `${label}: ${pane} must use natural height and page scrolling`);
+      assert.ok(item.pageHeight > viewport.height * 2, `${label}: long score details expand the page`);
+      // A long paragraph can exceed one viewport; its last line must remain reachable by page scrolling.
+      await page.evaluate(({ selector, endsWith }) => {
+        const target = [...document.querySelectorAll(selector)].filter(element => element.textContent.endsWith(endsWith)).at(-1);
+        window.scrollTo(0, window.scrollY + target.getBoundingClientRect().bottom - innerHeight + 32);
+      }, { selector, endsWith });
+      assert.ok(await target.evaluate(element => element.getBoundingClientRect().bottom <= innerHeight + 1), `${label}: the final ${pane} paragraph is reachable without an inner scrollbar`);
+      await page.screenshot({ path: path.join(artifactDir, `review-expanded-${pane}-${label}-${geometry.length + 1}.png`) });
+      geometry.push({ pane, marker: endsWith, ...item });
+    }
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
+    assert.equal(await page.locator('[data-review-action="toggle-roster"]').count(), 1, 'Roster collapse remains available');
+    await page.screenshot({ path: path.join(artifactDir, `review-expanded-${label}.png`), fullPage: true });
+    const typography = await page.evaluate(() => {
+      const fields = ['fontFamily', 'fontSize', 'lineHeight', 'color'];
+      const computed = selector => { const node = document.querySelector(selector); const style = getComputedStyle(node); return Object.fromEntries(fields.map(key => [key, style[key]])); };
+      return { body: computed('body'), answer: computed('.oj-ai-submission-review__answer'), rubric: computed('.oj-ai-submission-review__rationale'), fontToken: getComputedStyle(document.body).getPropertyValue('--ojp-font-sans').trim(), stylesheets: [...document.styleSheets].map(sheet => { let rules; try { rules = sheet.cssRules.length; } catch { rules = 'cross-origin'; } return { href: sheet.href, disabled: sheet.disabled, rules }; }) };
+    });
+    const assets = {};
+    for (const relative of ['oj-integration-rebuild/oj-platform/resources/ui/css/oj-ui-system.css', 'oj-integration-rebuild/oj-platform/resources/ui/js/oj-ui.js']) assets[relative] = createHash('sha256').update(await readFile(path.resolve(root, '..', relative))).digest('hex');
+    await writeFile(path.join(artifactDir, `review-expanded-${label}.json`), JSON.stringify({ passed: true, viewport, geometry, typography, assets }, null, 2) + '\n');
+    console.log(`[OK] ${label} long approved rubric/source/AI summary use full natural height and page scroll`);
+  } finally { await page.close(); }
+}
+
 try {
   const playwright = await loadPlaywright();
   const browser = await playwright.chromium.launch(browserLaunchOptions());
@@ -356,6 +443,8 @@ try {
     await inspectRubricScoring(browser, { width: 1440, height: 1000 }, 'desktop', manual);
     await inspectRubricScoring(browser, { width: 390, height: 844 }, 'mobile', manual);
   }
+  await inspectExpandedScoreBody(browser, { width: 1440, height: 1000 }, 'desktop');
+  await inspectExpandedScoreBody(browser, { width: 390, height: 844 }, 'mobile');
   await browser.close();
 } catch (error) {
   errors.push(`Playwright submission review check failed: ${error.stack || error.message}`);

@@ -1,0 +1,25 @@
+/* Class sequence: ordered lesson blocks and a focused material picker. */
+[data-class-blocks] { min-width:0; margin:24px 0; }
+[data-block-list] { display:grid; gap:0; margin:0; padding:0; list-style:none; border-top:1px solid var(--ojp-color-line); }
+[data-block-list] > li { display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding:16px 0; border-bottom:1px solid var(--ojp-color-line); }
+.ojp-block-main { flex:1 1 240px; min-width:0; overflow-wrap:anywhere; }
+.ojp-block-main > * { display:block; }
+.ojp-block-main > small { margin-top:4px; color:var(--ojp-color-muted); font-size:.75rem; }
+.ojp-block-index { display:grid; place-items:center; min-width:32px; min-height:32px; border-radius:8px; color:var(--ojp-color-link); background:var(--ojp-color-accent-bg); font-weight:600; font-variant-numeric:tabular-nums; }
+.ojp-block-choices { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr)); gap:12px; }
+[data-class-blocks] dialog { box-sizing:border-box; width:min(760px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); margin:auto; padding:0; overflow:hidden; border:1px solid var(--ojp-color-line); border-radius:12px; color:var(--ojp-color-ink); background:var(--ojp-color-surface); box-shadow:var(--ojp-shadow-3); overflow-wrap:anywhere; }
+[data-class-blocks] dialog::backdrop { background:var(--ojp-color-scrim); }
+[data-class-blocks] dialog[open] { display:flex; flex-direction:column; }
+[data-class-blocks] dialog header { display:flex; flex:none; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:12px; margin:0; padding:20px 24px; border-bottom:1px solid var(--ojp-color-line); }
+[data-class-blocks] dialog header h3 { flex:1 1 180px; min-width:0; margin:0; font-size:1.25rem; line-height:1.75rem; }
+[data-class-blocks] [data-block-body] { display:grid; gap:20px; min-height:0; padding:24px; overflow:auto; overscroll-behavior:contain; }
+[data-class-blocks] [data-block-error]:empty { display:none; }
+.ojp-block-choice { display:flex; align-items:flex-start; gap:12px; min-height:56px; padding:12px; border:1px solid var(--ojp-color-line); border-radius:8px; }
+.ojp-block-choice:has(input:checked) { border-color:var(--ojp-color-primary); background:var(--ojp-color-accent-bg); }
+.ojp-block-choice :is(small,strong) { display:block; }
+.ojp-block-choice small { margin-top:4px; color:var(--ojp-color-muted); }
+[data-class-blocks] dialog .ojp-fieldset { min-width:0; }
+.ojp-block-selected { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:12px 0; border-bottom:1px solid var(--ojp-color-line); }
+@media (max-width:767px) { [data-class-blocks] dialog header { padding:16px; } [data-class-blocks] [data-block-body] { padding:16px; } }
+@media (pointer:coarse) { [data-class-blocks] button { min-height:44px; } }
+[data-class-blocks] [hidden] { display:none; }

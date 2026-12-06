@@ -51,7 +51,12 @@ final class AddonManifest
         private readonly array $activityProviders = [],
         private readonly array $siteAssets = [],
         private readonly array $privacyData = [],
-        private readonly array $nativeLearningProviders = []
+        private readonly array $nativeLearningProviders = [],
+        private readonly array $chatContextProviders = [],
+        private readonly ?array $learningWorkspace = null,
+        private readonly ?\Closure $assessmentWorkflowSource = null,
+        private readonly ?\Closure $participationSource = null,
+        private readonly ?\Closure $participationResources = null
     ) {
     }
 
@@ -86,6 +91,12 @@ final class AddonManifest
     public function privacyData(): array { return $this->privacyData; }
     /** @return list<\CodingPanda\OjPlatform\AddonApi\V1\AddonNativeLearningProviderDefinitionV1> */
     public function nativeLearningProviders(): array { return $this->nativeLearningProviders; }
+    public function chatContextProviders(): array { return $this->chatContextProviders; }
+    /** @return array{label:string,query:\Closure,assessments:bool}|null */
+    public function learningWorkspace(): ?array { return $this->learningWorkspace; }
+    public function assessmentWorkflowSource(): ?\Closure { return $this->assessmentWorkflowSource; }
+    public function participationSource(): ?\Closure { return $this->participationSource; }
+    public function participationResources(): ?\Closure { return $this->participationResources; }
 
     /** @return array<string, int> */
     public function contributionCounts(): array
@@ -115,6 +126,11 @@ final class AddonManifest
         }
 
         if ($this->nativeLearningProviders !== []) { $counts['native_learning_provider'] = count($this->nativeLearningProviders); }
+        if ($this->chatContextProviders !== []) { $counts['chat_context_provider'] = count($this->chatContextProviders); }
+        if ($this->learningWorkspace !== null) { $counts['learning_workspace'] = 1; }
+        if ($this->assessmentWorkflowSource !== null) { $counts['assessment_workflow_source'] = 1; }
+        if ($this->participationSource !== null) { $counts['participation_source'] = 1; }
+        if ($this->participationResources !== null) { $counts['participation_resources'] = 1; }
 
         return $counts;
     }

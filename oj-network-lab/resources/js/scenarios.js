@@ -1,5 +1,6 @@
-import {VERSION, newNode, publicKey, validateProject} from './model.js?ver=1.4.0-rc.4';
-import {assignProfile, configSnapshot} from './device-config.js?ver=1.4.0-rc.4';
+import {operationScenario,OPERATIONS_LESSONS} from './operations-scenarios.js?ver=2.0.0-rc.5';
+import {VERSION, newNode, publicKey, validateProject} from './model.js?ver=2.0.0-rc.5';
+import {assignProfile, configSnapshot} from './device-config.js?ver=2.0.0-rc.5';
 const node = (type, id, name, x, y, addresses) => { const n = newNode(type, id); n.name = name; n.x = x; n.y = y; addresses.forEach((a, i) => n.interfaces[i].address = a); return n; };
 const cable = (id, a, pa, b, pb) => ({id: `l${id}`, a: {node: a.id, port: `eth${pa}`}, b: {node: b.id, port: `eth${pb}`}, up: true, delay: 5, loss: 0, rate: 100});
 const route = (n, dest, via, dev) => n.routes.push({dest, via, dev, metric: 0});
@@ -19,8 +20,10 @@ export const LESSONS = [
     {id: 'ipsec', title: '10 · FortiOS IPsec CLI', goal: 'FW-A에서 show vpn ipsec phase1-interface와 diagnose vpn tunnel list를 조회하세요. PC-A의 ping으로 교육용 IKEv2·ESP를 관찰하고 가상 PSK·proposal·선택자를 바꿔 실패 원인을 확인하세요.', node: 'n2', command: 'diagnose vpn tunnel list'},
     {id: 'windows', title: '11 · Windows CMD·PowerShell·방화벽', goal: 'WIN-PC에서 ipconfig /renew로 주소를 받고 powershell로 전환해 Test-NetConnection winweb.lab -Port 80을 실행하세요. WIN-Web에서 Public 인바운드 TCP 80 허용 규칙을 추가한 뒤 성공을 확인하고 Block 규칙의 우선순위도 비교하세요.', node: 'n1', command: 'ipconfig /renew'},
     {id: 'empty', title: '자유 구성', goal: '장비를 추가하고 포트를 연결한 뒤 주소와 경로를 설정하세요. help에서 지원 명령을 확인할 수 있습니다.', node: '', command: 'help'},
+    ...OPERATIONS_LESSONS
 ];
 export function scenario(id) {
+    const operation=operationScenario(id);if(operation)return operation;
     if (id === 'ipv6') {
         const a = node('pc', 1, 'PC-A', 100, 200, []), r = node('router', 2, 'Router-A', 430, 200, []), b = node('server', 3, 'Server-B', 770, 200, []);
         return validateProject({schema: 2, engine: VERSION, title: LESSONS.find(l => l.id === id).title, seed: 42, nodes: [a, r, b], links: [cable(1, a, 0, r, 0), cable(2, r, 1, b, 0)]});

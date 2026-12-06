@@ -4,9 +4,13 @@ namespace EduGames\Rankings;
 use EduGames\Learning\Installer;
 
 final class Run_Leaderboard {
-    public static function page(string $game, string $version, string $mode, string $level, $page = 1, $size = 20,bool $overview=false): array|\WP_Error {
+    public static function page(string $game, string $version, string $mode, string $level, $page = 1, $size = 20,bool $overview=false,?array $users=null): array|\WP_Error {
         global $wpdb;
         $where = $wpdb->prepare('game_slug=%s AND content_version=%s AND mode=%s AND level=%s AND completed_at IS NOT NULL', $game,$version,$mode,$level);
+        if($users!==null){
+            $users=array_values(array_unique(array_filter($users,static fn($id)=>is_int($id)&&$id>0)));
+            $where.=$users===[]?' AND 1=0':$wpdb->prepare(' AND user_id IN ('.implode(',',array_fill(0,count($users),'%d')).')',...$users);
+        }
         $table = Installer::table();
         $total = $wpdb->get_var("SELECT COUNT(DISTINCT user_id) FROM {$table} WHERE {$where}");
         if ($total === null || !empty($wpdb->last_error)) return Page::error();

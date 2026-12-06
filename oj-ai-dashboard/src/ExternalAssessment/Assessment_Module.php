@@ -77,7 +77,7 @@ final class Assessment_Module implements Module_Interface {
 		add_action(
 			'init',
 			function (): void {
-				if ( $this->runtime->is_ready() && false === wp_next_scheduled( self::HOOK ) ) {
+				if ( false === wp_next_scheduled( self::HOOK ) && $this->runtime->is_ready() ) {
 					wp_schedule_event( time() + 60, 'oj_ai_dashboard_every_minute', self::HOOK );
 				}
 			}

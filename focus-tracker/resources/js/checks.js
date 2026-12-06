@@ -35,6 +35,7 @@
     var current = null;
     var panel = null;
     var launcher = null;
+    var launcherScope = null;
     var message = null;
     var controls = null;
     var pendingResponse = null;
@@ -324,6 +325,7 @@
 
     function clearLauncher() {
         if (launcher) { launcher.remove(); launcher = null; }
+        if (launcherScope) { launcherScope.remove(); launcherScope = null; }
     }
 
     function showLauncher() {
@@ -340,7 +342,9 @@
         launcher.setAttribute('aria-controls', 'ftk-check-panel');
         launcher.setAttribute('aria-label', '학습 확인 1문항 보기');
         launcher.setAttribute('title', '편집을 계속할 수 있습니다. 원하는 때 문항을 확인하세요.');
-        document.body.appendChild(launcher);
+        launcherScope = node('div', 'ojp-app ftk-check-launcher-surface');
+        launcherScope.appendChild(launcher);
+        document.body.appendChild(launcherScope);
     }
 
     function validCheck(value) {
@@ -459,7 +463,7 @@
         if (panel) { panel.remove(); }
         if (availability) { availability.hidden = true; }
         current = check;
-        panel = node('section', 'ftk-check ojp-card');
+        panel = node('section', 'ojp-app ftk-check ojp-card');
         panel.id = 'ftk-check-panel';
         panel.setAttribute('data-ftk-check', String(check.id));
         panel.setAttribute('role', 'region');

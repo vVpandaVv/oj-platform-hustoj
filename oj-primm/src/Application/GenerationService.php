@@ -41,9 +41,11 @@ final class GenerationService
         $this->platform->assertRole('teach');
         $actor = $this->platform->actorId();
         $type = $input['context_type'] ?? '';
-        if (! is_string($type) || ! in_array($type, ['class', 'group'], true)) { throw new DomainException('배포할 수업·모둠을 선택해 주세요.'); }
+        if (! is_string($type) || ! in_array($type, ['class', 'group'], true)) { throw new DomainException('배포할 그룹을 선택해 주세요.'); }
+        // 1.2.0: new deployments target groups; re-preparing an existing (older class) activity keeps its context.
+        if (empty($options['parent_activity_id'])) { PrimmService::assertGroupTarget($type); }
         $rawId = $input['context_id'] ?? '';
-        if (! is_string($rawId) && ! is_int($rawId)) { throw new DomainException('수업·모둠 번호를 확인해 주세요.'); }
+        if (! is_string($rawId) && ! is_int($rawId)) { throw new DomainException('그룹 번호를 확인해 주세요.'); }
         $numeric = str_starts_with((string) $rawId, $type . ':') ? substr((string) $rawId, strlen($type) + 1) : (string) $rawId;
         $contextId = $type . ':' . $this->positive($numeric);
         $context = $this->platform->authorize($type, $contextId, 'assign');
@@ -507,7 +509,7 @@ final class GenerationService
         if ($this->expired($job)) { throw new GenerationFailure($this->expiryMessage(), 'generation_expired', false); }
     }
     private function expiryMessage(): string { return '생성 작업의 유효 시간 24시간이 지났습니다. 이전 요청을 재시도하지 않고 새 생성 작업을 시작해 주세요.'; }
-    private function isAdmin(): bool { return function_exists('current_user_can') && current_user_can('manage_options'); }
+    private function isAdmin(): bool { return \OjPrimm\Support\Settings::canOperate(); }
     private function schedule(int $delay = 1): void
     {
         if (function_exists('wp_schedule_single_event') && ! wp_next_scheduled('oj_primm_generation_tick')) {

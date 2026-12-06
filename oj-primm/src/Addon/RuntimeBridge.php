@@ -19,6 +19,12 @@ final class RuntimeBridge
         self::$runtime = $runtime->snapshot()->status() === 'accepted' ? $runtime : null;
     }
 
+    public static function participation(): ?object
+    {
+        return self::$runtime instanceof \CodingPanda\OjPlatform\AddonApi\V1\AddonParticipationRuntimeContextV1
+            ? self::$runtime->participation() : null;
+    }
+
     public static function ordering(): object
     {
         if (!self::$runtime instanceof AddonCodeOrderingRuntimeContextV1) {

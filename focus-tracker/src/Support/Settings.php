@@ -50,6 +50,34 @@ final class Settings {
         if (! $saved && get_option(self::OPTION, array()) !== $merged) { throw new \RuntimeException('설정을 저장하지 못했습니다. 저장소 상태를 확인하고 다시 시도해 주세요.'); }
         $changed = array_keys(array_filter($merged, static fn ($value, $key): bool => ! array_key_exists($key, $current) || $current[$key] !== $value, ARRAY_FILTER_USE_BOTH));
         if ($changed !== array()) { Audit_Log::record('settings', 0, $changed); }
+        self::record_site_changes($current, $merged);
+    }
+
+    /** Site-policy keys shown in 운영 › 변경 기록 (D-013, Addon API 1.14). */
+    public const SITE_POLICY_LABELS = array(
+        'retention_days' => '집중도 관찰 원시 기록 보존 기간(일)',
+        'check_retention_days' => '집중도 관찰 확인 문항 보관 기간(일)',
+        'aggregate_retention_days' => '집중도 관찰 집계 보관 기간(일)',
+        'tracked_url_patterns' => '집중도 관찰 기록 페이지 주소 패턴',
+    );
+
+    /**
+     * Every saved site-policy change goes to the platform change log so the
+     * other site admins are notified. The option is already saved; a log
+     * outage must not undo or block it.
+     */
+    private static function record_site_changes(array $before, array $after): void {
+        $schools = \FocusTracker\Addon\Runtime_Bridge::schools();
+        if ($schools === null) { return; }
+        $actor = function_exists('get_current_user_id') ? (int) get_current_user_id() : 0;
+        if ($actor < 1) { return; }
+        foreach (self::SITE_POLICY_LABELS as $key => $label) {
+            $old = $before[$key] ?? null;
+            $new = $after[$key] ?? null;
+            if ($old === $new) { continue; }
+            try { $schools->recordSiteChange($actor, $key, $label, $old, $new, false); }
+            catch (\Throwable $error) { continue; }
+        }
     }
 
     /** A finite summary period must outlive both sources by a full local day. */

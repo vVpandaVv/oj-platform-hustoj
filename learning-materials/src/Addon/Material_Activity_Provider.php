@@ -23,16 +23,20 @@ final class Material_Activity_Provider implements AddonActivityProviderV1 {
         try {
             $repository = new Material_Repository();
             $access = new Material_Access();
-            $group_map = $repository->group_ids_map();
-            $page = Material_Catalog::page(
-                $repository->all(),
-                $group_map,
-                array('q' => $query->search()),
-                static fn (array $group_ids): bool => $access->can_view($query->actorUserId(), $group_ids),
-                false,
-                null,
-                $query->limit()
-            );
+            $now = time();
+            $search = trim($query->search());
+            $matches = [];
+            foreach ($repository->catalog_rows(false, $now, $search !== '') as [$material, $groups]) {
+                if (!$material->is_available($now) || !Material_Catalog::matches_search($material, $search)
+                    || !$access->can_view($query->actorUserId(), $groups, $material)) continue;
+                $matches[] = $material->id;
+                if (count($matches) >= max(1, min(100, $query->limit()))) break;
+            }
+            $selected = [];
+            foreach ($repository->selected_rows($matches) as [$material, $groups]) {
+                if ($material->is_available($now) && $access->can_view($query->actorUserId(), $groups, $material)
+                    && Material_Catalog::matches_search($material, $search)) $selected[] = $material;
+            }
             $items = array_map(
                 static fn ($material): AddonActivityV1 => new AddonActivityV1(
                     'learning-materials:' . $material->id,
@@ -46,7 +50,7 @@ final class Material_Activity_Provider implements AddonActivityProviderV1 {
                     __('학습자료', 'learning-materials'),
                     $material->content_type()
                 ),
-                $page['items']
+                $selected
             );
 
             return new AddonActivityPageV1(true, $items, null);

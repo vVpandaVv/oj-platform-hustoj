@@ -57,7 +57,7 @@ final class SmtpSettingsPageHandler implements RouteHandler
             '메일 발송',
             '시험 실패 시 현재 운영 설정은 바뀌지 않습니다.'
         )
-            . '<div class="ojp-two-column"><section class="ojp-section">'
+            . '<div class="ojp-form-stack"><section class="ojp-section">'
             . '<form class="ojp-form-stack" method="post" action="'
             . OperationsHtml::escape($this->actionUrls->actionUrl()) . '">'
             . $this->security->hiddenFields('oj_send_smtp_test_mail')

@@ -21,9 +21,13 @@ final class Context_Resolver {
     public const OPERATION_REPORT = 'report';
 
     /**
+     * New schedules target groups only ($types = ['group']); labels of
+     * older class-targeted schedules still need both kinds.
+     *
+     * @param list<string> $types
      * @return list<array{type: string, id: string, label: string, revision: string}>
      */
-    public static function list_teaching_contexts(int $actor_user_id): array {
+    public static function list_teaching_contexts(int $actor_user_id, array $types = array('class', 'group')): array {
         $gateway = Runtime_Bridge::contexts();
         if (null === $gateway) {
             return array();
@@ -33,11 +37,12 @@ final class Context_Resolver {
         $cursor = '';
         $seen_cursors = array();
         do {
-            $page = $gateway->listTeachingContexts(new AddonTeachingContextQueryV1($actor_user_id, array('class', 'group'), '', $cursor, 100));
+            $page = $gateway->listTeachingContexts(new AddonTeachingContextQueryV1($actor_user_id, $types, '', $cursor, 100));
             if (! $page->isSuccessful()) {
                 return array();
             }
             foreach ($page->items() as $context) {
+                if (! in_array($context->type(), $types, true)) { continue; }
                 $contexts[$context->type() . ':' . $context->id()] = array(
                     'type' => $context->type(),
                     'id' => $context->id(),
@@ -118,9 +123,14 @@ final class Context_Resolver {
      * @return list<int> learner user ids
      */
     public static function list_all_learner_ids(int $actor_user_id, string $context_type, string $context_id, string $context_revision): array {
+        return self::verified_learner_ids($actor_user_id, $context_type, $context_id, $context_revision) ?? [];
+    }
+
+    /** A failed roster read is not evidence of an empty group. */
+    public static function verified_learner_ids(int $actor_user_id, string $context_type, string $context_id, string $context_revision): ?array {
         $gateway = Runtime_Bridge::roster_gateway();
         if (null === $gateway) {
-            return array();
+            return null;
         }
 
         $learner_ids = array();
@@ -141,7 +151,7 @@ final class Context_Resolver {
 
             $page = $gateway->listAssignmentLearners($query);
             if (! $page->isSuccessful()) {
-                return array();
+                return null;
             }
 
             foreach ($page->items() as $learner) {
@@ -150,7 +160,7 @@ final class Context_Resolver {
 
             $cursor = $page->nextCursor();
             if ('' !== $cursor && isset($seen_cursors[$cursor])) {
-                return array();
+                return null;
             }
             $seen_cursors[$cursor] = true;
             $roster_revision = $page->rosterRevision();

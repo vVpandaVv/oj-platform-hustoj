@@ -21,15 +21,15 @@ use Throwable;
 
 final class WordPressJobQueue implements JobQueue, JobControl, JobQueueReadiness
 {
-    public function __construct(private readonly object $database)
+    public function __construct(private readonly object $database, private readonly ?bool $chatLane = null)
     {
     }
 
-    public static function fromGlobals(): self
+    public static function fromGlobals(?bool $chatLane = null): self
     {
         $database = $GLOBALS['wpdb'] ?? null;
 
-        return new self(is_object($database) ? $database : new \stdClass());
+        return new self(is_object($database) ? $database : new \stdClass(), $chatLane);
     }
 
     public function enqueue(
@@ -131,7 +131,7 @@ final class WordPressJobQueue implements JobQueue, JobControl, JobQueueReadiness
                     AND i.lease_expires_at < UTC_TIMESTAMP()))
             AND j.status IN ('queued', 'running') AND j.cancel_requested_at IS NULL
             AND i.attempt_count < i.max_attempts
-            ORDER BY i.available_at ASC, i.id ASC LIMIT 1");
+            " . $this->laneSql() . " ORDER BY i.available_at ASC, i.id ASC LIMIT 1");
         if (($this->database->last_error ?? '') !== '') {
             throw new RuntimeException('대기 작업을 확인하지 못했습니다.');
         }
@@ -350,6 +350,12 @@ final class WordPressJobQueue implements JobQueue, JobControl, JobQueueReadiness
         }
     }
 
+    private function laneSql(): string
+    {
+        return $this->chatLane === null ? '' : ' AND j.job_type '
+            . ($this->chatLane ? '=' : '<>') . " 'learning_chat_generate' ";
+    }
+
     public function claim(
         string $workerId,
         int $leaseSeconds
@@ -379,7 +385,7 @@ final class WordPressJobQueue implements JobQueue, JobControl, JobQueueReadiness
                 AND j.status IN ('queued', 'running')
                 AND j.cancel_requested_at IS NULL
                 AND i.attempt_count < i.max_attempts
-                ORDER BY i.available_at ASC, i.id ASC
+                " . $this->laneSql() . " ORDER BY i.available_at ASC, i.id ASC
                 LIMIT 1"
             );
             $itemId = is_numeric($candidate) ? (int) $candidate : 0;

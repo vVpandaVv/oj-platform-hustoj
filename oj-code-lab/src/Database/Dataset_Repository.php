@@ -33,6 +33,17 @@ final class Dataset_Repository {
         return null === $row ? null : self::to_array($row);
     }
 
+    /** Id of a bundled sample dataset (e.g. 'penguins'), or null when it was never seeded or was deleted. */
+    public static function id_for_sample_key(string $key): int|WP_Error|null {
+        global $wpdb;
+
+        $table = Installer::datasets_table();
+        $id = $wpdb->get_var($wpdb->prepare("SELECT id FROM {$table} WHERE sample_key = %s ORDER BY id ASC LIMIT 1", $key));
+
+        if ('' !== $wpdb->last_error) { return self::read_failure(); }
+        return null === $id ? null : (int) $id;
+    }
+
     /**
      * @param array{label: string, icon: string, source: string, kaggleOwner?: ?string, kaggleSlug?: ?string, sourceUrl?: ?string, uploadKey?: ?string, fileName?: ?string, sampleKey?: ?string, createdBy: int} $fields
      */

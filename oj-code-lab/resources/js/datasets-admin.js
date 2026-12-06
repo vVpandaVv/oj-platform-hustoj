@@ -88,7 +88,7 @@
                 return dataset.kaggleOwner + '/' + dataset.kaggleSlug + (dataset.fileName ? ' (' + dataset.fileName + ')' : '');
             }
             if ('url' === dataset.source) {
-                return dataset.sourceUrl;
+                return dataset.sourceUrl || dataset.fileName || '주소 비공개';
             }
             return dataset.fileName || '';
         }
@@ -106,6 +106,13 @@
                     tr.children[0].textContent = dataset.icon || '';
                     tr.children[1].textContent = dataset.label;
                     tr.children[2].textContent = (SOURCE_LABEL[dataset.source] || dataset.source) + ' — ' + sourceDetail(dataset);
+
+                    if (false === dataset.canEdit) {
+                        // D-013: another teacher's dataset. Only its creator and co-editors delete it.
+                        tr.children[3].textContent = '다른 교사 자료';
+                        datasetBody.appendChild(tr);
+                        return;
+                    }
 
                     tr.querySelector('[data-action="delete"]').addEventListener('click', function () {
                         confirmDelete(dataset).then(function (ok) {

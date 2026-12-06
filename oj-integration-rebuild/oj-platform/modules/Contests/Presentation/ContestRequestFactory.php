@@ -52,7 +52,10 @@ final class ContestRequestFactory
             $problemIds,
             $this->scores($request->bodyString('problem_scores')),
             $this->managerRoles($request->bodyString('manager_role_logins')),
-            $request->bodyBool('approval_required')
+            $request->bodyBool('approval_required'),
+            preg_match('/^\d+$/', $request->bodyString('school_id')) === 1
+                ? (int) $request->bodyString('school_id')
+                : null
         );
     }
 

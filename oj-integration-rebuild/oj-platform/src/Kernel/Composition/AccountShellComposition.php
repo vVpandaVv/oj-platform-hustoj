@@ -150,6 +150,7 @@ use CodingPanda\OjPlatform\Modules\Auth\Presentation\Action\SaveAgreementDocumen
 use CodingPanda\OjPlatform\Modules\Auth\Presentation\Action\SaveRegistrationSettingsActionHandler;
 use CodingPanda\OjPlatform\Modules\Auth\Presentation\Action\SaveUserSettingsActionHandler;
 use CodingPanda\OjPlatform\Modules\Auth\Presentation\Action\SaveAddonCapabilityAssignmentsActionHandler;
+use CodingPanda\OjPlatform\Modules\Auth\Presentation\Action\CleanupAddonCapabilityGrantsActionHandler;
 use CodingPanda\OjPlatform\Modules\Auth\Presentation\Action\SyncRolePresetsActionHandler;
 use CodingPanda\OjPlatform\Modules\Auth\Presentation\Action\ToggleUserAccessActionHandler;
 use CodingPanda\OjPlatform\Modules\Auth\Presentation\Action\UpdateUserActionHandler;
@@ -177,6 +178,7 @@ use CodingPanda\OjPlatform\Modules\Auth\Presentation\Route\UserSettingsPageHandl
 use CodingPanda\OjPlatform\Modules\Permission\Application\PermissionInstaller;
 use CodingPanda\OjPlatform\Modules\Permission\Application\PermissionService;
 use CodingPanda\OjPlatform\Modules\Permission\Contract\AddonCapabilityAssignmentGateway;
+use CodingPanda\OjPlatform\Modules\Permission\Contract\AddonPermissionCatalog;
 use CodingPanda\OjPlatform\Modules\Permission\Contract\RoleDefinition;
 use CodingPanda\OjPlatform\Modules\Permission\Infrastructure\WordPress\WordPressAddonCapabilityAssignmentGateway;
 use CodingPanda\OjPlatform\Modules\Jobs\Application\JobManager;
@@ -223,6 +225,31 @@ use CodingPanda\OjPlatform\Ui\View\HtmlDocumentRenderer;
 
 final class AccountShellComposition
 {
+    private AddonPermissionCatalog $addonPermissionCatalog;
+
+    private \CodingPanda\OjPlatform\Modules\Auth\Application\SchoolService $schoolService;
+
+    private \CodingPanda\OjPlatform\Modules\Auth\Contract\SchoolScope $schoolScope;
+
+    private \CodingPanda\OjPlatform\Modules\Auth\Application\ChangeLogService $changeLog;
+
+    private \CodingPanda\OjPlatform\Modules\Auth\Application\SchoolDefaultsService $schoolDefaults;
+
+    private \CodingPanda\OjPlatform\Modules\Auth\Application\ContentSharingService $contentSharing;
+
+    private \CodingPanda\OjPlatform\Modules\Auth\Application\CustomRoleService $customRoles;
+
+    private \CodingPanda\OjPlatform\Modules\Auth\Application\BuiltInRoleAddonCleanup $builtInRoleCleanup;
+
+    private \CodingPanda\OjPlatform\Modules\Auth\Contract\RoleStore $roleStore;
+
+    /** @var \Closure(int): string */
+    private \Closure $schoolNamesOf;
+
+    private \CodingPanda\OjPlatform\Modules\Auth\Application\SchoolRoleGrantService $schoolRoleGrants;
+
+    private \CodingPanda\OjPlatform\Modules\Auth\Application\RoleMigrationService $roleMigration;
+
     /**
      * @param DefinitionRegistry<SchemaTableDefinition> $schemas
      * @param DefinitionRegistry<RoleDefinition> $roles
@@ -261,8 +288,13 @@ final class AccountShellComposition
         DefinitionRegistry $capabilities,
         AddonDocumentExtensions $addonDocuments,
         AddonPrivacyInventory $addonPrivacy,
-        LearnerAddonCapabilities $learnerAddonCapabilities
+        LearnerAddonCapabilities $learnerAddonCapabilities,
+        ?AddonPermissionCatalog $addonPermissionCatalog = null,
+        ?AddonPermissionCatalog $inactiveAddonCatalog = null
     ): AccountShellBundle {
+        $this->addonPermissionCatalog = $addonPermissionCatalog ?? new class implements AddonPermissionCatalog {
+            public function groups(): array { return []; }
+        };
         $addonCapabilityAssignments = new WordPressAddonCapabilityAssignmentGateway();
         $authModule = new \CodingPanda\OjPlatform\Modules\Auth\Module(
             $schemas,
@@ -271,6 +303,19 @@ final class AccountShellComposition
         $publicUiModule = new \CodingPanda\OjPlatform\Modules\PublicUi\Module();
 
         $userGateway = new WordPressUserApiGateway();
+        // D-013: schools on a site shared by several schools.
+        $this->schoolService = new \CodingPanda\OjPlatform\Modules\Auth\Application\SchoolService(
+            new \CodingPanda\OjPlatform\Modules\Auth\Infrastructure\WordPress\WordPressSchoolRepository($applicationDatabase),
+            $userGateway,
+            $permissions
+        );
+        $this->schoolScope = new \CodingPanda\OjPlatform\Modules\Auth\Application\SchoolScopeService(
+            new \CodingPanda\OjPlatform\Modules\Auth\Infrastructure\WordPress\WordPressSchoolRepository($applicationDatabase),
+            $permissions,
+            new \CodingPanda\OjPlatform\Modules\Permission\Infrastructure\WordPress\WordPressCapabilityChecker()
+        );
+        // D-013: school admins manage the users of their own school.
+        $permissions->addImplication(new \CodingPanda\OjPlatform\Modules\Auth\Application\SchoolAdminCapabilities($this->schoolScope));
         $sessionTerminator = new WordPressCurrentSessionTerminator();
         $profiles = WordPressUserProfileRepository::fromGlobals();
         $preferences = WordPressUserPreferenceRepository::fromGlobals();
@@ -293,6 +338,30 @@ final class AccountShellComposition
         );
 
         $currentAccounts = new CurrentAccountService($userGateway, $profiles);
+        // D-013 phase 3: record setting changes and notify the other admins.
+        $this->changeLog = new \CodingPanda\OjPlatform\Modules\Auth\Application\ChangeLogService(
+            new \CodingPanda\OjPlatform\Modules\Auth\Infrastructure\WordPress\WordPressChangeLogRepository($applicationDatabase),
+            new \CodingPanda\OjPlatform\Modules\Auth\Infrastructure\WordPress\WordPressSchoolRepository($applicationDatabase),
+            $this->schoolScope,
+            $permissions,
+            $settings
+        );
+        // D-013 phase 4: school-common defaults that teachers may fork.
+        $this->schoolDefaults = new \CodingPanda\OjPlatform\Modules\Auth\Application\SchoolDefaultsService(
+            new \CodingPanda\OjPlatform\Modules\Auth\Infrastructure\WordPress\WordPressSchoolDefaultsRepository($applicationDatabase),
+            $this->schoolScope,
+            $this->changeLog
+        );
+        // D-013 phase 5: shared materials (scope, co-editors, ownership).
+        $this->contentSharing = new \CodingPanda\OjPlatform\Modules\Auth\Application\ContentSharingService(
+            new \CodingPanda\OjPlatform\Modules\Auth\Infrastructure\WordPress\WordPressContentSharingRepository($applicationDatabase),
+            $this->schoolScope,
+            $this->changeLog
+        );
+        $settings->addObserver(new \CodingPanda\OjPlatform\Modules\Auth\Application\PlatformSettingsChangeRecorder(
+            $this->changeLog,
+            static fn (): int => $currentAccounts->current()->identity()?->userId() ?? 0
+        ));
         $login = new LoginService($userGateway, $profiles, $legacyUsers, $loginHistory);
         $registration = new RegistrationService(
             $userGateway,
@@ -319,10 +388,14 @@ final class AccountShellComposition
             $accountInputs,
             $transaction
         );
-        $directory = new UserDirectoryService($profiles, $userGateway, $userGateway);
+        // D-013: user managers who are not site operators see only people of their schools.
+        $directory = new UserDirectoryService($profiles, $userGateway, $userGateway, $this->schoolScope);
         $submissionPreferences = new UserSubmissionPreferenceService($preferences);
         $privilegedAccounts = new WordPressPrivilegedAccountDetector($learnerAddonCapabilities);
-        $userManagementTargets = new WordPressUserManagementTargetPolicy($privilegedAccounts);
+        $userManagementTargets = new \CodingPanda\OjPlatform\Modules\Auth\Application\SchoolScopedUserManagementTargetPolicy(
+            new WordPressUserManagementTargetPolicy($privilegedAccounts),
+            $this->schoolScope
+        );
         $accountService = new UserAccountService(
             $userGateway,
             $userGateway,
@@ -346,15 +419,94 @@ final class AccountShellComposition
             $profiles,
             $preferences,
             $accountInputs,
-            $transaction
+            $transaction,
+            $this->schoolScope
         );
-        $roleAssignmentPolicy = new WordPressUserRoleAssignmentPolicy();
+        $roleAssignmentPolicy = new \CodingPanda\OjPlatform\Modules\Auth\Application\SchoolScopedUserRoleAssignmentPolicy(
+            new WordPressUserRoleAssignmentPolicy(),
+            $this->schoolScope
+        );
+        // D-014: operator-made roles; built-in job roles keep only OJ capabilities.
+        $this->roleStore = new \CodingPanda\OjPlatform\Modules\Auth\Infrastructure\WordPress\WordPressRoleStore();
+        $roleMetadata = new \CodingPanda\OjPlatform\Modules\Auth\Infrastructure\WordPress\WordPressCustomRoleMetadataStore();
+        $this->customRoles = new \CodingPanda\OjPlatform\Modules\Auth\Application\CustomRoleService(
+            $this->roleStore,
+            $roleMetadata,
+            $roles,
+            $capabilities,
+            $this->addonPermissionCatalog,
+            $addonCapabilityAssignments,
+            $permissions,
+            $storageClock,
+            $loader->load('role-templates'),
+            $this->changeLog,
+            $inactiveAddonCatalog
+        );
+        $this->builtInRoleCleanup = new \CodingPanda\OjPlatform\Modules\Auth\Application\BuiltInRoleAddonCleanup(
+            $this->roleStore,
+            $roles,
+            $roleMetadata,
+            $this->changeLog
+        );
+        $schoolScope = $this->schoolScope;
+        $schoolService = $this->schoolService;
+        $this->schoolNamesOf = static function (int $userId) use ($schoolScope, $schoolService): string {
+            $names = [];
+            foreach ($schoolScope->schoolKeysOf($userId) as $key) {
+                $names[] = $schoolService->find($schoolScope->storedIdOf($key) ?? 0)?->name() ?? '기본 학교';
+            }
+
+            return implode(', ', array_unique($names));
+        };
         $roleService = new UserRoleService(
             $userGateway,
             $roles,
-            $roleAssignmentPolicy
+            $roleAssignmentPolicy,
+            $this->customRoles
         );
-        $passwordTargetPolicy = new WordPressPasswordResetTargetPolicy($privilegedAccounts);
+        // D-014: 학교 화면의 "역할도 함께 부여".
+        $this->schoolRoleGrants = new \CodingPanda\OjPlatform\Modules\Auth\Application\SchoolRoleGrantService(
+            $this->customRoles,
+            $roleService,
+            $userGateway,
+            $permissions,
+            $this->changeLog
+        );
+        // D-014 화면 4: 한 번에 정리해 옮기기 (운영자가 시작, 적용 전에는 아무것도 바꾸지 않음).
+        $this->roleMigration = new \CodingPanda\OjPlatform\Modules\Auth\Application\RoleMigrationService(
+            $this->customRoles,
+            $this->roleStore,
+            $roles,
+            $capabilities,
+            $userGateway,
+            $this->schoolService,
+            $permissions,
+            $roleService,
+            $this->builtInRoleCleanup,
+            $this->schoolRoleGrants,
+            $formDrafts,
+            $this->changeLog,
+            \CodingPanda\OjPlatform\Modules\Auth\Application\SchoolAdminCapabilities::IMPLIED,
+            static function (int $userId): array {
+                // Capabilities given to the user directly, not through a role.
+                $user = function_exists('get_userdata') ? get_userdata($userId) : false;
+                if (! is_object($user) || ! function_exists('wp_roles')) {
+                    return [];
+                }
+                $direct = [];
+                foreach ((array) ($user->caps ?? []) as $capability => $granted) {
+                    if (! empty($granted) && ! wp_roles()->is_role((string) $capability)) {
+                        $direct[] = (string) $capability;
+                    }
+                }
+
+                return $direct;
+            }
+        );
+        $passwordTargetPolicy = new \CodingPanda\OjPlatform\Modules\Auth\Application\SchoolScopedPasswordResetTargetPolicy(
+            new WordPressPasswordResetTargetPolicy($privilegedAccounts),
+            $this->schoolScope
+        );
         $passwords = new PasswordResetService(
             $userGateway,
             $profiles,
@@ -414,7 +566,8 @@ final class AccountShellComposition
         $documents = new HtmlDocumentRenderer(
             $assetLocator,
             static fn (): string => $siteSettings->serviceName(),
-            $addonDocuments
+            $addonDocuments,
+            static fn (): array => $siteSettings->current()->theme()
         );
         $publicShell = new PublicShell(
             $documents,
@@ -442,6 +595,8 @@ final class AccountShellComposition
             $flash
         );
         $consoleMenuRules = new ConsoleMenuAccessRuleRegistry();
+        $schoolAdminChanges = new \CodingPanda\OjPlatform\Kernel\Integration\Learning\SchoolAdminChangeLogAccessRule($this->schoolScope);
+        $consoleMenuRules->register('auth.school_admin_changes', $schoolAdminChanges);
         $consoleMenus = new ConsoleMenuResolver(
             $menuTree,
             $routeHandlers,
@@ -456,6 +611,8 @@ final class AccountShellComposition
             $accountLinks,
             $siteSettings
         );
+        $changeLog = $this->changeLog;
+        $consoleShell->attachChangeNotices(static fn (int $userId): int => $changeLog->unreadCount($userId));
         $consolePages = new ConsolePageResponder(
             $currentAccounts,
             $consoleMenus,
@@ -490,7 +647,7 @@ final class AccountShellComposition
             $permissions
         ));
         $dashboardBlocks->register(new CapabilityShortcutDashboardProvider(
-            $permissions
+            $permissions, $consoleMenus
         ));
         $dashboardLoader = new DashboardPageLoader(
             $currentAccounts,
@@ -505,6 +662,7 @@ final class AccountShellComposition
             $routeHandlers,
             $publicPages,
             $consolePages,
+            $consoleMenus,
             $currentAccounts,
             $erasures,
             $homeLoader,
@@ -569,6 +727,7 @@ final class AccountShellComposition
         );
 
         $consoleRouteRules = new ConsoleRouteAccessRuleRegistry();
+        $consoleRouteRules->register('auth.school_admin_changes', $schoolAdminChanges);
         $accessPolicy = new PlatformRouteAccessPolicy(
             $currentAccounts,
             $registrationPolicy,
@@ -577,7 +736,8 @@ final class AccountShellComposition
             $publicShell,
             $consoleRouteRules,
             $loader->load('route-access'),
-            $systemSettings
+            $systemSettings,
+            $safeRedirects
         );
         $routeFailures = new PublicRouteFailureResponder($publicPages, $currentAccounts);
         $routeDispatcher = new RouteDispatcher(
@@ -614,6 +774,17 @@ final class AccountShellComposition
             $routeHandlers,
             $actionHandlers,
             [
+                \CodingPanda\OjPlatform\Modules\Auth\Contract\SchoolScope::class => $this->schoolScope,
+                \CodingPanda\OjPlatform\Modules\Auth\Application\SchoolDefaultsService::class => $this->schoolDefaults,
+                \CodingPanda\OjPlatform\Modules\Auth\Application\ChangeLogService::class => $this->changeLog,
+                \CodingPanda\OjPlatform\Modules\Auth\Application\ContentSharingService::class => $this->contentSharing,
+                \CodingPanda\OjPlatform\Modules\Auth\Presentation\ContentSharingPanel::class => new \CodingPanda\OjPlatform\Modules\Auth\Presentation\ContentSharingPanel($this->contentSharing, $userGateway, $actionUrls, $actionSecurity),
+                // D-013 phase 6a: fork banner for addon settings screens and school names for the addon school gateway.
+                \CodingPanda\OjPlatform\Modules\Auth\Presentation\SchoolDefaultBanner::class => new \CodingPanda\OjPlatform\Modules\Auth\Presentation\SchoolDefaultBanner($actionUrls, $actionSecurity),
+                \CodingPanda\OjPlatform\Modules\Auth\Application\SchoolService::class => $this->schoolService,
+                // D-014: custom roles and the built-in role cleanup (boot step).
+                \CodingPanda\OjPlatform\Modules\Auth\Application\CustomRoleService::class => $this->customRoles,
+                \CodingPanda\OjPlatform\Modules\Auth\Application\BuiltInRoleAddonCleanup::class => $this->builtInRoleCleanup,
                 RouteHandlerRegistry::class => $routeHandlers,
                 RouteHandlerCollection::class => $routeHandlers,
                 ActionHandlerRegistry::class => $actionHandlers,
@@ -720,6 +891,7 @@ final class AccountShellComposition
         RouteHandlerRegistry $routes,
         PageResponder $publicPages,
         ConsolePageResponder $consolePages,
+        ConsoleMenuResolver $consoleMenus,
         CurrentAccountService $accounts,
         AccountErasureService $erasures,
         HomePageLoader $homeLoader,
@@ -836,8 +1008,7 @@ final class AccountShellComposition
         ));
         $this->route($routes, 'console.community.index', new CommunityHubPageHandler(
             $accounts,
-            $features,
-            $permissions
+            $consoleMenus
         ));
         $this->route($routes, 'console.users.index', new UserListPageHandler(
             $consolePages,
@@ -861,7 +1032,10 @@ final class AccountShellComposition
             $permissions,
             $roles,
             $dateFormatter,
-            $passwordDiagnostics
+            $passwordDiagnostics,
+            $this->schoolScope,
+            $this->schoolService,
+            $this->customRoles
         ));
         $this->route($routes, 'console.users.edit', new UserEditPageHandler(
             $consolePages,
@@ -879,7 +1053,26 @@ final class AccountShellComposition
             $actionUrls,
             $actionSecurity,
             $accounts,
-            $roleAssignmentPolicy
+            $roleAssignmentPolicy,
+            $this->customRoles
+        ));
+        // D-014 화면 3: 사용자 › 권한 (어디서 왔나·범위).
+        $this->route($routes, 'console.users.permissions', new \CodingPanda\OjPlatform\Modules\Auth\Presentation\Console\UserPermissionsPageHandler(
+            $consolePages,
+            $directory,
+            $accounts,
+            $permissions,
+            new \CodingPanda\OjPlatform\Modules\Auth\Application\UserPermissionSourceService(
+                $this->customRoles,
+                $this->roleStore,
+                $roles,
+                $capabilities,
+                $permissions,
+                $this->schoolScope,
+                $this->schoolService,
+                \CodingPanda\OjPlatform\Modules\Auth\Application\SchoolAdminCapabilities::IMPLIED,
+                static fn (string $featureKey): bool => $features->isEnabled($featureKey)
+            )
         ));
         $this->route(
             $routes,
@@ -889,7 +1082,8 @@ final class AccountShellComposition
                 $directory,
                 $loginHistory,
                 new PaginationView(),
-                $dateFormatter
+                $dateFormatter,
+                $accounts
             )
         );
         $this->route($routes, 'console.users.bulk_import', new UserBulkImportPageHandler(
@@ -901,13 +1095,59 @@ final class AccountShellComposition
             $consolePages,
             $deletedUsers
         ));
-        $this->route($routes, 'console.roles.index', new RoleListPageHandler(
+        $schoolService = $this->schoolService;
+        $this->route($routes, 'console.users.changes', new \CodingPanda\OjPlatform\Modules\Auth\Presentation\Console\ChangeLogPageHandler(
             $consolePages,
-            $roles,
-            $capabilities,
-            $addonCapabilityAssignments,
+            $this->changeLog,
+            $accounts,
+            new WordPressUserApiGateway(),
+            $actionUrls,
+            $actionSecurity,
+            static fn (int $schoolId): string => $schoolService->find($schoolId)?->name() ?? '학교 #' . $schoolId
+        ));
+        $this->route($routes, 'console.users.schools', new \CodingPanda\OjPlatform\Modules\Auth\Presentation\Console\SchoolListPageHandler(
+            $consolePages,
+            $this->schoolService,
             $actionUrls,
             $actionSecurity
+        ));
+        $this->route($routes, 'console.users.school', new \CodingPanda\OjPlatform\Modules\Auth\Presentation\Console\SchoolDetailPageHandler(
+            $consolePages,
+            $this->schoolService,
+            new WordPressUserApiGateway(),
+            $actionUrls,
+            $actionSecurity,
+            $this->schoolRoleGrants
+        ));
+        $this->route($routes, 'console.roles.index', new RoleListPageHandler(
+            $consolePages,
+            $this->customRoles,
+            $this->builtInRoleCleanup,
+            $roles,
+            $this->roleStore,
+            $addonCapabilityAssignments,
+            $actionUrls,
+            $actionSecurity,
+            $accounts,
+            $permissions,
+            new WordPressUserApiGateway(),
+            $this->schoolNamesOf
+        ));
+        $this->route($routes, 'console.roles.edit', new \CodingPanda\OjPlatform\Modules\Auth\Presentation\Console\RoleEditorPageHandler(
+            $consolePages,
+            $this->customRoles,
+            $actionUrls,
+            $actionSecurity,
+            new WordPressUserApiGateway(),
+            static fn (string $featureKey): bool => $features->isEnabled($featureKey),
+            $this->schoolNamesOf
+        ));
+        $this->route($routes, 'console.roles.migrate', new \CodingPanda\OjPlatform\Modules\Auth\Presentation\Console\RoleMigrationPageHandler(
+            $consolePages,
+            $this->roleMigration,
+            $actionUrls,
+            $actionSecurity,
+            $accounts
         ));
         $this->route($routes, 'console.agreements.index', new AgreementAdminPageHandler(
             $consolePages,
@@ -1082,15 +1322,81 @@ final class AccountShellComposition
             new SyncRolePresetsActionHandler(
                 $permissionInstaller,
                 $guard,
-                $responses
+                $responses,
+                $this->builtInRoleCleanup
             )
         );
         $this->action(
             $actions,
             'oj_save_addon_capability_assignments',
             new SaveAddonCapabilityAssignmentsActionHandler(
-                $capabilities,
-                $roleDefinitions,
+                $this->customRoles,
+                $guard,
+                $responses
+            )
+        );
+        $this->action($actions, \CodingPanda\OjPlatform\Modules\Auth\Presentation\Action\SaveCustomRoleActionHandler::ACTION, new \CodingPanda\OjPlatform\Modules\Auth\Presentation\Action\SaveCustomRoleActionHandler(
+            $this->customRoles,
+            $guard,
+            $responses
+        ));
+        $this->action($actions, \CodingPanda\OjPlatform\Modules\Auth\Presentation\Action\DeleteCustomRoleActionHandler::ACTION, new \CodingPanda\OjPlatform\Modules\Auth\Presentation\Action\DeleteCustomRoleActionHandler(
+            $this->customRoles,
+            $guard,
+            $responses
+        ));
+        $this->action($actions, \CodingPanda\OjPlatform\Modules\Auth\Presentation\Action\CleanupBuiltInRoleAddonsActionHandler::ACTION, new \CodingPanda\OjPlatform\Modules\Auth\Presentation\Action\CleanupBuiltInRoleAddonsActionHandler(
+            $this->builtInRoleCleanup,
+            $guard,
+            $responses
+        ));
+        foreach ([
+            \CodingPanda\OjPlatform\Modules\Auth\Presentation\Action\RoleMigrationActionHandler::TEMPLATE,
+            \CodingPanda\OjPlatform\Modules\Auth\Presentation\Action\RoleMigrationActionHandler::SAVE,
+            \CodingPanda\OjPlatform\Modules\Auth\Presentation\Action\RoleMigrationActionHandler::APPLY,
+        ] as $migrationAction) {
+            $this->action($actions, $migrationAction, new \CodingPanda\OjPlatform\Modules\Auth\Presentation\Action\RoleMigrationActionHandler(
+                $migrationAction,
+                $this->roleMigration,
+                $guard,
+                $responses
+            ));
+        }
+        $this->action($actions, \CodingPanda\OjPlatform\Modules\Auth\Presentation\ContentSharingPanel::ACTION, new \CodingPanda\OjPlatform\Modules\Auth\Presentation\Action\ContentSharingActionHandler(
+            $this->contentSharing,
+            new WordPressUserApiGateway(),
+            $guard,
+            $responses
+        ));
+        $this->action($actions, \CodingPanda\OjPlatform\Modules\Auth\Presentation\SchoolDefaultBanner::ACTION, new \CodingPanda\OjPlatform\Modules\Auth\Presentation\Action\SchoolDefaultSwitchActionHandler(
+            $this->schoolDefaults,
+            $guard,
+            $responses
+        ));
+        foreach ([\CodingPanda\OjPlatform\Modules\Auth\Presentation\Action\ChangeLogActionHandler::REVERT, \CodingPanda\OjPlatform\Modules\Auth\Presentation\Action\ChangeLogActionHandler::READ] as $changeAction) {
+            $this->action($actions, $changeAction, new \CodingPanda\OjPlatform\Modules\Auth\Presentation\Action\ChangeLogActionHandler(
+                $changeAction,
+                $this->changeLog,
+                $guard,
+                $responses
+            ));
+        }
+        $this->action($actions, 'oj_school_save', new \CodingPanda\OjPlatform\Modules\Auth\Presentation\Action\SaveSchoolActionHandler(
+            $this->schoolService,
+            $guard,
+            $responses
+        ));
+        $this->action($actions, 'oj_school_members_save', new \CodingPanda\OjPlatform\Modules\Auth\Presentation\Action\SaveSchoolMembersActionHandler(
+            $this->schoolService,
+            $guard,
+            $responses,
+            $this->schoolRoleGrants
+        ));
+        $this->action(
+            $actions,
+            'oj_cleanup_addon_capability_grants',
+            new CleanupAddonCapabilityGrantsActionHandler(
+                $this->customRoles,
                 $addonCapabilityAssignments,
                 $guard,
                 $responses

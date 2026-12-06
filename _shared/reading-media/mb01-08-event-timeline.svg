@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="680" viewBox="0 0 1000 680">
+<rect width="1000" height="680" fill="white"/><style>text{font-family:'Malgun Gothic',Arial,sans-serif;font-size:28px;fill:#17232a}.t{font-size:36px;font-weight:700}.s{font-size:23px}.axis{stroke:#314650;stroke-width:3;fill:none}</style>
+<text x="40" y="55" class="t">상태가 바뀐 시각과 표시가 읽는 시각</text>
+<text x="40" y="97" class="s">설명용 시각 배치. 실제 MakeCode 처리 지연을 측정한 기록이 아니다.</text>
+<path d="M230 160H930 M230 150V570 M440 150V570 M790 150V570" stroke="#ccd9de" stroke-width="2" stroke-dasharray="7 7"/>
+<text x="210" y="138">0ms</text><text x="399" y="138">150ms</text><text x="735" y="138">다음 표시</text>
+<text x="40" y="237">버튼 처리</text><path d="M230 240H930" class="axis"/><circle cx="440" cy="240" r="10" fill="#c34c4c"/><text x="470" y="228" class="s">사건 도착 → count 증가</text>
+<text x="40" y="350">공유 count</text><path d="M230 365H440V315H930" fill="none" stroke="#007b9e" stroke-width="6"/><text x="300" y="345">0</text><text x="600" y="297">1</text>
+<text x="40" y="466">표시 작업</text><rect x="230" y="422" width="470" height="65" fill="#e3edf2"/>
+<text x="262" y="463" class="s">이미 읽은 값 0으로 표시 중</text><circle cx="230" cy="455" r="8" fill="#007b9e"/><circle cx="790" cy="455" r="8" fill="#007b9e"/>
+<path d="M790 455H930" class="axis"/><text x="765" y="516" class="s">새 값 1 읽기</text>
+<text x="40" y="596" class="s">변수는 150ms에 바뀌어도 이미 시작한 표시는 이전 값을 잠시 사용할 수 있다.</text>
+<text x="40" y="638" class="s">여러 흐름의 실행 기회를 나누는 것과 CPU가 여러 개인 것은 다르다.</text>
+</svg>

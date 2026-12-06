@@ -33,7 +33,10 @@ final class UserEditPageHandler implements RouteHandler
     public function handle(RouteMatch $route, HttpRequest $request): HttpResponse
     {
         $userId = $this->userId($route);
-        $managed = $this->directory->find($userId);
+        $managed = $this->directory->findFor(
+            $this->accounts->current()->identity()?->userId() ?? 0,
+            $userId
+        );
         if ($managed === null) {
             return $this->pages->respond(
                 '사용자 없음',

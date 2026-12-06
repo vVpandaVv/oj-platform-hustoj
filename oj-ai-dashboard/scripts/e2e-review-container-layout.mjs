@@ -31,12 +31,13 @@ try {
       host.append(evaluation);
       const parsed = new DOMParser().parseFromString(markup, 'text/html');
       const footer = parsed.querySelector('.oj-ai-workbench__workflow');
-      footer.querySelector('[data-role="validation-result"]').hidden = false;
-      footer.querySelector('[data-role="validation-title"]').textContent = '문서 확인 완료';
-      footer.querySelector('[data-role="validation-message"]').textContent = '저장된 버전을 확인했습니다.';
+      const validation = parsed.querySelector('[data-role="validation-result"]');
+      validation.hidden = false;
+      validation.querySelector('[data-role="validation-title"]').textContent = '문서 확인 완료';
+      validation.querySelector('[data-role="validation-message"]').textContent = '저장된 버전을 확인했습니다.';
       footer.querySelector('[data-role="release-title"]').textContent = '승인됨';
       footer.querySelector('[data-role="release-message"]').textContent = '배포용 버전을 발행할 수 있습니다.';
-      host.append(footer);
+      host.append(validation,footer);
     }, { markup, width });
     const measurement = await page.evaluate(() => {
       const width = element => Math.round(element.getBoundingClientRect().width);
@@ -51,7 +52,9 @@ try {
         detailWidth: width(document.querySelector('.oj-ai-evaluation__detail')),
         descriptionWidths: texts.map(width),
         statusWidths: statuses.map(width),
+        statusTextFits: statuses.every(e=>e.getBoundingClientRect().width>0&&e.scrollWidth<=e.clientWidth+1),
         footerTextWidths: footerTexts.map(width),
+        footerTextFits: footerTexts.every(e=>e.getBoundingClientRect().width>0&&e.scrollWidth<=e.clientWidth+1),
         footerSectionHeights: sections.map(section => section.getBoundingClientRect().height),
         headerHeight: document.querySelector('.oj-ai-evaluation__detail-header').getBoundingClientRect().height,
         stackedFooter: sections.every((section, i) => !i || section.getBoundingClientRect().top >= sections[i - 1].getBoundingClientRect().bottom - 1),
@@ -64,8 +67,8 @@ try {
     await page.locator('.oj-ai-workbench__workflow').screenshot({ path: path.join(artifacts, `publication-${viewport}-${width}.png`) });
     assert.equal(measurement.descriptionWidths.length, 6);
     assert.ok(measurement.descriptionWidths.every(value => value >= 180), JSON.stringify(results.at(-1)));
-    assert.ok(measurement.statusWidths.length > 0 && measurement.statusWidths.every(value => value >= 120), JSON.stringify(results.at(-1)));
-    assert.ok(measurement.footerTextWidths.every(value => value >= 150), JSON.stringify(results.at(-1)));
+    assert.ok(measurement.statusWidths.length > 0 && measurement.statusTextFits, JSON.stringify(results.at(-1)));
+    assert.ok(measurement.footerTextWidths.length > 0 && measurement.footerTextFits, JSON.stringify(results.at(-1)));
     assert.ok(measurement.footerSectionHeights.every(value => value < 190), 'Publication controls must not have empty flex-basis gaps');
     assert.ok(measurement.headerHeight < 190, 'Header must not grow to a column flex-basis height');
     assert.ok(measurement.stackedFooter);

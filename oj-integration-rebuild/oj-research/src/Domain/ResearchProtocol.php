@@ -17,16 +17,16 @@ final class ResearchProtocol
         'archived' => '보관', 'paused' => '일시중단', 'cancelled' => '중단 종료',
     ];
 
-    public static function validate(array $input, int $owner): array
+    public static function validate(array $input, int $owner, bool $unassigned = false): array
     {
         $title = trim((string) ($input['title'] ?? ''));
         $groups = array_values(array_unique(array_map('intval', $input['groups'] ?? [])));
         sort($groups, SORT_NUMERIC);
         $raters = array_values(array_unique(array_map('intval', $input['raters'] ?? [])));
-        if ($title === '' || preg_match_all('/./us', $title) > 191 || $groups === [] || min($groups) < 1 || count($groups) > 20) {
+        if ($title === '' || preg_match_all('/./us', $title) > 191 || (!$unassigned && !$groups) || ($groups && min($groups) < 1) || count($groups) > 20) {
             throw new DomainException('연구 제목과 대상 그룹을 확인해 주세요.');
         }
-        if (count($raters) !== 2 || min($raters) < 1 || in_array($owner, $raters, true)) {
+        if (!$unassigned && (count($raters) !== 2 || min($raters) < 1 || in_array($owner, $raters, true))) {
             throw new DomainException('연구 운영자와 다른 두 평가자를 지정해 주세요.');
         }
         $lessons = $input['lessons'] ?? [];
@@ -45,7 +45,7 @@ final class ResearchProtocol
         foreach (['pretest', 'posttest', 'delayed'] as $key) { $forms[$key] = self::text($input[$key] ?? '', 32000); }
         $instructions = self::text($input['instructions'] ?? self::instructions(), 12000);
         $plan = self::text($input['analysis_plan'] ?? '', 16000);
-        $consent = self::text($input['consent_reference'] ?? '', 1000);
+        $consent = $unassigned ? '' : self::text($input['consent_reference'] ?? '', 1000);
         $delay = (int) ($input['delay_days'] ?? 14);
         if ($delay < 1 || $delay > 90) { throw new DomainException('지연검사 간격은 1~90일로 입력해 주세요.'); }
         return ['groups' => $groups, 'raters' => $raters, 'lessons' => $lessons, 'forms' => $forms,

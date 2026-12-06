@@ -13,8 +13,10 @@ use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\RouteMatch;
 use CodingPanda\OjPlatform\Modules\Auth\Contract\CurrentAccountProvider;
 use CodingPanda\OjPlatform\Modules\Auth\Contract\WordPressUserGateway;
 use CodingPanda\OjPlatform\Modules\Groups\Application\GroupService;
+use CodingPanda\OjPlatform\Modules\Groups\Contract\GroupAssessmentReader;
 use CodingPanda\OjPlatform\Modules\Groups\Domain\LearningGroup;
 use CodingPanda\OjPlatform\Modules\Groups\Presentation\GroupHtml;
+use CodingPanda\OjPlatform\Modules\Groups\Presentation\WorkspaceAssessmentView;
 use CodingPanda\OjPlatform\Modules\PublicUi\Contract\PageResponder;
 use CodingPanda\OjPlatform\Modules\Submissions\Contract\PerformanceModePolicy;
 use DomainException;
@@ -29,7 +31,8 @@ final class GroupPageHandler implements RouteHandler
         private readonly PerformanceModePolicy $performanceMode,
         private readonly ActionUrlProvider $actionUrls,
         private readonly ActionSecurity $security,
-        private readonly GroupHtml $html
+        private readonly GroupHtml $html,
+        private readonly ?WorkspaceAssessmentView $assessments = null
     ) {
     }
 
@@ -49,6 +52,19 @@ final class GroupPageHandler implements RouteHandler
                     false
                 );
 
+            $view = $request->queryString('assessment_view');
+            if ($this->assessments && in_array($view, ['all','review'], true)) {
+                $teacher = $view === 'review';
+                $page = max(0, (int)$request->queryString('assessment_page'));
+                $data = $this->assessments->feed->page($actorId, $teacher, null, $page, 25);
+                if (!$data['enabled'] && $teacher) {
+                    return $this->pages->authenticated('담당 그룹 평가', '<p>조회할 수 있는 그룹 평가가 없습니다.</p>', $request, 403);
+                }
+                if ($data['enabled']) {
+                    $content = '<header class="ojp-page-header"><h1>전체 평가 활동</h1></header>'
+                        .$this->assessments->report($data, $teacher, $page, '/groups?assessment_view='.$view);
+                }
+            }
             return $this->pages->authenticated(
                 '그룹',
                 $content,
@@ -75,7 +91,7 @@ final class GroupPageHandler implements RouteHandler
                     true,
                     $request
                 ),
-                default => $this->detail($actorId, $group),
+                default => $this->detail($actorId, $group, $request),
             };
 
             return $this->pages->authenticated(
@@ -95,7 +111,7 @@ final class GroupPageHandler implements RouteHandler
         }
     }
 
-    private function detail(int $actorId, LearningGroup $group): string
+    private function detail(int $actorId, LearningGroup $group, HttpRequest $request): string
     {
         $membership = $this->groups->membershipStatus(
             $group->id(),
@@ -147,11 +163,22 @@ final class GroupPageHandler implements RouteHandler
             ? count($this->groups->memberUserIds($group->id(), 'pending'))
             : 0;
 
-        return '<header class="ojp-page-header"><div><p class="ojp-eyebrow">'
-            . '그룹</p><h1>' . $this->html->escape($group->name())
-            . '</h1><p>' . $this->html->escape($group->description())
-            . '</p></div></header>'
-            . $this->html->tabs($group->id(), 'show', false)
+        $assessment = '';
+        if ($this->assessments && ($canManage || $membership === 'active')) {
+            $page = $canManage ? 0 : max(0, (int)$request->queryString('assessment_page'));
+            $data = $this->assessments->feed->page($actorId, $canManage, $group->id(), $page, $canManage ? GroupAssessmentReader::ALL_MATRIX_ACTIVITIES : 25,
+                (int)$request->queryString('matrix_students'), (int)filter_var($request->queryString('matrix_size'), FILTER_VALIDATE_INT));
+            $assessment = $this->assessments->report($data, $canManage, $page, '/groups/'.$group->id());
+            if ($data['enabled'] && $canManage) {
+                $size = $data['matrixRoster']['size'] ?? GroupAssessmentReader::MATRIX_STUDENTS;
+                $assessment .= '<a class="ojp-action-link" href="/oj-console/groups/'.$group->id().'/gradebook'
+                    .($size === GroupAssessmentReader::MATRIX_STUDENTS ? '' : '?matrix_size='.$size).'#assessment-gradebook">성적표 Excel 미리보기</a>';
+            }
+        }
+        return \CodingPanda\OjPlatform\Ui\View\WorkbenchBar::item($group->name(), '/groups', '그룹 목록', '그룹 정보',
+            $this->html->tabs($group->id(), 'show', false))
+            . ($group->description() === '' ? '' : '<details class="ojp-workbar-info"><summary>그룹 소개</summary><p>'.
+                $this->html->escape($group->description()).'</p></details>')
             . $modeNotice
             . $this->html->infoPanel(
                 $group,
@@ -162,7 +189,7 @@ final class GroupPageHandler implements RouteHandler
                 $canManage,
                 $pendingCount
             )
-            . $form;
+            . $assessment . $form;
     }
 
     private function members(int $actorId, LearningGroup $group): string
@@ -186,10 +213,8 @@ final class GroupPageHandler implements RouteHandler
         }
         $members = $this->users->findMany($memberIds);
 
-        return '<header class="ojp-page-header"><div><p class="ojp-eyebrow">'
-            . '그룹</p><h1>' . $this->html->escape($group->name())
-            . ' 구성원</h1><p>구성원 ' . count($members) . '명</p></div></header>'
-            . $this->html->tabs($group->id(), 'members', false)
+        return \CodingPanda\OjPlatform\Ui\View\WorkbenchBar::item($group->name(), '/groups', '그룹 목록', '구성원',
+            $this->html->tabs($group->id(), 'members', false), '구성원 '.count($members).'명')
             . ($this->groups->canManage($actorId, $group)
                 ? '<div class="ojp-action-bar"><a class="ojp-button" href="/oj-console/groups/'
                     . $group->id() . '/members">구성원 관리</a></div>' : '')
@@ -224,14 +249,8 @@ final class GroupPageHandler implements RouteHandler
             ->restrictsOwnSubmissionDetails($actorId);
         $canManage = $this->groups->canManage($actorId, $group);
 
-        return '<header class="ojp-page-header"><div><p class="ojp-eyebrow">'
-            . '그룹</p><h1>' . $this->html->escape($group->name()) . ' '
-            . $title . '</h1></div></header>'
-            . $this->html->tabs(
-                $group->id(),
-                $ranking ? 'ranking' : 'submissions',
-                false
-            )
+        return \CodingPanda\OjPlatform\Ui\View\WorkbenchBar::item($group->name(), '/groups', '그룹 목록', $title,
+            $this->html->tabs($group->id(), $ranking ? 'ranking' : 'submissions', false))
             . $this->html->periodFilter(
                 '/groups/' . $group->id() . '/'
                     . ($ranking ? 'ranking' : 'submissions'),

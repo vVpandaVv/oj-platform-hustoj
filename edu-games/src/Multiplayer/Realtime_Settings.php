@@ -18,8 +18,15 @@ final class Realtime_Settings {
             ||($p['port']??($p['scheme']==='wss'?443:80))!==($site['port']??($site['scheme']==='https'?443:80))
             ||isset($p['user'])||isset($p['pass'])||isset($p['query'])||isset($p['fragment'])
             ||!preg_match('#^/[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*$#D',$p['path']??''))throw new Failure('현재 사이트의 ws/wss 주소와 전용 경로를 입력하세요.',422);
+        $before=self::all();
         update_option(self::OPTION,array('enabled'=>!empty($input['enabled']),'public_url'=>trim($url)),false);
         do_action('edu_games_realtime_settings_saved',get_current_user_id());
+        // D-013: site policy stays one per site; the change goes to 운영 > 변경 기록.
+        $schools=\EduGames\Addon\AiModelLab\Runtime_Bridge::schools();
+        if($schools!==null&&get_current_user_id()>0){
+            try{$schools->recordSiteChange((int)get_current_user_id(),'realtime','교육 게임 실시간 서버',$before,self::all());}
+            catch(\Throwable $e){error_log('[Edu Games] realtime change log: '.$e->getMessage());}
+        }
     }
     public static function install_code(): string {
         $site=parse_url(home_url());$env=array('EDU_GAMES_SECRET'=>(string)get_option('edu_games_binary_team_secret',''),

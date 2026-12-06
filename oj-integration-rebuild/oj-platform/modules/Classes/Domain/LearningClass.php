@@ -20,7 +20,11 @@ final class LearningClass
         private readonly ?string $blocklyProfileKey,
         private readonly int $ownerUserId,
         private readonly ?string $deletedAt,
-        private readonly bool $approvalRequired = false
+        private readonly bool $approvalRequired = false,
+        private readonly ?int $schoolId = null,
+        private readonly ?string $workspaceJson = null,
+        private readonly int $workspaceRevision = 0,
+        private readonly bool $hasProblemAssessment = false
     ) {
     }
 
@@ -43,7 +47,11 @@ final class LearningClass
             self::nullableString($row['blockly_profile_key'] ?? null),
             (int) ($row['owner_user_id'] ?? 0),
             self::nullableString($row['deleted_at'] ?? null),
-            (int) ($row['approval_required'] ?? 0) === 1
+            (int) ($row['approval_required'] ?? 0) === 1,
+            isset($row['school_id']) && (int) $row['school_id'] > 0 ? (int) $row['school_id'] : null,
+            self::nullableString($row['workspace_sections'] ?? null),
+            (int) ($row['workspace_revision'] ?? 0),
+            (int) ($row['assessment_revision'] ?? 0) > 0
         );
     }
 
@@ -51,6 +59,8 @@ final class LearningClass
     {
         return $this->id;
     }
+
+    public function hasProblemAssessment(): bool { return $this->hasProblemAssessment; }
 
     public function name(): string
     {
@@ -117,6 +127,20 @@ final class LearningClass
     }
 
     public function requiresApproval(): bool { return $this->approvalRequired; }
+
+    public function workspaceRevision(): int { return $this->workspaceRevision; }
+
+    /** @return list<array{title:string,items:list<array{problem:int}|array{provider:string,ref:string}>}> */
+    public function workspaceSections(): array
+    {
+        return $this->workspaceJson === null ? [] : json_decode($this->workspaceJson, true, 8, JSON_THROW_ON_ERROR);
+    }
+
+    /** D-013: stored school id; NULL is the default school. */
+    public function schoolId(): ?int
+    {
+        return $this->schoolId;
+    }
 
     public function isOpenAt(string $now): bool
     {

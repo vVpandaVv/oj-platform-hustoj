@@ -203,16 +203,17 @@
   const history = node('details', 'oj-ai-evaluation__history');
   history.dataset.role = 'evaluation-history';
   history.hidden = true;
-  history.appendChild(node('summary', '', 'AI 점검 이력'));
+  history.appendChild(node('summary', '', embedded ? '점검·검토 이력' : 'AI 점검 이력'));
+  const historyTimelines=node('div');
   const historyList = node('div', 'oj-ai-evaluation__history-list');
   historyList.dataset.role = 'history-list';
   const historyMore = button('이력 더 보기', 'history-more', 'oj-ai-evaluation__load-more');
   historyMore.hidden = true;
-  append(history, historyList, historyMore);
+  append(history, historyList, historyMore, historyTimelines);
   if (requestedWorksheetId) {
     elements.list.hidden = true;
     elements.loadMore.hidden = true;
-    elements.list.parentElement.appendChild(history);
+    if(embedded)elements.content.after(history);else elements.list.parentElement.appendChild(history);
   } else {
     elements.content.after(history);
   }
@@ -222,7 +223,8 @@
 
   function node(tag, className, text) {
     const value = document.createElement(tag);
-    if (className) value.className = className;
+    const primitive = { button: 'ojp-button', input: 'ojp-input', select: 'ojp-select', textarea: 'ojp-textarea', table: 'ojp-table', dialog: 'ojp-dialog' }[tag];
+    value.className = [primitive, className, className?.includes('__primary') ? 'ojp-button--primary' : ''].filter(Boolean).join(' ');
     if (text !== undefined && text !== null) value.textContent = String(text);
     return value;
   }
@@ -241,7 +243,7 @@
 
   function icon(name) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('class', 'oj-ai-icon');
+    svg.setAttribute('class', 'ojp-icon oj-ai-icon');
     svg.setAttribute('aria-hidden', 'true');
     svg.setAttribute('focusable', 'false');
     const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
@@ -460,7 +462,7 @@
       state.historyCursor = '';
       state.historyLoaded = false;
       state.historyPending = false;
-      history.open = Boolean(requestedWorksheetId);
+      history.open = Boolean(requestedWorksheetId) && !embedded;
     }
     history.hidden = !worksheetId;
     renderHistory();
@@ -558,7 +560,8 @@
         await loadDetail(state.selectedId);
       } else {
         state.detail = null;
-        prepareHistory('');
+        historyTimelines.replaceChildren();
+        prepareHistory(embedded ? requestedWorksheetId : '');
         renderEmptyDetail('점검 결과가 없습니다.', '현재 조건에 맞는 점검 결과가 없습니다.');
         if (requestedWorksheetId && !embedded && !requestedWorksheetHandled && isWorkbenchVisible()) {
           requestedWorksheetHandled = true;
@@ -605,6 +608,7 @@
       const envelope = await request(`/worksheet-evaluations/${encodeURIComponent(evaluationId)}`);
       if (requestNumber !== state.detailRequest) return;
       const detail = envelope.data;
+      if (requestedWorksheetId && detail.evaluation?.worksheet?.id !== requestedWorksheetId) throw Error('선택한 활동지의 점검 기록이 아닙니다.');
       const currentRevision = await readCurrentRevision(detail);
       if (requestNumber !== state.detailRequest) return;
       state.detail = detail;
@@ -649,7 +653,7 @@
     identity.appendChild(meta);
 
     const actions = node('div', 'oj-ai-evaluation__detail-actions');
-    const edit = node('a', '', '활동지 열기');
+    const edit = node('a', 'ojp-action-link', '활동지 열기');
     const workflow = window.OJAIWorkflow;
     const selection = workflow?.read();
     edit.href = selection?.projectId && selection.worksheetId === evaluation.worksheet.id
@@ -686,10 +690,10 @@
       ['지적', evaluation.status.finding_count],
       ['확인 필요', evaluation.status.needs_attention_count],
     ];
-    const container = node('div', 'oj-ai-evaluation__metrics');
+    const container = node('dl', 'oj-ai-evaluation__metrics');
     values.forEach(([label, value]) => {
       const metric = node('div', 'oj-ai-evaluation__metric');
-      append(metric, node('span', '', label), node('strong', '', value));
+      append(metric, node('dt', '', label), node('dd', '', value));
       container.appendChild(metric);
     });
     return container;
@@ -842,9 +846,19 @@
   }
 
   function renderFindings(detail) {
-    const value = node('div');
+    const value = node(embedded?'ul':'div',embedded?'oj-ai-evaluation__issue-list':'');
     const previous = latestDecisions(detail);
-    detail.result.findings.forEach((finding) => value.appendChild(renderFinding(finding, previous.get(finding.finding_key))));
+    detail.result.findings.forEach((finding) => {
+      const article=renderFinding(finding,previous.get(finding.finding_key));
+      if(!embedded){value.appendChild(article);return;}
+      const row=node('li'),open=node('button','',finding.title),modal=node('dialog','oj-ai-evaluation__issue');
+      open.type='button';open.setAttribute('aria-haspopup','dialog');modal.setAttribute('aria-label',finding.title);
+      const close=node('button','','닫기');close.type='button';close.addEventListener('click',()=>modal.close());
+      modal.addEventListener('close',()=>open.focus({preventScroll:true}));
+      open.addEventListener('click',()=>modal.showModal());
+      append(modal,article,close);append(row,badge(labelFor(SEVERITY_LABELS,finding.severity),'neutral'),open,modal);
+      value.appendChild(row);
+    });
     return value;
   }
 
@@ -913,8 +927,9 @@
       return;
     }
     const fragment = document.createDocumentFragment();
-    fragment.appendChild(detailHeader(detail));
-    fragment.appendChild(metrics(detail));
+    const context = node('header', 'oj-ai-quality-context');
+    append(context, detailHeader(detail), metrics(detail));
+    fragment.appendChild(context);
     const recorded = selectedReview(detail);
     if (recorded) {
       const banner = node('div', 'oj-ai-evaluation__recorded-review');
@@ -926,24 +941,29 @@
       fragment.appendChild(banner);
     }
     if (detail.result) {
+      const workspace = node('div', 'oj-ai-quality-workspace');
+      const overview = node('aside', 'ojp-workspace__inspector oj-ai-quality-overview');
+      overview.setAttribute('aria-label', '활동지 점검 개요');
       const summary = section('요약');
       summary.appendChild(node('p', 'oj-ai-evaluation__summary-text', detail.result.summary));
-      fragment.appendChild(summary);
+      overview.appendChild(summary);
       const dimensions = section('점검 항목');
       dimensions.appendChild(renderDimensions(detail.result));
-      fragment.appendChild(dimensions);
+      overview.appendChild(dimensions);
       const findings = section(`지적 ${detail.result.findings.length}건`);
+      findings.classList.add('ojp-workspace__main', 'oj-ai-quality-findings');
       findings.appendChild(renderFindings(detail));
       const actions = recorded ? null : reviewActions(detail);
-      if (actions) findings.appendChild(actions);
-      fragment.appendChild(findings);
+      if (actions) { actions.classList.add('ojp-workspace__footer'); findings.appendChild(actions); }
       if (detail.result.limitations?.length) {
         const limitations = section('확인 사항');
         const list = node('ul');
-        detail.result.limitations.forEach((item) => list.appendChild(node('li', '', item)));
+        detail.result.limitations.forEach(item => list.appendChild(node('li', '', item)));
         limitations.appendChild(list);
-        fragment.appendChild(limitations);
+        overview.appendChild(limitations);
       }
+      append(workspace, findings, overview);
+      fragment.appendChild(workspace);
     } else {
       const waiting = section('진행 상태');
       const latestRun = detail.runs?.[0];
@@ -963,9 +983,11 @@
         dateLabel(run.finished_at_utc || run.queued_at_utc),
       ];
     });
-    if (runTimeline) fragment.appendChild(runTimeline);
     const reviewTimeline = reviewHistory(detail);
-    if (reviewTimeline) fragment.appendChild(reviewTimeline);
+    if(embedded)historyTimelines.replaceChildren();
+    const timelines=embedded?historyTimelines:fragment;
+    if (runTimeline) timelines.appendChild(runTimeline);
+    if (reviewTimeline) timelines.appendChild(reviewTimeline);
     elements.detail.replaceChildren(fragment);
   }
 

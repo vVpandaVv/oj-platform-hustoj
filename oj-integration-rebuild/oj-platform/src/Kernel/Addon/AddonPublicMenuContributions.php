@@ -20,10 +20,16 @@ final class AddonPublicMenuContributions
     /** @var array<string, string|null> */
     private array $capabilities = [];
 
-    public function add(PublicMenuEntry $entry, ?string $capability): void
+    /** @var array<string, string> */
+    private array $legacyParents = [];
+
+    public function add(PublicMenuEntry $entry, ?string $capability, ?string $legacyParent = null): void
     {
         $this->entries[] = $entry;
         $this->capabilities[$entry->key()] = $capability;
+        if ($legacyParent !== null) {
+            $this->legacyParents[$entry->key()] = $legacyParent;
+        }
     }
 
     /** @return list<PublicMenuEntry> */
@@ -35,5 +41,10 @@ final class AddonPublicMenuContributions
     public function capability(string $entryKey): ?string
     {
         return $this->capabilities[$entryKey] ?? null;
+    }
+
+    public function legacyParent(string $entryKey): ?string
+    {
+        return $this->legacyParents[$entryKey] ?? null;
     }
 }

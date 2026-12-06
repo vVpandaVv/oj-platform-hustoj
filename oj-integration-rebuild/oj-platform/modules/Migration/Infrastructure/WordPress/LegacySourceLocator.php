@@ -25,11 +25,8 @@ final class LegacySourceLocator
             return [];
         }
 
-        $candidates = $logical === 'problem_metadata'
-            ? $this->problemMetadataCandidates()
-            : $this->prefixedCandidates($logical);
         $existing = [];
-        foreach ($candidates as $candidate) {
+        foreach ($this->candidates($logical) as $candidate) {
             if (! $this->database->isLegacySource($candidate, $table->sourceKey(), $table->targetTable())) {
                 continue;
             }
@@ -44,6 +41,40 @@ final class LegacySourceLocator
         $existing = $this->existing($table);
 
         return count($existing) === 1 ? $existing[0] : null;
+    }
+
+    /** @param list<MigrationTable> $tables @return array<string,list<string>> keyed by migration table key */
+    public function existingForInspection(array $tables): array
+    {
+        $candidates = $names = $keys = [];
+        foreach ($tables as $table) {
+            $logical = $table->legacyLogicalName();
+            if ($logical === null) { continue; }
+            if (!isset($candidates[$logical])) {
+                $candidates[$logical] = $this->candidates($logical);
+                foreach ($candidates[$logical] as $name) { $names[$name] = $name; }
+            }
+            $keys[$table->sourceKey()] = $table->sourceKey();
+        }
+        $metadata = $this->database->legacySourceMetadata(array_values($names), array_values($keys));
+        $out = [];
+        foreach ($tables as $table) {
+            $logical = $table->legacyLogicalName();
+            if ($logical === null) { continue; }
+            foreach ($candidates[$logical] as $name) {
+                $comment = $metadata[$name][$table->sourceKey()] ?? null;
+                if ($comment !== null && !($name === $table->targetTable() && str_starts_with($comment, 'oj-platform|'))) {
+                    $out[$table->key()][] = $name;
+                }
+            }
+        }
+        return $out;
+    }
+
+    /** @return list<string> */
+    private function candidates(string $logical): array
+    {
+        return $logical === 'problem_metadata' ? $this->problemMetadataCandidates() : $this->prefixedCandidates($logical);
     }
 
     /** @return list<string> */

@@ -56,7 +56,7 @@ function arcade_test_database(string $file): Arcade_Test_DB {
 }
 if(defined('ARCADE_TEST_LIBRARY'))return;
 $input=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR);$GLOBALS['test_user_id']=(int)($input['uid']??7);$GLOBALS['caps']=['edu_games_play'];
-if(get_current_user_id()===100)$GLOBALS['caps']=array_merge($GLOBALS['caps'],['edu_games_manage','manage_options','oj_concept_lab_manage']);
+if(get_current_user_id()===100)$GLOBALS['caps']=array_merge($GLOBALS['caps'],['edu_games_manage','edu_games_admin','oj_concept_lab_manage']);
 $GLOBALS['wpdb']=arcade_test_database($input['database']);
 $game=$input['game']??'cipher-vault';$action=$input['action'];
 if($action==='html'){

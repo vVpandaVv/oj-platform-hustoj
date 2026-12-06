@@ -1,0 +1,519 @@
+{
+  "format": "physical-computing-freeze/v1",
+  "pluginId": "oj-physical-computing",
+  "candidateVersion": "1.0.0-rc.15",
+  "date": "2026-11-27",
+  "databaseSchema": 7,
+  "gradingContract": "oj-gpio/3",
+  "requiresPlatform": "2.5.16",
+  "requiresAddonApi": "1.9.0",
+  "freshData": true,
+  "legacyConnectionOnly": true,
+  "files": [
+    {
+      "path": "CHANGELOG.md",
+      "sha256": "38c2b1113f9904f49b1b6ec3b7ce249bb18677c0640c12de49c88129d016af16"
+    },
+    {
+      "path": "docs/FEATURE-FREEZE.md",
+      "sha256": "53c3760a7f6116ab35ecb155af4b28bb22783bc507fe067bb66ed83452bca038"
+    },
+    {
+      "path": "oj-physical-computing.php",
+      "sha256": "dc26acc256229845febb2b8280e57ecee62aa5a7d9c46211abdf4a34dfc9ea9a"
+    },
+    {
+      "path": "plugin-package.php",
+      "sha256": "71d2fb1e7c56496fdf8ccf38fa6336b88e96485b48f42be4ae87b3155162b88f"
+    },
+    {
+      "path": "resources/css/physical-computing.css",
+      "sha256": "4265dacde2fa3b484fb47f18ebaa450c09d1f15f2b75ed10fe4e7fda621f29d6"
+    },
+    {
+      "path": "resources/css/physical.css",
+      "sha256": "837b09a389470c8c2933c67615751574b6d747c954a0b75aa12814f3d4370dfb"
+    },
+    {
+      "path": "resources/curriculum/catalog.json",
+      "sha256": "e5c0f79617df2e1ffe7682ef0e98a7ee996a92cb5e3c35c6a77dc30f2767a8f9"
+    },
+    {
+      "path": "resources/js/curriculum.js",
+      "sha256": "c1d69e48706afae8c925380895da49168d3a93fc8a3cf236d9f9429e7611d326"
+    },
+    {
+      "path": "resources/js/deployment-report.js",
+      "sha256": "6b4b5b251c4634def26528f02eee44e9c439e750b63c42b974516d94dbcb840a"
+    },
+    {
+      "path": "resources/js/design-review.js",
+      "sha256": "f978910b3ad00f070ebc2a5414e5265269a7de95b69f7947b31075154c697b52"
+    },
+    {
+      "path": "resources/js/i2c-registers.js",
+      "sha256": "ccc6b5085e829a45839afa8a6876cf1911c0f1bea526876771de4a21ee299cd0"
+    },
+    {
+      "path": "resources/js/live-session.js",
+      "sha256": "496df16246e4761b09fbd5377ac0dc8d6d7c7475b3898cc7a9927567301b9074"
+    },
+    {
+      "path": "resources/js/physical-assessment.bundle.js",
+      "sha256": "54aedf7991c784fe96f0fbcbea0e44f9dc9581341bab4a2e391670a20b4663bc"
+    },
+    {
+      "path": "resources/js/physical-assessment.js",
+      "sha256": "a472f0b2b472126d8a02b534775c76debc0cdeec0310cd83c744248b31998e56"
+    },
+    {
+      "path": "resources/js/physical-boards.js",
+      "sha256": "97b3424b8350f8c050a009c60135a45bb09d3184f66580987b1337f1d49faaec"
+    },
+    {
+      "path": "resources/js/physical-computing.js",
+      "sha256": "0fd6599a5e7b67df09dc218c5549af4255af22f80693bec0609fde031587ba3a"
+    },
+    {
+      "path": "resources/js/physical-hub.js",
+      "sha256": "7c26e3945c3fdc16a7b2d510438c661c24b24e6011521a8e9ef62ae1f8d95cb5"
+    },
+    {
+      "path": "resources/js/physical-lab.js",
+      "sha256": "902277c3dd924b55fd8db6edd1ffb642176e6696931792c7de001dfc06be007e"
+    },
+    {
+      "path": "resources/js/physical-settings.js",
+      "sha256": "47acaffe53aa34bb9b2d5dc6b20e23eedd9f83f287d0a2133aef2d8d6235d801"
+    },
+    {
+      "path": "resources/js/physical-tools.bundle.js",
+      "sha256": "15013f0d5e06b1608c6857e6a3688c94e4e4710967e423465cbe3be525b812e6"
+    },
+    {
+      "path": "resources/js/pupil-records.js",
+      "sha256": "d5defbaa3f21c059e8b92f3bcf7711769b62df917983e4706f9cda65a358cc26"
+    },
+    {
+      "path": "resources/js/signal-lab.js",
+      "sha256": "0a1676fb739895983ee5a320b7bc301cc9941d499ec9cb4fa58ecad5ecaca58f"
+    },
+    {
+      "path": "resources/js/uno-upload.js",
+      "sha256": "953fe4f4e1f195166c99fc5b7ee332b2ef0451bba1088b69b33f5dc4b2c226f0"
+    },
+    {
+      "path": "resources/simulator/AVR8JS_LICENSE.txt",
+      "sha256": "71d092fa8944eb36ce929756f620ee5bf31f119d5f78a6941dc04d48f504177b"
+    },
+    {
+      "path": "resources/simulator/THIRD_PARTY_NOTICES.txt",
+      "sha256": "8ac95cc76ba126fbf70132069f844491f437e5c53a29164b6642c46cc8885eb9"
+    },
+    {
+      "path": "resources/simulator/avr-host.html",
+      "sha256": "2bd6795ceb90c74e26368d212591766732e96bbbfab33c044ebb4fc2408a151a"
+    },
+    {
+      "path": "resources/simulator/avr-host.js",
+      "sha256": "0d880dc1dd22fae22721fde943c16c5ac91e04ee012cb68abaa068a051f55808"
+    },
+    {
+      "path": "resources/simulator/host.html",
+      "sha256": "9ee086692315ef83cfbff9b290b8efa3b290c4cafcf4536ec6e7465cc7e46790"
+    },
+    {
+      "path": "resources/simulator/host.js",
+      "sha256": "e09d4c506dbf7c7fdc77a0c1498139c1c9d12523d3a48f93bd23797f318757f4"
+    },
+    {
+      "path": "resources/tools/build-physical.mjs",
+      "sha256": "ecec0f7f84e0a289c7f3c3f8e5e2e46a8deadeb90923c27ee3095cb1a5085597"
+    },
+    {
+      "path": "resources/vendor/README.md",
+      "sha256": "a04c87d14a53e29515d0119b9c56f307ceed44e9edf928add3d84f3ddedd6901"
+    },
+    {
+      "path": "resources/vendor/THIRD_PARTY_NOTICES.txt",
+      "sha256": "86633ad2b92c56e07c4887c1b75bcfb3cb1640c1b03ecc5f88839eb2055a50b3"
+    },
+    {
+      "path": "resources/vendor/microbit-usb.js",
+      "sha256": "74fff5a21241f15506eabf11e00dbc8ad34c1701844538a40358bebaf385d023"
+    },
+    {
+      "path": "runner/Dockerfile",
+      "sha256": "d99f51d6980e8571dd650ac37daecda366584e8a76e580818122414e709af887"
+    },
+    {
+      "path": "runner/arduino-cli.yaml",
+      "sha256": "efce50a693e79c27e7b4ad3b38b46ddff9263785913122623dd5b98d3a40fcbf"
+    },
+    {
+      "path": "runner/install-tools/WordPressConfigurator.php",
+      "sha256": "76180fcca7b63a0c4006cde5c07cae3a32afa7bab04f501bb031844df397c74c"
+    },
+    {
+      "path": "runner/install-tools/configure-wordpress.php",
+      "sha256": "78fa0985d5cfe50f20708e10089780ed6149f3c9cd196b881a26398c32e211f3"
+    },
+    {
+      "path": "runner/install-tools/runner-check.mjs",
+      "sha256": "ba499debab39eb9f9cd6f7c46c4b793d2c8b50d3b498529dec2fdcf226d3ab83"
+    },
+    {
+      "path": "runner/install.sh",
+      "sha256": "169babef2c723d271308029244a2ce65ce663d552697168b649cea07965db541"
+    },
+    {
+      "path": "runner/package-lock.json",
+      "sha256": "58c75da39e2b85f192bf2d3de9febcae006a22ecc7e336c34a7bfd3e14a165bd"
+    },
+    {
+      "path": "runner/package.json",
+      "sha256": "a1c3f8deb006a0b2cb50fb9df3949306afb16517b87df167acb89b452cc2034d"
+    },
+    {
+      "path": "runner/src/arduino/compiler.mjs",
+      "sha256": "728c6005a674c1a3c9186d59b64b9298f430951024d63d3597392f3328c19714"
+    },
+    {
+      "path": "runner/src/arduino/runtime.mjs",
+      "sha256": "927f9a8ee892ee7fabd5717ab478709b410a36c63e88bb5ae961d14cd95d8359"
+    },
+    {
+      "path": "runner/src/arduino/sd-card.mjs",
+      "sha256": "c6ba72bb260156a177dd989b3161a861c6d670392f7ef91e1b5944d844c82f22"
+    },
+    {
+      "path": "runner/src/arduino/simulate.mjs",
+      "sha256": "a4e85a0754e80777981d403465838998e9f83209cf9ec491047b53a6834254e5"
+    },
+    {
+      "path": "runner/src/assertions.mjs",
+      "sha256": "acd02cb837d01bc19f0461e1b891ccebc71b51b23242ad7696e0ba7e2330ff7c"
+    },
+    {
+      "path": "runner/src/compiler.mjs",
+      "sha256": "d90bab49631b3dddd71da2e3335a66da3570caf63b1dc67c591f51b92e822ed5"
+    },
+    {
+      "path": "runner/src/grade.mjs",
+      "sha256": "60bc5d3b68309731527b9c6f277b57dd0a0df737658c910a9343a311b05951bf"
+    },
+    {
+      "path": "runner/src/i2c-registers.cjs",
+      "sha256": "99be241ba1af23267f780a4cba04f759390ff40cdf315aeaa69d6ba7b23e1843"
+    },
+    {
+      "path": "runner/src/job.mjs",
+      "sha256": "2cb65e11e07a334f07eb5b1c14339beb714f5ffb1d1893bc9248697d1e39f44a"
+    },
+    {
+      "path": "runner/src/lab.mjs",
+      "sha256": "5c197250c9aa820a998e61a353306cc1e087309516d0a1058da7098ed0754742"
+    },
+    {
+      "path": "runner/src/launcher.mjs",
+      "sha256": "292f6272fc606628293c3a4c77cd5bfdc04fffb50ec7883d7121fa6d0d799a06"
+    },
+    {
+      "path": "runner/src/live-compile.mjs",
+      "sha256": "71dce35b6b71056bb02fa6483b2a94633962e485744d1feb10550900c9deb913"
+    },
+    {
+      "path": "runner/src/microbit-lab.mjs",
+      "sha256": "8b89a4db341f084af7dffd253fd74693566f78461b8cc7e7a58715372f88c89f"
+    },
+    {
+      "path": "runner/src/peripherals.mjs",
+      "sha256": "efbafcdd52a7e5f6715aafa8d7a0442580def697d064bb780dfaadcd876007c7"
+    },
+    {
+      "path": "runner/src/server.mjs",
+      "sha256": "8263f854f93d1fb5df5602fa7db95a955fcbaaa7b82e4532ed614fa0b33e7c49"
+    },
+    {
+      "path": "runner/src/simulator.mjs",
+      "sha256": "9ce1027de802794241a8541dc1f80ea4232fe2228b3393fffe526f66872b5517"
+    },
+    {
+      "path": "runner/src/validation.mjs",
+      "sha256": "25a7aabbfd0738a5b044cb020bdb44349f2d97c83d313ec76b8150b7fc39c212"
+    },
+    {
+      "path": "runner/src/version.mjs",
+      "sha256": "eeb4f6140d950b9b91794cdbfbaa11ef694f0101e8020ccaa37704c82677969c"
+    },
+    {
+      "path": "src/Addon/ChatContextProvider.php",
+      "sha256": "422f1960a3cff40b9db80c12b9e019ae1f7e6216d08218b3916c759650239721"
+    },
+    {
+      "path": "src/Addon/LearningWorkspace.php",
+      "sha256": "226e010d893e5a6fd9acbaf15d0b690523d3535a805f67692df8325fdda0b071"
+    },
+    {
+      "path": "src/Addon/NativeLearningProvider.php",
+      "sha256": "77540736c0933b43690fe87b39036b7a924989eeb9fef032cdf45f888aab3b04"
+    },
+    {
+      "path": "src/Addon/PageHandler.php",
+      "sha256": "ff9d7f5aeeea6634ba114b60a920625c22fba51c0b2d1add3ff757f02d010a7f"
+    },
+    {
+      "path": "src/Addon/Registration.php",
+      "sha256": "2c7b0204c92a55b18a348f26f20d78e8183c4e64e46f9f3811a026feafa7ed1b"
+    },
+    {
+      "path": "src/Addon/RestController.php",
+      "sha256": "e28561eeffe3e6ca84888116a4813f1f0204875a3364260a0c89913fb27c5cba"
+    },
+    {
+      "path": "src/Addon/SetupPage.php",
+      "sha256": "0a899f3b7ed88bffdada5e0b81987f3ab1e90fb59b85aa1efa4e71bc7ddca238"
+    },
+    {
+      "path": "src/Addon/SetupRest.php",
+      "sha256": "c10db52f69f234a44554232dff467c70aa97780703f879831e246df2ade9c7ea"
+    },
+    {
+      "path": "src/Application/Access.php",
+      "sha256": "0bcd8088156dd914f796b2e072a6ef39e46284d168cc3e8bd7549454b6249996"
+    },
+    {
+      "path": "src/Application/LessonAccess.php",
+      "sha256": "eab41d965e84e1eb0de350d1d9048ea8ab001cbb7f8d124ebed43a5d8775e2c6"
+    },
+    {
+      "path": "src/Application/LessonRepository.php",
+      "sha256": "31013c3a0d245a6899c4920684acf5ae27dfc916399e7194c9c06919df9fa684"
+    },
+    {
+      "path": "src/Application/LessonService.php",
+      "sha256": "86fced7a87f0091296744bfdd6e87736cf0bf13430f6007674de9c30953cebf9"
+    },
+    {
+      "path": "src/Application/LiveCompiler.php",
+      "sha256": "6035b4c006fa480dbc101fc0c2da8c8cbc1d2db3007df23fee26d4238033fb27"
+    },
+    {
+      "path": "src/Application/PracticeService.php",
+      "sha256": "902faed671777b9a36608a9742e42cd6d978cc616d62f52e4442792b4ff64c7c"
+    },
+    {
+      "path": "src/Application/Repository.php",
+      "sha256": "7eadf241f220dbb2c18849657e415b1d65a739212a3977701c056f6499ddfab3"
+    },
+    {
+      "path": "src/Application/Runner.php",
+      "sha256": "b5d1c1fe67a95a7400bf794114d6855f671486666de2379d58893126a6fcd3be"
+    },
+    {
+      "path": "src/Assessment/AiSource.php",
+      "sha256": "0756961b47e63015694f3b2e2137a0c5d3ce664b7bb90916d571573f9c87aa85"
+    },
+    {
+      "path": "src/Assessment/DeploymentReport.php",
+      "sha256": "f46aabb0ae4fd2b9adceddd29c555ca342c3b3cf6e98da721dc8fceba6f41a88"
+    },
+    {
+      "path": "src/Assessment/DesignReview.php",
+      "sha256": "8f5c8ef72f9e7f13db525ed5205dfd241f32fc7b6a1e1782716cb4668c49dd34"
+    },
+    {
+      "path": "src/Assessment/Module.php",
+      "sha256": "d74f5d4b5068a3232c9ae918c4d4a5cc8c089cb41429d42f22a20f4129d3b1c7"
+    },
+    {
+      "path": "src/Assessment/Page.php",
+      "sha256": "5e4e498d4c3fc6cb5d9018fbfb4d83bfde66b65b7803622e6fecd999df1c6a4c"
+    },
+    {
+      "path": "src/Assessment/Privacy.php",
+      "sha256": "035dd7883a4fa50f3960acceb1c82b83b2c48bf24185e37b751484e49fa9d8b0"
+    },
+    {
+      "path": "src/Assessment/PupilRecords.php",
+      "sha256": "4c640fc9c30949863c38cf9036a7d45b5975b70516971883cf28416c9a6cdb6d"
+    },
+    {
+      "path": "src/Assessment/Rest.php",
+      "sha256": "c8802ee76e30ef1bd05f7b865f390703050e62ea7dc48b6651d31a9f3ef56103"
+    },
+    {
+      "path": "src/Assessment/Schema.php",
+      "sha256": "2e84aceb64db3032c3be46a32a4d0c23751e2f5ed6fccf6f618359eb878f306b"
+    },
+    {
+      "path": "src/Assessment/Service.php",
+      "sha256": "ffd9cd4bbb35e552a580daa764b74b1790d749c110c7518d2a7c4676a5ffb929"
+    },
+    {
+      "path": "src/Assessment/Store.php",
+      "sha256": "94fd88d309acbfb6d77c0bbf5109bfdd0f05ea07a9e7ff0fbac0738dd20986c1"
+    },
+    {
+      "path": "src/Core/Autoloader.php",
+      "sha256": "5d5009060071676f7c71c75873e09d7136c93b6691106f9c5804e211dc797fb4"
+    },
+    {
+      "path": "src/Core/Plugin.php",
+      "sha256": "698517c37f4fb22fdc55e58fe394e6f69d3d4777ebbc75c46df79bccd083174a"
+    },
+    {
+      "path": "src/Domain/ArduinoProject.php",
+      "sha256": "48d60a951db6d57a97373a42df207f937e9c4f9f6555b5c69a5323b490c4e879"
+    },
+    {
+      "path": "src/Domain/BoardProfile.php",
+      "sha256": "bef4c1792d3186851b5bc49c01939cab5f7543822912569173b216d718965268"
+    },
+    {
+      "path": "src/Domain/ExerciseSchema.php",
+      "sha256": "2c1cf37c62d65c34af7ab425e1c0a28b75b7cfa30a3b85343b0e2bfc0ad55a0b"
+    },
+    {
+      "path": "src/Domain/I2cSchema.php",
+      "sha256": "0f58421c2b2a4631c07e6684cf5c64a51ea0b5118a1efe1b1a2a11208a6e3906"
+    },
+    {
+      "path": "src/Domain/LabSchema.php",
+      "sha256": "9694e517680e8e74e83fd1b5c80f8b31612c73bd2d2788534654e826c7a56672"
+    },
+    {
+      "path": "src/Domain/OutputSequenceSchema.php",
+      "sha256": "1a990a474a099b8b415f8780ad43c739044bf94cba0070f7fa8adcfd4fed6761"
+    },
+    {
+      "path": "src/Domain/ProjectSchema.php",
+      "sha256": "83d40323a4a30279c422e3d89cd6370b2d737ecb53b95e2bfef2bdcfbdfc70b8"
+    },
+    {
+      "path": "src/Domain/PublicationReview.php",
+      "sha256": "238c68d25252c271e95633e646435c24315b3b23e537fd58638f9544fe5b5f87"
+    },
+    {
+      "path": "src/Domain/ResultVisibility.php",
+      "sha256": "6f9bf6943da189daffe8a898736c40aac6d68d5772da6af87b1001d0b3117987"
+    },
+    {
+      "path": "src/Domain/RunnerResultSchema.php",
+      "sha256": "679af22dfd78cad3f24488b2e066368b55168755ac290d3b0caca0ed7bdce238"
+    },
+    {
+      "path": "src/Domain/SchemaValue.php",
+      "sha256": "bd9d17152e162b50658d48cbce2e1b5a1faa2a213344403da5e6f4b3d578f2f3"
+    },
+    {
+      "path": "src/Domain/SignalSchema.php",
+      "sha256": "25e3fa4aa336106e077da6e2976b7aacc2a84b293614d98fc5598a6e4ebc52bb"
+    },
+    {
+      "path": "src/Samples/Catalog.php",
+      "sha256": "ee670c3d6162b2caa04172fd97433a6ead845bec5d13ece69ba14b5dbc3087fe"
+    },
+    {
+      "path": "src/Storage/Installer.php",
+      "sha256": "571595f77c12a306daf98b74137f090d21537dc16968866540e0d354c8fca644"
+    },
+    {
+      "path": "src/Storage/WpdbLessonRepository.php",
+      "sha256": "45dfbf5c1a4355038f8c412869940ea251e6ff3b6ec97e0354d29056e1e69be0"
+    },
+    {
+      "path": "src/Storage/WpdbRepository.php",
+      "sha256": "a9df01888e06889137736c9766c0e04a7fe31501f5128090a82224c6918c03ef"
+    },
+    {
+      "path": "src/Support/ClassAudienceAccess.php",
+      "sha256": "75eee6a41b2826138cff59a425ebc0ab3a40a177527d258a323466973313aa49"
+    },
+    {
+      "path": "src/Support/ClassLessonAccess.php",
+      "sha256": "3f3fd7876d0424f03f97ffe86c2615421014f53e96b572fbcedb40087162ab4d"
+    },
+    {
+      "path": "src/Support/ConsoleSettings.php",
+      "sha256": "ab2bfbe0c3949d4a065224adcf2447dc2b5cfb792fb1a6fd4384685ec30f25ad"
+    },
+    {
+      "path": "src/Support/Diagnostics.php",
+      "sha256": "0467501512a656f873262e3d371bcc22b429efccd6a0f2b61b33bd2b4ad5f674"
+    },
+    {
+      "path": "src/Support/ExerciseSharing.php",
+      "sha256": "1ef53df2a5cc1dd4f8528f07a0a2c4c0aaed5bbb19fb3a89eacbb775c3ee444f"
+    },
+    {
+      "path": "src/Support/GroupAudienceAccess.php",
+      "sha256": "f8b53f9f4f7180ee93dccd85ba1ce7641abba3ff211cedb65c8f120774bd8d1a"
+    },
+    {
+      "path": "src/Support/HttpRunner.php",
+      "sha256": "4809b544431e5c194babb50f72d39df6c52b96700552e4ae8d7cbf47c5b7acb4"
+    },
+    {
+      "path": "src/Support/LearnerCapabilities.php",
+      "sha256": "56080598e61d823a6c22a24c5529c56d7be91dd10ea0f747fb70e53043b632d7"
+    },
+    {
+      "path": "src/Support/OperationError.php",
+      "sha256": "48ce07f90446d40a5ea79625b64f47a252a615966296d52b50b6fbe202a3bce6"
+    },
+    {
+      "path": "src/Support/PlatformAccess.php",
+      "sha256": "68f04b251c640adadf07fc6f3bc2288962105717a5c0b3abeebd9ca685093aa6"
+    },
+    {
+      "path": "src/Support/Privacy.php",
+      "sha256": "e8f1bddd3bd867b4304cf34ade0a082bc49ece1e6541854bb9bb7ad0ee14e62b"
+    },
+    {
+      "path": "src/Support/RequestContext.php",
+      "sha256": "65e723540370111bc16b80e4a3ad869401a14664fd16485cada077d4a86de3af"
+    },
+    {
+      "path": "src/Support/Settings.php",
+      "sha256": "be8dbd0d2f77c73b4f2af5a0d6fa409fb6e65969d7ce4fc7a57cff3ae7d811d7"
+    },
+    {
+      "path": "tests/bootstrap.php",
+      "sha256": "0bf1444bd6ed54f6ae662c27a133fa95fc168a2e476f19773d742f1a1b2e99bb"
+    },
+    {
+      "path": "tests/browser-report.cjs",
+      "sha256": "8f486f022c3c636b88c877b64a9f8cbd710a5ff5d5ec4f5da07b0881b0b6a5a8"
+    },
+    {
+      "path": "tests/chat-context.php",
+      "sha256": "c5fad96ad80503b04df6b1ec1464f94fe5ba0605d6c18d6120434dd6657d5d2d"
+    },
+    {
+      "path": "tests/deployment-report.php",
+      "sha256": "e66ba82e6b1807e1399fbdb7d8b62f7234852c86abe4109dc8ed923930a537d9"
+    },
+    {
+      "path": "tests/lib/AssessmentActors.php",
+      "sha256": "9c47118fbaa49fb45c365348a4cd96c3422d84a10987f7443e29661339b6a7d0"
+    },
+    {
+      "path": "tests/lib/SqliteWpdb.php",
+      "sha256": "f8e65f78a0dee09e7e1fe90256aedf5bcbf0a3c0640f082f4093fe95d35d336a"
+    },
+    {
+      "path": "tests/physical-assessment.php",
+      "sha256": "fc8872505ffc77bfce2b30dea1b2409003440c88efafea2763e39bfe60c4b3bf"
+    },
+    {
+      "path": "tests/workspace-gradebook.php",
+      "sha256": "e80f8951776c5594ea03d41d335d327cb101226b0592939f098fd966999c7da4"
+    },
+    {
+      "path": "uninstall.php",
+      "sha256": "73f544fd1f2d2b05b77249f6f6f11a887b2943ef0e822b17dae5a58174f27fd9"
+    }
+  ],
+  "runnerVersion": "1.0.0-rc.2"
+}

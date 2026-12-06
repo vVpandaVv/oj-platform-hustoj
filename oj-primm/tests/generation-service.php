@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/src/Core/Autoloader.php';
 \OjPrimm\Core\Autoloader::register();
+require_once dirname(__DIR__, 2) . '/oj-integration-rebuild/oj-platform/src/Kernel/Autoloader.php';
+\CodingPanda\OjPlatform\Kernel\Autoloader::register(dirname(__DIR__, 2) . '/oj-integration-rebuild/oj-platform');
 
 use OjPrimm\Application\GenerationService;
 use OjPrimm\Application\PlatformAccess;
@@ -27,10 +29,10 @@ final class CurriculumPlatform implements PlatformAccess
     {
         if (! $this->allowed || ($role === 'teach' ? ! in_array($this->actor, [10, 11], true) : $this->actor !== 20)) { throw new DomainException('역할 권한 없음'); }
     }
-    public function contexts(bool $teaching): array { return [['type' => 'class', 'id' => 'class:1', 'label' => '수업', 'revision' => 'rev1']]; }
+    public function contexts(bool $teaching): array { return [['type' => 'group', 'id' => 'group:1', 'label' => '수업', 'revision' => 'rev1']]; }
     public function authorize(string $type, string $id, string $operation, ?int $learnerId = null): array
     {
-        if (! $this->allowed || $type !== 'class' || $id !== 'class:1'
+        if (! $this->allowed || $type !== 'group' || $id !== 'group:1'
             || ($operation === 'participate' && ($this->actor !== 20 || $learnerId !== 20))
             || ($operation !== 'participate' && ! in_array($this->actor, [10, 11], true))) { throw new DomainException('현재 수업 소속 권한 없음'); }
         return ['type' => $type, 'id' => $id, 'revision' => 'rev1'];
@@ -237,7 +239,7 @@ function finishJob(GenerationService $service, int $id): array
 $platform = new CurriculumPlatform(); $records = new CurriculumRecords(); $jobs = new CurriculumJobs(); $generator = new CurriculumGenerator();
 $executor = new CurriculumExecutor();
 $generation = new GenerationService($jobs, $records, $platform, $generator, $executor);
-$input = ['context_type' => 'class', 'context_id' => 'class:1', 'target_problem_id' => 100, 'language' => 'python',
+$input = ['context_type' => 'group', 'context_id' => 'group:1', 'target_problem_id' => 100, 'language' => 'python',
     'support_kind' => 'code_completion', 'request_key' => 'request-key-0001'];
 $generator->available = false;
 deny(fn () => $generation->start($input), 'AI 미설정은 자료 없이 실패하고 빈 활동을 만들지 않음');
@@ -275,7 +277,7 @@ $generation->processForTeacher($job['id']);
 verify($generator->calls === 1 && count($records->activities) === 1, '완료 작업의 재요청은 AI 비용과 중복 활동을 만들지 않음');
 $generator->hook = null;
 $service = new PrimmService($records, $platform);
-verify(! str_contains(json_encode($service->teacherActivities('class', 'class:1')), 'HIDDEN_CODE_VALUE'), '교사 목록에도 완성 빈칸 응답과 내부 수업 스키마를 보내지 않음');
+verify(! str_contains(json_encode($service->teacherActivities('group', 'group:1')), 'HIDDEN_CODE_VALUE'), '교사 목록에도 완성 빈칸 응답과 내부 수업 스키마를 보내지 않음');
 $platform->actor = 20;
 $view = $service->activity(1);
 $encoded = json_encode($view);
@@ -438,7 +440,7 @@ verify(! str_contains(json_encode($generation->overview(false), JSON_THROW_ON_ER
 
 $profileValues = [];
 $profileSettings = new \OjPrimm\Application\ClassSettingsService($platform, static function () use (&$profileValues): array { return $profileValues; }, static function (array $all) use (&$profileValues): void { $profileValues = $all; });
-$profileSettings->save('class', 'class:1', ['language' => 'python', 'level' => 'advanced', 'minutes' => 90, 'prerequisites' => ['변수'], 'auto_prepare' => true, 'auto_publish' => false]);
+$profileSettings->save('group', 'group:1', ['language' => 'python', 'level' => 'advanced', 'minutes' => 90, 'prerequisites' => ['변수'], 'auto_prepare' => true, 'auto_publish' => false]);
 $profileGeneration = new GenerationService($jobs, $records, $platform, $generator, $executor, $profileSettings);
 $automation = new \OjPrimm\Application\ProblemPreparationAutomation($profileSettings, $profileGeneration, $platform);
 verify($automation->handle(['problem_id' => 100, 'actor_user_id' => 11]) === [], '문제 저장 이벤트의 요청자와 현재 교사가 다르면 자동 준비하지 않음');

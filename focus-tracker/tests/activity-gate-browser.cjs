@@ -128,7 +128,7 @@ async function futureEndAndResume() {
         active: firstBoundary.active, validUntilMs: firstBoundary.validUntilMs, knownEndMs: end,
         lastServerNowMs: lastConfirmed?.serverNowMs, lastServerActive: lastConfirmed?.active }));
     const earlyUnavailableLabelCorrect = !(firstBoundary.nowMs < end && firstBoundary.reason === 'unavailable')
-        || firstBoundary.label === '연결 오류로 중단';
+        || firstBoundary.label === '학습 활동 기록 일시 중지';
     check(await app.page.locator('[data-ftk-check], [data-ftk-check-launcher]').count() === 0, 'The first safe stop removes the question and launcher immediately.');
     check(await app.page.locator('.ace_text-input').evaluate(item => item === document.activeElement), 'A focused question returns to the editor at the first safe stop.');
     // The first safe session end can precede the scheduled end when an RTT
@@ -200,7 +200,8 @@ async function earlyEndAndFailure() {
     await offline.page.route('**/tracking/state', route => route.abort('failed'));
     const failedAt = Date.now(); await gate(offline, false);
     check(Date.now() - failedAt <= 10500, 'An unavailable schedule service stops authorization within the maximum ten-second lease.');
-    check(await offline.page.locator('[data-ftk-gate-label]').textContent() === '연결 오류로 중단', 'Network authorization failure is distinct from a scheduled end.');
+    check(await offline.page.locator('[data-ftk-gate-label]').textContent() === '학습 활동 기록 일시 중지', 'Network authorization failure is distinct from a scheduled end.');
+    check((await offline.page.locator('[data-ftk-gate-cause]').textContent()).includes('통신 실패'), 'A failed connection is identified without claiming a game failure.');
     await delay(400); const old = edits(await state()).length;
     await edit(offline.page, 'value = 3\nif value <= 10:\n    print(value)'); await delay(800);
     check(edits(await state()).length === old, 'Network failure cannot leave source tracking active.');
@@ -230,6 +231,66 @@ async function hiddenAndHistory() {
     await app.context.close();
 }
 
+async function diagnosticsAndLogout() {
+    console.log('Checking diagnostic messages, responsive presentation and logout without waiting for tracking');
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const gateSource = fs.readFileSync(path.join(__dirname, '../resources/js/activity-gate.js'), 'utf8');
+    const statusCss = fs.readFileSync(path.join(__dirname, '../resources/css/activity-status.css'), 'utf8');
+    const screenshots = path.join(root, '_notes/verification/2026-11-23/focus-tracker-connection');
+    fs.mkdirSync(screenshots, { recursive: true });
+    let status = 503; let calls = 0;
+    // Only failure responses are synthetic; this phase tests the production
+    // client, not WordPress logout or the real school's server capacity.
+    page.on('pageerror', error => errors.push(error.message));
+    await page.route('**/__test/diagnostics', route => route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
+        body{margin:0;padding:24px;font:14px system-ui;background:var(--ojp-color-surface);color:var(--ojp-color-ink)}
+        :root{--ojp-color-surface:#fff;--ojp-color-ink:#202124;--ojp-color-muted:#60656c;--ojp-color-line:#dce1e5;--ojp-color-warning:#aa5800;--ojp-color-primary:#087f79}
+        @media(prefers-color-scheme:dark){:root{--ojp-color-surface:#17191c;--ojp-color-ink:#f1f3f5;--ojp-color-muted:#b5bac2;--ojp-color-line:#50555d;--ojp-color-warning:#ffbd68}}
+        main{max-width:1000px;margin:auto}button{padding:12px;margin:8px 0} ${statusCss}
+        </style></head><body><main><h1>교육게임 · 학습 기록 상태 점검</h1><p>이 화면은 오류 안내와 이동 동작을 확인하는 테스트입니다.</p><button id="game-action" onclick="this.textContent='게임 조작 확인됨'">게임 조작 확인</button>
+        <form class="ojp-account-logout" method="get" action="/__test/self"><button>테스트 로그아웃</button></form></main>
+        <script id="focus-tracker-config" type="application/json">${JSON.stringify({ userId: 1, serverNowMs: Date.now(),
+        page: { category: 'game', label: '교육게임' }, activityGate: { url: '/__test/diagnostic-state', pollMs: 5000 } })}</script></body></html>` }));
+    await page.route('**/__test/diagnostic-state', async route => {
+        calls += 1;
+        if (status === 'timeout') { await delay(5500); await route.abort().catch(() => {}); return; }
+        await route.fulfill({ status, contentType: 'application/json', headers: status === 429 ? { 'Retry-After': '30' } : {},
+            body: JSON.stringify({ code: status === 429 ? 'focus_tracker_rate_limited' : 'focus_tracker_schedule_unavailable', message: 'PRIVATE_DETAIL' }) });
+    });
+    await page.goto(base + '/__test/diagnostics'); await page.addScriptTag({ content: gateSource });
+    await page.getByText('서버 오류', { exact: false }).waitFor();
+    check((await page.locator('[data-ftk-gate-cause]').textContent()).includes('HTTP 503'), 'A server failure includes its HTTP status.');
+    check((await page.locator('[data-ftk-gate-detail]').textContent()).includes('게임 진행·점수 저장 상태와는 별개'), 'Game warnings explicitly scope the interruption to learning records.');
+    check(!(await page.locator('[data-ftk-activity-status]').textContent()).includes('PRIVATE_DETAIL'), 'Untrusted server messages are not disclosed.');
+    await page.locator('#game-action').click();
+    check(await page.locator('#game-action').textContent() === '게임 조작 확인됨', 'The tracking warning does not disable unrelated game controls.');
+    for (const width of [390, 1280]) for (const colorScheme of ['light', 'dark']) {
+        await page.setViewportSize({ width, height: 844 }); await page.emulateMedia({ colorScheme });
+        const geometry = await page.locator('[data-ftk-activity-status]').evaluate(node => {
+            const rect = node.getBoundingClientRect(); return { left: rect.left, right: rect.right, width: rect.width,
+                fits: node.scrollWidth <= node.clientWidth, text: getComputedStyle(node).color, background: getComputedStyle(node).backgroundColor };
+        });
+        check(geometry.left >= 0 && geometry.right <= width && geometry.width > 0 && geometry.fits, `Status fits ${width}px ${colorScheme}.`);
+        check(geometry.text !== geometry.background, `Status text remains visible in ${colorScheme}.`);
+        await page.screenshot({ path: path.join(screenshots, `activity-status-${width}-${colorScheme}.png`) });
+    }
+    status = 429;
+    await page.reload(); await page.addScriptTag({ content: gateSource });
+    await page.getByText('요청 제한', { exact: false }).waitFor();
+    check((await page.locator('[data-ftk-gate-cause]').textContent()).includes('HTTP 429'), 'A request limit is not called a server error.');
+    const count = calls; await delay(1000);
+    check(calls === count, 'A rate-limited page does not immediately poll again.');
+    status = 'timeout';
+    await page.reload(); await page.addScriptTag({ content: gateSource });
+    await page.getByText('응답 지연', { exact: false }).waitFor({ timeout: 10000 });
+    check((await page.locator('[data-ftk-gate-cause]').textContent()).includes('5초'), 'A hung request reports its five-second deadline.');
+    const started = Date.now();
+    await Promise.all([page.waitForURL(url => url.pathname === '/__test/self'), page.getByRole('button', { name: '테스트 로그아웃', exact: true }).click()]);
+    check(Date.now() - started < 2500, 'Submitting the logout form navigates without waiting for tracking recovery.');
+    await context.close();
+}
+
 (async () => {
     const port = await new Promise(resolve => { const socket = net.createServer(); socket.listen(0, '127.0.0.1', () => { const value = socket.address().port; socket.close(() => resolve(value)); }); });
     base = `http://127.0.0.1:${port}`;
@@ -241,7 +302,7 @@ async function hiddenAndHistory() {
     const executablePath = [process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, process.env.CHROME_PATH,
         process.platform === 'win32' && path.join(process.env.ProgramFiles || 'C:/Program Files', 'Google/Chrome/Application/chrome.exe')].find(value => value && fs.existsSync(value));
     browser = await playwright().chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
-    const phases = { none: noSchedule, scheduled: futureEndAndResume, scope: wrongScope, failure: earlyEndAndFailure, hidden: hiddenAndHistory };
+    const phases = { none: noSchedule, scheduled: futureEndAndResume, scope: wrongScope, failure: earlyEndAndFailure, hidden: hiddenAndHistory, diagnostics: diagnosticsAndLogout };
     for (const [name, phase] of Object.entries(phases)) if (!process.env.FOCUS_GATE_BROWSER_PHASE || process.env.FOCUS_GATE_BROWSER_PHASE === name) await phase();
     check(errors.length === 0, 'No uncaught browser errors: ' + errors.join('; '));
     console.log(`Activity gate browser: ${checks} checks passed (real Chromium, authorized schedules, drafts/questions/events off outside windows, scopes, revocation and recovery).`);

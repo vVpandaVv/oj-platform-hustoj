@@ -1,5 +1,6 @@
 "use client"
 
+import { editorPortalContainer } from '@/lib/editor-scope';
 import * as React from "react"
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react"
 import { Select as SelectPrimitive } from "radix-ui"
@@ -58,7 +59,7 @@ function SelectContent({
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Content>) {
   return (
-    <SelectPrimitive.Portal>
+    <SelectPrimitive.Portal container={editorPortalContainer()}>
       <SelectPrimitive.Content
         data-slot="select-content"
         className={cn(

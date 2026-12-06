@@ -19,8 +19,15 @@ async function layoutSnapshot(page, selector) {
     return {
       horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
       surfaceOutside: !rect || rect.left < -1 || rect.right > window.innerWidth + 1,
-      controlOutside: controls.some((node) => { const item = node.getBoundingClientRect(); return item.left < -1 || item.right > window.innerWidth + 1; }),
-      undersizedCommand: controls.filter((node) => node.matches('button, a.oj-ai-student-primary')).some((node) => { const item = node.getBoundingClientRect(); return item.height < 40; }),
+      controlOutside: controls.some((node) => {
+        const item = node.getBoundingClientRect();
+        if(item.left >= -1 && item.right <= innerWidth + 1)return false;
+        const region=node.closest('[data-internal-scroll][role="region"][tabindex="0"]');
+        if(!region)return true;
+        const box=region.getBoundingClientRect();const style=getComputedStyle(region);
+        return !(/auto|scroll/.test(style.overflowX) && region.scrollWidth>region.clientWidth && box.left>=-1 && box.right<=innerWidth+1 && region.getAttribute('aria-label'));
+      }),
+      undersizedCommand: controls.filter((node) => node.matches('button, a.oj-ai-student-primary, .ojp-task-card a.ojp-button')).some((node) => { const item = node.getBoundingClientRect(); return item.height < 40; }),
     };
   }, selector);
 }
@@ -31,28 +38,34 @@ async function inspectViewport(browser, viewport, label) {
   listPage.on('pageerror', (error) => pageErrors.push(error.message));
   listPage.on('console', (message) => { if (message.type() === 'error') pageErrors.push(message.text()); });
   await listPage.goto(fixture, { waitUntil: 'load' });
-  await listPage.waitForFunction(() => document.querySelectorAll('.oj-ai-student-card').length === 2);
-  if ((await listPage.getByRole('tab').count()) !== 4) errors.push(`${label}: the four task tabs are missing`);
-  if ((await listPage.getByRole('tablist', { name: '활동지 상태', exact: true }).count()) !== 1) errors.push(`${label}: status tabs do not have an accessible group name`);
-  const todoTitles = await listPage.locator('.oj-ai-student-card__title').allTextContents();
-  if (JSON.stringify(todoTitles) !== JSON.stringify(['분수 비교 활동지', '도형 관찰 기록'])) errors.push(`${label}: todo tab drifted: ${JSON.stringify(todoTitles)}`);
-  const todoTab = listPage.getByRole('tab', { name: '할 일', exact: true });
-  if ((await todoTab.getAttribute('tabindex')) !== '0') errors.push(`${label}: selected tab is not the only tab stop`);
-  await todoTab.press('ArrowRight');
-  const submittedTab = listPage.getByRole('tab', { name: '제출함', exact: true });
-  if (!(await submittedTab.getAttribute('aria-selected') === 'true') || !(await submittedTab.evaluate((node) => node === document.activeElement))) errors.push(`${label}: arrow-key navigation did not select and focus the submitted tab`);
-  if ((await listPage.locator('.oj-ai-student-card').count()) !== 1 || (await listPage.locator('.oj-ai-student-card__title').textContent()) !== '자료 해석 활동') errors.push(`${label}: closed unpublished submission must remain in the submitted tab`);
-  if ((await listPage.getByRole('link', { name: '제출 보기', exact: true }).count()) !== 1) errors.push(`${label}: unpublished submission link is missing`);
-  await listPage.getByRole('tab', { name: '결과', exact: true }).click();
-  const resultTitles = await listPage.locator('.oj-ai-student-card__title').allTextContents();
+  // D-015 S1: shared task cards with the 할 일 · 제출함 · 결과 · 전체 filter.
+  await listPage.waitForFunction(() => document.querySelectorAll('.ojp-task-card').length === 2);
+  const chips = listPage.getByRole('group', { name: '활동 구분', exact: true }).getByRole('button');
+  if (JSON.stringify((await chips.allTextContents()).map((text) => text.replace(/\s*\d+$/, ''))) !== JSON.stringify(['할 일', '제출함', '결과', '전체'])) errors.push(`${label}: the four task filters are missing`);
+  const cardTitles = () => listPage.locator('.ojp-task-card h3').allTextContents();
+  const chip = (name) => listPage.locator('[data-ojp-task-filter="' + name + '"]');
+  const todoTitles = await cardTitles();
+  if (JSON.stringify(todoTitles) !== JSON.stringify(['분수 비교 활동지', '도형 관찰 기록'])) errors.push(`${label}: todo filter drifted: ${JSON.stringify(todoTitles)}`);
+  if ((await chip('todo').getAttribute('aria-pressed')) !== 'true') errors.push(`${label}: the first non-empty filter is not selected`);
+  if ((await listPage.locator('.ojp-task-card[data-ojp-task-state="todo"]').count()) !== 2) errors.push(`${label}: todo cards lost their state`);
+  // The filter is a group of toggle buttons: keyboard users reach a chip with Tab and press Enter.
+  await chip('submitted').focus();
+  await chip('submitted').press('Enter');
+  if (!(await chip('submitted').getAttribute('aria-pressed') === 'true') || !(await chip('submitted').evaluate((node) => node === document.activeElement))) errors.push(`${label}: the submitted filter did not keep focus and selection`);
+  if (JSON.stringify(await cardTitles()) !== JSON.stringify(['자료 해석 활동'])) errors.push(`${label}: closed unpublished submission must remain in the submitted filter`);
+  if ((await listPage.locator('.ojp-task-card a.ojp-button', { hasText: '열기' }).count()) !== 1) errors.push(`${label}: unpublished submission link is missing`);
+  await chip('result').click();
+  const resultTitles = await cardTitles();
   if (JSON.stringify(resultTitles) !== JSON.stringify(['공개된 마감 활동', '공개된 진행 활동'])) errors.push(`${label}: results must depend on release availability, not deadline`);
-  if ((await listPage.locator('.oj-ai-student-status').allTextContents()).some((text) => text !== '결과 공개')) errors.push(`${label}: published results must not be labelled editable`);
-  const resultLinks = await listPage.getByRole('link', { name: '결과 확인', exact: true }).evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')));
+  if ((await listPage.locator('.ojp-task-card .ojp-badge').allTextContents()).some((text) => text !== '결과 공개')) errors.push(`${label}: published results must not be labelled editable`);
+  const resultLinks = await listPage.locator('.ojp-task-card a.ojp-button', { hasText: '내 결과 보기' }).evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')));
   if (JSON.stringify(resultLinks) !== JSON.stringify(['/oj-addons/oj-ai-dashboard/results/00000000000000000000000091', '/oj-addons/oj-ai-dashboard/results/00000000000000000000000092'])) errors.push(`${label}: published result links must target the exact releases`);
   const listLayout = await layoutSnapshot(listPage, '.oj-ai-student-page');
-  await listPage.getByRole('tab', { name: '종료', exact: true }).click();
-  if ((await listPage.locator('.oj-ai-student-card').count()) !== 1 || (await listPage.locator('.oj-ai-student-card__title').textContent()) !== '종료된 미제출 활동') errors.push(`${label}: expired drafts disappeared from all tabs`);
-  if ((await listPage.getByRole('link', { name: '저장 답안 보기', exact: true }).count()) !== 1) errors.push(`${label}: expired drafts must have a read-only access link`);
+  await chip('all').click();
+  const allTitles = await cardTitles();
+  if (!allTitles.includes('종료된 미제출 활동') || allTitles.length !== 6) errors.push(`${label}: expired drafts must stay reachable under 전체: ${JSON.stringify(allTitles)}`);
+  const expired = listPage.locator('.ojp-task-card[data-ojp-task-state="closed"]');
+  if ((await expired.count()) !== 1 || (await expired.locator('a.ojp-button').textContent()) !== '열기') errors.push(`${label}: expired drafts must have a read-only access link`);
   if (Object.values(listLayout).some(Boolean)) errors.push(`${label}: invalid list layout ${JSON.stringify(listLayout)}`);
   await listPage.screenshot({ path: path.join(artifactDir, `student-assignments-list-${label}.png`), fullPage: true });
   await listPage.close();

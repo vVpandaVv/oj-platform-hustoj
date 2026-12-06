@@ -1,9 +1,10 @@
 // Configuration only. Console modes, counters and sessions never enter saved projects.
-import {windowsDefaults, winAlias} from './windows-config.js?ver=1.4.0-rc.4';
+import {windowsDefaults, winAlias} from './windows-config.js?ver=2.0.0-rc.5';
+import {ROLES} from './hardware.js?ver=2.0.0-rc.5';
 export const PROFILES = Object.freeze({linux: 'Linux', windows: 'Windows CMD / PowerShell 학습 프로필', ios: 'IOS XE 학습 프로필', fortios: 'FortiOS 학습 프로필'});
 export const copy = value => JSON.parse(JSON.stringify(value));
-export const CONFIG_KEYS = ['name', 'forwarding', 'forwarding6', 'resolver', 'interfaces', 'routes', 'routes6', 'ospf', 'bgp', 'tables', 'chains', 'rules', 'services', 'device', 'windows'];
-export function configSnapshot(node) { return Object.fromEntries(CONFIG_KEYS.filter(k => node[k] !== undefined).map(k => [k, copy(node[k])])); }
+export const CONFIG_KEYS = ['name', 'forwarding', 'forwarding6', 'resolver', 'interfaces', 'routes', 'routes6', 'ospf', 'bgp', 'tables', 'chains', 'rules', 'services', 'device', 'windows', 'operations'];
+export function configSnapshot(node){const result=Object.fromEntries(CONFIG_KEYS.filter(k=>node[k]!==undefined).map(k=>[k,copy(node[k])]));if(result.operations)result.operations.files=[];return result;}
 export function deviceDefaults() {
     return {vlans: [{id: 1, name: 'default'}], acls: [], bindings: [], inside: [], outside: [], nat: null, staticNat: [],
         addresses: [], services: [], policies: [], phase1: [], phase2: [], saveMode: 'automatic'};
@@ -40,6 +41,7 @@ export function normalizeDevice(raw, node, v) {
     return out;
 }
 export function assignProfile(node, profile) {
+    if (node.hardware && (node.type !== 'switch' || !['l2', 'l3'].includes(node.hardware.role))) node.hardware.role = ROLES[node.type];
     if (!Object.hasOwn(PROFILES, profile) || (profile === 'windows' && !['pc', 'server'].includes(node.type)) || (profile === 'ios' && !['router', 'switch'].includes(node.type)) || (profile === 'fortios' && node.type !== 'firewall')) throw new Error('장비 종류에 맞는 CLI 프로필을 선택하세요.');
     delete node.windows;
     node.profile = profile; node.device = deviceDefaults(); node.startup = null;

@@ -73,7 +73,8 @@ final class UserCsvImportJobHandler implements JobHandler
                 $candidate->displayName(),
                 $candidate->affiliation(),
                 $candidate->birthDate(),
-                $candidate->role()
+                $candidate->role(),
+                $actorUserId
             );
 
             return JobHandlerResult::succeeded(

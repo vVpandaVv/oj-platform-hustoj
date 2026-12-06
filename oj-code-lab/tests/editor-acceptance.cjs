@@ -25,6 +25,7 @@ async function saved(page){const expected=await page.locator('.ocl-cell-input').
  try{
   await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('Fixture startup timed out')),15000);server.stdout.once('data',()=>{clearTimeout(timer);resolve();});server.once('error',reject);server.once('exit',code=>{if(code)reject(new Error('Fixture exited '+code));});server.stderr.on('data',data=>process.stderr.write(data));});
   const options={headless:true};if(process.env.OCL_BROWSER_EXECUTABLE)options.executablePath=process.env.OCL_BROWSER_EXECUTABLE;
+  if(engine==='chromium'&&process.env.OCL_CHROME_CHANNEL)options.channel=process.env.OCL_CHROME_CHANNEL;
   browser=await playwright[engine].launch(options);report.browser=browser.version();
   const context=await browser.newContext({viewport:{width:1280,height:900}});
   const page=await context.newPage();await configurePage(page);await page.goto(url);await ready(page);

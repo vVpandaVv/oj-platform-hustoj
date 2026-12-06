@@ -106,10 +106,7 @@ final class Purge_Approval_Rest_Controller {
 			$request,
 			Access_Policy_Request::SHELL_CONSOLE,
 			self::ACTION_APPROVE,
-			array( Addon_Capabilities::MANAGE_MIGRATIONS ),
-			null,
-			null,
-			array( Access_Policy_Request::CORE_DELETE_PLUGINS )
+			array( Addon_Capabilities::MANAGE_MIGRATIONS )
 		);
 	}
 

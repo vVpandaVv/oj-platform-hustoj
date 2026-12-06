@@ -30,8 +30,9 @@ final class Worksheet_Report_Detail_Rest_Module implements Module_Interface {
 	 * Initialize worksheet report detail rest module dependencies and state.
 	 *
 	 * @param Worksheet_Report_Detail_Rest_Controller $controller Controller.
+	 * @param Assignment_Report_Rest_Controller|null  $records Optional private assignment record routes.
 	 */
-	public function __construct( private Worksheet_Report_Detail_Rest_Controller $controller ) {
+	public function __construct( private Worksheet_Report_Detail_Rest_Controller $controller, private ?Assignment_Report_Rest_Controller $records = null ) {
 	}
 
 	/**
@@ -45,5 +46,8 @@ final class Worksheet_Report_Detail_Rest_Module implements Module_Interface {
 		}
 		$this->registered = true;
 		add_action( 'rest_api_init', array( $this->controller, 'register_routes' ) );
+		if ( null !== $this->records ) {
+			add_action( 'rest_api_init', array( $this->records, 'register_routes' ) );
+		}
 	}
 }

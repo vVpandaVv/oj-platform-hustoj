@@ -302,6 +302,11 @@ final class ClassInvitationRepository implements ClassRepository
         ));
     }
 
+    public function hasVisibleProblem(int $classId): bool
+    {
+        return (bool) array_filter($this->problemItems[$classId] ?? [], static fn ($problem) => $problem->isVisible());
+    }
+
     public function problems(int $classId): array
     {
         ++$this->problemReads;

@@ -1,5 +1,5 @@
-import {clone, cidr, ipv4, contains, integer, token, publicKey, endpoint, validateProject} from './model.js?ver=1.4.0-rc.4';
-import {command6} from './ipv6.js?ver=1.4.0-rc.4';
+import {clone, cidr, ipv4, contains, integer, token, publicKey, endpoint, validateProject} from './model.js?ver=2.0.0-rc.5';
+import {command6} from './ipv6.js?ver=2.0.0-rc.5';
 
 export const HELP = `브라우저 네트워크 실습 · Linux 문법의 지원 부분집합
 ip addr [show] | ip addr add <주소/접두사> dev <포트>
@@ -16,7 +16,7 @@ ip link set dev <포트> mtu <1280~9000>
 sysctl -w net.ipv6.conf.all.forwarding=0|1
 sysctl [-w] net.ipv4.ip_forward[=0|1]
 ping [-c 1~4] <IP|호스트> | traceroute -I <IP|호스트>
-dig [@DNS주소] <이름> | resolvectl dns <포트> <DNS주소>
+dig [+tcp] [-t A|AAAA|CNAME|MX|TXT] [@DNS주소] <이름> | resolvectl dns <포트> <DNS주소>
 curl http://<IP|호스트>[:포트][/경로] | dhclient <포트> | ss [-tan]
 bridge fdb [show] | bridge vlan show
 bridge vlan add|del dev <포트> vid <VLAN> [pvid untagged]
@@ -26,14 +26,15 @@ nft add chain <family> <테이블> <체인> { type filter|nat hook <hook> priori
 nft add rule <family> <테이블> <체인> [ip saddr|daddr <CIDR>] [tcp|udp dport|sport <포트>]
   [iifname|oifname <인터페이스>] [ct state new,established,related] accept|drop|reject|masquerade|snat to <IP[:포트]>|dnat to <IP[:포트]>
 nft delete rule <family> <테이블> <체인> handle <번호>
-conntrack -L | tcpdump [-i <포트|any>] [tcp|udp|icmp|arp] [host <IP>] [port <번호>]
+conntrack -L / conntrack -F | tcpdump [-i <포트|any>] [tcp|udp|icmp|arp] [host <IP>] [port <번호>]
 wg show | wg set <wg포트> private-key <가상키> [listen-port <포트>]
 wg set <wg포트> peer <가상공개키> allowed-ips <CIDR,...> endpoint <IP:포트> [persistent-keepalive <초>]
 wg set <wg포트> peer <가상공개키> remove | wg-quick up|down <wg포트>
 sim key <가상개인키> | sim reset | sim time <밀리초> | sim capture stop
 허브에는 관리 CLI가 없습니다. VPN 키·암호화는 교육용 모델입니다.
 IPv6는 Linux Ethernet의 정적 주소·경로·NS/NA·ICMPv6·MTU 학습 모델입니다.
-실제 셸, 임의 프로그램, SLAAC·DAD·DHCPv6·IPv6 방화벽·정밀 TCP 혼잡 제어·DHCP 갱신은 지원하지 않습니다.`;
+SLAAC·DAD·DHCPv6·IPv6 필터·TCP 부하·DHCP 갱신은 운영 실습의 부분 모델입니다.
+실제 셸·임의 프로그램·완전한 OS 네트워크 스택·실제 암호화는 지원하지 않습니다.`;
 
 function words(line) {
     const result = []; let current = '', quote = '', active = false;
@@ -140,7 +141,7 @@ export function command(e, n, line) {
         }
         throw new Error('지원하지 않는 nft 문법입니다. help를 확인하세요.');
     }
-    if (t[0] === 'conntrack') { need(t.length === 2 && t[1] === '-L'); return [...e.rt(n).conn.values()].filter(c => c.until > e.now).map(c => `${c.state} ${c.tuple}`).join('\n') || '(연결 추적 없음)'; }
+    if (t[0] === 'conntrack') { need(t.length === 2 && ['-L','-F'].includes(t[1])); if(t[1]==='-F'){const rt=e.rt(n),count=new Set([...rt.conn.values()].filter(v=>v.until>e.now).map(v=>v.session||v.tuple)).size;rt.conn.clear();rt.nat=[];return `conntrack: ${count} flow entries have been deleted.`;} return [...e.rt(n).conn.values()].filter(c => c.until > e.now).map(c => `${c.state} ${c.tuple}`).join('\n') || '(연결 추적 없음)'; }
     if (t[0] === 'ss') { need(t.length === 1 || t.length === 2 && t[1] === '-tan'); return [n.services.http ? `LISTEN *:${n.services.http.port}` : '', ...[...e.rt(n).tcp.values()].filter(s => s.until > e.now).map(s => `${s.state} *:${s.localPort} ${s.remote}`)].filter(Boolean).join('\n') || '(소켓 없음)'; }
     if (t[0] === 'wg') {
         if (t[1] === 'show' && t.length <= 3) return n.interfaces.filter(f => f.kind === 'wireguard' && (!t[2] || f.name === t[2])).map(f => `interface: ${f.name} (${f.up ? 'UP' : 'DOWN'})\n  가상 공개키: ${publicKey(f.privateKey)}\n  listen port: ${f.listenPort}\n${f.peers.map(p => { const v = e.vpnState(n, f, p); return `  peer: ${p.publicKey}\n    endpoint: ${v.endpoint || '(없음)'}\n    allowed ips: ${p.allowedIPs.join(', ')}\n    latest model handshake: ${v.handshake === null ? 'never' : `${e.now - v.handshake} ms 전`}`; }).join('\n')}`).join('\n') || '(WireGuard 인터페이스 없음)';

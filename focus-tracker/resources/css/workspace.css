@@ -1,0 +1,91 @@
+/* 관찰: 실제 신호 원장과 교사 해석·루브릭을 구분하는 작업면 본체. */
+.ftk-workspace { min-width:0;width:100%;color:var(--ojp-color-ink); }
+.ftk-console.ftk-workspace { max-width:1120px;margin-inline:auto; }
+.ftk-console.ftk-workspace[data-width="wide"] { max-width:none; }
+.ftk-workspace [hidden] { display:none; }
+.ftk-workspace .ftk-workbar { display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;margin-bottom:16px; }
+.ftk-workspace .ftk-location { display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;min-width:0; }
+.ftk-workspace .ftk-location h1,.ftk-workspace .ftk-workbar h1 { margin:0;overflow-wrap:anywhere; }
+.ftk-workspace .ftk-view-options { box-sizing:border-box;width:min(360px,calc(100vw - 32px));max-height:80dvh;overflow:auto;padding:24px;border:1px solid var(--ojp-color-line);border-radius:12px;background:var(--ojp-color-surface);color:var(--ojp-color-ink); }
+.ftk-workspace .ftk-view-options h2 { margin:0 0 20px;font-size:20px; }
+.ftk-workspace .ftk-view-options label { display:flex;align-items:center;gap:8px;margin-bottom:16px; }
+.ftk-workspace .ftk-view-options .ojp-navigation-list { margin-bottom:16px; }
+.ftk-workspace .ftk-scope-bar:not([hidden]) { display:flex;align-items:end;flex-wrap:wrap;gap:12px;padding:16px 0;border-block:1px solid var(--ojp-color-line);margin-block:16px; }
+.ftk-workspace .ftk-scope-bar select { max-width:min(100%,480px);min-width:0; }
+.ftk-workspace .ftk-section { min-width:0;margin-block:24px; }
+.ftk-workspace .ftk-section h2 { font-size:20px;line-height:28px;margin:0 0 16px; }
+.ftk-workspace .ftk-messages:empty { display:none; }
+.ftk-workspace .ftk-form { display:grid;gap:24px;width:100%;max-width:760px;margin-inline:auto; }
+.ftk-workspace .ftk-form input[type=number] { max-width:10rem; }
+.ftk-workspace .ftk-form .ojp-field { display:grid;gap:8px;min-width:0;margin:0; }
+.ftk-workspace .ftk-form .ojp-field-help { margin:0; }
+.ftk-workspace .ftk-form > fieldset { display:grid;gap:16px;min-width:0;border:0;padding:20px 0;margin:0;border-top:1px solid var(--ojp-color-line); }
+.ftk-workspace .ftk-form > fieldset > legend { font-size:16px;font-weight:600;padding:0; }
+.ftk-workspace .ftk-weights { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px; }
+.ftk-workspace .ftk-scope { display:grid;grid-template-columns:minmax(120px,1fr) minmax(0,2fr);gap:8px 16px; }
+.ftk-workspace .ftk-scope dd { margin:0;overflow-wrap:anywhere; }
+.ftk-workspace .ftk-schedule-filter { max-width:360px;margin-block:20px; }
+.ftk-workspace .ftk-design-library { margin-top:32px;padding-top:24px;border-top:1px solid var(--ojp-color-line); }
+.ftk-workspace .ftk-design-library ul { list-style:none;padding:0;margin:0; }
+.ftk-workspace .ftk-design-library li { display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--ojp-color-line); }
+.ftk-workspace .ftk-design-library li > a { flex:1; }
+.ftk-workspace .ftk-activity-window,.ftk-workspace .ftk-activity-context,.ftk-workspace .ftk-receipt-time { display:block;color:var(--ojp-color-muted);font-size:12px;line-height:18px;margin-top:4px; }
+.ftk-workspace .ftk-schedule-actions,.ftk-workspace .ojp-form-actions,.ftk-workspace .ftk-journal-tools { display:flex;align-items:center;flex-wrap:wrap;gap:8px; }
+.ftk-workspace .ftk-schedule-actions { justify-content:flex-end; }
+.ftk-workspace .ftk-row-actions { text-align:end; }
+.ftk-workspace .ftk-receipts { width:100%;table-layout:fixed; }
+.ftk-workspace .ftk-receipts :is(th,td) { overflow-wrap:anywhere; }
+.ftk-workspace .ftk-receipts th:first-child { width:24%; }
+.ftk-workspace .ftk-receipts th:last-child { width:24%; }
+.ftk-workspace .ftk-needs-review td { background:var(--ojp-color-warning-bg); }
+.ftk-workspace .ftk-review-badge { margin-inline-start:8px; }
+.ftk-workspace .ftk-observation-evidence { border-top:1px solid var(--ojp-color-line);padding-top:24px; }
+.ftk-workspace .ftk-timeline-chart { min-width:0;overflow-x:auto; }
+.ftk-workspace .ftk-timeline-chart svg { display:block;width:100%;height:auto;border:1px solid var(--ojp-color-line);border-radius:8px;background:var(--ojp-color-surface); }
+.ftk-workspace .ftk-tl-away { fill:var(--ojp-color-danger);fill-opacity:.3; }
+.ftk-workspace .ftk-tl-active,.ftk-workspace .ftk-category-material { fill:var(--ojp-color-success); }
+.ftk-workspace .ftk-tl-submit,.ftk-workspace .ftk-category-submission { fill:var(--ojp-color-info); }
+.ftk-workspace .ftk-tl-run,.ftk-workspace .ftk-category-practice { fill:var(--ojp-color-warning); }
+.ftk-workspace .ftk-category-problem { fill:var(--ojp-color-primary); }
+.ftk-workspace .ftk-category-game { fill:var(--ojp-color-primary);fill-opacity:.6; }
+.ftk-workspace .ftk-category-discussion { fill:var(--ojp-color-info);fill-opacity:.6; }
+.ftk-workspace .ftk-tl-other,.ftk-workspace .ftk-category-other,.ftk-workspace .ftk-category-unclassified,.ftk-workspace .ftk-tl-category-label { fill:var(--ojp-color-muted); }
+.ftk-workspace .ftk-tl-category-label { font-size:12px; }
+.ftk-workspace .ftk-timeline-legend { display:flex;flex-wrap:wrap;gap:16px;margin-top:12px;color:var(--ojp-color-muted);font-size:12px; }
+.ftk-workspace .ftk-legend-swatch { display:inline-block;width:10px;height:10px;margin-inline-end:4px; }
+.ftk-workspace .ftk-legend-swatch--dot { border-radius:50%; }
+.ftk-workspace .ftk-legend-swatch--active { background:var(--ojp-color-success); }
+.ftk-workspace .ftk-legend-swatch--away { background:var(--ojp-color-danger);opacity:.3; }
+.ftk-workspace .ftk-legend-swatch--submit { background:var(--ojp-color-info); }
+.ftk-workspace .ftk-legend-swatch--run { background:var(--ojp-color-warning); }
+.ftk-workspace .ftk-page-visits,.ftk-workspace .ftk-category-transitions { margin-top:20px; }
+.ftk-workspace .ftk-page-visits :is(th,td),.ftk-workspace .ftk-category-transitions li { overflow-wrap:anywhere; }
+.ftk-workspace .ftk-page-visits caption { text-align:start;padding-block:8px; }
+.ftk-workspace .ftk-journal,.ftk-workspace .ftk-deploy { box-sizing:border-box;width:min(720px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:24px;border:1px solid var(--ojp-color-line);border-radius:12px;background:var(--ojp-color-surface);color:var(--ojp-color-ink); }
+.ftk-workspace .ftk-journal label { display:grid;gap:8px;margin-block:16px; }
+.ftk-workspace .ftk-journal textarea { width:100%; }
+.ftk-workspace .ftk-journal pre { white-space:pre-wrap;overflow-wrap:anywhere; }
+.ftk-workspace [data-focus-picker] .choice { display:inline-flex;gap:8px;align-items:center;margin:4px 16px 4px 0; }
+.ftk-workspace [data-focus-picker] textarea { width:100%;display:block; }
+.ftk-workspace .focus-metrics { display:flex;flex-wrap:wrap;gap:16px 24px;padding:0; }
+.ftk-workspace .focus-metrics dd { margin:4px 0;font-weight:600; }
+.ftk-workspace .focus-readout progress { width:80px;max-width:100%; }
+.ftk-workspace .focus-readout td { overflow-wrap:anywhere; }
+.ftk-self-view.ftk-workspace { max-width:1000px;margin-inline:auto; }
+.ftk-workspace .ftk-observation-summary { padding-block:24px; }
+.ftk-workspace .ftk-observation-summary h2 { margin:0 0 24px;font-size:20px;line-height:28px; }
+.ftk-workspace .ftk-self-metrics { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;margin:0 0 24px; }
+.ftk-workspace .ftk-self-metrics > div { min-width:0;border-inline-start:1px solid var(--ojp-color-line);padding-inline-start:16px; }
+.ftk-workspace .ftk-self-metrics dt { font-size:14px;color:var(--ojp-color-muted); }
+.ftk-workspace .ftk-self-metrics dd { margin:8px 0 0;font-size:28px;line-height:36px;font-weight:600;overflow-wrap:anywhere; }
+.ftk-workspace .ftk-observation-summary > footer { border-top:1px solid var(--ojp-color-line);padding-top:20px; }
+.ftk-workspace .ftk-self-total { margin:0 0 12px;font-size:14px;color:var(--ojp-color-muted); }
+.ftk-workspace .ftk-self-total strong { font-size:20px;color:var(--ojp-color-ink);margin-inline-start:8px; }
+.ftk-workspace .ftk-checks-panel { border-top:1px solid var(--ojp-color-line);padding-top:24px;margin-top:24px; }
+@media(max-width:767px) {
+ .ftk-workspace .ftk-weights,.ftk-workspace .ftk-scope { grid-template-columns:minmax(0,1fr); }
+ .ftk-workspace .ftk-self-metrics { grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 16px; }
+ .ftk-workspace .ftk-self-metrics dd { font-size:24px;line-height:32px; }
+ .ftk-workspace .ftk-receipts [data-action="view-original"] { max-width:100%;white-space:normal; }
+ .ftk-workspace .ftk-journal,.ftk-workspace .ftk-deploy { padding:16px; }
+}

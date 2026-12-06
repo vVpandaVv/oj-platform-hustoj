@@ -29,15 +29,18 @@ final class ProblemCatalogService
     /**
      * @return list<JudgeProblem>
      */
-    public function publicPage(string $keyword, int $limit, int $offset): array
+    public function publicPage(string $keyword, int $limit, int $offset, ?\CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemCategory $category = null, int $viewerUserId = 0): array
     {
         return $this->searchList(
-            new ProblemSearch(
+            (new ProblemSearch(
                 $keyword,
                 ProblemVisibility::Published,
                 $limit,
-                $offset
-            )
+                $offset,
+                null,
+                null,
+                $category
+            ))->withPublishedHiddenIds($this->access->visibleHiddenPublishedIds($viewerUserId))
         );
     }
 
@@ -47,10 +50,11 @@ final class ProblemCatalogService
             ? $this->problems->searchList($search) : $this->problems->search($search);
     }
 
-    public function publicCount(string $keyword): int
+    public function publicCount(string $keyword, ?\CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemCategory $category = null, int $viewerUserId = 0): int
     {
         return $this->problems->count(
-            new ProblemSearch($keyword, ProblemVisibility::Published, 1)
+            (new ProblemSearch($keyword, ProblemVisibility::Published, 1, 0, null, null, $category))
+                ->withPublishedHiddenIds($this->access->visibleHiddenPublishedIds($viewerUserId))
         );
     }
 
@@ -63,11 +67,10 @@ final class ProblemCatalogService
         ?ProblemVisibility $visibility,
         int $limit,
         int $offset,
-        ?bool $specialJudge = null
+        ?bool $specialJudge = null,
+        ?\CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemCategory $category = null
     ): array {
-        $problemIds = $this->permissions->can($userId, 'oj_manage_problems')
-            ? null
-            : $this->assignments->problemIdsForUser($userId);
+        [$problemIds, $excluded] = $this->access->managedScope($userId);
 
         return $this->searchList(
             new ProblemSearch(
@@ -76,7 +79,10 @@ final class ProblemCatalogService
                 $limit,
                 $offset,
                 $problemIds,
-                $specialJudge
+                $specialJudge,
+                $category,
+                null,
+                $excluded
             )
         );
     }
@@ -85,11 +91,10 @@ final class ProblemCatalogService
         int $userId,
         string $keyword,
         ?ProblemVisibility $visibility,
-        ?bool $specialJudge = null
+        ?bool $specialJudge = null,
+        ?\CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemCategory $category = null
     ): int {
-        $problemIds = $this->permissions->can($userId, 'oj_manage_problems')
-            ? null
-            : $this->assignments->problemIdsForUser($userId);
+        [$problemIds, $excluded] = $this->access->managedScope($userId);
 
         return $this->problems->count(
             new ProblemSearch(
@@ -98,7 +103,10 @@ final class ProblemCatalogService
                 1,
                 0,
                 $problemIds,
-                $specialJudge
+                $specialJudge,
+                $category,
+                null,
+                $excluded
             )
         );
     }
@@ -136,7 +144,9 @@ final class ProblemCatalogService
     ): array
     {
         $visible = [];
-        foreach ($this->problems->findMany($problemIds) as $problem) {
+        $problems = $this->problems->findMany($problemIds);
+        $this->access->preload(array_map(static fn (JudgeProblem $problem): ProblemId => $problem->id(), $problems));
+        foreach ($problems as $problem) {
             if ($this->access->canView(
                 $userId,
                 $problem->id(),
@@ -149,6 +159,27 @@ final class ProblemCatalogService
 
         return $visible;
     }
+    /**
+     * D-013 follow-up: problems the person may add to a class or contest of
+     * the given school (see ProblemAccessPolicy::canLinkInSchool()).
+     *
+     * @param list<ProblemId> $problemIds
+     * @return array<int, JudgeProblem>
+     */
+    public function findLinkableMany(int $userId, array $problemIds, int $schoolKey): array
+    {
+        $linkable = [];
+        $problems = $this->problems->findMany($problemIds);
+        $this->access->preload(array_map(static fn (JudgeProblem $problem): ProblemId => $problem->id(), $problems));
+        foreach ($problems as $problem) {
+            if ($this->access->canLinkInSchool($userId, $problem->id(), $problem->visibility(), $schoolKey)) {
+                $linkable[$problem->id()->value()] = $problem;
+            }
+        }
+
+        return $linkable;
+    }
+
     /** @param list<ProblemId> $problemIds @return array<int, JudgeProblem> */
     public function findManagedMany(int $userId, array $problemIds): array
     {

@@ -6,10 +6,10 @@ use CodingPanda\OjPlatform\AddonApi\V1\AddonTeachingContextQueryV1;
 use CodingPanda\OjPlatform\AddonApi\V1\AddonAssignmentRosterQueryV1;
 
 final class Roster {
-    public static function contexts(string $cursor = ''): array|\WP_Error {
+    public static function contexts(string $cursor = '', bool $groupsOnly = false): array|\WP_Error {
         $gateway=Runtime_Bridge::contexts();
         if(!$gateway) return self::error('학급 연동을 사용할 수 없습니다.',503);
-        $result=$gateway->listTeachingContexts(new AddonTeachingContextQueryV1(get_current_user_id(),array('class','group'),'',$cursor,100));
+        $result=$gateway->listTeachingContexts(new AddonTeachingContextQueryV1(get_current_user_id(),$groupsOnly?['group']:['class','group'],'',$cursor,100));
         if(!$result->isSuccessful()) return self::error('담당 학급 목록을 조회할 수 없습니다.',403);
         return array('items'=>array_map(static fn($item)=>array('type'=>$item->type(),'id'=>$item->id(),'label'=>$item->label(),'revision'=>$item->revision()),$result->items()),'nextCursor'=>$result->nextCursor());
     }

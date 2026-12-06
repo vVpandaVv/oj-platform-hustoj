@@ -1,4 +1,5 @@
 import * as React from "react";
+import { ImportTitleOptions } from "./ImportTitleOptions";
 import {
   Archive,
   ArrowDown,
@@ -269,7 +270,9 @@ function packageImportNotice(
       ? `, 미디어 ${result.assetsImported}개 등록`
       : "";
 
-  return `${label} 가져왔습니다. ${created}. ${reusedText}${conflictText}${assetText}.`;
+  const titles = replaced.topics + replaced.chapters + replaced.sections;
+  const titleText = titles ? `, 목차 제목 ${titles}개 갱신` : "";
+  return `${label} 가져왔습니다. ${created}. ${reusedText}${conflictText}${titleText}${assetText}.`;
 }
 
 function emptyPackageCounters(): PackageImportResult["created"] {
@@ -686,6 +689,7 @@ export function ContentWorkspace() {
     React.useState<ImportPreviewProblem | null>(null);
   const [importConflictPolicy, setImportConflictPolicy] =
     React.useState<ContentImportLessonConflictPolicy>("create_new");
+  const [updateContainerTitles, setUpdateContainerTitles] = React.useState(false);
   const [importConflictPolicies, setImportConflictPolicies] =
     React.useState<ContentImportLessonConflictPolicyMap>({});
   const [isImportingPackage, setIsImportingPackage] = React.useState(false);
@@ -2021,6 +2025,7 @@ export function ContentWorkspace() {
     setImportPreviewProblem(null);
     const initialConflictPolicy: ContentImportLessonConflictPolicy = "create_new";
     setImportConflictPolicy(initialConflictPolicy);
+    setUpdateContainerTitles(false);
     setImportConflictPolicies({});
     if (!await persistActiveLesson("navigation")) {
       setNotice("현재 레슨을 저장하지 못해 패키지 가져오기를 중단했습니다.");
@@ -2149,10 +2154,12 @@ export function ContentWorkspace() {
         Object.keys(importConflictPolicies).length > 0 ? importConflictPolicies : undefined;
       const rawResult = pendingImport.isZip
         ? await contentApi.importZipPackage(requirePendingZipFile(pendingImport), {
+            updateContainerTitles,
             lessonConflictPolicy: importConflictPolicy,
             lessonConflictPolicyBySourceId,
           })
         : await contentApi.importPackage(requirePendingJsonPackage(pendingImport), {
+            updateContainerTitles,
             lessonConflictPolicy: importConflictPolicy,
             lessonConflictPolicyBySourceId,
           });
@@ -2586,6 +2593,8 @@ export function ContentWorkspace() {
 
       {pendingImport ? (
         <ImportPreviewPanel
+          updateContainerTitles={updateContainerTitles}
+          onUpdateContainerTitles={setUpdateContainerTitles}
           importConflictPolicies={importConflictPolicies}
           importConflictPolicy={importConflictPolicy}
           isImporting={isImportingPackage}
@@ -2610,26 +2619,26 @@ export function ContentWorkspace() {
   const managementBanners = (
     <>
       {addTarget ? (
-        <div className="rounded-xl border border-blue-100 bg-blue-50 p-4">
+        <div className="rounded-xl border border-blue-100 bg-[var(--ojp-color-accent-bg)] p-4">
           <form className="flex flex-wrap items-center gap-2" onSubmit={submitAddNode}>
             <label className="shrink-0 text-sm font-semibold text-blue-950">
               {nodeLabels[addTarget.type]} 이름
             </label>
             <input
               autoFocus
-              className="min-w-72 flex-1 rounded-md border border-blue-200 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              className="ojp-input min-w-72 flex-1"
               placeholder={`${nodeLabels[addTarget.type]} 제목을 입력하세요`}
               value={newTitle}
               onChange={(event) => setNewTitle(event.target.value)}
             />
             <button
-              className="rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+              className="ojp-button ojp-button--primary"
               type="submit"
             >
               추가
             </button>
             <button
-              className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              className="ojp-button ojp-button--plain"
               type="button"
               onClick={() => {
                 setAddTarget(null);
@@ -2648,19 +2657,19 @@ export function ContentWorkspace() {
             <label className="shrink-0 text-sm font-semibold text-amber-950">
               {nodeLabels[editingNode.type]} 수정
             </label>
-            <span className="rounded-full border border-amber-200 bg-white px-2.5 py-1 text-xs font-semibold text-amber-900">
+            <span className="rounded-full border border-amber-200 bg-[var(--ojp-color-surface)] px-2.5 py-1 text-xs font-semibold text-amber-900">
               ID {editingNode.id}
             </span>
             <input
               autoFocus
-              className="min-w-72 flex-1 rounded-md border border-amber-200 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-100"
+              className="ojp-input min-w-72 flex-1"
               value={editTitle}
               onChange={(event) => setEditTitle(event.target.value)}
             />
             <label className="flex items-center gap-2 text-sm font-semibold text-amber-950">
               상태
               <select
-                className="rounded-md border border-amber-200 bg-white px-2 py-2 text-sm"
+                className="ojp-select"
                 disabled={!canPublish && editingNode.status === "published"}
                 value={editStatus}
                 onChange={(event) => setEditStatus(event.target.value as ContentStatus)}
@@ -2677,13 +2686,13 @@ export function ContentWorkspace() {
               </select>
             </label>
             <button
-              className="rounded-md bg-amber-600 px-3 py-2 text-sm font-semibold text-white hover:bg-amber-700"
+              className="ojp-button ojp-button--primary"
               type="submit"
             >
               수정 저장
             </button>
             <button
-              className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              className="ojp-button ojp-button--plain"
               type="button"
               onClick={() => {
                 setEditingNode(null);
@@ -2889,8 +2898,8 @@ export function ContentWorkspace() {
       <ContentManagementShell {...shellProps}>
         {managementBanners}
         {selectedLesson ? (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+          <div className="rcis-lesson-document">
+            <div className="rcis-document-tools">
               <h2 className="min-w-0 break-words text-base font-semibold">{selectedLesson.title}</h2>
               <ContentRemovalButtons node={selectedLesson} disabled={isNodeActionPending || (!canPublish && selectedLesson.status === "published")} onArchive={archiveContentNode} onDelete={deleteContentNode} />
             </div>
@@ -2907,14 +2916,14 @@ export function ContentWorkspace() {
                 </div>
                 <div className="flex items-center gap-2">
                   <button
-                    className="rounded-md bg-amber-700 px-3 py-2 font-semibold text-white hover:bg-amber-800"
+                    className="ojp-button ojp-button--plain"
                     type="button"
                     onClick={restorePendingRecovery}
                   >
                     복구본 열기
                   </button>
                   <button
-                    className="rounded-md border border-amber-300 bg-white px-3 py-2 font-semibold text-amber-900 hover:bg-amber-100"
+                    className="ojp-button ojp-button--plain"
                     type="button"
                     onClick={discardPendingRecovery}
                   >
@@ -2926,7 +2935,7 @@ export function ContentWorkspace() {
 
             <section
               aria-label={`레슨 편집: ${selectedLesson.title}`}
-              className="overflow-visible border border-slate-200 bg-white shadow-sm"
+              className="rcis-lesson-editor"
             >
               <EditorErrorBoundary key={`${selectedLesson.id}:${editorResetKey}:boundary`}>
                 <PlateEditor
@@ -2971,14 +2980,14 @@ class EditorErrorBoundary extends React.Component<
     }
 
     return (
-      <div className="min-h-[520px] bg-white p-8">
+      <div className="min-h-[520px] bg-[var(--ojp-color-surface)] p-8">
         <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-900">
           <p className="font-semibold">편집기 화면을 유지했습니다.</p>
           <p className="mt-2 leading-6">
             Plate 편집기 로딩 중 오류가 발생했지만 전체 페이지가 사라지지 않도록
             차단했습니다. 아래 오류 내용을 기준으로 수정할 수 있습니다.
           </p>
-          <pre className="mt-4 max-h-40 overflow-auto rounded-lg bg-white p-3 text-xs text-red-800">
+          <pre className="mt-4 max-h-40 overflow-auto rounded-lg bg-[var(--ojp-color-surface)] p-3 text-xs text-red-800">
             {this.state.error.message}
           </pre>
         </div>
@@ -4239,11 +4248,11 @@ function QualityChecklist({ checks }: { checks: QualityCheck[] }) {
   const failedRequiredCount = checks.filter((check) => check.required && !check.passed).length;
 
   return (
-    <section className="mb-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <section className="mb-4 rounded-xl border border-[var(--ojp-color-line)] bg-[var(--ojp-color-surface)] p-4 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-base font-semibold text-slate-950">저장 전 품질 확인</h3>
-          <p className="mt-1 text-sm text-slate-500">
+          <h3 className="text-base font-semibold text-[var(--ojp-color-ink)]">저장 전 품질 확인</h3>
+          <p className="mt-1 text-sm text-[var(--ojp-color-muted)]">
             필수 항목을 통과해야 레슨을 저장할 수 있습니다.
           </p>
         </div>
@@ -4268,11 +4277,11 @@ function QualityChecklist({ checks }: { checks: QualityCheck[] }) {
                 ? "border-emerald-100 bg-emerald-50/60"
                 : check.required
                   ? "border-amber-200 bg-amber-50"
-                  : "border-slate-200 bg-slate-50",
+                  : "border-[var(--ojp-color-line)] bg-[var(--ojp-color-subtle)]",
             ].join(" ")}
           >
             <div className="flex items-center justify-between gap-2">
-              <p className="font-semibold text-slate-950">{check.label}</p>
+              <p className="font-semibold text-[var(--ojp-color-ink)]">{check.label}</p>
               <span
                 className={[
                   "rounded-full px-2 py-0.5 text-xs font-semibold",
@@ -4280,13 +4289,13 @@ function QualityChecklist({ checks }: { checks: QualityCheck[] }) {
                     ? "bg-emerald-100 text-emerald-700"
                     : check.required
                       ? "bg-amber-100 text-amber-700"
-                      : "bg-slate-100 text-slate-500",
+                      : "bg-[var(--ojp-color-subtle)] text-[var(--ojp-color-muted)]",
                 ].join(" ")}
               >
                 {check.passed ? "정상" : check.required ? "필수" : "선택"}
               </span>
             </div>
-            <p className="mt-1 text-sm text-slate-600">{check.help}</p>
+            <p className="mt-1 text-sm text-[var(--ojp-color-muted)]">{check.help}</p>
           </div>
         ))}
       </div>
@@ -4329,11 +4338,11 @@ function AuthoringWorkflow({
           : "기본 작성 흐름이 완료되었습니다.";
 
   return (
-    <section className="mb-4 rounded-xl border border-blue-100 bg-blue-50/70 p-4">
+    <section className="mb-4 rounded-xl border border-blue-100 bg-[var(--ojp-color-accent-bg)]/70 p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-base font-semibold text-slate-950">작성 흐름</h3>
-          <p className="mt-1 text-sm text-slate-600">{nextStep}</p>
+          <h3 className="text-base font-semibold text-[var(--ojp-color-ink)]">작성 흐름</h3>
+          <p className="mt-1 text-sm text-[var(--ojp-color-muted)]">{nextStep}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {steps.map((step, index) => (
@@ -4343,7 +4352,7 @@ function AuthoringWorkflow({
                 "rounded-full border px-3 py-1 text-sm font-semibold",
                 step.done
                   ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                  : "border-slate-200 bg-white text-slate-500",
+                  : "border-[var(--ojp-color-line)] bg-[var(--ojp-color-surface)] text-[var(--ojp-color-muted)]",
               ].join(" ")}
             >
               {index + 1}. {step.label}
@@ -4354,14 +4363,14 @@ function AuthoringWorkflow({
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button
-          className="rounded-md border border-blue-200 bg-white px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50"
+          className="ojp-button ojp-button--plain"
           type="button"
           onClick={onStartLesson}
         >
           새 레슨 만들기
         </button>
         <button
-          className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+          className="ojp-button ojp-button--plain"
           disabled={!hasLesson}
           type="button"
           onClick={() => onApplyTemplate("concept")}
@@ -4369,7 +4378,7 @@ function AuthoringWorkflow({
           개념 설명 템플릿
         </button>
         <button
-          className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+          className="ojp-button ojp-button--plain"
           disabled={!hasLesson}
           type="button"
           onClick={() => onApplyTemplate("example")}
@@ -4377,7 +4386,7 @@ function AuthoringWorkflow({
           예제 풀이 템플릿
         </button>
         <button
-          className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+          className="ojp-button ojp-button--plain"
           disabled={!hasLesson}
           type="button"
           onClick={() => onApplyTemplate("quiz")}
@@ -4385,7 +4394,7 @@ function AuthoringWorkflow({
           확인 문제 템플릿
         </button>
         <button
-          className="rounded-md bg-slate-950 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+          className="ojp-button ojp-button--primary"
           disabled={!hasLesson || !dirty || viewMode !== "editor"}
           type="button"
           onClick={onSave}
@@ -4414,21 +4423,21 @@ function SourcePanel({
     <div className="space-y-3 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-base font-semibold text-slate-950">레슨 소스</h3>
-          <p className="mt-1 text-sm text-slate-500">
+          <h3 className="text-base font-semibold text-[var(--ojp-color-ink)]">레슨 소스</h3>
+          <p className="mt-1 text-sm text-[var(--ojp-color-muted)]">
             Plate 문서 구조를 JSON으로 확인하고, 필요한 경우 수정해 다시 적용합니다.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <button
-            className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            className="ojp-button ojp-button--plain"
             type="button"
             onClick={onRefresh}
           >
             현재 내용 불러오기
           </button>
           <button
-            className="rounded-md bg-slate-950 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+            className="ojp-button ojp-button--primary"
             type="button"
             onClick={onApply}
           >
@@ -4442,7 +4451,7 @@ function SourcePanel({
         </div>
       ) : null}
       <textarea
-        className="min-h-[520px] w-full resize-y rounded-lg border border-slate-200 bg-slate-950 p-4 font-mono text-sm leading-6 text-slate-100 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+        className="ojp-textarea w-full"
         spellCheck={false}
         value={sourceText}
         onChange={(event) => onChange(event.target.value)}
@@ -4470,19 +4479,19 @@ function ImportResultPanel({
 
   return (
     <section className="border-b border-emerald-100 bg-emerald-50 px-8 py-4">
-      <div className="rounded-xl border border-emerald-200 bg-white p-4 shadow-sm">
+      <div className="rounded-xl border border-emerald-200 bg-[var(--ojp-color-surface)] p-4 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-sm font-semibold text-emerald-800">패키지 가져오기 완료</p>
-            <h3 className="mt-1 text-lg font-semibold text-slate-950">{result.topic.title}</h3>
-            <p className="mt-1 text-sm text-slate-600">
+            <h3 className="mt-1 text-lg font-semibold text-[var(--ojp-color-ink)]">{result.topic.title}</h3>
+            <p className="mt-1 text-sm text-[var(--ojp-color-muted)]">
               {result.label} · {result.fileName} · {result.importedAt}
             </p>
           </div>
           <div className="flex items-center gap-2">
             {result.selectedLessonId ? (
               <button
-                className="rounded-md bg-emerald-700 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
+                className="ojp-button ojp-button--plain"
                 type="button"
                 onClick={() => onOpenLesson(result.selectedLessonId as string)}
               >
@@ -4490,7 +4499,7 @@ function ImportResultPanel({
               </button>
             ) : null}
             <button
-              className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+              className="ojp-button ojp-button--plain"
               type="button"
               onClick={onClose}
             >
@@ -4501,14 +4510,14 @@ function ImportResultPanel({
 
         <div className="mt-4 grid gap-3 md:grid-cols-4">
           {rows.map(([label, created, reused]) => (
-            <div key={label} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-              <p className="text-xs font-semibold text-slate-500">{label}</p>
-              <p className="mt-1 text-sm font-semibold text-slate-900">
+            <div key={label} className="rounded-lg border border-[var(--ojp-color-line)] bg-[var(--ojp-color-subtle)] px-3 py-2">
+              <p className="text-xs font-semibold text-[var(--ojp-color-muted)]">{label}</p>
+              <p className="mt-1 text-sm font-semibold text-[var(--ojp-color-ink)]">
                 새로 생성 {created}개
               </p>
-              <p className="text-xs text-slate-500">기존 위치 재사용 {reused}개</p>
+              <p className="text-xs text-[var(--ojp-color-muted)]">기존 위치 재사용 {reused}개</p>
               {label === "레슨" && changedLessons ? (
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[var(--ojp-color-muted)]">
                   대체 {result.replaced.lessons}개 · 건너뜀 {result.skipped.lessons}개
                 </p>
               ) : null}
@@ -4516,18 +4525,21 @@ function ImportResultPanel({
           ))}
         </div>
 
+        {result.replaced.topics + result.replaced.chapters + result.replaced.sections > 0 ? (
+          <p className="mt-3 text-sm text-emerald-800">목차 제목 갱신: 주제 {result.replaced.topics}개 · 챕터 {result.replaced.chapters}개 · 장 {result.replaced.sections}개</p>
+        ) : null}
         <div className="mt-4 grid gap-3 text-sm md:grid-cols-3">
-          <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
-            <p className="text-xs font-semibold text-slate-500">가져온 주제 ID</p>
-            <p className="mt-1 break-all font-mono text-xs text-slate-700">{result.topic.id}</p>
+          <div className="rounded-lg border border-[var(--ojp-color-line)] bg-[var(--ojp-color-surface)] px-3 py-2">
+            <p className="text-xs font-semibold text-[var(--ojp-color-muted)]">가져온 주제 ID</p>
+            <p className="mt-1 break-all font-mono text-xs text-[var(--ojp-color-ink-2)]">{result.topic.id}</p>
           </div>
-          <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
-            <p className="text-xs font-semibold text-slate-500">주제 슬러그</p>
-            <p className="mt-1 break-all font-mono text-xs text-slate-700">{result.topic.slug}</p>
+          <div className="rounded-lg border border-[var(--ojp-color-line)] bg-[var(--ojp-color-surface)] px-3 py-2">
+            <p className="text-xs font-semibold text-[var(--ojp-color-muted)]">주제 슬러그</p>
+            <p className="mt-1 break-all font-mono text-xs text-[var(--ojp-color-ink-2)]">{result.topic.slug}</p>
           </div>
-          <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
-            <p className="text-xs font-semibold text-slate-500">미디어/ID 매핑</p>
-            <p className="mt-1 text-sm font-semibold text-slate-900">
+          <div className="rounded-lg border border-[var(--ojp-color-line)] bg-[var(--ojp-color-surface)] px-3 py-2">
+            <p className="text-xs font-semibold text-[var(--ojp-color-muted)]">미디어/ID 매핑</p>
+            <p className="mt-1 text-sm font-semibold text-[var(--ojp-color-ink)]">
               미디어 {result.assetsImported ?? 0}개 · 항목 매핑 {result.mappedItems}개
             </p>
           </div>
@@ -4595,6 +4607,21 @@ function ContentManagementShell({
   onViewChange: (view: WorkspaceView) => void;
 }) {
   const [isMobileOutlineOpen, setIsMobileOutlineOpen] = React.useState(false);
+  const [isOutlineVisible, setIsOutlineVisible] = React.useState(true);
+  const [isPreviewOpen, setIsPreviewOpen] = React.useState(false);
+  const [previewWidth, setPreviewWidth] = React.useState(320);
+  const outlineDialogRef = React.useRef<HTMLDialogElement>(null);
+  const drawerDialogRef = React.useRef<HTMLDialogElement>(null);
+  React.useEffect(() => {
+    const dialog = outlineDialogRef.current;
+    if (isMobileOutlineOpen && dialog && !dialog.open) dialog.showModal();
+    if (!isMobileOutlineOpen && dialog?.open) dialog.close();
+  }, [isMobileOutlineOpen]);
+  React.useEffect(() => {
+    const dialog = drawerDialogRef.current;
+    if (drawerContent && drawerTitle && dialog && !dialog.open) dialog.showModal();
+    if ((!drawerContent || !drawerTitle) && dialog?.open) dialog.close();
+  }, [drawerContent, drawerTitle]);
   const selectedTree = trees.find((tree) => tree.topic.id === selectedTopicId) ?? null;
   const showOutline = view === "lesson";
   const isOverlayOpen = isMobileOutlineOpen || Boolean(drawerContent && drawerTitle);
@@ -4701,184 +4728,29 @@ function ContentManagementShell({
       onToggle={onToggle}
     />
   ) : (
-    <div className="rounded-md border border-dashed border-slate-300 p-4 text-sm text-slate-600">
+    <div className="rounded-md border border-dashed border-[var(--ojp-color-line-strong)] p-4 text-sm text-[var(--ojp-color-muted)]">
       선택한 주제의 목차가 없습니다.
     </div>
   );
 
   return (
-    <div
-      ref={workspaceRef}
-      data-contents-workspace={view}
-      className={showOutline
-        ? "flex min-h-0 flex-col overflow-hidden bg-slate-50 text-slate-950"
-        : "relative bg-slate-50 text-slate-950"}
-      style={showOutline ? { height: workspaceHeight ?? "calc(100dvh - 8rem)" } : undefined}
-    >
-      <header className="sticky top-0 z-40 h-16 shrink-0 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-full max-w-[1680px] items-center justify-between gap-2 px-3 sm:px-5">
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            {showOutline ? (
-              <button
-                aria-label="목차 열기"
-                aria-expanded={isMobileOutlineOpen}
-                className="flex size-11 shrink-0 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 lg:hidden"
-                title="목차 열기"
-                type="button"
-                onClick={() => setIsMobileOutlineOpen(true)}
-              >
-                <Menu aria-hidden="true" className="size-5" />
-              </button>
-            ) : null}
-
-            <button
-              aria-label="콘텐츠 라이브러리로 이동"
-              className="flex size-11 shrink-0 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100"
-              title="콘텐츠 라이브러리"
-              type="button"
-              onClick={() => onViewChange("library")}
-            >
-              <Library aria-hidden="true" className="size-5" />
-            </button>
-
-            {view !== "library" ? (
-              <select
-                aria-label="작업할 주제 선택"
-                className="hidden max-w-52 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 md:block"
-                value={selectedTopicId ?? ""}
-                onChange={(event) => {
-                  const nextTree = trees.find((tree) => tree.topic.id === event.target.value);
-
-                  if (nextTree) {
-                    onSelectTopic(nextTree);
-                  }
-                }}
-              >
-                {trees.map((tree) => (
-                  <option key={tree.topic.id} value={tree.topic.id}>
-                    {tree.topic.title}
-                  </option>
-                ))}
-              </select>
-            ) : null}
-
-            <div className="min-w-0">
-              <h1 className="truncate text-sm font-semibold text-slate-950 sm:text-base">
-                {heading}
-              </h1>
-              <p className="hidden truncate text-xs text-slate-500 xl:block">
-                {selectedContextLabel}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1">
-            {view === "outline" && selectedLessonId ? (
-              <button
-                className="hidden items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 sm:flex"
-                type="button"
-                onClick={() => onViewChange("lesson")}
-              >
-                <BookOpen aria-hidden="true" className="size-4" />
-                레슨 작성
-              </button>
-            ) : null}
-
-            {view === "lesson" ? (
-              <>
-                <button
-                  className="hidden rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 lg:block"
-                  type="button"
-                  onClick={() => onViewChange("outline")}
-                >
-                  목차 편집
-                </button>
-                <span
-                  className={[
-                    "inline-flex max-w-24 truncate rounded-full border px-2 py-1 text-[11px] font-semibold sm:max-w-none sm:px-2.5 sm:text-xs",
-                    saveStatus === "error" || saveStatus === "conflict"
-                      ? "border-red-200 bg-red-50 text-red-700"
-                      : saveStatus === "saving" || dirty
-                        ? "border-amber-200 bg-amber-50 text-amber-700"
-                        : "border-emerald-200 bg-emerald-50 text-emerald-700",
-                  ].join(" ")}
-                  role="status"
-                >
-                  {lessonSaveStatusLabel(saveStatus, dirty)}
-                </span>
-                {qualityIssueCount > 0 ? (
-                  <button
-                    aria-label={`확인 필요 ${qualityIssueCount}개`}
-                    className="hidden h-11 items-center gap-2 rounded-md px-2.5 text-sm font-semibold text-amber-800 hover:bg-amber-50 sm:flex"
-                    title="작성 및 품질 확인"
-                    type="button"
-                    onClick={() => onOpenDrawer("quality")}
-                  >
-                    <ShieldCheck aria-hidden="true" className="size-5" />
-                    <span className="hidden xl:inline">확인 필요 {qualityIssueCount}</span>
-                  </button>
-                ) : null}
-                {canReload ? (
-                  <button
-                    aria-label="서버 최신본 확인"
-                    className="hidden size-11 items-center justify-center rounded-md text-amber-800 hover:bg-amber-50 sm:flex"
-                    title="서버 최신본 확인"
-                    type="button"
-                    onClick={onReload}
-                  >
-                    <RefreshCw aria-hidden="true" className="size-5" />
-                  </button>
-                ) : null}
-                <button
-                  aria-label="기준본으로 되돌리기"
-                  className="hidden size-11 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 sm:flex"
-                  title="기준본으로 되돌리기"
-                  type="button"
-                  onClick={onResetDocument}
-                >
-                  <RotateCcw aria-hidden="true" className="size-5" />
-                </button>
-                <button
-                  aria-label="현재 레슨 저장"
-                  className="hidden size-11 items-center justify-center rounded-md bg-slate-950 text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300 sm:flex"
-                  disabled={!dirty || saveStatus === "saving"}
-                  title="저장"
-                  type="button"
-                  onClick={onSave}
-                >
-                  <Save aria-hidden="true" className="size-5" />
-                </button>
-              </>
-            ) : null}
-
-            {view !== "library" && previewUrl ? (
-              <a
-                aria-label="학생 화면 미리보기"
-                className="hidden size-11 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 sm:flex"
-                href={previewUrl}
-                rel="noreferrer"
-                target="_blank"
-                title="학생 화면 미리보기"
-              >
-                <Eye aria-hidden="true" className="size-5" />
-              </a>
-            ) : null}
-
-            {view !== "library" ? (
-              <button
-                className="hidden rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 lg:block"
-                type="button"
-                onClick={() => onOpenDrawer("publish")}
-              >
-                공개
-              </button>
-            ) : null}
-
-            <DropdownMenu modal={false}>
+    <div ref={workspaceRef} data-contents-workspace={view}
+      className={`ojp-workspace rcis-workspace ${showOutline ? "ojp-workspace--editor rcis-workspace--lesson" : "ojp-workspace--list"}`}
+      style={showOutline ? { height: workspaceHeight ?? "calc(100dvh - 8rem)" } : undefined}>
+      <header className="ojp-workspace__header rcis-workspace-header" data-ojp-workbar>
+        <div className="ojp-workspace__identity rcis-workspace-title">
+          <button type="button" className="ojp-button ojp-button--plain rcis-library-link" aria-label="콘텐츠 라이브러리로 이동" onClick={() => onViewChange("library")}><Library aria-hidden="true" /><span>교재 관리</span></button>
+          <div><h1>{heading}</h1>{view !== "library" ? <p>{selectedContextLabel}</p> : null}</div>
+        </div>
+        <div className="ojp-workspace__actions rcis-workspace-actions">
+          {showOutline ? <><span className="rcis-save-state" data-save-state={saveStatus} role="status">{lessonSaveStatusLabel(saveStatus, dirty)}</span>
+            <button type="button" className="ojp-button ojp-button--primary" aria-label="현재 레슨 저장" disabled={!dirty || saveStatus === "saving"} onClick={onSave}><Save aria-hidden="true" />저장</button></> : null}
+          {view !== "library" ? <button type="button" className="ojp-button" onClick={() => onOpenDrawer("publish")}><Eye aria-hidden="true" />공개 설정</button> : null}
+                      <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
                 <button
                   aria-label="보조 기능 열기"
-                  className="flex size-11 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 data-[state=open]:bg-slate-100"
+                  className="ojp-button ojp-button--plain"
                   title="더보기"
                   type="button"
                 >
@@ -4944,138 +4816,55 @@ function ContentManagementShell({
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-          </div>
         </div>
       </header>
-
-      {notice ? (
-        <div className="shrink-0 border-b border-slate-200 bg-white px-4 py-2 text-xs text-slate-600" role="status">
-          <p className="mx-auto max-w-[1680px] truncate">{notice}</p>
-        </div>
-      ) : null}
-
-      <div
+      {view !== "library" ? <nav className="ojp-workspace__toolbar rcis-context-bar" aria-label="교재 제작 도구">
+        {showOutline ? <>
+          <button type="button" className="ojp-button rcis-outline-desktop-toggle" aria-controls="rcis-desktop-outline" aria-expanded={isOutlineVisible} onClick={() => { if (!isOutlineVisible && (workspaceRef.current?.clientWidth ?? 0) < 1120) setIsPreviewOpen(false); setIsOutlineVisible(value => !value); }}><Menu aria-hidden="true" />목차</button>
+          <button type="button" className="ojp-button rcis-outline-mobile-toggle" aria-label="목차 열기" aria-expanded={isMobileOutlineOpen} aria-controls="rcis-mobile-outline" onClick={() => setIsMobileOutlineOpen(true)}><Menu aria-hidden="true" />목차</button>
+          <button type="button" className="ojp-button ojp-button--plain" onClick={() => onViewChange("outline")}>목차 편집</button>
+          <button type="button" className="ojp-button" aria-expanded={isPreviewOpen} aria-controls="rcis-inline-preview" disabled={!previewUrl} onClick={() => { if (!isPreviewOpen && (workspaceRef.current?.clientWidth ?? 0) < 1120) setIsOutlineVisible(false); setIsPreviewOpen(value => !value); }}><Eye aria-hidden="true" />미리보기</button>
+        </> : selectedLessonId ? <button type="button" className="ojp-button" onClick={() => onViewChange("lesson")}><BookOpen aria-hidden="true" />레슨 작성</button> : null}
+        <label className="rcis-topic-picker"><span>작업할 주제</span><select className="ojp-select" aria-label="작업할 주제 선택" value={selectedTopicId ?? ""} onChange={(event) => {
+          const nextTree = trees.find((tree) => tree.topic.id === event.target.value); if (nextTree) onSelectTopic(nextTree);
+        }}>{trees.map(tree => <option key={tree.topic.id} value={tree.topic.id}>{tree.topic.title}</option>)}</select></label>
+        {showOutline && qualityIssueCount > 0 ? <button type="button" className="ojp-button ojp-button--plain" aria-label={`확인 필요 ${qualityIssueCount}개`} onClick={() => onOpenDrawer("quality")}><ShieldCheck aria-hidden="true" />확인 필요 {qualityIssueCount}</button> : null}
+        {showOutline && canReload ? <button type="button" className="ojp-button" onClick={onReload}><RefreshCw aria-hidden="true" />서버 최신본 확인</button> : null}
+      </nav> : null}
+      {notice ? <div className={notice === "레슨 문서를 불러왔습니다." ? "ojp-visually-hidden" : "rcis-workspace-notice"} role="status">{notice}</div> : null}
+      <div className={`ojp-workspace__body rcis-workspace-body ${showOutline ? "rcis-workspace-body--authoring" : ""}`}
         data-contents-workspace-split={showOutline ? "" : undefined}
-        className={showOutline
-          ? "grid min-h-0 flex-1 grid-cols-1"
-          : "block"}
-      >
-        {showOutline ? (
-          <aside className="hidden min-h-0 min-w-0 flex-col border-r border-slate-200 bg-white lg:flex">
-            <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3">
-              <div>
-                <p className="text-sm font-semibold text-slate-950">목차</p>
-                <p className="mt-0.5 text-xs text-slate-500">레슨을 선택해 바로 이동합니다.</p>
-              </div>
-              <button
-                className="rounded-md px-2 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50"
-                type="button"
-                onClick={() => onViewChange("outline")}
-              >
-                편집
-              </button>
-            </div>
-            <div
-              aria-label="레슨 목차"
-              className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3"
-              data-contents-outline-scroll
-              role="region"
-              tabIndex={0}
-            >{outlineTree}</div>
+        data-outline-visible={showOutline && isOutlineVisible ? "true" : "false"}
+        data-inspector-visible={showOutline && isPreviewOpen ? "true" : "false"}
+        style={{ "--rcis-preview-width": `${previewWidth}px` } as React.CSSProperties}>
+        <section ref={contentPaneRef} aria-label={showOutline ? "레슨 본문" : "교재 관리 본문"}
+          className="ojp-workspace__main rcis-workspace-canvas" data-contents-content-scroll={showOutline ? "" : undefined} tabIndex={showOutline ? 0 : undefined}>
+          <div className="rcis-workspace-content">{children}</div>
+        </section>
+        {showOutline ? <>
+          <aside id="rcis-desktop-outline" className="ojp-workspace__sidebar rcis-workspace-outline" hidden={!isOutlineVisible}>
+            <header><h2>목차</h2><button type="button" className="ojp-button ojp-button--plain" onClick={() => onViewChange("outline")}>편집</button></header>
+            <div aria-label="레슨 목차" className="rcis-outline-scroll" data-contents-outline-scroll role="region" tabIndex={0}>{outlineTree}</div>
           </aside>
-        ) : null}
-
-        {showOutline ? <OutlineResizeHandle /> : null}
-
-        <main
-          ref={contentPaneRef}
-          aria-label={showOutline ? "레슨 본문" : undefined}
-          className={`min-w-0 px-3 sm:px-5${showOutline ? " min-h-0 overflow-y-auto overscroll-contain" : ""}`}
-          data-contents-content-scroll={showOutline ? "" : undefined}
-          tabIndex={showOutline ? 0 : undefined}
-        >
-          <div className="mx-auto max-w-[1500px] space-y-4 py-4 sm:py-5">{children}</div>
-        </main>
+          {isOutlineVisible ? <OutlineResizeHandle reservedWidth={isPreviewOpen ? previewWidth : 0} /> : null}
+          {isPreviewOpen && previewUrl ? <aside id="rcis-inline-preview" className="ojp-workspace__inspector rcis-workspace-inspector" aria-label="학생 화면 미리보기">
+            <header><h2>학생 화면</h2><button type="button" className="ojp-button ojp-button--plain" aria-label="미리보기 닫기" onClick={() => setIsPreviewOpen(false)}><X aria-hidden="true" /></button></header>
+            <p className="rcis-preview-caption">저장된 공개 화면입니다. 작성 중인 내용은 저장 후 확인하세요.</p>
+            <label className="rcis-preview-width">미리보기 너비<input className="ojp-input" type="range" min="260" max="640" step="20" value={previewWidth} onChange={event => setPreviewWidth(Number(event.target.value))} /></label>
+            <iframe title="학생 화면 미리보기" src={previewUrl} className="rcis-preview-frame" />
+            <a className="ojp-button" href={previewUrl} target="_blank" rel="noreferrer">새 창에서 보기</a>
+          </aside> : null}
+        </> : null}
       </div>
-
-      {showOutline && isMobileOutlineOpen ? (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <button
-            aria-label="목차 닫기"
-            className="absolute inset-0 bg-slate-950/35"
-            type="button"
-            onClick={() => setIsMobileOutlineOpen(false)}
-          />
-          <aside
-            aria-label="레슨 목차"
-            aria-modal="true"
-            className="absolute inset-y-0 left-0 flex w-[min(90vw,360px)] flex-col bg-white shadow-2xl"
-            role="dialog"
-          >
-            <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 px-4">
-              <div>
-                <p className="font-semibold text-slate-950">목차</p>
-                <p className="text-xs text-slate-500">{selectedTree?.topic.title ?? "주제 선택 필요"}</p>
-              </div>
-              <button
-                aria-label="목차 닫기"
-                className="flex size-11 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100"
-                title="닫기"
-                type="button"
-                onClick={() => setIsMobileOutlineOpen(false)}
-              >
-                <X aria-hidden="true" className="size-5" />
-              </button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3" data-contents-mobile-outline-scroll>{outlineTree}</div>
-            <div className="shrink-0 border-t border-slate-200 p-3">
-              <button
-                className="w-full rounded-md border border-slate-200 px-3 py-3 text-sm font-semibold text-slate-700"
-                type="button"
-                onClick={() => {
-                  setIsMobileOutlineOpen(false);
-                  onViewChange("outline");
-                }}
-              >
-                목차 편집
-              </button>
-            </div>
-          </aside>
-        </div>
-      ) : null}
-
-      {drawerContent && drawerTitle ? (
-        <div className="fixed inset-0 z-[60]">
-          <button
-            aria-label={`${drawerTitle} 닫기`}
-            className="absolute inset-0 bg-slate-950/35"
-            type="button"
-            onClick={onCloseDrawer}
-          />
-          <aside
-            aria-labelledby="content-workspace-drawer-title"
-            aria-modal="true"
-            className="absolute inset-y-0 right-0 flex w-full flex-col bg-slate-50 shadow-2xl sm:max-w-[600px]"
-            role="dialog"
-          >
-            <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-5">
-              <h2 id="content-workspace-drawer-title" className="font-semibold text-slate-950">
-                {drawerTitle}
-              </h2>
-              <button
-                aria-label={`${drawerTitle} 닫기`}
-                className="flex size-11 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100"
-                title="닫기"
-                type="button"
-                onClick={onCloseDrawer}
-              >
-                <X aria-hidden="true" className="size-5" />
-              </button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">{drawerContent}</div>
-          </aside>
-        </div>
-      ) : null}
+      {showOutline ? <dialog ref={outlineDialogRef} id="rcis-mobile-outline" className="rcis-workspace-dialog rcis-outline-dialog" aria-labelledby="rcis-mobile-outline-heading" onCancel={() => setIsMobileOutlineOpen(false)} onClose={() => setIsMobileOutlineOpen(false)}>
+        <header><div><h2 id="rcis-mobile-outline-heading">레슨 목차</h2><p>{selectedTree?.topic.title ?? "주제 선택 필요"}</p></div><button type="button" className="ojp-button ojp-button--plain" aria-label="목차 닫기" onClick={() => setIsMobileOutlineOpen(false)}><X aria-hidden="true" /></button></header>
+        <div className="rcis-workspace-dialog__body" data-contents-mobile-outline-scroll>{outlineTree}</div>
+        <footer><button type="button" className="ojp-button" onClick={() => { setIsMobileOutlineOpen(false); onViewChange("outline"); }}>목차 편집</button></footer>
+      </dialog> : null}
+      <dialog ref={drawerDialogRef} className="rcis-workspace-dialog" aria-labelledby="content-workspace-drawer-title" onCancel={onCloseDrawer} onClose={onCloseDrawer}>
+        <header><h2 id="content-workspace-drawer-title">{drawerTitle}</h2><button type="button" className="ojp-button ojp-button--plain" aria-label={`${drawerTitle ?? "보조 작업"} 닫기`} onClick={onCloseDrawer}><X aria-hidden="true" /></button></header>
+        <div className="rcis-workspace-dialog__body">{drawerContent}</div>
+      </dialog>
     </div>
   );
 }
@@ -5112,10 +4901,10 @@ function ContentRemovalButtons({ node, disabled = false, onArchive, onDelete }: 
 }) {
   return <div className="flex shrink-0 items-center gap-1" role="group" aria-label={`${node.title} 관리`}>
     <button type="button" title="보관함으로 이동" aria-label={`${node.title} 보관함으로 이동`} disabled={disabled}
-      className="inline-flex size-10 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40"
+      className="ojp-icon-button ojp-button--plain"
       onClick={() => onArchive(node)}><Archive className="size-4" aria-hidden="true" /></button>
     <button type="button" title="영구 삭제" aria-label={`${node.title} 영구 삭제`} disabled={disabled}
-      className="inline-flex size-10 items-center justify-center rounded-md border border-red-200 bg-white text-red-700 hover:bg-red-50 disabled:opacity-40"
+      className="ojp-icon-button ojp-button--danger"
       onClick={() => onDelete(node)}><Trash2 className="size-4" aria-hidden="true" /></button>
   </div>;
 }
@@ -5140,82 +4929,22 @@ function TopicLibraryPage({
   onOpenTopic: (tree: ContentTree) => void;
 }) {
   return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3 py-2">
-        <div>
-          <h2 className="text-xl font-semibold text-slate-950">콘텐츠 라이브러리</h2>
-          <p className="mt-1 text-sm leading-6 text-slate-600">
-            주제를 선택하면 목차와 레슨 제작 작업공간이 열립니다.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={onOpenArchive} className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-semibold">
-          <Archive className="size-4" aria-hidden="true" />보관함
-        </button>
-        <button
-          className="rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700"
-          type="button"
-          onClick={onCreateTopic}
-        >
-          새 주제
-        </button>
-        </div>
+    <section className="rcis-library" aria-label="콘텐츠 라이브러리">
+      <div className="rcis-library-toolbar"><p>{trees.length}개 주제 · 목차를 열어 교재를 제작하세요.</p>
+        <div><button type="button" onClick={onOpenArchive} className="ojp-button"><Archive aria-hidden="true" />보관함</button>
+        <button type="button" onClick={onCreateTopic} className="ojp-button ojp-button--primary"><Plus aria-hidden="true" />새 주제</button></div>
       </div>
-
-      {trees.length === 0 ? (
-        <EmptyWorkspaceNotice
-          title="아직 주제가 없습니다."
-          description="새 주제를 만든 뒤 챕터, 장, 레슨을 추가하세요."
-          actionLabel="주제 만들기"
-          onAction={onCreateTopic}
-        />
-      ) : (
-        <div className="grid gap-4 xl:grid-cols-2">
-          {trees.map((tree) => {
-            const stats = topicTreeStats(tree);
-
-            return (
-              <article
-                key={tree.topic.id}
-                aria-label={tree.topic.title}
-                className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-600">
-                        주제
-                      </span>
-                      <span className={statusBadgeClass(tree.topic.status)}>
-                        {contentStatusLabels[tree.topic.status]}
-                      </span>
-                    </div>
-                    <h3 className="mt-3 break-words text-lg font-semibold text-slate-950">
-                      {tree.topic.title}
-                    </h3>
-                  </div>
-                  <button
-                    className="rounded-md bg-slate-950 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800"
-                    type="button"
-                    onClick={() => onOpenTopic(tree)}
-                  >
-                    열기
-                  </button>
-                </div>
-
-                <div className="mt-4 grid grid-cols-3 gap-2 text-sm">
-                  <StatPill label="챕터" value={stats.chapters} />
-                  <StatPill label="장" value={stats.sections} />
-                  <StatPill label="레슨" value={stats.lessons} />
-                </div>
-                <div className="mt-3 flex justify-end border-t border-slate-100 pt-3">
-                  <ContentRemovalButtons node={tree.topic} disabled={busy || (!canPublish && tree.topic.status === "published")} onArchive={onArchive} onDelete={onDelete} />
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      )}
+      {trees.length === 0 ? <EmptyWorkspaceNotice title="아직 주제가 없습니다." description="새 주제를 만든 뒤 챕터, 장, 레슨을 추가하세요." actionLabel="주제 만들기" onAction={onCreateTopic} /> :
+        <div className="rcis-library-list">{trees.map(tree => {
+          const stats = topicTreeStats(tree);
+          return <article key={tree.topic.id} aria-label={tree.topic.title} className="rcis-library-resource">
+            <BookOpen aria-hidden="true" className="rcis-library-resource__icon" />
+            <div className="rcis-library-resource__body"><span className={statusBadgeClass(tree.topic.status)}>{contentStatusLabels[tree.topic.status]}</span><h2>{tree.topic.title}</h2>
+              <dl className="rcis-library-resource__counts"><div><dt>챕터</dt><dd>{stats.chapters}</dd></div><div><dt>장</dt><dd>{stats.sections}</dd></div><div><dt>레슨</dt><dd>{stats.lessons}</dd></div></dl>
+            </div>
+            <div className="rcis-library-resource__actions"><button type="button" className="ojp-button" onClick={() => onOpenTopic(tree)}>열기</button><ContentRemovalButtons node={tree.topic} disabled={busy || (!canPublish && tree.topic.status === "published")} onArchive={onArchive} onDelete={onDelete} /></div>
+          </article>;
+        })}</div>}
     </section>
   );
 }
@@ -5548,13 +5277,13 @@ function OutlineWorkspacePage({
   }
 
   return (
-    <section className="overflow-hidden border border-slate-200 bg-white shadow-sm">
-      <header className="border-b border-slate-200 px-4 py-4 sm:px-5">
+    <section className="rcis-outline-workspace ojp-workspace ojp-workspace--list" data-ojp-density="compact">
+      <header className="rcis-outline-heading">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-slate-500">목차 편집</p>
-            <h2 className="mt-1 truncate text-xl font-semibold text-slate-950">{tree.topic.title}</h2>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="text-xs font-semibold text-[var(--ojp-color-muted)]">목차 편집</p>
+            <h2 className="mt-1 truncate text-xl font-semibold text-[var(--ojp-color-ink)]">{tree.topic.title}</h2>
+            <p className="mt-1 text-xs text-[var(--ojp-color-muted)]">
               챕터 {stats.chapters} · 장 {stats.sections} · 레슨 {stats.lessons}
             </p>
           </div>
@@ -5562,10 +5291,10 @@ function OutlineWorkspacePage({
             <button
               aria-pressed={selectionMode}
               className={[
-                "inline-flex h-10 items-center gap-2 rounded-md border px-3 text-sm font-semibold",
+                "ojp-button ojp-button--plain",
                 selectionMode
-                  ? "border-blue-200 bg-blue-50 text-blue-700"
-                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+                  ? "border-[var(--ojp-color-primary)] bg-[var(--ojp-color-accent-bg)] text-[var(--ojp-color-primary)]"
+                  : "border-[var(--ojp-color-line)] bg-[var(--ojp-color-surface)] text-[var(--ojp-color-ink-2)] hover:bg-[var(--ojp-color-subtle)]",
               ].join(" ")}
               type="button"
               onClick={() => {
@@ -5581,7 +5310,7 @@ function OutlineWorkspacePage({
               여러 항목 선택
             </button>
             <button
-              className="inline-flex h-10 items-center gap-2 rounded-md bg-blue-600 px-3 text-sm font-semibold text-white hover:bg-blue-700"
+              className="inline-flex h-10 items-center gap-2 rounded-md bg-[var(--ojp-color-primary)] px-3 text-sm font-semibold text-white hover:bg-[var(--ojp-color-primary-hover)]"
               type="button"
               onClick={() => beginChildCreate(allRows[0])}
             >
@@ -5591,29 +5320,19 @@ function OutlineWorkspacePage({
           </div>
         </div>
 
-        <div className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_180px]">
-          <label className="relative block">
-            <span className="sr-only">목차 검색</span>
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"
-            />
+        <div className="rcis-outline-filters ojp-workspace__toolbar">
+          <label className="rcis-outline-filter"><span>목차 검색</span>
             <input
-              className="h-10 w-full rounded-md border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              className="h-10 w-full rounded-md border border-[var(--ojp-color-line)] bg-[var(--ojp-color-surface)] pl-9 pr-3 text-sm outline-none focus:border-[var(--ojp-color-primary)] focus:ring-2 focus:ring-blue-100"
               placeholder="제목 또는 ID 검색"
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
           </label>
-          <label className="relative block">
-            <span className="sr-only">공개 상태 필터</span>
-            <ListFilter
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"
-            />
+          <label className="rcis-outline-filter"><span>공개 상태 필터</span>
             <select
-              className="h-10 w-full appearance-none rounded-md border border-slate-200 bg-white pl-9 pr-8 text-sm font-medium text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              className="h-10 w-full appearance-none rounded-md border border-[var(--ojp-color-line)] bg-[var(--ojp-color-surface)] pl-9 pr-8 text-sm font-medium text-[var(--ojp-color-ink-2)] outline-none focus:border-[var(--ojp-color-primary)] focus:ring-2 focus:ring-blue-100"
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value as OutlineStatusFilter)}
             >
@@ -5626,7 +5345,7 @@ function OutlineWorkspacePage({
         </div>
       </header>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-2" aria-label="선택 항목 관리">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ojp-color-line)] px-4 py-2" aria-label="선택 항목 관리">
         <span className="min-w-0 break-words text-sm font-semibold">{actionNode.title}</span>
         <ContentRemovalButtons node={actionNode}
           disabled={isNodeActionPending || (!canPublish && actionNode.status === "published")}
@@ -5634,17 +5353,17 @@ function OutlineWorkspacePage({
       </div>
 
       {selectionMode ? (
-        <div className="flex flex-wrap items-center gap-2 border-b border-blue-100 bg-blue-50 px-4 py-3 sm:px-5">
+        <div className="flex flex-wrap items-center gap-2 border-b border-blue-100 bg-[var(--ojp-color-accent-bg)] px-4 py-3 sm:px-5">
           <span className="mr-1 text-sm font-semibold text-blue-950">선택 {selectedCount}개</span>
           <button
-            className="rounded-md border border-blue-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+            className="rounded-md border border-[var(--ojp-color-primary)] bg-[var(--ojp-color-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--ojp-color-primary)] hover:bg-blue-100"
             type="button"
             onClick={onSelectAllBulkNodes}
           >
             전체 선택
           </button>
           <button
-            className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+            className="ojp-button ojp-button--plain"
             type="button"
             onClick={onClearBulkSelection}
           >
@@ -5652,7 +5371,7 @@ function OutlineWorkspacePage({
           </button>
           <select
             aria-label="선택 항목의 변경 상태"
-            className="h-8 rounded-md border border-blue-200 bg-white px-2 text-xs font-semibold text-slate-700"
+            className="h-8 rounded-md border border-[var(--ojp-color-primary)] bg-[var(--ojp-color-surface)] px-2 text-xs font-semibold text-[var(--ojp-color-ink-2)]"
             value={bulkStatus}
             onChange={(event) => onBulkStatusChange(event.target.value as ContentStatus)}
           >
@@ -5663,7 +5382,7 @@ function OutlineWorkspacePage({
               ))}
           </select>
           <button
-            className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+            className="rounded-md bg-[var(--ojp-color-primary)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--ojp-color-primary-hover)] disabled:cursor-not-allowed disabled:bg-slate-300"
             disabled={selectedCount === 0 || isBulkUpdatingStatus}
             type="button"
             onClick={onBulkStatusApply}
@@ -5673,11 +5392,11 @@ function OutlineWorkspacePage({
         </div>
       ) : null}
 
-      <div className="px-2 py-3 sm:px-4" role="tree" aria-label={`${tree.topic.title} 목차`}>
+      <div className="rcis-outline-tree" role="tree" aria-label={`${tree.topic.title} 목차`}>
         {visibleRows.length === 0 ? (
           <div className="px-4 py-12 text-center">
-            <p className="text-sm font-semibold text-slate-700">조건에 맞는 목차가 없습니다.</p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="text-sm font-semibold text-[var(--ojp-color-ink-2)]">조건에 맞는 목차가 없습니다.</p>
+            <p className="mt-1 text-xs text-[var(--ojp-color-muted)]">
               검색어 또는 상태 필터를 바꾸세요. 보관 항목은 상단 더보기의 보관함에서도 확인할 수 있습니다.
             </p>
           </div>
@@ -5743,17 +5462,17 @@ function OutlineWorkspacePage({
 
                 {createEditor ? (
                   <form
-                    className="mb-1 flex min-w-0 items-center gap-2 rounded-md border border-blue-200 bg-blue-50 px-2 py-2"
+                    className="mb-1 flex min-w-0 items-center gap-2 rounded-md border border-[var(--ojp-color-primary)] bg-[var(--ojp-color-accent-bg)] px-2 py-2"
                     style={{ marginLeft: `${createEditor.depth * 24}px` }}
                     onSubmit={submitInlineEditor}
                   >
-                    <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-blue-700 ring-1 ring-blue-200">
+                    <span className="shrink-0 rounded-full bg-[var(--ojp-color-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--ojp-color-primary)] ring-1 ring-blue-200">
                       새 {nodeLabels[createEditor.type]}
                     </span>
                     <input
                       autoFocus
                       aria-label={`새 ${nodeLabels[createEditor.type]} 이름`}
-                      className="h-9 min-w-0 flex-1 rounded-md border border-blue-300 bg-white px-3 text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-200"
+                      className="ojp-input min-w-0 flex-1"
                       placeholder={`${nodeLabels[createEditor.type]} 이름`}
                       value={createEditor.value}
                       onChange={(event) => setInlineEditor({ ...createEditor, value: event.target.value })}
@@ -5765,7 +5484,7 @@ function OutlineWorkspacePage({
                       }}
                     />
                     <button
-                      className="h-9 rounded-md bg-blue-600 px-3 text-xs font-semibold text-white disabled:bg-slate-300"
+                      className="h-9 rounded-md bg-[var(--ojp-color-primary)] px-3 text-xs font-semibold text-white disabled:bg-slate-300"
                       disabled={isSavingInline || !createEditor.value.trim()}
                       type="submit"
                     >
@@ -5773,7 +5492,7 @@ function OutlineWorkspacePage({
                     </button>
                     <button
                       aria-label="추가 취소"
-                      className="flex size-9 items-center justify-center rounded-md text-slate-500 hover:bg-white"
+                      className="ojp-icon-button ojp-button--plain"
                       type="button"
                       onClick={() => setInlineEditor(null)}
                     >
@@ -5789,7 +5508,7 @@ function OutlineWorkspacePage({
                   >
                     <button
                       aria-label={`${nodeLabels[row.node.type === "topic" ? "chapter" : row.node.type]} 추가`}
-                      className="absolute left-2 top-1/2 z-10 flex size-6 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-400 opacity-0 shadow-sm transition hover:border-blue-300 hover:text-blue-700 focus:opacity-100 group-hover/insert:opacity-100"
+                      className="absolute left-2 top-1/2 z-10 flex size-6 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--ojp-color-line)] bg-[var(--ojp-color-surface)] text-slate-400 opacity-0 shadow-sm transition hover:border-blue-300 hover:text-[var(--ojp-color-primary)] focus:opacity-100 group-hover/insert:opacity-100"
                       title={row.node.type === "topic" ? "챕터 추가" : `같은 단계 ${nodeLabels[row.node.type]} 추가`}
                       type="button"
                       onClick={() => beginCreateAfter(row)}
@@ -5806,7 +5525,7 @@ function OutlineWorkspacePage({
 
         {filteredRows.length > visibleRows.length ? (
           <button
-            className="mt-3 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+            className="ojp-button ojp-button--plain mt-3 w-full"
             type="button"
             onClick={() => setVisibleLimit((current) => current + 200)}
           >
@@ -5927,10 +5646,10 @@ function OutlineDirectRow({
       aria-selected={isSelected}
       className={[
         "relative flex min-w-0 items-center gap-1 rounded-md border px-1.5 py-1 transition",
-        isSelected ? "border-blue-200 bg-blue-50" : "border-transparent hover:bg-slate-50",
+        isSelected ? "border-[var(--ojp-color-primary)] bg-[var(--ojp-color-accent-bg)]" : "border-transparent hover:bg-[var(--ojp-color-subtle)]",
         dropPosition === "inside" ? "border-blue-400 bg-blue-100 ring-2 ring-blue-100" : "",
-        dropPosition === "before" ? "before:absolute before:inset-x-0 before:-top-0.5 before:h-0.5 before:bg-blue-600" : "",
-        dropPosition === "after" ? "after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:bg-blue-600" : "",
+        dropPosition === "before" ? "before:absolute before:inset-x-0 before:-top-0.5 before:h-0.5 before:bg-[var(--ojp-color-primary)]" : "",
+        dropPosition === "after" ? "after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:bg-[var(--ojp-color-primary)]" : "",
         isMoving ? "opacity-60" : "",
       ].join(" ")}
       role="treeitem"
@@ -5954,7 +5673,7 @@ function OutlineDirectRow({
       {selectionMode ? (
         <label className="flex size-8 shrink-0 items-center justify-center">
           <span className="sr-only">{row.node.title} 선택</span>
-          <input
+          <input className="rcis-choice-input"
             checked={bulkSelected}
             type="checkbox"
             onChange={(event) => onSelectBulk(event.target.checked)}
@@ -5966,7 +5685,7 @@ function OutlineDirectRow({
         <button
           aria-label={`${row.node.title} 드래그하여 이동`}
           aria-grabbed={isMoving}
-          className="flex size-8 shrink-0 cursor-grab items-center justify-center rounded-md text-slate-300 hover:bg-white hover:text-slate-600 active:cursor-grabbing"
+          className="ojp-icon-button ojp-button--plain shrink-0 cursor-grab"
           draggable={!renameEditor}
           title="드래그하여 순서 또는 부모 변경"
           type="button"
@@ -5983,7 +5702,7 @@ function OutlineDirectRow({
         <button
           aria-label={`${row.node.title} 하위 목차 ${isCollapsed ? "펼치기" : "접기"}`}
           aria-expanded={!isCollapsed}
-          className="flex size-8 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-white hover:text-slate-900"
+          className="ojp-icon-button ojp-button--plain shrink-0"
           type="button"
           onClick={onToggle}
         >
@@ -6001,7 +5720,7 @@ function OutlineDirectRow({
           <input
             autoFocus
             aria-label={`${nodeLabels[row.node.type]} 이름 변경`}
-            className="h-9 min-w-0 flex-1 rounded-md border border-blue-300 bg-white px-3 text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-200"
+            className="ojp-input min-w-0 flex-1"
             value={renameEditor.value}
             onChange={(event) => onRenameChange(event.target.value)}
             onFocus={(event) => event.currentTarget.select()}
@@ -6012,21 +5731,21 @@ function OutlineDirectRow({
               }
             }}
           />
-          <button className="h-9 rounded-md bg-blue-600 px-3 text-xs font-semibold text-white" type="submit">
+          <button className="h-9 rounded-md bg-[var(--ojp-color-primary)] px-3 text-xs font-semibold text-white" type="submit">
             저장
           </button>
         </form>
       ) : (
         <button
-          className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left"
+          className="ojp-button ojp-button--plain min-w-0 flex-1 gap-2"
           type="button"
           onClick={handleTitleClick}
           onDoubleClick={handleTitleDoubleClick}
         >
-          <span className="hidden shrink-0 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-500 ring-1 ring-slate-200 sm:inline-flex">
+          <span className="hidden shrink-0 rounded-full bg-[var(--ojp-color-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--ojp-color-muted)] ring-1 ring-slate-200 sm:inline-flex">
             {nodeLabels[row.node.type]}
           </span>
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900" title={row.node.title}>
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--ojp-color-ink)]" title={row.node.title}>
             {row.node.title}
           </span>
           <span className={`${statusBadgeClass(row.node.status)} hidden sm:inline-flex`}>
@@ -6044,7 +5763,7 @@ function OutlineDirectRow({
           <DropdownMenuTrigger asChild>
             <button
               aria-label={`${row.node.title} 목차 메뉴`}
-              className="flex size-9 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-white hover:text-slate-950 data-[state=open]:bg-white"
+              className="ojp-icon-button ojp-button--plain shrink-0"
               type="button"
             >
               <MoreHorizontal aria-hidden="true" className="size-4" />
@@ -6186,18 +5905,18 @@ function LegacyOutlineWorkspacePage({
   const selectedCount = bulkSelectedNodeIds.size;
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
+    <section className="rcis-package-workspace ojp-workspace">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--ojp-color-line)] pb-4">
         <div>
-          <p className="text-sm font-semibold text-slate-500">현재 주제</p>
-          <h2 className="mt-1 text-2xl font-semibold text-slate-950">{tree.topic.title}</h2>
-          <p className="mt-1 font-mono text-xs text-slate-500">
+          <p className="text-sm font-semibold text-[var(--ojp-color-muted)]">현재 주제</p>
+          <h2 className="mt-1 text-2xl font-semibold text-[var(--ojp-color-ink)]">{tree.topic.title}</h2>
+          <p className="mt-1 font-mono text-xs text-[var(--ojp-color-muted)]">
             ID {tree.topic.id} · {tree.topic.slug}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <label className="flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">
-            <input
+          <label className="flex items-center gap-2 rounded-md border border-[var(--ojp-color-line)] bg-[var(--ojp-color-surface)] px-3 py-2 text-sm font-semibold text-[var(--ojp-color-ink-2)]">
+            <input className="rcis-choice-input"
               checked={bulkSelectedNodeIds.has(tree.topic.id)}
               type="checkbox"
               onChange={(event) => onSelectBulkNode(tree.topic.id, event.target.checked)}
@@ -6205,14 +5924,14 @@ function LegacyOutlineWorkspacePage({
             주제 선택
           </label>
           <button
-            className="rounded-md border border-emerald-200 bg-white px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50"
+            className="ojp-button ojp-button--plain"
             type="button"
             onClick={() => onSelectBulkNodeBranch(tree.topic.id, true)}
           >
             주제와 하위 선택
           </button>
           <button
-            className="rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+            className="ojp-button ojp-button--primary"
             type="button"
             onClick={() => onAdd({ parentId: tree.topic.id, type: "chapter" })}
           >
@@ -6241,20 +5960,20 @@ function LegacyOutlineWorkspacePage({
               공개하려면 주제, 챕터, 장, 레슨이 모두 공개 상태여야 합니다. 필요한 항목을 선택한 뒤 한 번에 상태를 바꾸세요.
             </p>
           </div>
-          <span className="rounded-full border border-emerald-200 bg-white px-3 py-1 text-xs font-semibold text-emerald-800">
+          <span className="rounded-full border border-emerald-200 bg-[var(--ojp-color-surface)] px-3 py-1 text-xs font-semibold text-emerald-800">
             선택 {selectedCount}개
           </span>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <button
-            className="rounded-md border border-emerald-200 bg-white px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100"
+            className="ojp-button ojp-button--plain"
             type="button"
             onClick={onSelectAllBulkNodes}
           >
             현재 주제 전체 선택
           </button>
           <button
-            className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+            className="ojp-button ojp-button--plain"
             type="button"
             onClick={onClearBulkSelection}
           >
@@ -6263,7 +5982,7 @@ function LegacyOutlineWorkspacePage({
           <label className="flex items-center gap-2 text-sm font-semibold text-emerald-950">
             변경 상태
             <select
-              className="rounded-md border border-emerald-200 bg-white px-2 py-2 text-sm"
+              className="ojp-select"
               value={bulkStatus}
               onChange={(event) => onBulkStatusChange(event.target.value as ContentStatus)}
             >
@@ -6277,7 +5996,7 @@ function LegacyOutlineWorkspacePage({
             </select>
           </label>
           <button
-            className="rounded-md bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+            className="ojp-button ojp-button--plain"
             disabled={selectedCount === 0 || isBulkUpdatingStatus}
             type="button"
             onClick={onBulkStatusApply}
@@ -6300,7 +6019,7 @@ function LegacyOutlineWorkspacePage({
             const chapterCollapsed = collapsedNodeIds.has(chapter.chapter.id);
 
             return (
-              <div key={chapter.chapter.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <div key={chapter.chapter.id} className="rounded-xl border border-[var(--ojp-color-line)] bg-[var(--ojp-color-subtle)] p-3">
                 <OutlineNodeHeader
                   actionLabel="장 추가"
                   childCount={chapter.sections.length}
@@ -6319,7 +6038,7 @@ function LegacyOutlineWorkspacePage({
                   <div className="mt-3 space-y-3 pl-4">
                     {chapter.sections.length === 0 ? (
                       <button
-                        className="w-full rounded-lg border border-dashed border-slate-300 bg-white px-4 py-3 text-left text-sm font-semibold text-slate-600 hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+                        className="w-full rounded-lg border border-dashed border-[var(--ojp-color-line-strong)] bg-[var(--ojp-color-surface)] px-4 py-3 text-left text-sm font-semibold text-[var(--ojp-color-muted)] hover:border-[var(--ojp-color-primary)] hover:bg-[var(--ojp-color-accent-bg)] hover:text-[var(--ojp-color-primary)]"
                         type="button"
                         onClick={() => onAdd({ parentId: chapter.chapter.id, type: "section" })}
                       >
@@ -6330,7 +6049,7 @@ function LegacyOutlineWorkspacePage({
                         const sectionCollapsed = collapsedNodeIds.has(section.section.id);
 
                         return (
-                          <div key={section.section.id} className="rounded-lg border border-slate-200 bg-white p-3">
+                          <div key={section.section.id} className="rounded-lg border border-[var(--ojp-color-line)] bg-[var(--ojp-color-surface)] p-3">
                             <OutlineNodeHeader
                               actionLabel="레슨 추가"
                               childCount={section.lessons.length}
@@ -6353,12 +6072,12 @@ function LegacyOutlineWorkspacePage({
                                     className={[
                                       "flex min-w-0 items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm",
                                       lesson.id === selectedLessonId
-                                        ? "border-blue-200 bg-blue-50 text-blue-900"
-                                        : "border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-200 hover:bg-blue-50",
+                                        ? "border-[var(--ojp-color-primary)] bg-[var(--ojp-color-accent-bg)] text-blue-900"
+                                        : "border-[var(--ojp-color-line)] bg-[var(--ojp-color-subtle)] text-[var(--ojp-color-ink-2)] hover:border-[var(--ojp-color-primary)] hover:bg-[var(--ojp-color-accent-bg)]",
                                     ].join(" ")}
                                   >
-                                    <label className="flex shrink-0 items-center gap-2 text-xs font-semibold text-slate-600">
-                                      <input
+                                    <label className="flex shrink-0 items-center gap-2 text-xs font-semibold text-[var(--ojp-color-muted)]">
+                                      <input className="rcis-choice-input"
                                         checked={bulkSelectedNodeIds.has(lesson.id)}
                                         type="checkbox"
                                         onChange={(event) => onSelectBulkNode(lesson.id, event.target.checked)}
@@ -6366,32 +6085,32 @@ function LegacyOutlineWorkspacePage({
                                       선택
                                     </label>
                                     <button
-                                      className="min-w-0 flex-1 text-left"
+                                      className="ojp-button ojp-button--plain min-w-0 flex-1"
                                       type="button"
                                       onClick={() => onOpenLesson(lesson.id)}
                                     >
                                       <span className="block truncate font-semibold">{lesson.title}</span>
-                                      <span className="mt-0.5 block font-mono text-[11px] text-slate-500">
+                                      <span className="mt-0.5 block font-mono text-[11px] text-[var(--ojp-color-muted)]">
                                         ID {lesson.id} · {contentStatusLabels[lesson.status]}
                                       </span>
                                     </button>
                                     <span className="flex shrink-0 items-center gap-1">
                                       <button
-                                        className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                                        className="ojp-button ojp-button--plain"
                                         type="button"
                                         onClick={() => onEdit(lesson)}
                                       >
                                         수정
                                       </button>
                                       <button
-                                        className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                                        className="ojp-button ojp-button--plain"
                                         type="button"
                                         onClick={() => onArchive(lesson)}
                                       >
                                         보관
                                       </button>
                                       <button
-                                        className="rounded-md border border-red-200 bg-white px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50"
+                                        className="ojp-button ojp-button--danger"
                                         type="button"
                                         onClick={() => onDelete(lesson)}
                                       >
@@ -6401,7 +6120,7 @@ function LegacyOutlineWorkspacePage({
                                   </div>
                                 ))}
                                 <button
-                                  className="rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 text-left text-sm font-semibold text-slate-600 hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+                                  className="rounded-lg border border-dashed border-[var(--ojp-color-line-strong)] bg-[var(--ojp-color-surface)] px-3 py-2 text-left text-sm font-semibold text-[var(--ojp-color-muted)] hover:border-[var(--ojp-color-primary)] hover:bg-[var(--ojp-color-accent-bg)] hover:text-[var(--ojp-color-primary)]"
                                   type="button"
                                   onClick={() => onAdd({ parentId: section.section.id, type: "lesson" })}
                                 >
@@ -6444,7 +6163,7 @@ const importConflictPolicyDescriptions: Record<ContentImportLessonConflictPolicy
 
 function ImportPreviewStatusPanel() {
   return (
-    <section className="rounded-xl border border-blue-100 bg-blue-50 p-4">
+    <section className="rounded-xl border border-blue-100 bg-[var(--ojp-color-accent-bg)] p-4">
       <p className="text-sm font-semibold text-blue-900">패키지 확인 중</p>
       <p className="mt-1 text-sm leading-6 text-blue-800">
         목차와 레슨 중복 여부를 분석하고 있습니다. 이 단계에서는 기존 콘텐츠를 변경하지 않습니다.
@@ -6465,8 +6184,8 @@ function ImportPreviewProblemPanel({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-sm font-semibold text-red-800">중복 비교 패널을 만들지 못했습니다.</p>
-          <h3 className="mt-1 text-base font-semibold text-slate-950">{problem.fileName}</h3>
-          <p className="mt-2 break-words rounded-md bg-white px-3 py-2 text-sm leading-6 text-red-700">
+          <h3 className="mt-1 text-base font-semibold text-[var(--ojp-color-ink)]">{problem.fileName}</h3>
+          <p className="mt-2 break-words rounded-md bg-[var(--ojp-color-surface)] px-3 py-2 text-sm leading-6 text-red-700">
             {problem.message}
           </p>
           <p className="mt-2 text-sm leading-6 text-red-700">
@@ -6474,7 +6193,7 @@ function ImportPreviewProblemPanel({
           </p>
         </div>
         <button
-          className="rounded-md border border-red-200 bg-white px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50"
+          className="ojp-button ojp-button--danger"
           type="button"
           onClick={onClose}
         >
@@ -6486,6 +6205,8 @@ function ImportPreviewProblemPanel({
 }
 
 function ImportPreviewPanel({
+  updateContainerTitles,
+  onUpdateContainerTitles,
   importConflictPolicies,
   importConflictPolicy,
   isImporting,
@@ -6495,6 +6216,8 @@ function ImportPreviewPanel({
   onApplyPolicyToAll,
   onConflictPolicyChange,
 }: {
+  updateContainerTitles: boolean;
+  onUpdateContainerTitles: (checked: boolean) => void;
   importConflictPolicies: ContentImportLessonConflictPolicyMap;
   importConflictPolicy: ContentImportLessonConflictPolicy;
   isImporting: boolean;
@@ -6524,8 +6247,8 @@ function ImportPreviewPanel({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-sm font-semibold text-amber-900">가져오기 전 확인</p>
-          <h3 className="mt-1 text-lg font-semibold text-slate-950">{pendingImport.fileName}</h3>
-          <p className="mt-1 text-sm leading-6 text-slate-700">
+          <h3 className="mt-1 text-lg font-semibold text-[var(--ojp-color-ink)]">{pendingImport.fileName}</h3>
+          <p className="mt-1 text-sm leading-6 text-[var(--ojp-color-ink-2)]">
             {hasConflicts
               ? `기존 레슨과 중복되는 항목 ${conflicts.length}개가 있습니다.`
               : "중복되는 레슨이 없습니다."}
@@ -6536,14 +6259,14 @@ function ImportPreviewPanel({
         </div>
         <div className="flex items-center gap-2">
           <button
-            className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            className="ojp-button ojp-button--plain"
             type="button"
             onClick={onCancel}
           >
             취소
           </button>
           <button
-            className="rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+            className="ojp-button ojp-button--primary disabled:cursor-not-allowed disabled:bg-slate-300"
             disabled={isImporting}
             type="button"
             onClick={onConfirm}
@@ -6560,24 +6283,26 @@ function ImportPreviewPanel({
           ["장", created.sections, reused.sections],
           ["레슨", created.lessons, reused.lessons],
         ].map(([label, createdCount, reusedCount]) => (
-          <div key={label} className="rounded-lg border border-amber-100 bg-white px-3 py-2">
-            <p className="text-xs font-semibold text-slate-500">{label}</p>
-            <p className="mt-1 text-sm font-semibold text-slate-950">새로 생성 예상 {createdCount}개</p>
-            <p className="text-xs text-slate-500">기존 위치 재사용 {reusedCount}개</p>
+          <div key={label} className="rounded-lg border border-amber-100 bg-[var(--ojp-color-surface)] px-3 py-2">
+            <p className="text-xs font-semibold text-[var(--ojp-color-muted)]">{label}</p>
+            <p className="mt-1 text-sm font-semibold text-[var(--ojp-color-ink)]">새로 생성 예상 {createdCount}개</p>
+            <p className="text-xs text-[var(--ojp-color-muted)]">기존 위치 재사용 {reusedCount}개</p>
           </div>
         ))}
       </div>
 
+      <ImportTitleOptions preview={pendingImport.preview} checked={updateContainerTitles} disabled={isImporting} onChange={onUpdateContainerTitles} />
+
       {hasConflicts ? (
-        <div className="mt-4 rounded-lg border border-amber-100 bg-white p-3">
+        <div className="mt-4 rounded-lg border border-amber-100 bg-[var(--ojp-color-surface)] p-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-sm font-semibold text-slate-950">전체 처리 방식</p>
-              <p className="mt-1 text-xs leading-5 text-slate-500">
+              <p className="text-sm font-semibold text-[var(--ojp-color-ink)]">전체 처리 방식</p>
+              <p className="mt-1 text-xs leading-5 text-[var(--ojp-color-muted)]">
                 전체 적용 후 아래 중복 레슨별로 필요한 항목만 다시 바꿀 수 있습니다.
               </p>
             </div>
-            <p className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-600">
+            <p className="rounded-full border border-[var(--ojp-color-line)] bg-[var(--ojp-color-subtle)] px-3 py-1 text-xs font-semibold text-[var(--ojp-color-muted)]">
               새로 추가 {policyCounts.create_new}개 · 대체 {policyCounts.replace}개 · 건너뛰기 {policyCounts.skip}개
             </p>
           </div>
@@ -6588,8 +6313,8 @@ function ImportPreviewPanel({
                 className={[
                   "rounded-lg border p-3 text-left text-sm",
                   importConflictPolicy === policy
-                    ? "border-blue-300 bg-blue-50 text-blue-950"
-                    : "border-slate-200 bg-white text-slate-700 hover:border-blue-200",
+                    ? "border-blue-300 bg-[var(--ojp-color-accent-bg)] text-blue-950"
+                    : "border-[var(--ojp-color-line)] bg-[var(--ojp-color-surface)] text-[var(--ojp-color-ink-2)] hover:border-[var(--ojp-color-primary)]",
                 ].join(" ")}
                 type="button"
                 onClick={() => onApplyPolicyToAll(policy)}
@@ -6597,7 +6322,7 @@ function ImportPreviewPanel({
                 <span className="block font-semibold">
                   {importConflictPolicyLabels[policy]}
                 </span>
-                <span className="mt-2 block text-xs leading-5 text-slate-500">
+                <span className="mt-2 block text-xs leading-5 text-[var(--ojp-color-muted)]">
                   {importConflictPolicyDescriptions[policy]}
                 </span>
               </button>
@@ -6613,20 +6338,20 @@ function ImportPreviewPanel({
             const selectedPolicy = importConflictPolicies[sourceLessonId] ?? importConflictPolicy;
 
             return (
-              <article key={`${conflict.existing.id}-${sourceLessonId}-${index}`} className="rounded-lg border border-amber-100 bg-white p-3">
+              <article key={`${conflict.existing.id}-${sourceLessonId}-${index}`} className="rounded-lg border border-amber-100 bg-[var(--ojp-color-surface)] p-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="text-sm font-semibold text-slate-950">
+                    <p className="text-sm font-semibold text-[var(--ojp-color-ink)]">
                       {conflict.path.join(" / ")}
                     </p>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-[var(--ojp-color-muted)]">
                       {conflict.matchBy === "slug" ? "슬러그" : "제목"}이 같아서 중복으로 판단했습니다.
                     </p>
                   </div>
-                  <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">
+                  <label className="flex items-center gap-2 rounded-lg border border-[var(--ojp-color-line)] bg-[var(--ojp-color-subtle)] px-3 py-2 text-xs font-semibold text-[var(--ojp-color-ink-2)]">
                     이 레슨
                     <select
-                      className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-800"
+                      className="ojp-select"
                       value={selectedPolicy}
                       onChange={(event) =>
                         onConflictPolicyChange(
@@ -6644,17 +6369,17 @@ function ImportPreviewPanel({
                   </label>
                 </div>
                 <div className="mt-3 grid gap-3 md:grid-cols-2">
-                  <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
-                    <p className="text-xs font-semibold text-slate-500">현재 저장된 레슨</p>
-                    <p className="mt-1 text-sm font-semibold text-slate-950">{conflict.existing.title}</p>
-                    <p className="mt-1 break-all font-mono text-xs text-slate-500">ID {conflict.existing.id} · {conflict.existing.slug}</p>
-                    <p className="mt-2 text-xs leading-5 text-slate-600">{conflict.existingSummary || "본문 요약이 없습니다."}</p>
+                  <div className="rounded-md border border-[var(--ojp-color-line)] bg-[var(--ojp-color-subtle)] p-3">
+                    <p className="text-xs font-semibold text-[var(--ojp-color-muted)]">현재 저장된 레슨</p>
+                    <p className="mt-1 text-sm font-semibold text-[var(--ojp-color-ink)]">{conflict.existing.title}</p>
+                    <p className="mt-1 break-all font-mono text-xs text-[var(--ojp-color-muted)]">ID {conflict.existing.id} · {conflict.existing.slug}</p>
+                    <p className="mt-2 text-xs leading-5 text-[var(--ojp-color-muted)]">{conflict.existingSummary || "본문 요약이 없습니다."}</p>
                   </div>
-                  <div className="rounded-md border border-blue-100 bg-blue-50 p-3">
-                    <p className="text-xs font-semibold text-blue-700">가져올 레슨</p>
-                    <p className="mt-1 text-sm font-semibold text-slate-950">{conflict.incoming.title}</p>
-                    <p className="mt-1 break-all font-mono text-xs text-slate-500">패키지 ID {conflict.incoming.id} · {conflict.incoming.slug}</p>
-                    <p className="mt-2 text-xs leading-5 text-slate-600">{conflict.incomingSummary || "본문 요약이 없습니다."}</p>
+                  <div className="rounded-md border border-blue-100 bg-[var(--ojp-color-accent-bg)] p-3">
+                    <p className="text-xs font-semibold text-[var(--ojp-color-primary)]">가져올 레슨</p>
+                    <p className="mt-1 text-sm font-semibold text-[var(--ojp-color-ink)]">{conflict.incoming.title}</p>
+                    <p className="mt-1 break-all font-mono text-xs text-[var(--ojp-color-muted)]">패키지 ID {conflict.incoming.id} · {conflict.incoming.slug}</p>
+                    <p className="mt-2 text-xs leading-5 text-[var(--ojp-color-muted)]">{conflict.incomingSummary || "본문 요약이 없습니다."}</p>
                   </div>
                 </div>
               </article>
@@ -6698,26 +6423,26 @@ function PackageWorkspacePage({
   onReimportAllFromJson?: () => void;
 }) {
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section className="rcis-publish-workspace ojp-workspace">
       <input
         ref={packageInputRef}
         accept="application/json,application/zip,application/x-zip-compressed,.json,.zip"
-        className="hidden"
+        className="rcis-file-input hidden"
         type="file"
         onChange={onImport}
       />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold text-slate-950">패키지 가져오기/내보내기</h2>
-          <p className="mt-1 text-sm leading-6 text-slate-600">
+          <h2 className="text-xl font-semibold text-[var(--ojp-color-ink)]">패키지 가져오기/내보내기</h2>
+          <p className="mt-1 text-sm leading-6 text-[var(--ojp-color-muted)]">
             주제, 챕터, 장, 레슨 단위로 콘텐츠와 미디어를 공유합니다.
           </p>
-          <p className="mt-2 text-xs font-semibold text-slate-500">현재 선택: {selectedContextLabel}</p>
+          <p className="mt-2 text-xs font-semibold text-[var(--ojp-color-muted)]">현재 선택: {selectedContextLabel}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {onReimportAllFromJson ? (
             <button
-              className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800 hover:bg-amber-100"
+              className="ojp-button ojp-button--plain"
               type="button"
               onClick={onReimportAllFromJson}
               title="data/lessons/*.json 원본을 기준으로 모든 레슨을 한 번에 다시 가져옵니다."
@@ -6726,7 +6451,7 @@ function PackageWorkspacePage({
             </button>
           ) : null}
           <button
-            className="rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+            className="ojp-button ojp-button--primary"
             type="button"
             onClick={() => packageInputRef.current?.click()}
           >
@@ -6735,14 +6460,14 @@ function PackageWorkspacePage({
         </div>
       </div>
 
-      <div className="mt-5 grid gap-4 lg:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-          <h3 className="text-base font-semibold text-slate-950">가져오기</h3>
-          <p className="mt-1 text-sm leading-6 text-slate-600">
+      <div className="rcis-package-channels ojp-workspace__body">
+        <div className="rcis-package-channel">
+          <h3 className="text-base font-semibold text-[var(--ojp-color-ink)]">가져오기</h3>
+          <p className="mt-1 text-sm leading-6 text-[var(--ojp-color-muted)]">
             JSON 또는 ZIP 패키지를 선택하면 먼저 중복 레슨을 비교합니다. 확인 전에는 기존 콘텐츠를 변경하지 않습니다.
           </p>
           <button
-            className="mt-4 rounded-md border border-blue-200 bg-white px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50"
+            className="mt-4 ojp-button ojp-button--plain"
             type="button"
             onClick={() => packageInputRef.current?.click()}
           >
@@ -6750,16 +6475,16 @@ function PackageWorkspacePage({
           </button>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-          <h3 className="text-base font-semibold text-slate-950">내보내기</h3>
-          <p className="mt-1 text-sm leading-6 text-slate-600">
+        <div className="rcis-package-channel">
+          <h3 className="text-base font-semibold text-[var(--ojp-color-ink)]">내보내기</h3>
+          <p className="mt-1 text-sm leading-6 text-[var(--ojp-color-muted)]">
             현재 선택한 위치를 기준으로 내보낼 범위를 고릅니다.
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+            <label className="flex items-center gap-2 text-sm font-semibold text-[var(--ojp-color-ink-2)]">
               범위
               <select
-                className="rounded-md border border-slate-200 bg-white px-2 py-2 text-sm"
+                className="ojp-select"
                 value={packageExportScope}
                 onChange={(event) => onScopeChange(event.target.value as ContentPackageScope)}
               >
@@ -6775,7 +6500,7 @@ function PackageWorkspacePage({
               </select>
             </label>
             <button
-              className="rounded-md bg-slate-950 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+              className="ojp-button ojp-button--primary"
               type="button"
               onClick={onExport}
             >
@@ -6816,11 +6541,11 @@ function PublishWorkspacePage({
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section className="rcis-publish-workspace ojp-workspace">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold text-slate-950">학생 공개</h2>
-          <p className="mt-1 text-sm leading-6 text-slate-600">
+          <h2 className="text-xl font-semibold text-[var(--ojp-color-ink)]">학생 공개</h2>
+          <p className="mt-1 text-sm leading-6 text-[var(--ojp-color-muted)]">
             WordPress 페이지나 글에 주제 쇼트코드 하나를 넣으면 학생이 목차에서 레슨을 골라 읽을 수 있습니다.
           </p>
         </div>
@@ -6836,28 +6561,28 @@ function PublishWorkspacePage({
         </span>
       </div>
 
-      <div className="mt-4 grid gap-3 md:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-          <p className="text-sm font-semibold text-slate-950">주제 공개 주소</p>
-          <code className="mt-2 block overflow-x-auto rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800">
+      <div className="rcis-publication-addresses ojp-workspace__body">
+        <div className="rcis-publication-address">
+          <p className="text-sm font-semibold text-[var(--ojp-color-ink)]">주제 공개 주소</p>
+          <code className="mt-2 block overflow-x-auto rounded-md border border-[var(--ojp-color-line)] bg-[var(--ojp-color-surface)] px-3 py-2 text-sm text-slate-800">
             {selectedTopicPublicUrl}
           </code>
-          <p className="mt-2 font-mono text-xs text-slate-500">주제 ID {selectedTopic?.id}</p>
+          <p className="mt-2 font-mono text-xs text-[var(--ojp-color-muted)]">주제 ID {selectedTopic?.id}</p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-          <p className="text-sm font-semibold text-slate-950">선택 레슨 정보</p>
+        <div className="rcis-publication-address">
+          <p className="text-sm font-semibold text-[var(--ojp-color-ink)]">선택 레슨 정보</p>
           {selectedLesson ? (
             <>
-              <p className="mt-2 text-sm text-slate-700">{selectedLesson.title}</p>
-              <p className="mt-1 font-mono text-xs text-slate-500">레슨 ID {selectedLesson.id}</p>
+              <p className="mt-2 text-sm text-[var(--ojp-color-ink-2)]">{selectedLesson.title}</p>
+              <p className="mt-1 font-mono text-xs text-[var(--ojp-color-muted)]">레슨 ID {selectedLesson.id}</p>
               {selectedLessonPublicUrl ? (
-                <code className="mt-2 block overflow-x-auto rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800">
+                <code className="mt-2 block overflow-x-auto rounded-md border border-[var(--ojp-color-line)] bg-[var(--ojp-color-surface)] px-3 py-2 text-sm text-slate-800">
                   {selectedLessonPublicUrl}
                 </code>
               ) : null}
             </>
           ) : (
-            <p className="mt-2 text-sm text-slate-600">선택한 레슨이 없습니다.</p>
+            <p className="mt-2 text-sm text-[var(--ojp-color-muted)]">선택한 레슨이 없습니다.</p>
           )}
         </div>
       </div>
@@ -6865,7 +6590,7 @@ function PublishWorkspacePage({
       {selectedTopic ? (
         canPublish ? (
           <button
-            className="mt-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
+            className="ojp-button ojp-button--plain mt-4"
             disabled={isPublishing}
             type="button"
             onClick={onPublishTopic}
@@ -6898,14 +6623,14 @@ function ArchiveWorkspacePage({
   onRestore: (node: ContentNode) => void;
 }) {
   return (
-    <section className="min-w-0 space-y-4" aria-label="보관한 읽기자료">
+    <section className="rcis-archive-workspace ojp-workspace" aria-label="보관한 읽기자료">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-slate-950">보관한 항목 {nodes.length}개</h2>
+          <h2 className="text-base font-semibold text-[var(--ojp-color-ink)]">보관한 항목 {nodes.length}개</h2>
         </div>
         {onRefresh ? (
           <button
-            className="inline-flex size-10 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+            className="ojp-icon-button ojp-button--plain"
             aria-label="보관함 새로고침"
             title="새로고침"
             disabled={busy}
@@ -6916,7 +6641,7 @@ function ArchiveWorkspacePage({
           </button>
         ) : null}
       </div>
-      <p role="status" className="break-words text-sm text-slate-600">{notice}</p>
+      <p role="status" className="break-words text-sm text-[var(--ojp-color-muted)]">{notice}</p>
       <div>
         <ArchivedNodesPanel
           nodes={nodes}
@@ -6941,12 +6666,12 @@ function EmptyWorkspaceNotice({
   onAction?: () => void;
 }) {
   return (
-    <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center shadow-sm">
-      <h2 className="text-lg font-semibold text-slate-950">{title}</h2>
-      <p className="mt-2 text-sm leading-6 text-slate-600">{description}</p>
+    <div className="rounded-2xl border border-dashed border-[var(--ojp-color-line-strong)] bg-[var(--ojp-color-surface)] p-8 text-center shadow-sm">
+      <h2 className="text-lg font-semibold text-[var(--ojp-color-ink)]">{title}</h2>
+      <p className="mt-2 text-sm leading-6 text-[var(--ojp-color-muted)]">{description}</p>
       {actionLabel && onAction ? (
         <button
-          className="mt-4 rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+          className="mt-4 ojp-button ojp-button--primary"
           type="button"
           onClick={onAction}
         >
@@ -6987,8 +6712,8 @@ function OutlineNodeHeader({
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-3">
-        <label className="flex shrink-0 items-center gap-2 text-xs font-semibold text-slate-600">
-          <input
+        <label className="flex shrink-0 items-center gap-2 text-xs font-semibold text-[var(--ojp-color-muted)]">
+          <input className="rcis-choice-input"
             checked={isBulkSelected}
             type="checkbox"
             onChange={(event) => onSelectBulkNode(event.target.checked)}
@@ -6996,24 +6721,24 @@ function OutlineNodeHeader({
           선택
         </label>
         <button
-          className="flex min-w-0 items-center gap-3 text-left"
+          className="ojp-button ojp-button--plain min-w-0 gap-3"
           type="button"
           onClick={onToggle}
         >
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-sm font-bold text-slate-500">
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-md border border-[var(--ojp-color-line)] bg-[var(--ojp-color-surface)] text-sm font-bold text-[var(--ojp-color-muted)]">
           {isCollapsed ? "+" : "-"}
         </span>
         <span className="min-w-0">
           <span className="flex min-w-0 flex-wrap items-center gap-2">
-            <span className="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-500 ring-1 ring-slate-200">
+            <span className="rounded-full bg-[var(--ojp-color-surface)] px-2 py-0.5 text-xs font-semibold text-[var(--ojp-color-muted)] ring-1 ring-slate-200">
               {nodeLabels[node.type]}
             </span>
-            <span className="truncate font-semibold text-slate-950">{node.title}</span>
+            <span className="truncate font-semibold text-[var(--ojp-color-ink)]">{node.title}</span>
             <span className={statusBadgeClass(node.status)}>
               {contentStatusLabels[node.status]}
             </span>
           </span>
-          <span className="mt-1 block font-mono text-[11px] text-slate-500">
+          <span className="mt-1 block font-mono text-[11px] text-[var(--ojp-color-muted)]">
             ID {node.id} · 하위 {childCount}개
           </span>
         </span>
@@ -7021,14 +6746,14 @@ function OutlineNodeHeader({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <button
-          className="rounded-md border border-emerald-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+          className="ojp-button ojp-button--plain"
           type="button"
           onClick={() => onSelectBulkBranch(true)}
         >
           하위까지 선택
         </button>
         <button
-          className="rounded-md border border-blue-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50"
+          className="rounded-md border border-[var(--ojp-color-primary)] bg-[var(--ojp-color-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--ojp-color-primary)] hover:bg-[var(--ojp-color-accent-bg)]"
           type="button"
           onClick={onAdd}
         >
@@ -7059,21 +6784,21 @@ function OutlineActionButtons({
   return (
     <>
       <button
-        className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+        className="ojp-button ojp-button--plain"
         type="button"
         onClick={() => onEdit(node)}
       >
         수정
       </button>
       <button
-        className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+        className="ojp-button ojp-button--plain"
         type="button"
         onClick={() => onArchive(node)}
       >
         보관
       </button>
       <button
-        className="rounded-md border border-red-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+        className="ojp-button ojp-button--danger"
         type="button"
         onClick={() => onDelete(node)}
       >
@@ -7085,9 +6810,9 @@ function OutlineActionButtons({
 
 function StatPill({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-      <p className="text-xs font-semibold text-slate-500">{label}</p>
-      <p className="mt-1 text-lg font-semibold text-slate-950">{value}</p>
+    <div className="rounded-lg border border-[var(--ojp-color-line)] bg-[var(--ojp-color-subtle)] px-3 py-2">
+      <p className="text-xs font-semibold text-[var(--ojp-color-muted)]">{label}</p>
+      <p className="mt-1 text-lg font-semibold text-[var(--ojp-color-ink)]">{value}</p>
     </div>
   );
 }
@@ -7116,18 +6841,18 @@ function statusBadgeClass(status: ContentStatus): string {
   }
 
   if (status === "archived") {
-    return `${base} border-slate-200 bg-slate-100 text-slate-600`;
+    return `${base} border-[var(--ojp-color-line)] bg-[var(--ojp-color-subtle)] text-[var(--ojp-color-muted)]`;
   }
 
   if (status === "approved") {
-    return `${base} border-blue-200 bg-blue-50 text-blue-700`;
+    return `${base} border-[var(--ojp-color-primary)] bg-[var(--ojp-color-accent-bg)] text-[var(--ojp-color-primary)]`;
   }
 
   if (status === "review") {
     return `${base} border-amber-200 bg-amber-50 text-amber-700`;
   }
 
-  return `${base} border-slate-200 bg-white text-slate-600`;
+  return `${base} border-[var(--ojp-color-line)] bg-[var(--ojp-color-surface)] text-[var(--ojp-color-muted)]`;
 }
 
 function ArchivedNodesPanel({
@@ -7144,7 +6869,7 @@ function ArchivedNodesPanel({
   return (
     <div className="min-w-0">
       {nodes.length === 0 ? (
-        <p className="rounded-md border border-dashed border-slate-300 bg-white px-3 py-3 text-xs leading-5 text-slate-500">
+        <p className="rounded-md border border-dashed border-[var(--ojp-color-line-strong)] bg-[var(--ojp-color-surface)] px-3 py-3 text-xs leading-5 text-[var(--ojp-color-muted)]">
           보관한 항목이 없습니다.
         </p>
       ) : (
@@ -7154,17 +6879,17 @@ function ArchivedNodesPanel({
               key={node.id}
               role="group"
               aria-label={`${node.title} 보관 항목`}
-              className="rounded-md border border-slate-200 bg-white p-3 shadow-sm"
+              className="rounded-md border border-[var(--ojp-color-line)] bg-[var(--ojp-color-surface)] p-3 shadow-sm"
             >
               <div className="min-w-0">
-                <p className="break-words text-sm font-semibold text-slate-900">{node.title}</p>
-                <p className="mt-1 break-all text-xs text-slate-500">
+                <p className="break-words text-sm font-semibold text-[var(--ojp-color-ink)]">{node.title}</p>
+                <p className="mt-1 break-all text-xs text-[var(--ojp-color-muted)]">
                   {nodeLabels[node.type]} · ID {node.id}
                 </p>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <button
-                  className="inline-flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-40"
+                  className="ojp-button ojp-button--plain gap-2"
                   disabled={busy}
                   type="button"
                   onClick={() => onRestore(node)}
@@ -7172,7 +6897,7 @@ function ArchivedNodesPanel({
                   <RotateCcw className="size-4" aria-hidden="true" />초안으로 복원
                 </button>
                 <button
-                  className="inline-flex items-center gap-2 rounded-md border border-red-200 bg-white px-2.5 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-40"
+                  className="ojp-button ojp-button--danger gap-2"
                   disabled={busy}
                   type="button"
                   onClick={() => onDelete(node)}
@@ -7216,7 +6941,7 @@ function TopicTree({
   const isTopicCollapsed = collapsedNodeIds.has(tree.topic.id);
 
   return (
-    <section className="rounded-lg border border-slate-200 bg-slate-50">
+    <section className="rcis-topic-tree">
       <TreeRow
         actionLabel="챕터 추가"
         depth={0}
@@ -7231,7 +6956,7 @@ function TopicTree({
         onToggle={() => onToggle(tree.topic.id)}
       />
       {!isTopicCollapsed ? (
-        <div className="space-y-1 px-2 pb-2">
+        <div className="rcis-topic-branches">
           {tree.chapters.map((chapter) => {
             const isChapterCollapsed = collapsedNodeIds.has(chapter.chapter.id);
 
@@ -7326,17 +7051,18 @@ function TreeRow({
   return (
     <div
       className={[
-        "group relative rounded-md px-2 py-2 pr-12 text-sm",
-        isSelected ? "bg-blue-100 text-blue-900" : "text-slate-700 hover:bg-white",
+        "rcis-tree-row",
+        isSelected ? "is-selected" : "",
       ].join(" ")}
-      style={{ paddingLeft: `${8 + depth * 16}px` }}
+      data-has-actions={hasActions ? "true" : "false"}
+      style={{ paddingInlineStart: `${depth * 12}px` }}
     >
-      <div className="flex min-w-0 items-start gap-1">
+      <div className="rcis-tree-row__main">
         {hasChildren && onToggle ? (
           <button
             aria-label={`${node.title} 하위 목차 ${isCollapsed ? "펼치기" : "접기"}`}
             aria-expanded={!isCollapsed}
-            className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-xs font-bold text-slate-500 hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+            className="ojp-icon-button ojp-button--plain ojp-button--small rcis-tree-toggle"
             type="button"
             onClick={(event) => {
               event.stopPropagation();
@@ -7346,34 +7072,35 @@ function TreeRow({
             {isCollapsed ? "+" : "-"}
           </button>
         ) : (
-          <span className="mt-0.5 block size-6 shrink-0" aria-hidden="true" />
+          <span className="rcis-tree-spacer" aria-hidden="true" />
         )}
         <button
-          className="block min-w-0 flex-1 text-left"
+          className="ojp-button ojp-button--plain rcis-tree-label"
+          aria-current={isSelected ? "page" : undefined}
           type="button"
           onClick={onSelect}
         >
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-slate-500 ring-1 ring-slate-200">
+          <span className="rcis-tree-label__title">
+            <span className="rcis-tree-kind">
               {nodeLabels[node.type]}
             </span>
-            <span className="min-w-0 flex-1 truncate font-medium" title={node.title}>
+            <span className="rcis-tree-title" title={node.title}>
               {node.title}
             </span>
           </span>
-          <span className="mt-1 block truncate pl-1 font-mono text-[11px] text-slate-400">
+          <span className="rcis-tree-meta">
             ID {node.id} · {contentStatusLabels[node.status]}
           </span>
         </button>
       </div>
 
       {hasActions ? (
-        <div className="absolute right-1 top-2 z-10">
+        <div className="rcis-tree-menu">
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <button
                 aria-label={`${node.title} 목차 메뉴`}
-                className="flex size-7 items-center justify-center rounded-md text-lg leading-none text-slate-400 hover:bg-slate-100 hover:text-slate-900 data-[state=open]:bg-slate-100 data-[state=open]:text-slate-900"
+                className="ojp-icon-button ojp-button--plain"
                 type="button"
                 onClick={(event) => event.stopPropagation()}
               >
@@ -7388,7 +7115,7 @@ function TreeRow({
             >
               {onAdd ? (
                 <DropdownMenuItem
-                  className="font-semibold text-slate-600"
+                  className="font-semibold text-[var(--ojp-color-muted)]"
                   onSelect={onAdd}
                 >
                   {actionLabel}
@@ -7396,7 +7123,7 @@ function TreeRow({
               ) : null}
               {onEdit ? (
                 <DropdownMenuItem
-                  className="font-semibold text-slate-600"
+                  className="font-semibold text-[var(--ojp-color-muted)]"
                   onSelect={onEdit}
                 >
                   수정
@@ -7404,7 +7131,7 @@ function TreeRow({
               ) : null}
               {onArchive ? (
                 <DropdownMenuItem
-                  className="font-semibold text-slate-600"
+                  className="font-semibold text-[var(--ojp-color-muted)]"
                   onSelect={onArchive}
                 >
                   보관

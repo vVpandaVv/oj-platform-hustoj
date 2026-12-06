@@ -28,26 +28,26 @@ final class Console_Dashboard_Page_Handler implements AddonPageHandlerV1 {
         ob_start();
         ?>
         <div class="ocl-console ocl-console-dashboard" data-ocl-dashboard data-config="<?php echo esc_attr((string) wp_json_encode($config)); ?>">
-            <header class="ojp-page-header">
+            <header class="ojp-workspace__header">
                 <div>
-                    <p class="ojp-eyebrow"><?php esc_html_e('학습 활동', 'oj-code-lab'); ?></p>
+                    <p class="ojp-eyebrow"><?php esc_html_e('코드 실습실', 'oj-code-lab'); ?></p>
                     <h1><?php esc_html_e('코드 실습실', 'oj-code-lab'); ?></h1>
-                    <p><?php esc_html_e('학급이나 모둠을 고르면 학생별 노트북 저장 현황을 볼 수 있습니다.', 'oj-code-lab'); ?></p>
+                    <p><?php esc_html_e('그룹을 고르면 학생별 노트북 저장 현황을 볼 수 있습니다.', 'oj-code-lab'); ?></p>
                 </div>
             </header>
 
             <div class="ocl-messages" data-field="messages" aria-live="polite"></div>
 
-            <section class="ocl-panel">
+            <section class="ocl-panel ojp-workspace__section">
                 <div class="ojp-field">
-                    <label for="ocl-dashboard-context"><?php esc_html_e('학급/모둠', 'oj-code-lab'); ?></label>
+                    <label for="ocl-dashboard-context"><?php esc_html_e('그룹', 'oj-code-lab'); ?></label>
                     <select id="ocl-dashboard-context" class="ojp-select" data-field="context">
                         <option value=""><?php esc_html_e('불러오는 중…', 'oj-code-lab'); ?></option>
                     </select>
                 </div>
             </section>
 
-            <section class="ocl-panel" data-field="roster-panel" hidden>
+            <section class="ocl-panel ojp-workspace__section" data-field="roster-panel" hidden>
                 <h2><?php esc_html_e('학생 노트북', 'oj-code-lab'); ?></h2>
                 <div class="ojp-table-wrap">
                     <table class="ojp-table">
@@ -65,7 +65,7 @@ final class Console_Dashboard_Page_Handler implements AddonPageHandlerV1 {
                 </div>
             </section>
 
-            <section class="ocl-panel" data-field="viewer-panel" hidden>
+            <section class="ocl-panel ojp-workspace__section" data-field="viewer-panel" hidden>
                 <h2 data-field="viewer-title"></h2>
                 <p class="ocl-description"><?php esc_html_e('읽기 전용입니다. 여기서는 코드를 실행하거나 편집할 수 없습니다.', 'oj-code-lab'); ?></p>
                 <div data-field="viewer-cells"></div>

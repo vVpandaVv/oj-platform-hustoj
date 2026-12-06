@@ -10,7 +10,7 @@
   "textdomain": "edu-games",
   "style": "file:./style.css",
   "render": "file:./render.php",
-  "viewScript": "file:./view.js",
+  "viewScript": "edu-games-code-typing",
   "supports": {
     "html": false
   }

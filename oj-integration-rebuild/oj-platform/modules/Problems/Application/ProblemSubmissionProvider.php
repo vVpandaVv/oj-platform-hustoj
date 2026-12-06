@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CodingPanda\OjPlatform\Modules\Problems\Application;
 
+use CodingPanda\OjPlatform\Modules\Problems\Contract\ContextProblemLinking;
 use CodingPanda\OjPlatform\Modules\Problems\Contract\SubmissionCodePolicy;
 use CodingPanda\OjPlatform\Modules\Problems\Contract\SubmissionProblem;
 use CodingPanda\OjPlatform\Modules\Problems\Contract\SubmissionProblemProvider;
@@ -12,7 +13,7 @@ use CodingPanda\OjPlatform\Modules\Problems\Contract\ProblemAccessContext;
 use CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemId;
 use DomainException;
 
-final class ProblemSubmissionProvider implements SubmissionProblemProvider
+final class ProblemSubmissionProvider implements SubmissionProblemProvider, ContextProblemLinking
 {
     public function __construct(
         private readonly ProblemCatalogService $catalog,
@@ -56,6 +57,20 @@ final class ProblemSubmissionProvider implements SubmissionProblemProvider
 
         return $visible;
     }
+    public function linkableProblemIds(int $actorUserId, array $problemIds, int $schoolKey): array
+    {
+        $ids = array_map(
+            static fn (int $problemId): ProblemId => new ProblemId($problemId),
+            array_values(array_unique(array_filter(
+                $problemIds,
+                static fn (mixed $problemId): bool =>
+                    is_int($problemId) && $problemId > 0
+            )))
+        );
+
+        return array_map('intval', array_keys($this->catalog->findLinkableMany($actorUserId, $ids, $schoolKey)));
+    }
+
     public function listVisible(string $keyword = '', int $limit = 100): array
     {
         return array_map(

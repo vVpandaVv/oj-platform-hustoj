@@ -45,9 +45,23 @@ namespace {
         public array $insertions = array();
         public array $deleted = array();
         public array $prepared_args = array();
+        public ?array $tables = null;
+        public string $missing_column = '';
+        public int $table_reads = 0;
         public function prepare(string $sql, mixed ...$args): string { $this->prepared_args = $args; return $sql; }
         public function get_row(string $sql, string $format): ?array { return $this->row; }
-        public function get_results(string $sql, string $format): array { return $this->rows; }
+        public function get_results(string $sql, string $format): array {
+            if (str_contains($sql,'information_schema.COLUMNS')) {
+                $rows = [];
+                foreach (array_slice($this->prepared_args, 0, 4) as $table) {
+                    foreach (array_slice($this->prepared_args, 4) as $column) {
+                        if ($column !== $this->missing_column) { $rows[] = ['TABLE_NAME'=>$table,'COLUMN_NAME'=>$column]; }
+                    }
+                }
+                return $rows;
+            }
+            return $this->rows;
+        }
         public function get_var(string $sql): mixed {
             if (str_contains($sql, '@@SESSION.max_allowed_packet')) { return $this->packet_bytes; }
             if (str_contains($sql, 'GET_LOCK') || str_contains($sql, 'RELEASE_LOCK')) { return '1'; }
@@ -55,9 +69,15 @@ namespace {
             return null;
         }
         public function esc_like(string $s): string { return $s; }
-        public function get_col(string $sql): array { return str_contains($sql,'SHOW COLUMNS') ? array('revision','cell_count','has_error') : array(); }
+        public function get_col(string $sql): array {
+            if (str_contains($sql,'information_schema.TABLES')) {
+                ++$this->table_reads;
+                return $this->tables ?? $this->prepared_args;
+            }
+            return str_contains($sql,'SHOW COLUMNS') ? array('revision','cell_count','has_error','teacher_report','report_revision','previous_public','grade_revision','teacher_note','note_revision','note_included') : array();
+        }
         public function query(string $sql): int|false { $this->queries[] = $sql; return $this->query_result; }
-        public function insert(string $table, array $fields, array $format): int|false { $this->insertions[] = $fields; return $this->insert_result; }
+        public function insert(string $table, array $fields, ?array $format = null): int|false { $this->insertions[] = $fields; return $this->insert_result; }
         public function delete(string $table, array $fields, array $format): int { $this->deleted[] = $fields; return 1; }
         public function get_charset_collate(): string { return ''; }
     }
@@ -233,7 +253,7 @@ namespace {
         check(\OjCodeLab\Support\Dataset_Limits::max_bytes() === 8355840, 'Stale packet limit reused');
     });
     run_test('site health reports reduced and unavailable packet limits', function () {
-        $GLOBALS['options']['oj_code_lab_db_version'] = '2';
+        $GLOBALS['options']['oj_code_lab_db_version'] = \OjCodeLab\Database\Installer::SCHEMA_VERSION;
         $GLOBALS['wpdb']->packet_bytes = 16777216;
         $health = \OjCodeLab\Support\Operations::health();
         check($health['status'] === 'recommended' && str_contains($health['description'], '8,355,840'), 'Reduced but safe limit missing from health');
@@ -243,6 +263,27 @@ namespace {
     run_test('anonymous learner rejected', function () {
         $GLOBALS['logged_in'] = false;
         check(is_wp_error(NotebookApi::can_use()), 'Anonymous access allowed');
+    });
+    run_test('one live boot inventory; explicit health and protected dispatch reject later drift', function () {
+        $db = $GLOBALS['wpdb'];
+        $GLOBALS['options']['oj_code_lab_db_version'] = Installer::SCHEMA_VERSION;
+        $GLOBALS['options'][\OjCodeLab\Projects\Sample_Projects::VERSION_OPTION] = \OjCodeLab\Projects\Sample_Projects::VERSION;
+        Installer::maybe_install();
+        check($db->table_reads === 1 && $db->queries === [], 'Boot must only read the inventory once');
+        $dispatch = static fn() => \OjCodeLab\Rest\Api::guard_storage(null, null, '/oj-code-lab/v1/notebook', []);
+        check($dispatch() === null, 'Ready route blocked');
+        $db->tables = array_slice(Installer::all_tables(), 1);
+        check(is_wp_error($dispatch()) && \OjCodeLab\Support\Operations::health()['status'] === 'critical', 'Stale ready after table loss');
+        $db->tables = null;
+        $db->missing_column = 'previous_public';
+        check(is_wp_error($dispatch()) && \OjCodeLab\Support\Operations::health()['status'] === 'critical', 'Missing publication column accepted');
+        $db->missing_column = '';
+        $db->last_error = 'unavailable';
+        check(is_wp_error($dispatch()), 'Partial SQL result accepted');
+        $db->last_error = '';
+        $GLOBALS['options']['oj_code_lab_install_error'] = 'failed';
+        check(is_wp_error($dispatch()), 'Failed install accepted');
+        check(\OjCodeLab\Rest\Api::guard_storage(null, null, '/other/v1/save', []) === null,'Unrelated route guarded');
     });
     run_test('unknown output fields removed but text preserved', function () {
         $r=NotebookApi::sanitize_cells(array(array('code'=>'print("한글")','outputs'=>array(array('type'=>'html','text'=>'<script>'),array('type'=>'input','text'=>'이름')))));
@@ -315,12 +356,16 @@ namespace {
     run_test('upgrade does not resurrect deleted sample datasets', function () {
         $GLOBALS['options']['oj_code_lab_db_version']='0.7.0-dev';
         Installer::install();
-        check($GLOBALS['wpdb']->insertions===array(),'Upgrade restored removed samples');
-        check(count($GLOBALS['schema_calls'])===4,'Table definitions missing');
+        $datasets = array_filter($GLOBALS['wpdb']->insertions, static fn (array $row): bool => isset($row['label']));
+        check($datasets===array(),'Upgrade restored removed samples');
+        check(count($GLOBALS['schema_calls'])===7,'Table definitions missing');
     });
     run_test('fresh install seeds 29 datasets', function () {
         Installer::install();
-        check(count($GLOBALS['wpdb']->insertions)===29,'Fresh sample set incomplete');
+        $datasets = array_filter($GLOBALS['wpdb']->insertions, static fn (array $row): bool => isset($row['label']));
+        $projects = array_filter($GLOBALS['wpdb']->insertions, static fn (array $row): bool => 'sample' === ($row['visibility'] ?? null));
+        check(count($datasets)===29,'Fresh sample set incomplete');
+        check(count($projects)===3,'Sample project templates missing');
     });
     run_test('roster routes decode opaque context IDs before gateway use', function () {
         $GLOBALS['registered_routes'] = array();
@@ -352,7 +397,7 @@ namespace {
         check(is_wp_error(RosterApi::sanitize_context_id(array('class:1'))), 'Array ID did not fail safely');
         check(is_wp_error(RosterApi::sanitize_context_id('class%253A1')), 'Double-encoded ID passed sanitization');
     });
-    run_test('settings REST needs site admin or the 코드 실습실 설정 capability', function () {
+    run_test('settings REST needs the 코드 실습실 관리 capability', function () {
         $routes = array();
         $GLOBALS['registered_routes'] = array();
         SettingsApi::register_routes();
@@ -367,17 +412,17 @@ namespace {
         check(SettingsApi::can_manage_settings() === true, 'Granted teacher denied settings');
         $GLOBALS['caps'] = array();
         $GLOBALS['super_admin'] = true;
-        check(SettingsApi::can_manage_settings() === true, 'Site administrator denied settings');
+        check(is_wp_error(SettingsApi::can_manage_settings()), 'Site administrator without the addon capability opened settings (D-012)');
         $GLOBALS['logged_in'] = false;
         check(is_wp_error(SettingsApi::can_manage_settings()), 'Logged-out request passed settings check');
     });
-    run_test('dataset curation keeps its own capability and admits site administrators', function () {
+    run_test('dataset curation keeps its own capability; site administrators need it too', function () {
         $GLOBALS['caps'] = array('oj_code_lab_settings');
         check(is_wp_error(DatasetApi::can_manage_datasets()), 'Settings capability opened dataset curation');
         $GLOBALS['caps'] = array();
         check(is_wp_error(DatasetApi::can_search()), 'Search open without use or curation capability');
         $GLOBALS['super_admin'] = true;
-        check(DatasetApi::can_manage_datasets() === true && DatasetApi::can_search() === true, 'Site administrator denied dataset curation or Kaggle search');
+        check(is_wp_error(DatasetApi::can_manage_datasets()) && is_wp_error(DatasetApi::can_search()), 'Site administrator without the addon capability opened dataset curation (D-012)');
         $GLOBALS['super_admin'] = false;
         $GLOBALS['caps'] = array('oj_code_lab_manage_datasets');
         check(DatasetApi::can_manage_datasets() === true && DatasetApi::can_search() === true, 'Curator denied');

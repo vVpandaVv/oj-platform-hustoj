@@ -38,8 +38,11 @@ try {
     await page.locator('[data-student-note-field="support-suggestions"]').fill('비교 관찰을 추가하는 지도가 필요함.');
     await page.locator('[data-student-note-action="save"]').click();
     await page.waitForFunction(() => window.__noteRequests.length === 2 && !document.querySelector('[data-student-note-action="approve"]')?.disabled);
-    page.once('dialog', async (dialog) => { assert.match(dialog.message(), /실제 관찰 근거/); await dialog.dismiss(); });
     await approve.click();
+    const confirmation = page.getByRole('alertdialog');
+    await confirmation.waitFor();
+    assert.match(await confirmation.innerText(), /실제 관찰 근거/);
+    await confirmation.getByRole('button', {name:'취소',exact:true}).click();
     assert.equal(await page.evaluate(() => window.__noteRequests.length), 2, 'Cancelled teacher confirmation must not approve.');
     const guidance = page.getByText('학생부 특기사항 작성요령', { exact: true });
     await guidance.click();
@@ -50,8 +53,8 @@ try {
     await page.screenshot({ path: fileURLToPath(new URL(`report-writing-${name}.png`, artifacts)) });
     await summary.scrollIntoViewIfNeeded();
     await page.screenshot({ path: fileURLToPath(new URL(`report-writing-editor-${name}.png`, artifacts)) });
-    page.once('dialog', (dialog) => dialog.accept());
     await approve.click();
+    await page.getByRole('alertdialog').getByRole('button', {name:'승인',exact:true}).click();
     await page.waitForSelector('[data-student-note-action="include"]');
     assert.equal(await page.evaluate(() => window.__noteRequests.length), 3);
     assert.match(await page.locator('[data-review-role="detail"]').textContent(), /지도 참고사항 \(학생부 기록과 별도\)/);

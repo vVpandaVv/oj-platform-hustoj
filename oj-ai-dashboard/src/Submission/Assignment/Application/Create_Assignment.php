@@ -10,8 +10,10 @@ namespace OJAI\Dashboard\Submission\Assignment\Application;
 
 use Closure;
 use InvalidArgumentException;
+use OJAI\Dashboard\Submission\Assignment\Domain\Assignment_Roster_Snapshot;
 use OJAI\Dashboard\Submission\Assignment\Port\Assignment_Repository_Port_Interface;
 use OJAI\Dashboard\Submission\Assignment\Port\Assignment_Roster_Port_Interface;
+use OJAI\Dashboard\Security\Policy\Context_Scope;
 use OJAI\Dashboard\Submission\Assignment\Port\Learner_Display_Snapshot_Port_Interface;
 use OJAI\Dashboard\Worksheet\Authoring\Domain\Canonical_Json;
 use OJAI\Dashboard\Worksheet\Authoring\Domain\Public_Id_Generator;
@@ -52,6 +54,38 @@ final class Create_Assignment {
 	}
 
 	/**
+	 * Read the selected group count for confirmation; the write collects a fresh roster.
+	 *
+	 * @param int    $actor Authenticated teacher.
+	 * @param string $type Selected context type.
+	 * @param string $id Selected context identifier.
+	 * @param string $revision Expected context revision.
+	 * @return int Number of learners in the current roster.
+	 * @throws Assignment_Failure If the group or its roster cannot be used.
+	 */
+	public function preview_count( int $actor, string $type, string $id, string $revision ): int {
+		return $this->group_roster( $actor, $type, $id, $revision )->count();
+	}
+
+	/**
+	 * Collect an exact group roster for a new distribution.
+	 *
+	 * @param int    $actor Authenticated teacher.
+	 * @param string $type Selected context type.
+	 * @param string $id Selected context identifier.
+	 * @param string $revision Expected context revision.
+	 * @return Assignment_Roster_Snapshot Current roster, not a cached preview.
+	 * @throws Assignment_Failure If the group or its roster cannot be used.
+	 */
+	private function group_roster( int $actor, string $type, string $id, string $revision ): Assignment_Roster_Snapshot {
+		if ( Context_Scope::TYPE_GROUP !== $type ) {
+			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Propagates an exception object; presentation boundaries map stable errors and escape displayed text.
+			throw Assignment_Failure::because( Assignment_Failure::GROUP_REQUIRED );
+		}
+		return $this->rosters->collect( $actor, $type, $id, $revision );
+	}
+
+	/**
 	 * Execute assignment.
 	 *
 	 * @param Create_Assignment_Command $command Command.
@@ -63,8 +97,7 @@ final class Create_Assignment {
 		if ( $receipt instanceof Create_Assignment_Result ) {
 			return $receipt;
 		}
-
-		$roster = $this->rosters->collect(
+		$roster = $this->group_roster(
 			$command->actor_user_id(),
 			$command->context_type(),
 			$command->context_id(),

@@ -360,7 +360,23 @@ $environment = PluginEnvironment::fromPluginFile(
     '8.1'
 );
 $assets = new WordPressBlocklyAssets($environment);
+$assetUrls = $assets->urls();
+blocklySame(['core', 'blocks', 'messages', 'python', 'editor'], array_keys($assetUrls), 'Blockly 자산 공개 키와 순서는 유지해야 합니다.');
+blocklySame('/resources/features/blockly/js/editor.js?ver=2.0.0-dev.102', $assetUrls['editor'], '동작 편집기만 현재 코어 버전으로 캐시를 무효화해야 합니다.');
+foreach (['core', 'blocks', 'messages', 'python'] as $vendorKey) {
+    blocklyAssert(! str_contains($assetUrls[$vendorKey], '?'), '고정 vendor 주소와 무결성 계약은 변경하지 않습니다.');
+}
 blocklyAssert($assets->isReady(), '고정 Blockly 로컬 자산이 준비되어야 합니다.');
+$media = json_decode((string) file_get_contents($pluginRoot . '/resources/features/blockly/media-manifest.json'), true, 64, JSON_THROW_ON_ERROR);
+blocklySame(BlocklyProfileCatalog::ENGINE_VERSION, $media['version'], '로컬 media는 같은 고정 Blockly 버전이어야 합니다.');
+blocklySame(16, count($media['files']), '공식 tarball media16개를 빠짐없이 보존해야 합니다.');
+foreach ($media['files'] as $name => $record) {
+    $mediaPath = $pluginRoot . '/resources/features/blockly/vendor/media/' . $name;
+    blocklyAssert(is_file($mediaPath), '로컬 media가 없습니다: ' . $name);
+    blocklySame($record['bytes'], filesize($mediaPath), 'media 길이가 다릅니다: ' . $name);
+    blocklySame($record['sha256'], hash_file('sha256', $mediaPath), 'media 원바이트 SHA가 다릅니다: ' . $name);
+}
+
 foreach ($assets->diagnostics() as $diagnostic) {
     blocklyAssert(
         $diagnostic['exists'] && $diagnostic['integrity'],

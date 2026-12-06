@@ -15,6 +15,7 @@ use CodingPanda\OjPlatform\AddonApi\V1\AddonRuntimeContextV1;
 use CodingPanda\OjPlatform\AddonApi\V1\AddonRuntimeSnapshotV1;
 use LogicException;
 use OJAI\Dashboard\Contracts\Platform_Context_Runtime_Port_Interface;
+use OJAI\Dashboard\Database\Foundation\Port\Schema_Runtime_Readiness_Port_Interface;
 use RuntimeException;
 use Throwable;
 
@@ -52,6 +53,20 @@ final class Addon_Runtime_Bridge implements Platform_Context_Runtime_Port_Interf
 	private $connection_attempted = false;
 
 	/**
+	 * Deferred connection; registration alone does not make the gateways usable.
+	 *
+	 * @var \Closure|null
+	 */
+	private ?\Closure $complete_connection = null;
+
+	/**
+	 * Schema verifier to consult again before a protected write.
+	 *
+	 * @var Schema_Runtime_Readiness_Port_Interface|null
+	 */
+	private ?Schema_Runtime_Readiness_Port_Interface $write_schema = null;
+
+	/**
 	 * Accepted add-on snapshot.
 	 *
 	 * @var AddonRuntimeSnapshotV1|null
@@ -73,13 +88,31 @@ final class Addon_Runtime_Bridge implements Platform_Context_Runtime_Port_Interf
 	private $ai_tasks;
 
 	/**
+	 * Optional public workflow gateway supplied only by a compatible core.
+	 *
+	 * @var object|null
+	 */
+	private ?object $assessment_workflow = null;
+	/** Optional common assessment participation gateway.
+	 *
+	 * @var object|null
+	 */
+	private ?object $participation_gateway = null;
+
+	/** Return the accepted optional gateway only while runtime storage is ready. */
+	public function participation(): ?object {
+		return $this->is_ready() ? $this->participation_gateway : null;
+	}
+
+	/**
 	 * Atomically connect the public Runtime contracts.
 	 *
-	 * @param AddonRuntimeContextV1 $context Accepted add-on Runtime context.
+	 * @param AddonRuntimeContextV1                        $context Accepted add-on Runtime context.
+	 * @param Schema_Runtime_Readiness_Port_Interface|null $schema Optional verifier for deferred connection and protected writes.
 	 * @return void
 	 * @throws \Throwable Propagates validation or dependency failures.
 	 */
-	public function connect( AddonRuntimeContextV1 $context ) {
+	public function connect( AddonRuntimeContextV1 $context, ?Schema_Runtime_Readiness_Port_Interface $schema = null ) {
 		if ( $this->connection_attempted ) {
 			throw new LogicException( 'The OJ AI add-on Runtime bridge can only connect once.' );
 		}
@@ -90,6 +123,7 @@ final class Addon_Runtime_Bridge implements Platform_Context_Runtime_Port_Interf
 			$snapshot = $context->snapshot();
 			$contexts = $context->contexts();
 			$ai_tasks = $context->aiTasks();
+			$workflow = method_exists( $context, 'assessmentWorkflow' ) ? $context->assessmentWorkflow() : null;
 
 			$this->assert_snapshot( $snapshot );
 
@@ -97,17 +131,36 @@ final class Addon_Runtime_Bridge implements Platform_Context_Runtime_Port_Interf
 				throw new RuntimeException( 'The required Addon API 1.1 Context extensions are unavailable.' );
 			}
 
-			$this->snapshot = $snapshot;
-			$this->contexts = $contexts;
-			$this->ai_tasks = $ai_tasks;
-			$this->state    = self::STATE_READY;
-			$this->code     = '';
+			$complete = function () use ( $schema, $snapshot, $contexts, $ai_tasks, $workflow, $context ) {
+				if ( $schema ) {
+					$result = $schema->verify();
+					if ( ! $result->is_ready() ) {
+						$this->code = $result->code();
+						return;
+					}
+				}
+				$this->snapshot              = $snapshot;
+				$this->contexts              = $contexts;
+				$this->ai_tasks              = $ai_tasks;
+				$this->assessment_workflow   = $workflow;
+				$this->participation_gateway = method_exists( $context, 'participation' ) ? $context->participation() : null;
+				$this->state                 = self::STATE_READY;
+				$this->code                  = '';
+				Site_Change_Log::connect( $context );
+			};
+			if ( $schema ) {
+				$this->write_schema        = $schema;
+				$this->complete_connection = $complete;
+			} else {
+				$complete();
+			}
 		} catch ( Throwable $error ) {
-			$this->snapshot = null;
-			$this->contexts = null;
-			$this->ai_tasks = null;
-			$this->state    = self::STATE_FAILED;
-			$this->code     = 'addon_runtime_invalid';
+			$this->snapshot            = null;
+			$this->contexts            = null;
+			$this->ai_tasks            = null;
+			$this->assessment_workflow = null;
+			$this->state               = self::STATE_FAILED;
+			$this->code                = 'addon_runtime_invalid';
 
 			throw $error;
 		}
@@ -135,6 +188,15 @@ final class Addon_Runtime_Bridge implements Platform_Context_Runtime_Port_Interf
 	 * @return bool
 	 */
 	public function is_ready() {
+		if ( null !== $this->complete_connection ) {
+			$complete                  = $this->complete_connection;
+			$this->complete_connection = null;
+			try {
+				$complete();
+			} catch ( Throwable ) {
+				$this->code = 'schema_runtime_verification_failed';
+			}
+		}
 		return self::STATE_READY === $this->state
 			&& $this->snapshot instanceof AddonRuntimeSnapshotV1
 			&& $this->contexts instanceof AddonContextGatewayV1
@@ -148,6 +210,28 @@ final class Addon_Runtime_Bridge implements Platform_Context_Runtime_Port_Interf
 	 */
 	public function state() {
 		return $this->state;
+	}
+
+	/** A prior read in this request cannot vouch for a new mutation. */
+	public function ready_for_write(): bool {
+		if ( null !== $this->complete_connection || ! $this->is_ready() || ! $this->write_schema ) {
+			return $this->is_ready();
+		}
+		try {
+			$result = $this->write_schema->verify();
+			if ( $result->is_ready() ) {
+				return true;
+			}
+			$this->code = $result->code();
+		} catch ( Throwable ) {
+			$this->code = 'schema_runtime_verification_failed';
+		}
+		$this->state               = self::STATE_UNAVAILABLE;
+		$this->ai_tasks            = null;
+		$this->contexts            = null;
+		$this->snapshot            = null;
+		$this->assessment_workflow = null;
+		return false;
 	}
 
 	/**
@@ -177,6 +261,11 @@ final class Addon_Runtime_Bridge implements Platform_Context_Runtime_Port_Interf
 		return $this->is_ready() ? $this->contexts : null;
 	}
 
+	/** Return only the accepted public workflow contract, never a platform service. */
+	public function assessment_workflow(): ?object {
+		return $this->is_ready() ? $this->assessment_workflow : null;
+	}
+
 	/**
 	 * Return the public AI task gateway only when ready.
 	 *
@@ -192,6 +281,7 @@ final class Addon_Runtime_Bridge implements Platform_Context_Runtime_Port_Interf
 	 * @return array<string,mixed>
 	 */
 	public function diagnostics() {
+		$this->is_ready();
 		$data = array(
 			'state' => $this->state,
 			'code'  => $this->code,
@@ -219,6 +309,15 @@ final class Addon_Runtime_Bridge implements Platform_Context_Runtime_Port_Interf
 		$counts             = $snapshot->contributionCounts();
 		$platform_local_nav = array_key_exists( 'console_local_nav', $counts );
 		$expected_counts    = Addon_Manifest::contribution_counts( $platform_local_nav );
+		if ( array_key_exists( 'learning_workspace', $counts ) ) {
+			$expected_counts['learning_workspace'] = 1;
+		}
+		if ( array_key_exists( 'chat_context_provider', $counts ) ) {
+			$expected_counts['chat_context_provider'] = 1;
+		}
+		if ( array_key_exists( 'assessment_workflow_source', $counts ) ) {
+			$expected_counts['assessment_workflow_source'] = 1;
+		}
 		if ( $platform_local_nav ) {
 			// OJ Platform 2.1+ (Addon API 1.3) also counts the local navigation.
 			$expected_counts['console_local_nav'] = Addon_Manifest::local_nav_count();
@@ -232,8 +331,8 @@ final class Addon_Runtime_Bridge implements Platform_Context_Runtime_Port_Interf
 			|| OJ_AI_DASHBOARD_VERSION !== $snapshot->addonVersion()
 			|| Addon_Integration::PLATFORM_RANGE !== $snapshot->requiredPlatform()
 			|| Addon_Integration::ADDON_API_RANGE !== $snapshot->requiredAddonApi()
-			|| ! self::version_in_range( $snapshot->actualPlatform(), '2.0.0-dev.33', '3.0.0' )
-			|| ! self::version_in_range( $snapshot->actualAddonApi(), '1.1.0', '2.0.0' )
+			|| ! self::version_in_range( $snapshot->actualPlatform(), '2.17.4', '3.0.0' )
+			|| ! self::version_in_range( $snapshot->actualAddonApi(), '1.16.0', '2.0.0' )
 			|| $counts !== $expected_counts
 		) {
 			throw new RuntimeException( 'The accepted OJ AI add-on Runtime snapshot is inconsistent.' );

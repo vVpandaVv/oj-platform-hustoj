@@ -132,7 +132,8 @@ async function clear(page, id) { await cell(page, id).locator('.ocl-btn-clear-ou
         assert.equal((await probe(page)).length, initialWorkers);
         const cleared = await save(page);
         assert.deepEqual(cleared.cells.find(item => item.id === 'a').outputs, []);
-        await page.reload(); await cell(page, 'a').locator('.ocl-btn-clear-output').waitFor();
+        await page.reload(); await cell(page, 'a').waitFor();
+        assert.equal(await cell(page, 'a').locator('.ocl-btn-clear-output').isHidden(), true, 'a persisted empty output does not expose a redundant clear command');
         assert.equal(await output(page, 'a').innerText(), '');
         assert.equal(await cell(page, 'a').locator('.ocl-code').inputValue(), savedCode);
         pass('clearing a completed output preserves code, other cells and variables and persists across reload');

@@ -2,7 +2,12 @@ param([string]$RuntimeRoot = '', [string]$OutputRoot = '', [string]$Archive = ''
 $ErrorActionPreference = 'Stop'
 $workspace = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 if (-not $RuntimeRoot) { $RuntimeRoot = Join-Path $workspace '_notes\tmp\oj-ml-1.0-integration' }
-if (-not $OutputRoot) { $OutputRoot = Join-Path $workspace '_notes\verification\oj-logic-lab-1.0.2' }
+$sourceHeader = [IO.File]::ReadAllText((Join-Path $workspace 'oj-logic-lab\oj-logic-lab.php'), [Text.Encoding]::UTF8)
+$versionMatch = [regex]::Match($sourceHeader, '(?m)^\s*(?:\*\s*)?Version:\s*(\d+\.\d+\.\d+(?:-[a-z0-9.]+)?)\s*$')
+if (-not $versionMatch.Success) { throw 'Missing plugin version in source header' }
+$targetVersion = $versionMatch.Groups[1].Value
+$baseVersion = '1.0.2'
+if (-not $OutputRoot) { $OutputRoot = Join-Path $workspace ('_notes\verification\oj-logic-lab-' + $targetVersion) }
 $stamp = [guid]::NewGuid().ToString('N')
 $runRoot = Join-Path $workspace ('_notes\tmp\logic-rc-wordpress-' + $stamp)
 if (Test-Path -LiteralPath $runRoot) { throw 'Refusing existing fixture directory' }
@@ -38,7 +43,9 @@ try {
         $env:LOGIC_TEST_DB_NAME = "release_logic_${version}_${stamp}_test"
         $env:LOGIC_TEST_SITE_URL = 'http://127.0.0.1:8793'
         $env:LOGIC_TEST_OLD_ZIP = Join-Path $workspace '_releases\oj-logic-lab\0.5.0\oj-logic-lab-0.5.0.zip'
-        $env:LOGIC_TEST_BASE_ZIP = Join-Path $workspace '_releases\oj-logic-lab\1.0.1\oj-logic-lab-1.0.1.zip'
+        $env:LOGIC_TEST_BASE_VERSION = $baseVersion
+        $env:LOGIC_TEST_TARGET_VERSION = $targetVersion
+        $env:LOGIC_TEST_BASE_ZIP = Join-Path $workspace "_releases\oj-logic-lab\$baseVersion\oj-logic-lab-$baseVersion.zip"
         $env:LOGIC_TEST_NEW_DIR = Join-Path $workspace 'oj-logic-lab'
         $env:LOGIC_TEST_NEW_ZIP = if ($Archive) { [IO.Path]::GetFullPath($Archive) } else { '' }
         $stdout = Join-Path $logs "wp-$version.out"
@@ -56,7 +63,7 @@ try {
 } catch { $result.failure = $_.Exception.Message }
 finally {
     if ($dbProcess -and -not $dbProcess.HasExited) { & (Join-Path $dbBin 'mariadb-admin.exe') --no-defaults --skip-ssl --protocol=tcp --host=127.0.0.1 "--port=$port" --user=root shutdown *> $null; if (-not $dbProcess.WaitForExit(10000)) { Stop-Process -Id $dbProcess.Id } }
-    foreach ($name in @('MYSQL_PWD','LOGIC_TEST_WP_PATH','LOGIC_TEST_DB_HOST','LOGIC_TEST_DB_PASSWORD','LOGIC_TEST_DB_NAME','LOGIC_TEST_SITE_URL','LOGIC_TEST_OLD_ZIP','LOGIC_TEST_BASE_ZIP','LOGIC_TEST_NEW_DIR','LOGIC_TEST_NEW_ZIP')) { [Environment]::SetEnvironmentVariable($name, $null, 'Process') }
+    foreach ($name in @('MYSQL_PWD','LOGIC_TEST_WP_PATH','LOGIC_TEST_DB_HOST','LOGIC_TEST_DB_PASSWORD','LOGIC_TEST_DB_NAME','LOGIC_TEST_SITE_URL','LOGIC_TEST_OLD_ZIP','LOGIC_TEST_BASE_ZIP','LOGIC_TEST_BASE_VERSION','LOGIC_TEST_TARGET_VERSION','LOGIC_TEST_NEW_DIR','LOGIC_TEST_NEW_ZIP')) { [Environment]::SetEnvironmentVariable($name, $null, 'Process') }
     [IO.File]::WriteAllText((Join-Path $OutputRoot 'wordpress.json'), ($result | ConvertTo-Json -Depth 6), [Text.UTF8Encoding]::new($false))
     $result | ConvertTo-Json -Depth 6
 }

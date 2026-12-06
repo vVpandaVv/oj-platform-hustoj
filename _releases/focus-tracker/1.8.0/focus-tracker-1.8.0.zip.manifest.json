@@ -1,0 +1,445 @@
+{
+    "plugin":  "focus-tracker",
+    "version":  "1.8.0",
+    "builder":  "_release-kit generic",
+    "archive":  "focus-tracker-1.8.0.zip",
+    "sha256":  "bbb580d27c7777681a0646078df619eea8ee6bf8da8328cacf6cdc38063681b0",
+    "fileCount":  87,
+    "files":  [
+                  {
+                      "path":  "focus-tracker/CHANGELOG.md",
+                      "bytes":  2297,
+                      "sha256":  "319d059a9c348a52989111f4683073a97ddf1b6446e81724c660d0be63497ae0"
+                  },
+                  {
+                      "path":  "focus-tracker/docs/DB-OPTIMIZATION.md",
+                      "bytes":  6264,
+                      "sha256":  "4316a6c0451dce4df0b4e9437e7484c96c19e59c0a0eec16f6d731bf119d6179"
+                  },
+                  {
+                      "path":  "focus-tracker/docs/DESIGN.md",
+                      "bytes":  33100,
+                      "sha256":  "1454ced22884e1b6937748c8f91097ae3036ffdf1ee41b777367271e8813cc5d"
+                  },
+                  {
+                      "path":  "focus-tracker/docs/MYSQL8-LOAD.md",
+                      "bytes":  31535,
+                      "sha256":  "ed87e742c94a9d334e3636a3f2f5955883dfe34e8dc43eb72e4afc77f2e95f8a"
+                  },
+                  {
+                      "path":  "focus-tracker/docs/RC-ACCEPTANCE.md",
+                      "bytes":  11590,
+                      "sha256":  "4da672f092c4014ec8e96cec8476158652ef57c2f21b70c6392fdf59c7283e12"
+                  },
+                  {
+                      "path":  "focus-tracker/docs/REAL-WORDPRESS.md",
+                      "bytes":  12840,
+                      "sha256":  "bad350f267ccf91e284e44e99af3193c1a351706becf7e6f7fb47754bb00af1a"
+                  },
+                  {
+                      "path":  "focus-tracker/docs/VERIFICATION.md",
+                      "bytes":  43634,
+                      "sha256":  "e83f57126d72d08cc75d711f0cfdd89b01905f56483bf003097568734be2f4ad"
+                  },
+                  {
+                      "path":  "focus-tracker/focus-tracker.php",
+                      "bytes":  2539,
+                      "sha256":  "a80ee497871edaaa717ceade3169308e8128a7f5d1b00e77fe9b7227830100f4"
+                  },
+                  {
+                      "path":  "focus-tracker/plugin-package.php",
+                      "bytes":  271,
+                      "sha256":  "575e5d8af5c809187f203d46164262537737e5d09e0ae23a9d4c753ba10670ef"
+                  },
+                  {
+                      "path":  "focus-tracker/README.md",
+                      "bytes":  28243,
+                      "sha256":  "f8298c4ba10d43d09ada9efe969a709cd227cca535a1ddb6bb14b6f8eccc468b"
+                  },
+                  {
+                      "path":  "focus-tracker/resources/css/activity-status.css",
+                      "bytes":  1214,
+                      "sha256":  "7b06bf3296a159598e69a8a549ec76cffbe7a5e88970ad16898b83362e9f11e6"
+                  },
+                  {
+                      "path":  "focus-tracker/resources/css/checks.css",
+                      "bytes":  2677,
+                      "sha256":  "8fcabf7f31c1e5888ea67579c0de3a64574f38d01fb1b2f125f6ca095dca43f5"
+                  },
+                  {
+                      "path":  "focus-tracker/resources/css/console.css",
+                      "bytes":  10457,
+                      "sha256":  "95214bdf9e55785eb5a7a0df208abb86ea5855e5b44e93a99aa82c5e8de9fb8a"
+                  },
+                  {
+                      "path":  "focus-tracker/resources/css/notice.css",
+                      "bytes":  521,
+                      "sha256":  "afc8a57a25e6dc32681194085c68a4b272b04442ee39e37e25acc64fa464511a"
+                  },
+                  {
+                      "path":  "focus-tracker/resources/css/public.css",
+                      "bytes":  907,
+                      "sha256":  "dedfdc8b4c16fe7d5c5dc3e217d0f4e2f4a9b16f574c91f3af8e8345294c300a"
+                  },
+                  {
+                      "path":  "focus-tracker/resources/css/statistics.css",
+                      "bytes":  2800,
+                      "sha256":  "98e672e572242eb0f2a19049002d06915f20db62941c8044d3c3a9402af9e694"
+                  },
+                  {
+                      "path":  "focus-tracker/resources/css/workspace.css",
+                      "bytes":  8653,
+                      "sha256":  "36e4a01473070759bc4124d3e1911ee6c235f6a18f05ba8a30500d3e28d4620c"
+                  },
+                  {
+                      "path":  "focus-tracker/resources/js/activity-gate.js",
+                      "bytes":  26525,
+                      "sha256":  "8c01ba4126e998a03e27964fe352801cffcf7fda953d22927fcbd9dedee472f4"
+                  },
+                  {
+                      "path":  "focus-tracker/resources/js/assessment-workspace.js",
+                      "bytes":  3207,
+                      "sha256":  "8f10dc5499984f806cb6c033049794ebb5196240f9f15a55e47a9f8099b8b022"
+                  },
+                  {
+                      "path":  "focus-tracker/resources/js/checks.js",
+                      "bytes":  28995,
+                      "sha256":  "791b589b0e9f6ba9244038d3ddf7ea3bdf098cf1e358cf39ea494aad6b02c6ea"
+                  },
+                  {
+                      "path":  "focus-tracker/resources/js/dashboard.js",
+                      "bytes":  54305,
+                      "sha256":  "6cceb6c2046e5e2b237d9af134eac730c5090d6cc6e01dee72b7acbb1f808818"
+                  },
+                  {
+                      "path":  "focus-tracker/resources/js/observation-report.js",
+                      "bytes":  6367,
+                      "sha256":  "d605b925b6e0eada02c007656502a1881f95c6d2d49c8466fc339dc8598b76e2"
+                  },
+                  {
+                      "path":  "focus-tracker/resources/js/observation-workspace.js",
+                      "bytes":  28630,
+                      "sha256":  "29fb90d10070ce859256decfa103cd07941ed8445eb2f9232134558b96bfe3ff"
+                  },
+                  {
+                      "path":  "focus-tracker/resources/js/self-view.js",
+                      "bytes":  11096,
+                      "sha256":  "484de5b7ce63021c27013e98c247d50ff2d5307bb8a5ffd267778ab50aec2881"
+                  },
+                  {
+                      "path":  "focus-tracker/resources/js/statistics.js",
+                      "bytes":  25270,
+                      "sha256":  "f278539ed3a2f5a92e4bd833643fd5b157b801c28f47b5f2cf83ff973a4a0341"
+                  },
+                  {
+                      "path":  "focus-tracker/resources/js/teacher-journal.js",
+                      "bytes":  7265,
+                      "sha256":  "b7e537868d01c060cbec14ef90d0e0e0499209e84201ac201c331eef6bc19847"
+                  },
+                  {
+                      "path":  "focus-tracker/resources/js/tracker.js",
+                      "bytes":  22522,
+                      "sha256":  "7239f6e45bd2572dacbe8e950bd31aad13edab31125e834a1f92412c4348a655"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Addon/Assessment_Participation.php",
+                      "bytes":  14990,
+                      "sha256":  "0d22e923cc9d54bdf0b153500a9331342d6fb864ef991536f8fcc9272bbc654f"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Addon/Console_Dashboard_Page_Handler.php",
+                      "bytes":  22839,
+                      "sha256":  "624d964404b5c2a7b3f11b9d6a6178217168edfaac30267a968c2e88a8a0d220"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Addon/Console_Defaults_Page_Handler.php",
+                      "bytes":  11672,
+                      "sha256":  "adc2e24de2de345a8790250b543bbfd3a6e4eafd846d9f83c2b141865a39839c"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Addon/Console_Settings_Page_Handler.php",
+                      "bytes":  12271,
+                      "sha256":  "5e04dc80c27a7ec41d14b58ad4876027fde7e29e4a8c80f18ddd91a4527c5f2a"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Addon/Context_Resolver.php",
+                      "bytes":  6605,
+                      "sha256":  "0dec2eb487726315272ece9242386332a8b68e466c11a0ef1db2e3aee2563a83"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Addon/Oj_Platform_Registration.php",
+                      "bytes":  11057,
+                      "sha256":  "f379e43a89c78b2fa128792fa93438bb4eef9b6638cf02e028bdd64ae49d1265"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Addon/Operations_Panel.php",
+                      "bytes":  6111,
+                      "sha256":  "d5192d7210e69bd696ed3a8612f6880e5fb1b9040d612669313c0e55c0ce09cb"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Addon/Page_Response.php",
+                      "bytes":  755,
+                      "sha256":  "8b37aba3ce82b1eba47f4dfce046e6691dffd3aab3a03f5752cc010d03ef412d"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Addon/Runtime_Bridge.php",
+                      "bytes":  3231,
+                      "sha256":  "da5dc7a20d4abc18084e60d33bea0818929a0ae1236ea6f33f58ac6818d80af5"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Addon/Self_View_Page_Handler.php",
+                      "bytes":  2429,
+                      "sha256":  "109b1a1cc4f83855ddf1ef90a5272a7d2ddf8caddf4bd8b97b95c3b0d0c28ff9"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Addon/Workflow_Source.php",
+                      "bytes":  8643,
+                      "sha256":  "05ffcf4a16fd9fda3346bc99617cdbfc7caa1c5dbdb75ed2ce684188548c7417"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Admin/Settings_Page.php",
+                      "bytes":  5412,
+                      "sha256":  "5ff8e3e47050b0d4d2267dd47ae4726ea7af70bc8cc0cbe9e72bacf2d0a5bdb7"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Checks/Check_Service.php",
+                      "bytes":  27461,
+                      "sha256":  "ec47f655b690f03dcf70495e82dc9501637ae3a6ec319cc3dac56c395900b673"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Checks/Verified_Question_Generator.php",
+                      "bytes":  26083,
+                      "sha256":  "4b4ae8665d4f503ce9d66dc99a585905b95b58f73d7bd03c1f3976dd181ca175"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Core/Autoloader.php",
+                      "bytes":  850,
+                      "sha256":  "f51c5521999af5071d938f2a24707124aa1abf13c49a3eb707d07c4487d63318"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Core/Plugin.php",
+                      "bytes":  1959,
+                      "sha256":  "88c26bf50fe65e089bef99c8f5fdd30079090eb5f0448ed61e2e16687c2953e2"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Database/Activity_Repository.php",
+                      "bytes":  13905,
+                      "sha256":  "f7166bed305cd00574e0811f851376a8a0042601f24177ebf6e7c8591478954a"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Database/Check_Repository.php",
+                      "bytes":  6859,
+                      "sha256":  "06d1c209ab5c18ac65d5a2bad8b19615a6581cc234576e11cfbfb4d53e7b3eda"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Database/Event_Repository.php",
+                      "bytes":  5240,
+                      "sha256":  "8dafb48e4252edcfe94606fd5a1ad082b615832f555b8b6a152ab21c8963f1b8"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Database/Installer.php",
+                      "bytes":  23075,
+                      "sha256":  "f91df75db0483c1882458bd4137cd3f07b22349178bda3b61296c3188237ba85"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Database/Observation_Design.php",
+                      "bytes":  2899,
+                      "sha256":  "271ea76d12ad421c0aa58e109ab0e1fca165a310781435173fe8728471661309"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Database/Observation_Receipts.php",
+                      "bytes":  4019,
+                      "sha256":  "5e6e9cbbe76d389f91292e1badb94c94a76419c1629728b90f38017742fa46df"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Database/Observation_Share.php",
+                      "bytes":  6329,
+                      "sha256":  "2da83d8c06ad7aed8e9d847df48a42d2ed7cd4441376baaa1df862ce12d6a6fe"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Database/Observation_Targets.php",
+                      "bytes":  5268,
+                      "sha256":  "2c49e2d76ce7c0e7eda6e07c6517b2be77c11fbb2986abde642bf26aca2e29f5"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Database/Participation_Repository.php",
+                      "bytes":  14532,
+                      "sha256":  "7a659ab4268a442c936202039c631772259b3531157bb127808c1d881f40c7f2"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Database/Score_Repository.php",
+                      "bytes":  6593,
+                      "sha256":  "9866856c4fd45b14bd2bc63d7a03e8ff3a564d04e9071b2f5ac37f52760b46ce"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Database/Statistics_Repository.php",
+                      "bytes":  12943,
+                      "sha256":  "fa0a11311fe7597fa4a756d1317ae17c6fdbd73a015647b2763318a31f34fb65"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Database/Teacher_Journal.php",
+                      "bytes":  2092,
+                      "sha256":  "29fa24d136bdc23b79fef5e6d1ceab8e15e22a182707688fbec5412f0fe3ab1e"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Jobs/Retention_Cleanup.php",
+                      "bytes":  25428,
+                      "sha256":  "077a1c5c16341ae497f88d73e1758f75d4e1dcc56cf52d9dbd5bf8ea4c3488ec"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Privacy/Personal_Data.php",
+                      "bytes":  13924,
+                      "sha256":  "452e1eb5b0189c63b5e053052a2fe9f608abd4252ace7387068e1405b033db5e"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Privacy/Privacy_Guard.php",
+                      "bytes":  8259,
+                      "sha256":  "2f69861f5b262014dd1f606ffadb7397441003fe504e451e37ccc61950b29a37"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Reporting/Observation_Evidence.php",
+                      "bytes":  2775,
+                      "sha256":  "1eb709e1bfd3a7d05a96ba8652b3860a03cf2b9145ecd67ed9aab0952286a67f"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Reporting/Statistics_Service.php",
+                      "bytes":  35392,
+                      "sha256":  "85ca3b3362f0ae95caa750a0d88eddae9235c564a90695815f4269b8913bfb4c"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Rest/Api.php",
+                      "bytes":  1077,
+                      "sha256":  "a749e6d36deb8c6046bf4ae3b2d5e2aa7b430559791347bf7f63595c6db755d3"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Rest/Controllers/Activities_Controller.php",
+                      "bytes":  38967,
+                      "sha256":  "cd13b3713ef2057a67bf5feb167e2f03e50d27ea36bbbbbe303ff0420ad7c762"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Rest/Controllers/Checks_Controller.php",
+                      "bytes":  3789,
+                      "sha256":  "2d5b5991bbae59ef86376d0d3dc63493def731e036dc5a236e42ed9abb1f6766"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Rest/Controllers/Contexts_Controller.php",
+                      "bytes":  3095,
+                      "sha256":  "70ab11be480d549afc3902abe6d606de0dfb6a7dcdedbadfbc51be486c54a8f6"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Rest/Controllers/Events_Controller.php",
+                      "bytes":  26777,
+                      "sha256":  "f326b932d881bb8f24e6ff15a0ba8fe138695da35789c43f1404e338787a13f0"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Rest/Controllers/Me_Controller.php",
+                      "bytes":  3400,
+                      "sha256":  "5547418e71e086b25d3fc075fa68197b9aa904fa1f4fd3a0b05054d42f200ee8"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Rest/Controllers/Scores_Controller.php",
+                      "bytes":  11922,
+                      "sha256":  "64cfafe72bbf7616612a50d90fb3b9c591bf4ace841a847bd026598caa5d639b"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Rest/Controllers/Statistics_Controller.php",
+                      "bytes":  4798,
+                      "sha256":  "b86c8f7624e50ef59a5de8167c164ee004a7f08066f5c4f3d76cce428a860df2"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Rest/Controllers/Teacher_Journal_Controller.php",
+                      "bytes":  13280,
+                      "sha256":  "e5f7f9aa4fd444f394e369ed8e5bc106b5b0ec1134c9a042f870efee7630e531"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Rest/Controllers/Tracking_Controller.php",
+                      "bytes":  3719,
+                      "sha256":  "12d10527af95304d031af29e4c41fbcdc38709b7cb8039a4c26c2ef7f515cc8a"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Rest/Controllers/Workflow_Controller.php",
+                      "bytes":  4026,
+                      "sha256":  "57fe6358f35da6a9c99073076fe0406059a1e841a98cd5d1a304791373e01837"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Scoring/Activity_Score_Service.php",
+                      "bytes":  18661,
+                      "sha256":  "3edc40ba73236cee08b8dcfc9d42ba1014fe4d2e6998a2fe1cdcb09a43ab763c"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Scoring/Score_Calculator.php",
+                      "bytes":  24728,
+                      "sha256":  "fbe6fa6299d2ca34cb9d4e05948c5857fc2d5cffe6c5eec958a9fc973e26bf46"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Support/Audit_Log.php",
+                      "bytes":  2919,
+                      "sha256":  "91dd577b39a76031a5edceb949095a745fa0a244961506dc530447547d8dc889"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Support/Capabilities.php",
+                      "bytes":  1736,
+                      "sha256":  "91d420fcc96d9ac0e8c1bb8396e08d13323af30509c9c13ad53d28e019184c90"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Support/Clock.php",
+                      "bytes":  1211,
+                      "sha256":  "1e3f37709e8b785352fd2eadc24a5c03bf84187a975fff6e554f96f2c20339ee"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Support/Diagnostics.php",
+                      "bytes":  4956,
+                      "sha256":  "2c54978ea287ca8cddfa58b36dcc310f5c5e9c49bddb009468c14419d72bd50a"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Support/Release_Readiness.php",
+                      "bytes":  2591,
+                      "sha256":  "bf3c7c8fbb9dfe9bd151a747ef75c67e537484642d314fbbefc96e9fdb25f9bc"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Support/Request_Limiter.php",
+                      "bytes":  4744,
+                      "sha256":  "46cbae608818a5d5835b0cdcccbf51e5c37bd945af66b8c2f93abd2ef699bfd8"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Support/School_Defaults.php",
+                      "bytes":  8498,
+                      "sha256":  "6337d52dd8c5e0b8fe3e3a92485d5aec0ec421ea7bd41f962696c7c0c9243884"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Support/Settings.php",
+                      "bytes":  6547,
+                      "sha256":  "bab59a29b1498051864163a3c1f35b8cffeac7d3323c9ba48acb6af3b6a05f95"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Support/Student_Participation_Defaults.php",
+                      "bytes":  961,
+                      "sha256":  "606c89e67efcbe58d2fe389c71ae622d8a3ba41fded7e85dd40bd20cd70ddf01"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Tracking/Activity_Window_Gate.php",
+                      "bytes":  8009,
+                      "sha256":  "aa2fb27f5a6daff394cfa390d4ea6652f8ade39487a8f890ddf85af580caa906"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Tracking/Page_Context.php",
+                      "bytes":  14125,
+                      "sha256":  "bdbd221737cf576cac407d8fb41153c87dd6aba6724e2d07b9a15e9bfa054e31"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Tracking/Site_Asset_Config_Provider.php",
+                      "bytes":  419,
+                      "sha256":  "6d2e63470de7ac88e743d47b95b8d8c834574d76492b5766d383747246c37400"
+                  },
+                  {
+                      "path":  "focus-tracker/src/Tracking/Tracked_Page_Enqueuer.php",
+                      "bytes":  5395,
+                      "sha256":  "59342e3e4638cdc38a9cdaaebf229b1534f02d8ac3cd9c1359789dc00db376d9"
+                  },
+                  {
+                      "path":  "focus-tracker/uninstall.php",
+                      "bytes":  3824,
+                      "sha256":  "56aba346a55efe2f42e707296d84369903e5f68dfd7498215718780ce2d849b4"
+                  }
+              ]
+}

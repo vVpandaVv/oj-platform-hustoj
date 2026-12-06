@@ -21,6 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Exact external AI consent for student submission assessment data.
  */
 final class Submission_External_Ai_Consent_Record {
+	public const WORKFLOW_TASKS  = array( 'assessment_feedback', 'assessment_note', 'assessment_report', 'assessment_rubric_suggest', 'assessment_task_review' );
 	public const SCHEMA          = 'oj_ai.submission_external_ai_processing_consent';
 	public const VERSION         = '1.0.0';
 	public const DATA_CATEGORIES = array(
@@ -63,7 +64,7 @@ final class Submission_External_Ai_Consent_Record {
 		Canonical_Json $canonical
 	): self {
 		if (
-			Addon_Manifest::TASK_STUDENT_ASSESSMENT !== $routing->task_key()
+			! in_array( $routing->task_key(), array_merge( array( Addon_Manifest::TASK_STUDENT_ASSESSMENT ), self::WORKFLOW_TASKS ), true )
 			|| $actor_user_id < 1
 			|| 1 !== preg_match( '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D', $approved_at_utc )
 		) {
@@ -116,7 +117,7 @@ final class Submission_External_Ai_Consent_Record {
 			self::SCHEMA !== ( $value['schema_id'] ?? null )
 			|| self::VERSION !== ( $value['schema_version'] ?? null )
 			|| 'approved' !== ( $value['state'] ?? null )
-			|| Addon_Manifest::TASK_STUDENT_ASSESSMENT !== ( $value['task_key'] ?? null )
+			|| ! in_array( $value['task_key'] ?? null, array_merge( array( Addon_Manifest::TASK_STUDENT_ASSESSMENT ), self::WORKFLOW_TASKS ), true )
 			|| self::DATA_CATEGORIES !== ( $value['input_categories'] ?? null )
 			|| ! self::token( $destination['provider_key'] ?? null, 100 )
 			|| ! self::model_token( $destination['model_key'] ?? null, 100 )

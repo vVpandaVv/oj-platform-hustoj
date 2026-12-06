@@ -19,7 +19,8 @@ final class Module implements ModuleContract
      */
     public function __construct(
         private readonly DefinitionRegistry $schemas,
-        private readonly array $configuration
+        private readonly array $configuration,
+        private readonly ?\Closure $connectHooks = null
     ) {
     }
 
@@ -43,5 +44,8 @@ final class Module implements ModuleContract
 
     public function connect(): void
     {
+        if ($this->connectHooks !== null) {
+            ($this->connectHooks)();
+        }
     }
 }

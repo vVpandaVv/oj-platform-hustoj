@@ -44,7 +44,7 @@ final class MigrationActionHandler implements ActionHandler
             $detail = $this->execute($request, $userId);
 
             return $this->responses->redirect(
-                '/oj-console/settings/migration',
+                '/oj-console/settings/migration?view=legacy',
                 new UiMessage(
                     'migration.' . $this->operation . '.completed',
                     MessageTone::Success,
@@ -57,7 +57,7 @@ final class MigrationActionHandler implements ActionHandler
             $this->errors->report($error);
 
             return $this->responses->redirect(
-                '/oj-console/settings/migration',
+                '/oj-console/settings/migration?view=legacy',
                 new UiMessage(
                     'migration.' . $this->operation . '.failed',
                     MessageTone::Danger,

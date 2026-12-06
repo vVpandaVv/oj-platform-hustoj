@@ -34,8 +34,8 @@
         if (usageButton && window.HttUsageModal) {
             usageButton.addEventListener('click', function () {
                 window.HttUsageModal.show('조 짜기 사용법', '<ul>'
-                    + '<li>학급/그룹 명단을 불러오거나 직접 입력한 뒤 조 개수를 정하세요.</li>'
-                    + '<li>"실력 균형 배정"을 켜면 제출 기록(해결한 문제 수)을 기준으로 스네이크 드래프트 방식으로 실력이 균형 잡힌 조를 만듭니다 — 학급에서 명단을 가져왔을 때만 사용할 수 있고, 이 사이트에서 채점 데이터에 접근할 수 없으면 안내와 함께 무작위 배정으로 대체됩니다.</li>'
+                    + '<li>그룹 명단을 불러오거나 직접 입력한 뒤 조 개수를 정하세요.</li>'
+                    + '<li>"실력 균형 배정"을 켜면 제출 기록(해결한 문제 수)을 기준으로 스네이크 드래프트 방식으로 실력이 균형 잡힌 조를 만듭니다 — 그룹에서 명단을 가져왔을 때만 사용할 수 있고, 이 사이트에서 채점 데이터에 접근할 수 없으면 안내와 함께 무작위 배정으로 대체됩니다.</li>'
                     + '<li>"동시 참여" 모드에서는 학생이 참여 코드로 들어와 자기 조를 확인할 수 있습니다.</li>'
                     + '</ul>');
             });
@@ -83,10 +83,14 @@
                 contextSelect.innerHTML = '';
                 var empty = document.createElement('option');
                 empty.value = '';
-                empty.textContent = '학급/그룹 선택';
+                empty.textContent = '그룹 선택';
                 contextSelect.appendChild(empty);
 
-                (data.items || []).forEach(function (item) {
+                var items = (data.items || []).filter(function (item) { return item.type === 'group'; });
+                if (!items.length) {
+                    showMessages([{ type: 'info', text: '불러올 그룹이 없습니다. 콘솔의 그룹 관리에서 그룹과 학생 명단을 먼저 준비하거나 명단을 직접 입력하세요.' }]);
+                }
+                items.forEach(function (item) {
                     var option = document.createElement('option');
                     option.value = JSON.stringify({ type: item.type, id: item.id, revision: item.revision, label: item.label });
                     option.textContent = item.label;
@@ -99,7 +103,7 @@
 
         function loadRoster() {
             if (!contextSelect.value) {
-                showMessages([{ type: 'warning', text: '학급/그룹을 선택하세요.' }]);
+                showMessages([{ type: 'warning', text: '그룹을 선택하세요.' }]);
                 return;
             }
             var selected = JSON.parse(contextSelect.value);
@@ -203,7 +207,7 @@
 
             if (!wantsBalanced || !haveRosterIds) {
                 if (wantsBalanced && !haveRosterIds) {
-                    showMessages([{ type: 'warning', text: '실력 균형 배정은 학급에서 가져온 명단에서만 쓸 수 있어 무작위로 배정합니다.' }]);
+                    showMessages([{ type: 'warning', text: '실력 균형 배정은 그룹에서 가져온 명단에서만 쓸 수 있어 무작위로 배정합니다.' }]);
                 }
                 finish(null, null);
                 return;

@@ -1,6 +1,6 @@
 // Shared vector symbols for the palette, editor and standalone schematics.
 // Coordinates are local to the icon; device bounds and electrical pins stay unchanged.
-import { spec, height as deviceHeight, isSequential, isFF, nodeWidth } from './model.js?v=1.0.2';
+import { spec, height as deviceHeight, isSequential, isFF, nodeWidth } from './model.js?v=1.0.4';
 const andBody = 'M18 8H34A16 16 0 0 1 34 40H18Z';
 const orBody = 'M16 8Q40 8 54 24Q40 40 16 40Q28 24 16 8Z';
 const triangle = 'M18 8L50 24L18 40Z';

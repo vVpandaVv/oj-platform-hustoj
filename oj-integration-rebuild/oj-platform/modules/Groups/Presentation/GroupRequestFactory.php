@@ -21,7 +21,19 @@ final class GroupRequestFactory
             $request->bodyBool('enabled'),
             $request->bodyString('blockly_profile_key'),
             $request->bodyString('evaluation_mode', 'normal'),
-            $request->bodyString('join_code')
+            $request->bodyString('join_code'),
+            self::schoolKey($request->bodyString('school_key'))
         );
+    }
+
+    private static function schoolKey(string $value): ?int
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return null;
+        }
+
+        // Anything that is not a school key is rejected by the service.
+        return preg_match('/^\d{1,18}$/', $value) === 1 ? (int) $value : -1;
     }
 }

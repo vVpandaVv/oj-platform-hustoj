@@ -73,6 +73,7 @@ final class Installer {
         self::create_scores_table();
         self::create_checks_tables();
         self::create_statistics_table();
+        self::create_journal_table();
         $health = self::inspect_schema();
         update_option('focus_tracker_schema_health', $health, false);
         if (! $health['ready']) {
@@ -135,6 +136,27 @@ final class Installer {
         return $wpdb->prefix . 'focus_tracker_daily_statistics';
     }
 
+    public static function journal_table(): string {
+        global $wpdb;
+        return $wpdb->prefix . 'focus_tracker_teacher_journal';
+    }
+
+    private static function create_journal_table(): void {
+        global $wpdb;
+        $table = self::journal_table();
+        $charset = $wpdb->get_charset_collate();
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        dbDelta("CREATE TABLE {$table} (
+            activity_id bigint(20) unsigned NOT NULL,
+            user_id bigint(20) unsigned NOT NULL,
+            revision bigint(20) unsigned NOT NULL,
+            document longtext NOT NULL,
+            report_members longtext NULL,
+            PRIMARY KEY  (activity_id, user_id),
+            KEY user_activity (user_id, activity_id)
+        ) ENGINE=InnoDB {$charset};");
+    }
+
     private static function create_activities_table(): void {
         global $wpdb;
 
@@ -148,6 +170,11 @@ final class Installer {
             context_type varchar(20) NOT NULL,
             context_id varchar(160) NOT NULL,
             problem_ids longtext NULL,
+            target_pages longtext NULL,
+            design_version int unsigned NULL,
+            design_ref varchar(24) NULL,
+            observation_policy text NULL,
+            workflow_snapshot longtext NULL,
             starts_at datetime NOT NULL,
             ends_at datetime NOT NULL,
             weight_focus decimal(4,1) NOT NULL DEFAULT 8.0,
@@ -301,7 +328,8 @@ final class Installer {
         global $wpdb;
 
         $required = array(
-            self::activities_table() => array('id', 'starts_at', 'ends_at'),
+            self::journal_table() => array('activity_id', 'user_id', 'revision', 'document', 'report_members'),
+            self::activities_table() => array('id', 'starts_at', 'ends_at', 'target_pages', 'design_version', 'design_ref', 'observation_policy', 'workflow_snapshot'),
             self::participations_table() => array('id', 'ended_at_ms', 'raw_events_expired', 'has_delivery_gaps', 'event_revision', 'page_category', 'page_subtype', 'page_key', 'page_context_version'),
             self::activity_links_table() => array('participation_id', 'activity_id'),
             self::events_table() => array('id', 'sequence_number', 'meta'),
@@ -313,6 +341,7 @@ final class Installer {
         );
         $issues = array();
         $indexes = array(
+            self::journal_table() => array('activity_id', 'user_id'),
             self::participations_table() => array('session_uid'),
             self::events_table() => array('participation_id', 'sequence_number'),
             self::activity_links_table() => array('participation_id', 'activity_id'),

@@ -27,13 +27,15 @@ final class GroupConsoleRouteAccessRule implements ConsoleRouteAccessRule
     {
         $name = $route->route()->key();
         if ($name === 'console.learning.index') {
-            return $this->groups->managedBy($userId) !== [];
+            return $this->groups->managesWholeSchool($userId)
+                || $this->groups->managedBy($userId) !== [];
         }
         if ($name === 'console.groups.new') {
             return false;
         }
         if (in_array($name, ['console.groups.index', 'console.groups.deleted'], true)) {
-            return $this->groups->managedBy($userId) !== [];
+            return $this->groups->managesWholeSchool($userId)
+                || $this->groups->managedBy($userId) !== [];
         }
         $groupId = (int) ($route->parameters()['group_id'] ?? 0);
         try {

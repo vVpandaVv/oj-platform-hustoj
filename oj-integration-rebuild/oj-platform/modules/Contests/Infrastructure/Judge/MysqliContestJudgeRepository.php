@@ -10,6 +10,7 @@ use CodingPanda\OjPlatform\Modules\Contests\Domain\Contest;
 use CodingPanda\OjPlatform\Modules\Contests\Domain\ContestProblem;
 use CodingPanda\OjPlatform\Modules\JudgeDb\Contract\JudgeConnectionSettingsProvider;
 use CodingPanda\OjPlatform\Modules\JudgeDb\Contract\JudgeConnector;
+use CodingPanda\OjPlatform\Modules\JudgeDb\Contract\JudgeDatabaseNotConfigured;
 use RuntimeException;
 use Throwable;
 
@@ -228,11 +229,43 @@ final class MysqliContestJudgeRepository implements ContestJudgeRepository, \Cod
         }
     }
 
+    public function recoverAssessmentImport(array $entry, bool $committed, ?callable $unused): void
+    {
+        if ($this->settings->current()?->storageFingerprint() !== $entry['backend']) {
+            throw new RuntimeException('The assessment judge database changed.');
+        }
+        $connection = $this->writeConnection();
+        try {
+            if (!$connection->query('LOCK TABLES contest WRITE, contest_problem WRITE, solution READ')) {
+                throw new RuntimeException('Assessment contest recovery lock unavailable.');
+            }
+            $rows = $this->rows($connection,'SELECT contest_id, private FROM contest WHERE BINARY title = ? LIMIT 2','s',[$entry['marker']]);
+            if (!$rows) { return; }
+            if (count($rows) !== 1) { throw new RuntimeException('Ambiguous contest import identity.'); }
+            $id = (int)$rows[0]['contest_id'];
+            if ($committed) {
+                $this->execute($connection,'UPDATE contest SET title = ? WHERE contest_id = ? AND BINARY title = ?',
+                    'sis',[$entry['title'],$id,$entry['marker']]);
+                return;
+            }
+            if ((int)$rows[0]['private'] !== 1 || $this->row($connection,'SELECT solution_id FROM solution WHERE contest_id = ? LIMIT 1','i',[$id]) !== null) {
+                throw new RuntimeException('The imported contest has become active.');
+            }
+            $this->deleteContest($connection,$id);
+        } finally { $connection->close(); }
+    }
+
     private function insertContest(
         \mysqli $connection,
         ContestSaveCommand $command,
         string $ownerLogin
     ): int {
+        $title = $command->title();
+        if (\CodingPanda\OjPlatform\Shared\Assessment\ImportWrites::active()) {
+            $title = \CodingPanda\OjPlatform\Shared\Assessment\ImportWrites::judgeTitle(
+                'contest', $title, 0, $this->settings->current()->storageFingerprint()
+            );
+        }
         $this->execute(
             $connection,
             'INSERT INTO contest'
@@ -241,7 +274,7 @@ final class MysqliContestJudgeRepository implements ContestJudgeRepository, \Cod
                 . ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
             'sssssiiss',
             [
-                $command->title(),
+                $title,
                 $command->startsAt(),
                 $command->endsAt(),
                 'Y',
@@ -467,7 +500,7 @@ final class MysqliContestJudgeRepository implements ContestJudgeRepository, \Cod
     {
         $settings = $this->settings->current();
         if ($settings === null) {
-            throw new RuntimeException('Judge DB 연결 설정을 먼저 완료해 주세요.');
+            throw new JudgeDatabaseNotConfigured('Judge DB 연결 설정을 먼저 완료해 주세요.');
         }
 
         return $this->connector->read($settings);

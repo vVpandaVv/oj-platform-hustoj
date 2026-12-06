@@ -78,16 +78,37 @@ async function authorized(page) {
 async function ace(page, url = '/problems/123', active = true) {
     await page.goto(base + url);
     await page.locator('[data-oj-ace-editor][data-mounted="true"]').waitFor();
+    const fallback = page.locator('[data-oj-ace-editor] [data-oj-source-editor]');
+    check(await fallback.evaluate(el => el.getBoundingClientRect().height <= 1 && getComputedStyle(el).clipPath !== 'none'), 'Mounted Ace clips its native source field without duplicating the textarea.');
     await page.locator('.ace_text-input').focus();
     check(await page.evaluate(() => window.__focusTrackerStarted === true), 'Tracker actually executes inside the platform document.');
     if (active) await authorized(page);
 }
 
 async function submit(page) {
-    await Promise.all([
-        page.waitForURL('**/problems/123?submitted=1'),
-        page.getByRole('button', { name: '제출하기', exact: true }).click(),
-    ]);
+    const requests = [];
+    const responses = [];
+    const captureRequest = request => { if (request.method() === 'POST') requests.push({url:request.url(),method:request.method()}); };
+    const captureResponse = response => { if (response.request().method() === 'POST') responses.push({url:response.url(),status:response.status()}); };
+    page.on('request', captureRequest);page.on('response', captureResponse);
+    try {
+        const button = page.getByRole('button', { name: '제출하기', exact: true });
+        await button.scrollIntoViewIfNeeded();
+        check(await button.evaluate(el => {
+            const box=el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+        }), 'The real submit target is reachable by pointer with the recording notice open.');
+        await Promise.all([
+            page.waitForURL('**/problems/123?submitted=1'),
+            page.getByRole('button', { name: '제출하기', exact: true }).click(),
+        ]);
+    } catch (error) {
+        console.error('Submission diagnostics', JSON.stringify({requests,responses,pageErrors,state:await page.evaluate(() => ({url:location.href,forms:[...document.forms].map(form=>({action:form.action,valid:form.checkValidity(),invalid:[...form.elements].filter(el=>el.validity&&!el.validity.valid).map(el=>({name:el.name,type:el.type,message:el.validationMessage}))})),dialogs:[...document.querySelectorAll('dialog[open]')].map(el=>el.textContent),notices:[...document.querySelectorAll('[role=alert],.ojp-notice')].map(el=>el.textContent)}))}));
+        await page.screenshot({path:path.join(temporary,'submission-failure.png'),fullPage:true});
+        throw error;
+    } finally {
+        page.off('request',captureRequest);page.off('response',captureResponse);
+    }
 }
 
 async function ingestHistory(activity, { gap = false, includeHidden = false, sessionUid } = {}) {
@@ -116,7 +137,8 @@ async function ingestHistory(activity, { gap = false, includeHidden = false, ses
 async function dashboard(page, activityName, expectedStatus) {
     await page.goto(base + '/__test/dashboard');
     const activity = page.locator('[data-field="activity-list"] tr').filter({ has: page.locator('strong', { hasText: activityName }) });
-    await activity.locator('[data-action="view-scores"]').click();
+    await activity.locator('[data-action="view-overview"]').click();
+    await page.locator('[data-action="view-scores"]').click();
     const row = page.locator('[data-field="scores-body"] tr').first();
     await until(async () => (await row.locator('[data-f="status"]').count())
         && (await row.locator('[data-f="status"]').textContent()) === expectedStatus, `Dashboard must display ${expectedStatus}.`);
@@ -125,7 +147,9 @@ async function dashboard(page, activityName, expectedStatus) {
 
 async function scheduleBoundaryUi() {
     await request('/__test/reset', {});
-    const lesson = await request('/__test/activity', { name: 'Boundary presentation', startOffsetMs: 2000, endOffsetMs: 5000 });
+    // Leave a full cold-page load before the future boundary. The assertions
+    // still watch real wall-clock transitions without changing the clock.
+    const lesson = await request('/__test/activity', { name: 'Boundary presentation', startOffsetMs: 10000, endOffsetMs: 13000 });
     const context = await browser.newContext();
     const page = await newPage(context);
     const mutations = []; const reads = [];
@@ -145,7 +169,7 @@ async function scheduleBoundaryUi() {
     check(await row.locator('[data-action="end-activity"]').isHidden(), 'Early end disappears automatically at the deadline.');
     check(mutations.length === 0 && reads.length === 1, 'Known schedule boundaries update presentation without mutation or repeated activity queries.');
     check((await state()).events.length === 0, 'Teacher schedule rendering never creates learner observations.');
-    check((await page.locator('.ojp-page-header').textContent()).includes('활동이 끝나면 기록과 문항 제시를 중단'), 'Teacher policy explains that schedule time gates recording and questions.');
+    check((await page.locator('#ftk-schedule-policy').textContent()).includes('활동이 끝나면 기록과 문항 제시를 중단'), 'Teacher policy explains that schedule time gates recording and questions.');
     await context.close();
 }
 
@@ -162,7 +186,7 @@ async function reportQualityUi() {
     await page.getByText('관측 자료가 없습니다. 이탈로 단정할 수 없습니다.', { exact: true }).waitFor();
     check(await page.locator('[data-field="timeline-chart"] svg').count() === 0, 'No-data timeline has an explanation and no fabricated away bar.');
     await page.goto(base + '/__test/self');
-    await page.getByText('아직 기록된 활동이 없습니다', { exact: true }).waitFor();
+    await page.waitForFunction(() => document.querySelector('[data-field="observation-state"]')?.textContent === '아직 기록된 활동이 없습니다');
     check(await page.locator('[data-f="total"]').count() === 0, 'A student without observations sees an empty state, not an invented score.');
 
     await request('/__test/reset', {});
@@ -264,7 +288,10 @@ async function preopenedActivity() {
     const context = await browser.newContext();
     const page = await newPage(context);
     await ace(page);
-    await page.locator('.ace_text-input').pressSequentially('SENSITIVE_SOURCE_DO_NOT_LOG', { delay: 90 });
+    // A work bucket is eligible only when it is visible for more than half of
+    // its duration. Keep actual editor activity longer than the initial page
+    // loading gap; a two-second burst was not enough on a loaded Windows host.
+    await page.locator('.ace_text-input').pressSequentially('SENSITIVE_SOURCE_DO_NOT_LOG'.repeat(3), { delay: 90 });
     await submit(page);
     const afterCode = await until(async () => {
         const data = await state();
@@ -278,6 +305,7 @@ async function preopenedActivity() {
     check(linkedActivities.includes(activityA.id) && linkedActivities.includes(activityB.id), 'One page session is associated with both overlapping activities.');
     for (const activity of [activityA, activityB]) {
         const result = await request(`/wp-json/focus-tracker/v1/activities/${activity.id}/scores`);
+        if (!(result.rows.length === 1 && result.rows[0].activityWindowRatio > 0)) console.error('Score evidence diagnostics:', JSON.stringify({activity,result,participations:afterCode.participations,events:afterCode.events}));
         check(result.rows.length === 1 && result.rows[0].activityWindowRatio > 0, 'Persisted real editor signals contribute to each activity score.');
     }
     const summary = await request('/wp-json/focus-tracker/v1/me/summary');

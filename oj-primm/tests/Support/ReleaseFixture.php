@@ -10,14 +10,15 @@ use OjPrimm\Application\LessonVerification;
 
 final class Platform implements PlatformAccess, RosterAccess
 {
-    public int $actor = 10; public bool $allowed = true; public string $hash = 'problem-one'; public array $learners = []; public array $problemHashes = [];
+    public int $actor = 10; public int $teacher = 10; public bool $allowed = true; public string $hash = 'problem-one'; public array $learners = []; public array $problemHashes = [];
     public function actorId(): int { return $this->actor; }
-    public function assertRole(string $role): void { if (! $this->allowed || ($role === 'teach' ? $this->actor !== 10 : $this->actor < 20)) { throw new DomainException('역할 권한이 없습니다.'); } }
-    public function contexts(bool $teaching): array { return [['type' => 'class', 'id' => 'class:7', 'revision' => 'rev1', 'label' => '수업']]; }
+    public function assertRole(string $role): void { if (! $this->allowed || ($role === 'teach' ? $this->actor !== $this->teacher : $this->actor < 20)) { throw new DomainException('역할 권한이 없습니다.'); } }
+    /** Group 7 is the cohort; class 7 is an older 수업 whose activities keep working (1.2.0). */
+    public function contexts(bool $teaching, array $types = ['class', 'group']): array { return array_values(array_filter([['type' => 'group', 'id' => 'group:7', 'revision' => 'rev1', 'label' => '그룹'], ['type' => 'class', 'id' => 'class:7', 'revision' => 'rev1', 'label' => '수업']], static fn ($c) => in_array($c['type'], $types, true))); }
     public function authorize(string $type, string $id, string $operation, ?int $learnerId = null): array
     {
-        if (! $this->allowed || $type !== 'class' || ! in_array($id, ['class:7', 'class:8'], true)
-            || ($operation === 'participate' ? $this->actor < 20 || $learnerId !== $this->actor : $this->actor !== 10)) { throw new DomainException('현재 수업 권한이 없습니다.'); }
+        if (! $this->allowed || ! in_array($type, ['class', 'group'], true) || ! in_array($id, [$type . ':7', $type . ':8'], true)
+            || ($operation === 'participate' ? $this->actor < 20 || $learnerId !== $this->actor : $this->actor !== $this->teacher)) { throw new DomainException('현재 수업 권한이 없습니다.'); }
         return ['type' => $type, 'id' => $id, 'revision' => 'rev1'];
     }
     public function searchProblems(string $search): array { return []; }

@@ -22,14 +22,14 @@ function performance_queries(string $pattern): array {
 }
 
 // An unhealthy engine is still rejected, but ordinary submissions no longer
-// repeat eight installations and all metadata reads during the retry window.
+// repeat table installations and all metadata reads during the retry window.
 $GLOBALS['focus_test_storage_engine'] = 'MyISAM';
 update_option('focus_tracker_db_version', 'old-version');
 update_option('focus_tracker_schema_health', array('ready' => false));
 update_option('focus_tracker_schema_retry', array('version' => 'previous-version', 'afterMs' => Clock::now_ms() + 60000));
 $wpdb->queries = array();
 Installer::maybe_install();
-performance_check(count(performance_queries('/^CREATE TABLE/')) === 8, 'The first failed upgrade attempts every owned table exactly once');
+performance_check(count(performance_queries('/^CREATE TABLE/')) === 9, 'The first failed upgrade attempts every owned table exactly once');
 performance_check(! Installer::ready(), 'Backoff never marks a broken engine ready');
 performance_check(in_array('wordpress_options:transaction_engine', get_option('focus_tracker_schema_health')['issues'], true), 'Unsafe WordPress options storage remains a visible failure');
 $wpdb->queries = array();
@@ -54,7 +54,7 @@ performance_check(get_option('focus_tracker_schema_maintenance_lock') === $lease
 update_option('focus_tracker_schema_maintenance_lock', wp_json_encode(array('token' => 'expired-worker', 'expiresAtMs' => Clock::now_ms() - 1)), false);
 $wpdb->queries = array();
 Installer::maybe_install();
-performance_check(count(performance_queries('/^SHOW /')) === 35 && performance_queries('/^CREATE TABLE/') === array(), 'An expired lease is replaced atomically for one healthy inspection without DDL');
+performance_check(count(performance_queries('/^SHOW /')) === 39 && performance_queries('/^CREATE TABLE/') === array(), 'An expired lease is replaced atomically for one healthy inspection without DDL');
 performance_check(get_option('focus_tracker_schema_maintenance_lock', false) === false, 'Maintenance releases only its own lease');
 $wpdb->queries = array();
 Installer::maybe_install();
@@ -174,5 +174,21 @@ performance_check(Diagnostics::snapshot()['operations']['gate']['counts']['inact
 Diagnostics::record('gate', 'inactive', $sample_now + 180000);
 performance_check(Diagnostics::snapshot()['operations']['gate']['counts']['inactive'] === 2, 'Later minutes continue after reset rather than returning forever on a stale CAS');
 unset($GLOBALS['focus_test_option_cache']);
+
+// Simulate the additive change from the eight-table schema using only this isolated DB.
+$legacy = static function () use ($wpdb): array {
+    $hashes = [];
+    foreach (['activities','participations','activity_links','events','scores','checks','check_states','daily_statistics'] as $name) {
+        $hashes[$name] = hash('sha256', serialize($wpdb->get_results('SELECT * FROM wp_focus_tracker_' . $name . ' ORDER BY rowid', ARRAY_A)));
+    }
+    return $hashes;
+};
+$before = $legacy();
+$wpdb->query('DROP TABLE ' . Installer::journal_table());
+update_option('focus_tracker_db_version', '1.3.0');
+update_option('focus_tracker_schema_retry', ['version' => '1.3.0', 'afterMs' => Clock::now_ms() + 60000]);
+Installer::maybe_install();
+performance_check(Installer::ready() && get_option('focus_tracker_db_version') === FOCUS_TRACKER_VERSION, '1.3.0 fixture upgrades to the current healthy schema.');
+performance_check($before === $legacy(), 'All eight legacy table row digests are unchanged by the upgrade.');
 
 echo "Database performance: {$checks} SQL-backed checks passed\n";

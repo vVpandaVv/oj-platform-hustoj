@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="690" viewBox="0 0 1000 690">
+<rect width="1000" height="690" fill="white"/><style>text{font-family:'Malgun Gothic',Arial,sans-serif;font-size:29px;fill:#17232a}.t{font-size:35px;font-weight:700}.s{font-size:24px}.w{stroke:#344b55;stroke-width:4;fill:none}</style>
+<text x="40" y="55" class="t">MEMS 가속도계: 작은 질량과 전극 간격</text>
+<text x="40" y="98" class="s">정전용량식의 원리를 설명하는 모형. 실제 센서 칩의 단면·치수는 아니다.</text>
+<path d="M100 160H900 M100 555H900" class="w"/>
+<text x="110" y="145" class="s">고정된 지지 구조</text>
+<path d="M610 160V183L595 195L625 209L595 223L625 237L610 251V270 M610 430V451L595 463L625 477L595 491L625 505L610 519V555" class="w"/>
+<rect x="210" y="270" width="30" height="160" fill="#007b9e"/><rect x="790" y="270" width="30" height="160" fill="#007b9e"/>
+<rect x="550" y="270" width="120" height="160" rx="2" fill="#dce9e5" stroke="#344b55" stroke-width="4"/>
+<text x="560" y="335">이동</text><text x="560" y="375">질량</text>
+<path d="M450 225H550 M532 214L550 225L532 236" fill="none" stroke="#c34c4c" stroke-width="5"/>
+<text x="40" y="213" class="s">질량이 오른쪽으로 이동한 상태</text>
+<text x="110" y="475">고정 전극 L</text><text x="747" y="475">고정 전극 R</text>
+<path d="M255 355H530 M269 345L255 355L269 365 M516 345L530 355L516 365 M690 355H777 M704 345L690 355L704 365 M763 345L777 355L763 365" fill="none" stroke="#c34c4c" stroke-width="3"/>
+<text x="285" y="328" class="s">왼쪽 간격 증가</text><text x="679" y="244" class="s">오른쪽 간격 감소</text>
+<text x="280" y="402">C_L 감소</text><text x="692" y="518" class="s">C_R 증가</text>
+<text x="40" y="608" class="s">같은 면적·매질이라는 가정에서 C ∝ 1 / 간격. 차이를 내부 회로가 읽는다.</text>
+<text x="40" y="651" class="s">API 수치는 칩 내부 변환을 거친 값이며 질량의 실제 이동거리나 위치값이 아니다.</text>
+</svg>

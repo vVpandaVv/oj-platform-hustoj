@@ -65,7 +65,7 @@ final class RegistrationSettingsPageHandler implements RouteHandler
             . '<label class="ojp-check"><input type="checkbox" name="guardian_consent_enabled" value="1"'
             . ($policy->guardianConsentEnabled() ? ' checked' : '')
             . '><span>법정대리인 동의 사용</span></label>'
-            . '<p><a href="/oj-console/agreements">법정대리인 동의서 관리</a></p>'
+            . '<p><a class="ojp-action-link" href="/oj-console/agreements">법정대리인 동의서 관리</a></p>'
             . '<button class="ojp-button ojp-button--primary" type="submit">가입 설정 저장</button>'
             . '</form></section>';
 

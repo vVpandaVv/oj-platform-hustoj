@@ -12,8 +12,6 @@ final class ConsoleLessonListPageHandler implements AddonPageHandlerV1
 {
     public function handle(AddonPageRequestV1 $request): AddonPageResponseV1
     {
-        unset($request);
-
-        return ConsoleEditorPage::response('읽기자료');
+        return ConsoleEditorPage::response('읽기자료', ReadingSharePanel::html($request->actorUserId()));
     }
 }

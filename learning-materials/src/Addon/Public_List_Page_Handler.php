@@ -17,24 +17,25 @@ final class Public_List_Page_Handler implements AddonPageHandlerV1 {
         $access = new Material_Access();
         $viewer_user_id = $request->actorUserId();
 
-        $result = Material_Catalog::page($repository->all(), $repository->group_ids_map(), $request->query(),
-            static fn (array $ids): bool => $access->can_view($viewer_user_id, $ids));
+        $result = Material_Catalog::listing($repository, $request->query(),
+            static fn (array $ids, ?\LearningMaterials\Materials\Material $material = null): bool => $access->can_view($viewer_user_id, $ids, $material));
+        $groupMap = $result['group_map'];
         $visible = $result['items'];
+        $ids = [];
+        foreach ($visible as $material) {
+            if (!empty($groupMap[$material->id])) { continue; }
+            $ids[] = $material->id;
+            if (strlen(implode('.', $ids)) > 79 || count($ids) >= 12) { break; }
+        }
+        $selection = ['provider_key'=>'addon.learning_materials.chat','page_key'=>'addon.learning_materials.index',
+            'resource_type'=>'catalog','resource_id'=>implode('.', $ids) ?: 'empty'];
         $group_labels = array();
         foreach ($result['groups'] as $id) $group_labels[$id] = $access->scope_label($viewer_user_id, array($id)) ?: $id;
         $list_url = home_url('/oj-addons/learning-materials');
 
         ob_start();
         ?>
-        <div class="lmt-public">
-            <header class="ojp-page-header">
-                <div>
-                    <p class="ojp-eyebrow"><?php esc_html_e('수업', 'learning-materials'); ?></p>
-                    <h1><?php esc_html_e('학습자료', 'learning-materials'); ?></h1>
-                    <p><?php esc_html_e('공유된 학습자료입니다.', 'learning-materials'); ?></p>
-                </div>
-            </header>
-
+        <div class="lmt-public lmt-workspace ojp-workspace ojp-workspace--list" data-ojp-chat-context="<?php echo esc_attr(wp_json_encode($selection)); ?>">
             <?php Material_List_Ui::filters($result, $list_url, $group_labels); ?>
 
             <?php if (array() === $visible) : ?>
@@ -45,18 +46,21 @@ final class Public_List_Page_Handler implements AddonPageHandlerV1 {
                     __('필터 초기화', 'learning-materials')
                 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?>
             <?php else : ?>
-                <div class="lmt-card-grid">
+                <div class="ojp-workspace__body lmt-resource-shelf" aria-label="열람 가능한 자료">
                     <?php foreach ($visible as $material) : ?>
-                        <a class="lmt-card" href="<?php echo esc_url(home_url('/oj-addons/learning-materials/' . $material->id)); ?>">
-                            <span class="ojp-status-badge ojp-status-badge--neutral"><?php echo esc_html(strtoupper($material->extension)); ?></span>
+                        <a class="lmt-card" href="<?php echo esc_url(Material_List_Ui::url(Material_List_Ui::list_args($result['filters'] + ['lmt_page'=>$result['page']]), $list_url . '/' . $material->id)); ?>">
+                            <span class="lmt-card__format" aria-label="자료 형식"><?php echo esc_html(strtoupper($material->extension)); ?></span>
+                            <div class="lmt-card__body">
                             <h3><?php echo esc_html($material->title); ?></h3>
                             <?php Material_List_Ui::badges($material); ?>
-                            <p><?php echo esc_html($material->formatted_size()); ?></p>
+                            <?php if ($material->description !== '') : ?><p class="lmt-card__description"><?php echo esc_html($material->description); ?></p><?php endif; ?>
+                            <p class="lmt-card__meta"><?php echo esc_html($material->formatted_size()); ?></p></div>
+                            <span class="lmt-card__open" aria-hidden="true">열기 →</span>
                         </a>
                     <?php endforeach; ?>
                 </div>
             <?php endif; ?>
-            <?php Material_List_Ui::pagination($result, $list_url); ?>
+            <footer class="ojp-workspace__footer"><?php Material_List_Ui::pagination($result, $list_url); ?></footer>
         </div>
         <?php
 

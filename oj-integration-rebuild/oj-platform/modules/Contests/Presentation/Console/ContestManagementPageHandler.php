@@ -68,7 +68,8 @@ final class ContestManagementPageHandler implements RouteHandler
                     // Legacy contests without platform settings remain visible for inspection.
                 }
             }
-            $content = '<header class="ojp-page-header"><div>'
+            $content = \CodingPanda\OjPlatform\Shared\AssessmentShareButtons::upload('oj-contest')
+                . '<header class="ojp-page-header"><div>'
                 . '<p class="ojp-eyebrow">학습 공간</p><h1>' . $title . '</h1>'
                 . '<p>운영 단계, 문제, 채점 방식과 공개 범위를 관리합니다.</p>'
                 . '</div>' . $addAction . '</header>'
@@ -143,6 +144,7 @@ final class ContestManagementPageHandler implements RouteHandler
             . ($contest === null ? '' : $this->html->tabs($contestId, 'edit', true))
             . $this->html->timeSummary($contest)
             . $this->form($contest, $settings, $actorId)
+            . ($contest===null?'':$this->contests->assessmentParticipationPanel($actorId,$contestId,true))
             . ($contest === null
                 || $this->contests->currentStage($contest) === 'archived'
                     ? ''
@@ -292,6 +294,7 @@ final class ContestManagementPageHandler implements RouteHandler
                 $this->visibilityOptions((string) $state['visibility']),
                 (string) $state['visibility']
             )
+            . ($contest === null ? $this->schoolSelection($actorUserId) : '')
             . $this->groupSelection(
                 $actorUserId,
                 isset($state['group_id']) ? (int) $state['group_id'] : null
@@ -404,6 +407,23 @@ final class ContestManagementPageHandler implements RouteHandler
         }
 
         return $html;
+    }
+
+    /** D-013: people of several schools choose the new contest's school. */
+    private function schoolSelection(int $userId): string
+    {
+        $choices = $this->contests->creatableSchoolChoices($userId);
+        if (count($choices) < 2) {
+            return '';
+        }
+        $home = $this->contests->homeSchoolKey($userId);
+        $options = '';
+        foreach ($choices as $key => $name) {
+            $options .= $this->option((string) $key, $this->html->escape($name), (string) $home);
+        }
+
+        return '<label class="ojp-field"><span class="ojp-label">학교</span>'
+            . '<select class="ojp-select" name="school_id">' . $options . '</select></label>';
     }
 
     private function groupSelection(int $userId, ?int $selectedId): string

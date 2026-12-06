@@ -2,7 +2,7 @@
 /**
  * Plugin Name: OJ Code Lab
  * Description: A Colab-style code practice notebook, isolated per student, with teacher review and a unified Kaggle/공공데이터포털/GitHub/upload dataset import interface, as an oj-platform addon.
- * Version: 1.4.1
+ * Version: 1.14.0-rc.2
  * Requires at least: 6.6
  * Requires PHP: 8.1
  * Author: CodingPanda
@@ -30,7 +30,7 @@ if (! defined('ABSPATH')) {
     exit;
 }
 
-define('OJ_CODE_LAB_VERSION', '1.4.1');
+define('OJ_CODE_LAB_VERSION', '1.14.0-rc.2');
 define('OJ_CODE_LAB_FILE', __FILE__);
 define('OJ_CODE_LAB_PATH', plugin_dir_path(__FILE__));
 define('OJ_CODE_LAB_URL', plugin_dir_url(__FILE__));
@@ -47,10 +47,10 @@ if (! function_exists('oj_code_lab_activate')) {
         }
         if (
             ! defined('OJ_PLATFORM_VERSION')
-            || version_compare(OJ_PLATFORM_VERSION, '2.0.0-dev.30', '<')
+            || version_compare(OJ_PLATFORM_VERSION, '2.18.0', '<')
             || version_compare(OJ_PLATFORM_VERSION, '3.0.0', '>=')
             || ! defined('OJ_PLATFORM_ADDON_API_VERSION')
-            || version_compare(OJ_PLATFORM_ADDON_API_VERSION, '1.0.0', '<')
+            || version_compare(OJ_PLATFORM_ADDON_API_VERSION, '1.17.0', '<')
             || version_compare(OJ_PLATFORM_ADDON_API_VERSION, '2.0.0', '>=')
             || ! class_exists(\CodingPanda\OjPlatform\AddonApi\V1\AddonCapabilityKeyV1::class)
         ) {

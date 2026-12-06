@@ -1,15 +1,15 @@
 {
   "contract": "oj_ai.platform_compatibility_baseline@1",
-  "review_id": "API-AUD-2026-11-11",
-  "review_document": "docs/ai-assessment/release-1.2.27-2026-11-11.html",
-  "platform_version": "2.5.9",
-  "addon_api_version": "1.9.0",
-  "public_interfaces": 31,
-  "public_final_classes": 67,
-  "public_files": 98,
+  "review_id": "API-AUD-ASSESSMENT-PARTICIPATION-1.17",
+  "review_document": "docs/ai-assessment/assessment-participation-2026-12-05.html",
+  "platform_version": "2.18.0",
+  "addon_api_version": "1.17.0",
+  "public_interfaces": 45,
+  "public_final_classes": 78,
+  "public_files": 123,
   "implementation_audit": {
-    "file_count": 188,
-    "sha256": "02a346057249e7e42ea54cee480bbfe1001da5a35c199a7e0c03853f8ffc267f"
+    "file_count": 236,
+    "sha256": "8802be32fbdb53236b12dd9e2a9d529ccebea9796879644e822c1f1f88b177ed"
   },
-  "scope": "Reviewed local provider source and consumer contracts; not a server installation or rollback result."
+  "scope": "Reviewed against the immutable OJ Platform 2.17.7 release ZIP. All original 120 top-level public API files remain byte-identical; exactly three optional participation interfaces are additive. The nested ResearchHostV1 retains its original parameters with three trailing optional parameters and two optional registration methods, covered by the dedicated Research contract. The worksheet runtime imports only the public SDK; native publication/start/audit/provenance changes preserve original request/result/approval contracts. Full source validation and official packages are separate gates."
 }

@@ -26,6 +26,18 @@ final class WpdbManagementStore implements ManagementStore
         if (! is_array($rows)) { throw new RuntimeException('수업 목록을 읽지 못했습니다.'); }
         return array_map($this->activity(...), $rows);
     }
+    public function updateAndPin(int $id,int $revision,array $changes): array
+    {
+        $this->must($this->db->query('START TRANSACTION'));
+        try{
+            $lock=$this->db->get_var($this->db->prepare('SELECT revision FROM `'.$this->table().'` WHERE id=%d AND revision=%d FOR UPDATE',$id,$revision));
+            if($lock===null)throw new DomainException('활동 버전이 변경되었습니다.',409);
+            $before=$this->records->findActivity($id);if(empty($before['participation_required'])&&!empty($changes['participation_required'])&&$this->records->hasAttempts($id))throw new DomainException('이미 진행한 일반 활동은 유지됩니다. 새 버전을 복제해 평가로 배포하세요.',409);
+            $saved=$this->update($id,$revision,$changes);
+            \OjPrimm\Addon\Participation::pin($saved,(int)get_current_user_id());
+            $this->must($this->db->query('COMMIT'));return $saved;
+        }catch(Throwable $e){$this->db->query('ROLLBACK');throw $e;}
+    }
     public function update(int $id, int $revision, array $changes): array
     {
         $record = $this->records->findActivity($id) ?? throw new DomainException('수업 자료가 없습니다.');
@@ -75,6 +87,14 @@ final class WpdbManagementStore implements ManagementStore
         if (! is_array($rows)) { throw new RuntimeException('수업 버전 이력을 읽지 못했습니다.'); }
         return array_map($this->activity(...), $rows);
     }
+    public function deployments(int $family): array
+    {
+        // 1.6.0: also returns work copies (draft/review); the application keeps only those newer than a group's last deployment.
+        $rows = $this->db->get_results($this->db->prepare('SELECT id, title, context_type, context_id, content_version, status, revision, updated_at FROM `' . $this->table()
+            . "` WHERE (id=%d OR family_id=%d) AND status IN ('active','withdrawn','draft','review') ORDER BY id DESC LIMIT 300", $family, $family), ARRAY_A);
+        if (!is_array($rows) || !empty($this->db->last_error)) { throw new RuntimeException('배포본을 조회하지 못했습니다.'); }
+        return $rows;
+    }
     public function attempts(int $activityId): array
     {
         $rows = $this->db->get_results($this->db->prepare('SELECT * FROM `' . $this->db->prefix . 'oj_primm_attempts` WHERE activity_id=%d ORDER BY user_id ASC', $activityId), ARRAY_A);
@@ -82,5 +102,26 @@ final class WpdbManagementStore implements ManagementStore
         return array_map(static fn (array $row): array => ['id' => (int) $row['id'], 'user_id' => (int) $row['user_id'],
             'activity_id' => (int) $row['activity_id'], 'version' => (int) $row['version'], 'updated_at' => $row['updated_at']]
             + json_decode((string) $row['state_json'], true, 32, JSON_THROW_ON_ERROR), $rows);
+    }
+
+    public function completedCounts(array $activityIds, array $rosterIds): array
+    {
+        if (!$activityIds || !$rosterIds) { return []; }
+        $marks = static fn(array $ids): string => implode(',', array_fill(0, count($ids), '%d'));
+        $sql = 'SELECT activity_id, COUNT(*) AS n FROM `' . $this->db->prefix . 'oj_primm_attempts`'
+            . ' WHERE activity_id IN (' . $marks($activityIds) . ') AND user_id IN (' . $marks($rosterIds) . ')'
+            . " AND JSON_EXTRACT(state_json,'$.status') = 'process_complete' GROUP BY activity_id";
+        $rows = $this->db->get_results($this->db->prepare($sql, ...array_merge($activityIds, $rosterIds)), ARRAY_A);
+        if (!is_array($rows) || !empty($this->db->last_error)) { throw new RuntimeException('과정 완료 인원을 조회하지 못했습니다.'); }
+        return array_column($rows, 'n', 'activity_id');
+    }
+    public function receiptStates(int $activityId): array
+    {
+        $rows = $this->db->get_results($this->db->prepare("SELECT user_id, updated_at,
+            JSON_EXTRACT(state_json,'$.status') = 'process_complete' AS done,
+            JSON_EXTRACT(state_json,'$.current_stage') AS stage FROM `" . $this->db->prefix . 'oj_primm_attempts` WHERE activity_id=%d', $activityId), ARRAY_A);
+        if (!is_array($rows) || !empty($this->db->last_error)) { throw new RuntimeException('현황을 조회하지 못했습니다.'); }
+        return array_map(static fn($r)=>['user_id'=>(int)$r['user_id'], 'status'=>$r['done'] ? 'process_complete' : 'in_progress',
+            'current_stage'=>trim((string)$r['stage'], '"'), 'updated_at'=>$r['updated_at']], $rows);
     }
 }

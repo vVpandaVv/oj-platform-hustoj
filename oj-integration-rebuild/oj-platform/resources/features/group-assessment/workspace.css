@@ -1,0 +1,45 @@
+/* Manual scores and teacher reports: ledger, selected record and document. */
+.ojp-ga { min-width:0; }
+.ojp-ga :is(section,form,fieldset,table,textarea) { min-width:0; }
+.ojp-ga section { margin-block:24px; }
+.ojp-ga h2 { margin:0 0 16px; font-size:1.25rem; line-height:1.75rem; }
+.ojp-ga h3 { margin:0 0 12px; font-size:1rem; line-height:1.5rem; }
+.ojp-ga form { display:grid; align-content:start; gap:16px; max-width:760px; margin:16px 0; }
+.ojp-ga .ojp-field { display:grid; gap:8px; }
+.ojp-ga :is(input,select,textarea) { box-sizing:border-box; max-width:100%; }
+.ojp-ga textarea { min-height:96px; resize:vertical; }
+.ojp-ga [data-ga-report-body] { min-height:384px; font-size:1rem; line-height:1.75; }
+.ojp-ga fieldset { display:grid; gap:16px; margin:0; padding:20px; border:1px solid var(--ojp-color-line); border-radius:12px; background:var(--ojp-color-surface); }
+.ojp-ga legend { padding:0 8px; font-size:.875rem; font-weight:600; }
+.ojp-ga :is([data-ga-criteria],[data-ga-level-list]) { display:grid; gap:12px; }
+.ojp-ga [data-ga-level] { display:grid; grid-template-columns:minmax(0,1fr) minmax(80px,.6fr) auto; align-items:end; gap:12px; padding:12px 0; border-bottom:1px solid var(--ojp-color-line); }
+.ojp-ga [data-ga-level] > button { justify-self:start; }
+.ojp-ga .ojp-check { display:flex; align-items:center; gap:8px; min-height:44px; }
+.ojp-ga .ojp-check input { flex:none; }
+.ojp-ga__navigation { margin-bottom:24px; }
+.ojp-ga__group { display:flex; flex-wrap:wrap; align-items:end; gap:12px; }
+.ojp-ga__manual { display:grid; grid-template-columns:240px minmax(0,1fr); align-items:start; gap:24px; }
+.ojp-ga__manual > section { margin:0; }
+.ojp-ga__roster { position:sticky; top:16px; display:grid; max-height:65dvh; overflow:auto; overscroll-behavior:contain; border:1px solid var(--ojp-color-line); border-radius:12px; background:var(--ojp-color-surface); }
+.ojp-ga__roster a { display:grid; gap:4px; min-height:64px; padding:12px 16px; border-bottom:1px solid var(--ojp-color-line); color:var(--ojp-color-ink); text-decoration:none; }
+.ojp-ga__roster a:last-child { border-bottom:0; }
+.ojp-ga__roster a span { color:var(--ojp-color-muted); font-size:.75rem; line-height:1.125rem; }
+.ojp-ga__roster a:is(:hover,[aria-current]) { color:var(--ojp-color-link); background:var(--ojp-color-accent-bg); }
+.ojp-ga__roster a[aria-current] { box-shadow:inset 3px 0 var(--ojp-color-primary); }
+.ojp-ga__period { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.ojp-ga table { width:100%; }
+.ojp-ga :is(th,td,p,li) { overflow-wrap:anywhere; }
+.ojp-ga :is([data-ga-report-preview],[data-ga-csv-preview]) { display:grid; gap:24px; max-width:1440px; padding:24px 0; }
+.ojp-ga [data-ga-csv-preview] { overflow:auto; }
+.ojp-ga [role=alert] { color:var(--ojp-color-danger); }
+.ojp-ga__report-reader { display:grid; gap:20px; max-width:760px; margin:24px auto; padding:32px; border:1px solid var(--ojp-color-line); border-radius:12px; background:var(--ojp-color-surface); }
+.ojp-ga [data-ga-report-preview-body] { max-width:100%; white-space:pre-line; overflow-wrap:anywhere; line-height:1.75; }
+@media (max-width:1023px) { .ojp-ga__manual { grid-template-columns:minmax(180px,220px) minmax(0,1fr); gap:16px; } }
+@media (max-width:767px) {
+  .ojp-ga__manual { grid-template-columns:minmax(0,1fr); }
+  .ojp-ga__roster { position:static; max-height:192px; }
+  .ojp-ga :is([data-ga-level],.ojp-ga__period) { grid-template-columns:minmax(0,1fr); }
+  .ojp-ga__report-reader { padding:20px 16px; }
+}
+@media print { .ojp-ga :is(form,.ojp-ga__navigation) { display:none; } .ojp-ga__report-reader { max-width:none; margin:0; padding:0; border:0; } }
+.ojp-ga [hidden] { display:none; }

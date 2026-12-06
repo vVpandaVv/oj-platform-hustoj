@@ -1,3 +1,4 @@
+import {servePlatformUi} from './lib/platform-ui-fixture.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
@@ -48,10 +49,12 @@ function pageHtml(markup) {
   </script><link rel="stylesheet" href="/resources/css/worksheet-workflow.css">`;
   return fixture.replace('  <script src="../../resources/assets/builder/plate-template-builder.js">',
     injection + '<script src="../../resources/assets/builder/plate-template-builder.js">')
+    .replaceAll('../../../oj-integration-rebuild/oj-platform/resources/ui/', '/__platform_ui/')
     .replaceAll('../../resources/', '/resources/');
 }
 
 const server = createServer(async (request, response) => {
+  if(await servePlatformUi(new URL(request.url,'http://fixture.local'),response))return;
   try {
     const url = new URL(request.url, 'http://localhost');
     let html;
@@ -131,19 +134,55 @@ try {
     assert.equal(new URL(page.url()).searchParams.get('context_id'), 'group:10');
     assert.deepEqual(dialogs, [], 'No false leave confirmation during redirect');
 
-    await page.goto(legacyUrl);
-    await resolveProject(null, 403);
-    await page.getByRole('button', {name: '다시 시도', exact:true}).waitFor();
-    assert.equal(await page.locator('#oj-ai-worksheet-authoring-app').isVisible(), false);
-    await page.getByRole('button', {name: '다시 시도', exact:true}).click();
+    const retry = page.getByRole('button', {name: '다시 시도', exact:true});
+    const connect = page.getByRole('button', {name:'새 평가 프로젝트에 연결',exact:true});
+    const methods = () => page.evaluate(() => window.__entryRequests.filter(r=>r.url.includes('/assessment-project')).map(r=>r.method));
+    const query = new URLSearchParams({stage:'criteria', context_type:'class', context_id:'class:12', context_revision:'r2',
+      assignment_id:otherWorksheet, publication_id:worksheet, publication_hash:'a'.repeat(64)});
+    const bookmark = legacyUrl + '?' + query;
+    for (const status of [403,404,503]) {
+      await page.goto(bookmark);
+      await resolveProject(null, status);
+      await retry.waitFor();
+      assert.equal(await connect.isVisible(), false);
+      assert.equal(page.url(), bookmark);
+      assert.deepEqual(await methods(), ['GET']);
+    }
+    await retry.click();
     await resolveProject(null, 200, 1);
-    await page.waitForFunction(() => window.__entryResolvers.length === 3);
+    await connect.waitFor();
+    assert.deepEqual(await methods(), ['GET','GET'], 'Retry is read only');
+    await page.reload();
+    await resolveProject(null);
+    await connect.waitFor();
+    assert.deepEqual(await methods(), ['GET'], 'Reload of an unlinked bookmark cannot write');
+    await connect.press('Enter');
+    await resolveProject(null, 200, 1);
+    await resolveProject(null, 403, 2);
+    await retry.waitFor();
+    assert.equal(await connect.isVisible(), false);
+    assert.equal(page.url(), bookmark);
+    await retry.click();
+    await resolveProject(null, 200, 3);
+    await connect.waitFor();
+    assert.deepEqual(await methods(), ['GET','GET','POST','GET']);
+    await connect.click();
+    await resolveProject(null, 200, 4);
+    await page.waitForFunction(() => window.__entryResolvers.length === 6);
     assert.equal(await page.locator('[data-role="preparation"]').count(), 0, 'Old criteria markup is absent, not hidden');
     assert.equal(await page.locator('[data-slate-editor]').count(), 0, 'Old entry never mounts an editor');
     assert.equal(await page.evaluate(() => window.__entryRequests.at(-1).method), 'POST', 'Unlinked entry uses explicit migration command');
-    await resolveProject({project_id:project}, 200, 2);
+    await resolveProject({project_id:project}, 200, 5);
     await page.getByRole('heading', {name:'평가 프로젝트 활동지'}).waitFor();
     assert.equal(new URL(page.url()).pathname, prefix + 'projects');
+    for (const [key,value] of query) assert.equal(new URL(page.url()).searchParams.get(key), value);
+    await page.goto(bookmark);
+    await resolveProject(null);
+    await connect.waitFor();
+    await connect.click();
+    await resolveProject({project_id:project}, 200, 1);
+    await page.getByRole('heading', {name:'평가 프로젝트 활동지'}).waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('project_id'),project, 'Concurrent connection is reused');
     assert.deepEqual(dialogs, []);
     await page.screenshot({path:path.join(artifacts, `migrated-${width}.png`), fullPage:true});
     await page.close();

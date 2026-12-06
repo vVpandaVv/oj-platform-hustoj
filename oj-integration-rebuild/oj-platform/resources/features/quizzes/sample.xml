@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OJquizzes version="1.0">
+  <!-- problem_id를 관리할 수 있는 기존 문제 번호로 변경하세요. -->
+  <item>
+    <problem_id>1000</problem_id>
+    <title>출력과 반복 확인 퀴즈</title>
+    <description><![CDATA[<p>출력, 반복문과 함수 이름을 확인합니다.</p>]]></description>
+    <settings attempt_limit="2" result_policy="full" public_statistics="0" protect_published="1" enabled="1"/>
+    <questions>
+      <question type="single_choice" points="2">
+        <title>출력 결과</title>
+        <body><![CDATA[<p>다음 코드의 출력 결과는 무엇인가요?</p><pre>print(1 + 2)</pre>]]></body>
+        <explanation>1과 2를 더한 3이 출력됩니다.</explanation>
+        <choices>
+          <choice label="A" correct="0"><body>12</body></choice>
+          <choice label="B" correct="1"><body>3</body></choice>
+          <choice label="C" correct="0"><body>오류</body></choice>
+        </choices>
+      </question>
+      <question type="multi_choice" points="3">
+        <title>반복문 선택</title>
+        <body>Python의 반복문을 모두 고르세요.</body>
+        <choices>
+          <choice label="A" correct="1"><body>for</body></choice>
+          <choice label="B" correct="1"><body>while</body></choice>
+          <choice label="C" correct="0"><body>print</body></choice>
+        </choices>
+      </question>
+      <question type="short_answer" points="5">
+        <title>함수 이름</title>
+        <body>Python에서 정수의 연속된 범위를 만드는 함수 이름을 쓰세요.</body>
+        <answers><answer>range</answer><answer>range()</answer></answers>
+        <explanation>range 함수를 사용합니다.</explanation>
+      </question>
+    </questions>
+  </item>
+</OJquizzes>

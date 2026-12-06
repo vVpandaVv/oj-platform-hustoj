@@ -43,8 +43,9 @@ final class WordPress_Submission_Result_Query implements Submission_Result_Query
 	 *
 	 * @param Canonical_Json $canonical Canonical JSON encoder used for stable digests.
 	 * @param object|null    $database Database.
+	 * @param \Closure|null  $legacy_allowed Explicit shared publication guard.
 	 */
-	public function __construct( private Canonical_Json $canonical, private ?object $database = null ) {
+	public function __construct( private Canonical_Json $canonical, private ?object $database = null, private ?\Closure $legacy_allowed = null ) {
 	}
 
 	/**
@@ -106,7 +107,7 @@ final class WordPress_Submission_Result_Query implements Submission_Result_Query
 				. 'previous.submission_evaluation_id AS previous_evaluation_pk, submission_row.public_id AS submission_id, '
 				. 'previous_evaluation.submission_revision_public_id AS previous_revision_id, evaluation.submission_revision_public_id AS source_revision_id, '
 				. 'submission_row.current_release_public_id, submission_row.current_release_hash, assignment_row.context_type, assignment_row.context_id, '
-				. 'assignment_row.context_revision, assignment_row.state AS assignment_state, target.state AS target_state, '
+				. 'assignment_row.public_id AS workflow_assignment_id, assignment_row.context_revision, assignment_row.state AS assignment_state, target.state AS target_state, '
 				. '(SELECT COUNT(*) FROM ' . self::TABLE_RELEASES . ' counted WHERE counted.submission_evaluation_id = evaluation.id) AS release_count '
 				. 'FROM ' . self::TABLE_RELEASES . ' release_row '
 				. 'INNER JOIN ' . self::TABLE_EVALUATIONS . ' evaluation ON evaluation.id = release_row.submission_evaluation_id '
@@ -130,6 +131,8 @@ final class WordPress_Submission_Result_Query implements Submission_Result_Query
 					array( $release_id, $actor_user_id, $actor_user_id, 'active', 'withdrawn', $context['type'], $context['id'], $context['revision'] )
 				)
 			);
+			if ( $row && $this->legacy_allowed && ! ( $this->legacy_allowed )( $row['workflow_assignment_id'], $actor_user_id ) ) {
+				return null; }
 			return null === $row ? null : $this->result_from_row( $row, $release_id );
 		} catch ( Submission_Evaluation_Failure $failure ) {
 			throw $failure;
@@ -271,7 +274,16 @@ final class WordPress_Submission_Result_Query implements Submission_Result_Query
 	 * @throws \Throwable Propagates validation or dependency failures.
 	 */
 	private function assert_projection( array $projection, ?string $visible_score ): void {
-		$this->exact_keys( $projection, array( 'feedback', 'release', 'schema_id', 'schema_version', 'score', 'worksheet' ) );
+		// D-017: releases that included the approved special note carry it; older releases do not.
+		$this->exact_keys( $projection, array_key_exists( 'special_note', $projection ) ? array( 'feedback', 'release', 'schema_id', 'schema_version', 'score', 'special_note', 'worksheet' ) : array( 'feedback', 'release', 'schema_id', 'schema_version', 'score', 'worksheet' ) );
+		if ( array_key_exists( 'special_note', $projection ) ) {
+			$note = $this->object_value( $projection['special_note'] );
+			$this->exact_keys( $note, array( 'text', 'visibility' ) );
+			if ( 'shown' !== ( $note['visibility'] ?? null ) ) {
+				throw $this->stored_invalid();
+			}
+			$this->text( $note['text'] ?? null, 8000 );
+		}
 		if ( Submission_Result_Projection::SCHEMA !== $projection['schema_id'] || Submission_Result_Projection::SCHEMA_VERSION !== $projection['schema_version'] ) {
 			throw $this->stored_invalid();
 		}

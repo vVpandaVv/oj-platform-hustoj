@@ -70,7 +70,7 @@ final class Assessment_Gateway_V1 {
 	 * @return string[]
 	 */
 	public function contracts(): array {
-		return array( 'oj_ml_ai_evidence.v1', Common_Assessment_Profile::EVIDENCE );
+		return array( 'oj_ml_ai_evidence.v1', Common_Assessment_Profile::EVIDENCE, Common_Assessment_Profile::LEVELS );
 	}
 
 	/**

@@ -18,13 +18,13 @@ export function normalizeWindows(raw, n, v) {
     const address = s => { if (s === 'Any' || s === 'LocalSubnet') return s; if (typeof s !== 'string') throw new Error('Windows 주소 조건을 확인하세요.'); if (s.includes('/')) cidr(s); else ipv4(s); return s; };
     const ports = s => { if (s === 'Any') return s; if (typeof s !== 'string' || !/^\d+(?:-\d+)?$/.test(s)) throw new Error('포트는 Any·숫자·시작-끝 형식입니다.'); const [a, b = a] = s.split('-').map(Number); integer(a, 1, 65535); integer(b, a, 65535); return s; };
     const ip = s => s ? (ipv4(s), s) : '';
-    const adapters = unique(array(d.adapters, 10).map(a => ({name: port(a.name), dhcp: bool(a.dhcp), category: oneOf(a.category, ['Public', 'Private']), metric: integer(a.metric, 0, 65535), dns: ip(a.dns), dnsAutomatic: bool(a.dnsAutomatic ?? a.dhcp), leaseDns: ip(a.leaseDns)})), a => a.name);
+    const adapters = unique(array(d.adapters, 64).map(a => ({name: port(a.name), dhcp: bool(a.dhcp), category: oneOf(a.category, ['Public', 'Private']), metric: integer(a.metric, 0, 65535), dns: ip(a.dns), dnsAutomatic: bool(a.dnsAutomatic ?? a.dhcp), leaseDns: ip(a.leaseDns)})), a => a.name);
     if (adapters.length !== n.interfaces.length) throw new Error('각 Windows 인터페이스의 설정이 필요합니다.');
     const profiles = unique(array(d.profiles, 3).map(p => ({name: oneOf(p.name, WIN_PROFILES), enabled: bool(p.enabled), inbound: oneOf(p.inbound, ['Allow', 'Block']), outbound: oneOf(p.outbound, ['Allow', 'Block'])})), p => p.name);
     if (profiles.length !== 3) throw new Error('Windows 방화벽 프로필 3개가 필요합니다.');
     const rules = unique(array(d.rules, 64).map(r => {
         const rule = {name: named(r.name, 64), displayName: named(r.displayName, 80), enabled: bool(r.enabled), direction: oneOf(r.direction, ['Inbound', 'Outbound']), action: oneOf(r.action, ['Allow', 'Block']), profiles: list(r.profiles, p => oneOf(p, ['Any', ...WIN_PROFILES]), 3), protocol: oneOf(r.protocol, ['Any', 'TCP', 'UDP', 'ICMPv4']),
-            localAddress: list(r.localAddress, address), remoteAddress: list(r.remoteAddress, address), localPort: list(r.localPort, ports), remotePort: list(r.remotePort, ports), icmpType: list(r.icmpType, s => s === 'Any' ? s : String(integer(Number(s), 0, 255))), interfaces: list(r.interfaces, s => s === 'Any' ? s : port(s), 10)};
+            localAddress: list(r.localAddress, address), remoteAddress: list(r.remoteAddress, address), localPort: list(r.localPort, ports), remotePort: list(r.remotePort, ports), icmpType: list(r.icmpType, s => s === 'Any' ? s : String(integer(Number(s), 0, 255))), interfaces: list(r.interfaces, s => s === 'Any' ? s : port(s), 64)};
         if (!['TCP', 'UDP'].includes(rule.protocol) && (rule.localPort[0] !== 'Any' || rule.remotePort[0] !== 'Any')) throw new Error('포트 조건은 TCP·UDP에서만 지원합니다.');
         if (rule.protocol !== 'ICMPv4' && rule.icmpType[0] !== 'Any') throw new Error('ICMP 형식 조건은 ICMPv4에서만 지원합니다.');
         return rule;

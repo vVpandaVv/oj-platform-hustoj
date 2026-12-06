@@ -95,6 +95,35 @@ final class WordPressMigrationDatabase
         return in_array($sourceKey, $this->columns($table), true);
     }
 
+    /** @param list<string> $names @param list<string> $keys @return array<string,array<string,string>> */
+    public function legacySourceMetadata(array $names, array $keys): array
+    {
+        if ($names === [] || $keys === []) { return []; }
+        $this->assertDatabase();
+        // Return the requested spelling even on servers with case-insensitive table names.
+        $candidates = implode(' UNION ALL ', array_fill(0, count($names), 'SELECT %s AS candidate'));
+        $placeholders = implode(',', array_fill(0, count($keys), '%s'));
+        $rows = $this->database->get_results($this->database->prepare(
+            'SELECT n.candidate, t.TABLE_COMMENT, c.COLUMN_NAME FROM (' . $candidates . ') n '
+            . 'JOIN information_schema.TABLES t ON t.TABLE_SCHEMA = %s AND t.TABLE_NAME = n.candidate '
+            . 'JOIN information_schema.COLUMNS c ON c.TABLE_SCHEMA = t.TABLE_SCHEMA AND c.TABLE_NAME = t.TABLE_NAME '
+            . 'WHERE c.COLUMN_NAME IN (' . $placeholders . ')',
+            ...array_merge(array_map($this->identifier(...), $names), [$this->name()], $keys)
+        ), 'ARRAY_A');
+        if (!is_array($rows) || ($this->database->last_error ?? '') !== '') {
+            throw new RuntimeException('이전 테이블 구조를 확인하지 못했습니다.');
+        }
+        $out = [];
+        foreach ($rows as $row) {
+            if (!is_string($row['candidate'] ?? null) || !is_string($row['TABLE_COMMENT'] ?? null)
+                || !is_string($row['COLUMN_NAME'] ?? null)) {
+                throw new RuntimeException('이전 테이블 구조를 확인하지 못했습니다.');
+            }
+            $out[$row['candidate']][$row['COLUMN_NAME']] = $row['TABLE_COMMENT'];
+        }
+        return $out;
+    }
+
     /** @return list<string> */
     public function columns(string $table): array
     {
@@ -132,9 +161,10 @@ final class WordPressMigrationDatabase
             $this->database->esc_like($prefix) . '%'
         ));
 
-        return is_array($rows)
-            ? array_values(array_filter(array_map('strval', $rows)))
-            : [];
+        if (!is_array($rows) || ($this->database->last_error ?? '') !== '') {
+            throw new RuntimeException('이전 테이블 이름을 확인하지 못했습니다.');
+        }
+        return array_values(array_filter(array_map('strval', $rows)));
     }
 
     public function count(string $table): int

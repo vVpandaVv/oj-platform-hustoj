@@ -61,7 +61,7 @@
     );
 
     config.tex = config.tex || {};
-    config.tex.inlineMath = [['\\(', '\\)']];
+    config.tex.inlineMath = [['\\(', '\\)'], ['$', '$']];
     config.tex.displayMath = [['\\[', '\\]'], ['$$', '$$']];
     config.tex.processEscapes = true;
     config.tex.processEnvironments = false;
@@ -117,7 +117,10 @@
   }
 
   function start() {
-    var targets = pendingTargets();
+    render(pendingTargets());
+  }
+
+  function render(targets) {
     if (targets.length === 0) {
       return;
     }
@@ -154,6 +157,25 @@
     }, {once: true});
     document.head.appendChild(script);
   }
+
+  // Content added after page load (for example learning chat answers) calls
+  // this with its own containers; the same safe configuration applies.
+  window.ojpTypesetLatex = function (elements) {
+    var targets = Array.prototype.slice.call(elements || []).filter(function (target) {
+      return target && target.nodeType === 1;
+    });
+    targets.forEach(function (target) {
+      target.setAttribute('data-ojp-latex', '');
+      target.classList.add('ojp-math-content');
+      target.removeAttribute('data-ojp-latex-rendered');
+    });
+    render(targets);
+  };
+  window.ojpClearLatex = function (elements) {
+    if (window.MathJax && typeof window.MathJax.typesetClear === 'function') {
+      try { window.MathJax.typesetClear(Array.prototype.slice.call(elements || [])); } catch (error) { report(error); }
+    }
+  };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', start, {once: true});

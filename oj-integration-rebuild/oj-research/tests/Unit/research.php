@@ -58,9 +58,9 @@ final class ResearchMemoryStore implements ResearchRepository
 }
 final class ResearchGroups implements GroupContextAccess
 {
-    public bool $authorized=true; public array $members=[1=>[10,11,12,13],2=>[13,14,15]];
+    public array $otherManagers=[]; public bool $authorized=true; public array $members=[1=>[10,11,12,13],2=>[13,14,15]];
     public function findById(int $groupId):?LearningGroup { return in_array($groupId,[1,2],true)?new LearningGroup($groupId,'그룹'.$groupId,'group-'.$groupId,'','private','manual',true,null,'normal',null,1,null):null; }
-    public function canManage(int $userId,LearningGroup $group):bool { return $this->authorized && $userId===1; }
+    public function canManage(int $userId,LearningGroup $group):bool { return $this->authorized && ($userId===1 || in_array($group->id(),$this->otherManagers[$userId]??[],true)); }
     public function managedBy(int $userId):array { return $userId===1?[$this->findById(1),$this->findById(2)]:[]; }
     public function learningBy(int $userId):array { return []; }
     public function activeLearnerUserIds(int $groupId):array { return $this->members[$groupId]??[]; }

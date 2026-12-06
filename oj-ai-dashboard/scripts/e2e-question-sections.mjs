@@ -38,8 +38,10 @@ try {
         const style = getComputedStyle(el);
         const rect = el.getBoundingClientRect();
         const quote = el.querySelector('blockquote');
-        return { tag: el.tagName, background: style.backgroundColor, left: style.borderLeftWidth,
-          top: style.borderTopWidth, fontStyle: style.fontStyle, shadow: style.boxShadow,
+        let surface = el;
+        while (surface?.parentElement && getComputedStyle(surface).backgroundColor === 'rgba(0, 0, 0, 0)') surface = surface.parentElement;
+        return { tag: el.tagName, background: getComputedStyle(surface).backgroundColor, left: style.borderLeftWidth,
+          top: style.borderTopWidth, bottom: style.borderBottomWidth, fontStyle: style.fontStyle, shadow: style.boxShadow,
           quoteTag: quote?.tagName, quoteBackground: quote ? getComputedStyle(quote).backgroundColor : null,
           quoteBorder: quote ? getComputedStyle(quote).borderLeftWidth : null,
           fits: rect.width <= innerWidth && rect.left >= 0,
@@ -50,7 +52,7 @@ try {
       assert.equal(state.tag, 'SECTION');
       assert.equal(state.background, 'rgb(255, 255, 255)');
       assert.equal(state.left, '0px');
-      assert.equal(state.top, '1px');
+      assert.equal(Math.max(parseFloat(state.top),parseFloat(state.bottom)), 1, 'A thin section separator remains visible without requiring a nested card.');
       assert.equal(state.fontStyle, 'normal');
       assert.equal(state.shadow, 'none');
       assert.equal(state.quoteTag, 'BLOCKQUOTE');

@@ -6,7 +6,7 @@ final class Installer
     public static function table(): string { global $wpdb; return $wpdb->prefix . 'oj_network_lab_projects'; }
     public static function maybeInstall(): void
     {
-        if (get_option('oj_network_lab_schema', '') === '1' || (int) get_option('oj_network_lab_install_retry', 0) > time()) { return; }
+        if (get_option('oj_network_lab_schema', '') === '2' || (int) get_option('oj_network_lab_install_retry', 0) > time()) { return; }
         update_option('oj_network_lab_install_retry', time() + 60, false);
         if (self::install()) { delete_option('oj_network_lab_install_retry'); }
     }
@@ -22,6 +22,7 @@ final class Installer
             title varchar(80) NOT NULL,
             project_json longtext NOT NULL,
             project_hash char(64) NOT NULL,
+            participation_parent text NULL,
             revision bigint unsigned NOT NULL DEFAULT 1,
             updated_at datetime NOT NULL,
             PRIMARY KEY  (id),
@@ -32,7 +33,7 @@ final class Installer
         $exists = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table)));
         if ($exists !== $table) { return false; }
         $columns = $wpdb->get_col('SHOW COLUMNS FROM ' . $table);
-        foreach (['id', 'user_id', 'client_id', 'title', 'project_json', 'project_hash', 'revision', 'updated_at'] as $name) { if (!in_array($name, $columns, true)) { return false; } }
-        update_option('oj_network_lab_schema', '1', false); return get_option('oj_network_lab_schema') === '1';
+        foreach (['id', 'user_id', 'client_id', 'title', 'project_json', 'project_hash','participation_parent', 'revision', 'updated_at'] as $name) { if (!in_array($name, $columns, true)) { return false; } }
+        update_option('oj_network_lab_schema', '2', false); return get_option('oj_network_lab_schema') === '2';
     }
 }

@@ -16,6 +16,8 @@ use CodingPanda\OjPlatform\Modules\AdminConsole\Contract\ConsoleResponder;
 use CodingPanda\OjPlatform\Modules\Auth\Contract\CurrentAccountProvider;
 use CodingPanda\OjPlatform\Modules\Permission\Contract\Authorization;
 use CodingPanda\OjPlatform\Modules\PublicUi\Contract\PageResponder;
+use CodingPanda\OjPlatform\Ui\View\PageHeaderSlots;
+use CodingPanda\OjPlatform\Ui\View\AssessmentShell;
 
 /**
  * Adapts an AddonPageHandlerV1 into the platform's RouteHandler contract.
@@ -89,7 +91,12 @@ final class AddonRouteHandler implements RouteHandler
         }
 
         if ($response->kind() === 'unavailable') {
-            return $this->render('사용할 수 없음', (string) $response->message(), 503, $request);
+            return $this->render(
+                '사용할 수 없음',
+                htmlspecialchars((string) $response->message(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+                $response->status(),
+                $request
+            );
         }
 
         return $this->render(
@@ -112,11 +119,23 @@ final class AddonRouteHandler implements RouteHandler
     ): HttpResponse {
         // Empty markers the stylesheet reads with :has(): pages that did not
         // opt into dark mode stay light, and the layout widens the shell.
+        $assessment = $this->consoleResponder !== null && $status === 200 && AssessmentShell::addon($this->routeKey,$body);
+        $control = $assessment ? AssessmentShell::button($this->accounts->current()->identity()?->userId() ?? 0) : '';
+        if ($assessment) { $layout = 'standard'; }
         $markers = ($supportsDarkMode ? '' : '<span hidden data-ojp-light-only></span>')
             . ($layout !== 'standard'
-                ? '<span hidden data-ojp-layout="' . htmlspecialchars($layout, ENT_QUOTES, 'UTF-8') . '"></span>'
+                ? '<span hidden data-ojp-layout="' . htmlspecialchars($layout, ENT_QUOTES, 'UTF-8') . '"'
+                    .($this->consoleResponder === null ? ' data-ojp-content-layout' : '').'></span>'
                 : '');
-        $body = $markers . $this->localNavMarkup($request) . $body;
+        if ($assessment || ($status === 200 && $this->consoleResponder !== null && str_starts_with($this->routeKey, 'addon.oj_ai_dashboard.console.'))) {
+            $markers .= '<span hidden data-ojp-teacher-surface></span>';
+        }
+        // Segments go right under the page header, exactly as on platform
+        // pages (D-011), unless the page is inside one item with its own nav.
+        $localNav = PageHeaderSlots::hasItemNav($body) ? '' : $this->localNavMarkup($request);
+        $compact = $this->consoleResponder !== null ? \CodingPanda\OjPlatform\Ui\View\WorkbenchBar::addon($body, $localNav, $control) : null;
+        if ($control !== '' && $compact === null) { $body = PageHeaderSlots::withHeaderActions($body,$control) ?? ($control.$body); }
+        $body = $markers . ($compact ?? ($localNav === '' ? $body : PageHeaderSlots::afterHeader($body, $localNav)));
 
         // Styles go before the body (avoids a flash of unstyled content).
         // Scripts go after it: a script printed before this page's own
@@ -183,7 +202,8 @@ final class AddonRouteHandler implements RouteHandler
         }
 
         // One reachable segment is not navigation.
-        return $visible < 2 ? '' : '<nav class="ojp-local-nav" aria-label="이 기능의 화면">' . $links . '</nav>';
+        return $visible < 2 ? '' : '<div class="ojp-local-nav-bar">'
+            . '<nav class="ojp-local-nav" aria-label="이 기능의 화면">' . $links . '</nav></div>';
     }
 
     private function styleMarkup(): string

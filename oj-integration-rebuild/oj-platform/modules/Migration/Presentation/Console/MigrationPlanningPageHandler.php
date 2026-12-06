@@ -24,13 +24,19 @@ final class MigrationPlanningPageHandler implements RouteHandler
         private readonly MigrationStateService $states,
         private readonly ActionUrlProvider $actionUrls,
         private readonly ActionSecurity $security,
-        private readonly SiteDateFormatter $dates = new SiteDateFormatter()
+        private readonly SiteDateFormatter $dates = new SiteDateFormatter(),
+        private readonly ?BackupPanel $backups = null
     ) {
     }
 
     public function handle(RouteMatch $route, HttpRequest $request): HttpResponse
     {
         unset($route);
+        if ($this->backups?->available() && $request->queryString('view') !== 'legacy') {
+            return $this->pages->respond('데이터 백업·복구',$this->backups->home()
+                .'<nav><a class="ojp-action-link" href="/oj-console/settings/migration?view=legacy">기존 플러그인 데이터 전환 관리</a></nav>',
+                'operations.migration',$request);
+        }
         $snapshot = $this->states->snapshot();
         $state = $this->states->current();
         $baseline = $state->baseline();
@@ -42,7 +48,7 @@ final class MigrationPlanningPageHandler implements RouteHandler
             && $state->planHash() !== null;
 
         $content = '<header class="ojp-page-header"><div><p class="ojp-eyebrow">'
-            . '승인형 전환 도구</p><h1>데이터 이전</h1>'
+            . '승인형 전환 도구</p><h1>기존 플러그인 데이터 전환</h1><a class="ojp-action-link" href="/oj-console/settings/migration">데이터 백업·복구</a>'
             . '<p>사전 검사, 복구 증거, 계획 해시, Jobs 검증과 7일 관찰을 순서대로 진행합니다.</p>'
             . '</div></header>'
             . '<section class="ojp-section"><div class="ojp-description-grid">'

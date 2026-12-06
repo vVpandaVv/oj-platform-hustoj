@@ -23,7 +23,8 @@ final class ContestSettings
         private readonly bool $allowAiFeedback,
         private readonly string $wrongAnswerPolicy,
         private readonly string $ipPolicy,
-        private readonly bool $approvalRequired = false
+        private readonly bool $approvalRequired = false,
+        private readonly ?int $schoolId = null
     ) {
     }
 
@@ -53,7 +54,8 @@ final class ContestSettings
             (int) ($row['allow_ai_feedback'] ?? 1) === 1,
             (string) ($row['wrong_answer_policy'] ?? 'penalty_before_accept'),
             (string) ($row['ip_policy'] ?? 'none'),
-            (int) ($row['approval_required'] ?? 0) === 1
+            (int) ($row['approval_required'] ?? 0) === 1,
+            ($row['school_id'] ?? null) === null ? null : (int) $row['school_id']
         );
     }
 
@@ -74,6 +76,8 @@ final class ContestSettings
     public function wrongAnswerPolicy(): string { return $this->wrongAnswerPolicy; }
     public function ipPolicy(): string { return $this->ipPolicy; }
     public function requiresApproval(): bool { return $this->approvalRequired; }
+    /** D-013: stored school id, NULL for the default school. */
+    public function schoolId(): ?int { return $this->schoolId; }
 
     /**
      * @return array<string, int|string|bool|null>
@@ -83,6 +87,7 @@ final class ContestSettings
         return [
             'contest_id' => $this->contestId,
             'owner_user_id' => $this->ownerUserId,
+            'school_id' => $this->schoolId,
             'visibility' => $this->visibility,
             'approval_required' => $this->approvalRequired,
             'group_id' => $this->groupId,

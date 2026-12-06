@@ -27,6 +27,7 @@ return [
     ['key' => 'private_execution_identity', 'option_name' => 'oj_platform_private_execution_identity_key', 'owner_module' => 'submissions', 'sensitive' => true],
     ['key' => 'blockly', 'option_name' => 'oj_platform_blockly_settings', 'owner_module' => 'blockly', 'sensitive' => false],
     ['key' => 'ai_feedback', 'option_name' => 'oj_platform_ai_feedback_settings', 'owner_module' => 'ai_feedback', 'sensitive' => false],
+    ['key' => 'learning_assistance', 'option_name' => 'oj_platform_learning_assistance', 'owner_module' => 'ai_feedback', 'sensitive' => false],
     ['key' => 'board', 'option_name' => 'oj_platform_board_settings', 'owner_module' => 'board', 'sensitive' => false],
     ['key' => 'messaging', 'option_name' => 'oj_platform_messaging_settings', 'owner_module' => 'messaging', 'sensitive' => false],
     ['key' => 'migration', 'option_name' => 'oj_platform_migration_settings', 'owner_module' => 'migration', 'sensitive' => false],

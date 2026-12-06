@@ -5,6 +5,7 @@ import { browserLaunchOptions, loadPlaywright } from './lib/playwright-runtime.m
 const { chromium } = await loadPlaywright();
 const browser = await chromium.launch(browserLaunchOptions());
 const css = await readFile('resources/css/operations-diagnostics.css', 'utf8');
+const platformCss = await readFile('../oj-integration-rebuild/oj-platform/resources/ui/css/oj-ui-system.css', 'utf8');
 const script = await readFile('resources/js/operations-storage-detail.js', 'utf8');
 await mkdir('tests/artifacts', { recursive: true });
 try {
@@ -13,11 +14,11 @@ try {
     page.setDefaultTimeout(10000);
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.setContent(`<html lang="ko"><meta charset="utf-8"><style>body{margin:16px;font-family:Arial,sans-serif}${css}</style>
+    await page.setContent(`<html lang="ko"><meta charset="utf-8"><style>${platformCss}body{margin:16px;font-family:Arial,sans-serif}${css}</style><body class="ojp-app">
       <section id="oj-ai-storage-operations-detail" class="oj-ai-diagnostics oj-ai-storage-detail" data-rest-root="https://example.test/wp-json/oj-ai/v1" data-rest-nonce="test">
       <header><h1>파일 보관 상세</h1><p data-storage-role="checked-at"></p><button class="oj-ai-diagnostics__refresh" data-storage-action="refresh" aria-label="새로고침">↻</button></header>
       <p class="oj-ai-diagnostics__notice" data-storage-role="notice"></p><div data-storage-role="metrics"></div><div data-storage-role="backlog"></div><div data-storage-role="workers"></div>
-      <button data-storage-action="resume">지금 정리 실행</button><p data-storage-role="resume-status"></p></section></html>`);
+      <button data-storage-action="resume">지금 정리 실행</button><p data-storage-role="resume-status"></p></section></body></html>`);
     await page.evaluate(() => {
       window.__resumeSucceeded = false;
       window.__completed = 0;

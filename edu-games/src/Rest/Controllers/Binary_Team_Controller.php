@@ -21,7 +21,7 @@ final class Binary_Team_Controller {
         register_rest_route('edu-games/v1',$base.'/records/(?P<match>[A-Za-z2-9]{6}-\d{1,6})',array('methods'=>\WP_REST_Server::READABLE,'permission_callback'=>$auth,'callback'=>static fn($r)=>self::run('result',$r,$game)));
         if($game==='binary-conversion')foreach(array('settings','status') as $action)register_rest_route('edu-games/v1',$base.'/realtime/'.$action,array(
             'methods'=>$action==='settings'?'GET,POST':\WP_REST_Server::READABLE,
-            'permission_callback'=>static fn()=>current_user_can('manage_options'),
+            'permission_callback'=>static fn()=>Capabilities::can_admin(),
             'callback'=>static fn($r)=>self::realtime($action,$r)));
     }
     public static function realtime(string $action,\WP_REST_Request $request): mixed {
@@ -43,7 +43,7 @@ final class Binary_Team_Controller {
     }
     public static function run(string $action,\WP_REST_Request $request,string $game='binary-conversion'): mixed {
         $actor=array('id'=>get_current_user_id(),'name'=>sanitize_text_field(wp_get_current_user()->display_name),
-            'manage'=>Capabilities::can_manage(),'admin'=>current_user_can('manage_options'));
+            'manage'=>Capabilities::can_manage(),'admin'=>Capabilities::can_admin());
         $service=new Service(new Wpdb_Repository(),$game);$now=(int)round(microtime(true)*1000);
         try{
             $scope=(string)($request->get_param('role')??'play');

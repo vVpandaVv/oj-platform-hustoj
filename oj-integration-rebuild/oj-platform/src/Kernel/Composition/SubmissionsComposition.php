@@ -153,10 +153,18 @@ final class SubmissionsComposition
         $contexts = new SubmissionContextProviderRegistry();
         $detailExtensions = new SubmissionDetailExtensionRegistry();
         $storedSourceDecoders = new SubmissionStoredSourceDecoderRegistry();
+        // D-014 decision 2: global submission rights reach the holder's schools.
+        $schoolScope = new \CodingPanda\OjPlatform\Kernel\Integration\Learning\PlatformSubmissionSchoolScope(
+            $accountShell->schoolScope(),
+            new \CodingPanda\OjPlatform\Kernel\Integration\Learning\PlatformSubmissionSchoolIndex(
+                \CodingPanda\OjPlatform\Modules\PlatformDb\Infrastructure\WordPress\WordPressApplicationDatabase::fromGlobals()
+            )
+        );
         $visibility = new SubmissionVisibilityPolicy(
             $permissions,
             $performanceModes,
-            $staffScopes
+            $staffScopes,
+            $schoolScope
         );
         $submit = new SubmitSubmissionService(
             $problems->submissionProblems(),
@@ -189,7 +197,8 @@ final class SubmissionsComposition
             $events,
             $storedContexts,
             $staffScopes,
-            $permissions
+            $permissions,
+            $schoolScope
         );
         $projections = new SubmissionProjectionService(
             $gateway,

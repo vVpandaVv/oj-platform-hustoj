@@ -23,11 +23,12 @@ final class Addon_Page_Response {
 	 * @param string $title Page title.
 	 * @param string $body Escaped page markup.
 	 * @param int    $status HTTP status.
+	 * @param string $layout Page layout: standard, wide or immersive.
 	 * @return AddonPageResponseV1
 	 */
-	public static function html( string $title, string $body, int $status = 200 ): AddonPageResponseV1 {
+	public static function html( string $title, string $body, int $status = 200, string $layout = 'standard' ): AddonPageResponseV1 {
 		if ( in_array( 'page', get_class_methods( AddonPageResponseV1::class ), true ) ) {
-			return AddonPageResponseV1::page( $title, $body, 'standard', true, $status );
+			return AddonPageResponseV1::page( $title, $body, in_array( $layout, array( 'standard', 'wide', 'immersive' ), true ) ? $layout : 'standard', true, $status );
 		}
 		return AddonPageResponseV1::html( $title, $body, $status );
 	}

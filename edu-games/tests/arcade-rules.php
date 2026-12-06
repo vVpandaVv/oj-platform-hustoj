@@ -9,7 +9,10 @@ function ac_fail(callable $fn,string $label): void {try{$fn();}catch(InvalidArgu
 function ac_actor(int $id,bool $manage=false): array {return ['id'=>$id,'name'=>'학생 '.$id,'manage'=>$manage,'admin'=>false];}
 function ac_copy(array $s): array {return json_decode(json_encode($s,JSON_THROW_ON_ERROR),true,512,JSON_THROW_ON_ERROR);}
 $all=edu_games_registry()->all(false);$catalog=edu_games_registry()->catalog(false);
-ac_check(isset($catalog['cipher-vault'],$catalog['dance-bot'])&&count($catalog)===8,'eight playable game families');
+$character=EduGames\Games\Modules\Character_Code\Character_Code_Module::rules();
+ac_check(V::codebook()===$character['codeTable'],'relay codebook matches the translated full module');
+foreach(['easy','normal','hard'] as $difficulty)ac_check(EduGames\Games\Modules\Character_Code\Character_Code_Module::phrases($difficulty)===$character['difficulties'][$difficulty]['phrases'],'relay phrase pool preserves '.$difficulty.' content');
+ac_check(isset($catalog['cipher-vault'],$catalog['dance-bot'],$catalog['typing-rhythm'])&&count($catalog)===9,'nine playable game families');
 foreach(EduGames\Games\Experience_Separation::MOVED as $id){ac_check(isset($all[$id])&&!isset($catalog[$id]),'historical module retained, catalog excludes '.$id);ac_check(!EduGames\Games\Game_Visibility::is_open($id),'retired scored play denied '.$id);}
 ac_check(isset($all['character-code'])&&!isset($catalog['character-code']),'old character practice retained outside new catalog');
 $s=V::create('test','fixed-seed','standard',1000);ac_check(count($s['vaults'])===24&&count(array_unique(array_column($s['vaults'],'text')))===24,'24 distinct vault tasks');

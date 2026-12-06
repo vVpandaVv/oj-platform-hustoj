@@ -9,6 +9,7 @@ $db = new mysqli($config['host'], $config['user'], $config['password'], '', $con
 $db->query("CREATE DATABASE {$dbName} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
 $db->close();
 define('ABSPATH', rtrim(getenv('OCL_TEST_WP'), '/\\') . '/');
+if (getenv('OCL_TEST_CONTENT')) { define('WP_CONTENT_DIR', getenv('OCL_TEST_CONTENT')); }
 define('DB_NAME', $dbName); define('DB_HOST', '127.0.0.1:33368'); define('DB_USER', $config['user']); define('DB_PASSWORD', $config['password']);
 define('DB_CHARSET', 'utf8mb4'); define('DB_COLLATE', '');
 define('WP_INSTALLING', true); define('WP_DEBUG', false); define('DISABLE_WP_CRON', true); define('WP_HTTP_BLOCK_EXTERNAL', true);
@@ -21,7 +22,7 @@ wp_install('Code Lab test', 'test_admin', 'test@example.invalid', false, '', bin
 $platform = getenv('OCL_TEST_PLATFORM');
 require_once $platform . '/src/Kernel/Autoloader.php';
 \CodingPanda\OjPlatform\Kernel\Autoloader::register($platform);
-define('OJ_PLATFORM_VERSION', '2.0.0-dev.99'); define('OJ_PLATFORM_ADDON_API_VERSION', '1.1.0');
+define('OJ_PLATFORM_VERSION', '2.16.2'); define('OJ_PLATFORM_ADDON_API_VERSION', '1.16.0');
 $testPlugin = getenv('OCL_TEST_PLUGIN') ?: dirname(__DIR__);
 require $testPlugin . '/oj-code-lab.php';
 use OjCodeLab\Database\Installer;
@@ -92,7 +93,7 @@ $wpdb->query('DROP TRIGGER ocl_deny_write');
 Datasets::delete(Datasets::all()[0]['id']);
 $wpdb->query('ALTER TABLE '.Installer::notebooks_table().' DROP COLUMN revision, DROP COLUMN cell_count, DROP COLUMN has_error');
 update_option('oj_code_lab_db_version','0.7.1-dev');Installer::install();
-check(get_option('oj_code_lab_db_version')==='2' && Books::find_for_user($student)['cells']===$cells,'populated old schema migrated without data loss');
+check(get_option('oj_code_lab_db_version')===Installer::SCHEMA_VERSION && Books::find_for_user($student)['cells']===$cells,'populated old schema migrated without data loss');
 check(count(Datasets::all())===$sampleCount-1,'migration preserves deliberate sample deletion');
 $summary=Books::summaries_for_users(array($student));check($summary[$student]['cellCount']===1,'legacy summary backfilled');
 $wpdb->query('DROP TABLE '.Installer::dataset_cache_table());Installer::maybe_install();check(Installer::tables_exist(),'missing cache table is repaired');
@@ -101,7 +102,7 @@ $wpdb->query('ALTER TABLE '.Installer::notebooks_table().' DROP COLUMN revision'
 $denyAlter=static fn($sql)=>str_starts_with($sql,'ALTER TABLE')?'INVALID_TEST_ONLY_SQL':$sql;
 add_filter('query',$denyAlter);Installer::install();remove_filter('query',$denyAlter);
 check(get_option('oj_code_lab_db_version')==='0.7.1-dev' && (bool)get_option('oj_code_lab_install_error'),'failed schema change does not mark success');Installer::install();
-check(get_option('oj_code_lab_db_version')==='2' && !get_option('oj_code_lab_install_error'),'failed migration retries successfully');
+check(get_option('oj_code_lab_db_version')===Installer::SCHEMA_VERSION && !get_option('oj_code_lab_install_error'),'failed migration retries successfully');
 // Large classroom: summary query stays small even if each stored notebook has an image.
 $large=array(array('code'=>'plot','outputs'=>array(array('type'=>'image','image'=>str_repeat('a',2_000_000)))));$ids=range(1000,1099);
 foreach($ids as $id){Books::save_for_user($id,$large,0);} unset($large);

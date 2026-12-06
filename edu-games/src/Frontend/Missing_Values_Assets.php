@@ -12,14 +12,14 @@ final class Missing_Values_Assets {
         wp_register_style(
             'edu-games-missing-values',
             plugins_url('blocks/missing-values/style.css', EDU_GAMES_FILE),
-            array(),
+            array('oj-platform-ui-system'),
             self::asset_version('blocks/missing-values/style.css')
         );
 
         wp_register_script(
             'edu-games-missing-values',
             plugins_url('blocks/missing-values/view.js', EDU_GAMES_FILE),
-            array('edu-games-rank-pager'),
+            array('oj-platform-ui', 'edu-games-rank-pager'),
             self::asset_version('blocks/missing-values/view.js'),
             true
         );
@@ -30,6 +30,7 @@ final class Missing_Values_Assets {
             return;
         }
 
+        \EduGames\Blocks\Game_Shell_Renderer::platform_assets();
         wp_enqueue_style('edu-games-missing-values');
         wp_enqueue_script('edu-games-missing-values');
     }

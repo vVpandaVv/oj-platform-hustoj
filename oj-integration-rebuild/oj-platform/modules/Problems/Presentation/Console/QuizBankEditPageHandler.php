@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace CodingPanda\OjPlatform\Modules\Problems\Presentation\Console;
 
+use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\ActionSecurity;
+use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\ActionUrlProvider;
 use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\RouteMatch;
 use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\RouteHandler;
 use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\HttpRequest;
@@ -19,7 +21,9 @@ final class QuizBankEditPageHandler implements RouteHandler
         private readonly ConsoleResponder $pages,
         private readonly CurrentAccountProvider $accounts,
         private readonly QuizBankService $bank,
-        private readonly QuizEditForm $form
+        private readonly QuizEditForm $form,
+        private readonly ?ActionUrlProvider $actionUrls = null,
+        private readonly ?ActionSecurity $security = null
     ) {
     }
 
@@ -43,11 +47,20 @@ final class QuizBankEditPageHandler implements RouteHandler
             . '문제</p><h1>문항 은행 편집</h1><p>이 문항이 사용 중인 퀴즈 '
             . $this->bank->usageCount($userId, $bankId) . '건에는 영향을 주지 않습니다.'
             . '</p></div></header>'
-            . $this->form->renderBankItem(
-                $item->question(),
-                'oj_quiz_bank_save',
-                $item->id()
-            );
+            . ($this->bank->canEdit($userId, $item)
+                ? $this->form->renderBankItem(
+                    $item->question(),
+                    'oj_quiz_bank_save',
+                    $item->id()
+                )
+                : '<section class="ojp-section"><h2>' . htmlspecialchars($item->question()->title(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</h2>'
+                    . '<p class="ojp-muted">문항은 만든 사람과 공동 편집자만 고칩니다. 복제하면 같은 문항과 선택지로 내 문항을 만들어 고칠 수 있습니다.</p>'
+                    . $this->copyForm($item->id()) . '</section>');
+        $share = $this->bank->sharingFor($userId, $item);
+        if ($share !== null) {
+            $content .= $this->bank->sharingPanel($share, $userId, '/oj-console/quiz-bank/' . $item->id() . '/edit');
+        }
+
 
         return $this->pages->respond(
             '문항 은행 편집',
@@ -55,5 +68,20 @@ final class QuizBankEditPageHandler implements RouteHandler
             'problems.quiz_bank',
             $request
         );
+    }
+
+    /** D-013 follow-up: only quiz managers (oj_manage_quizzes) reach this page, so the viewer may create the copy. */
+    private function copyForm(int $bankId): string
+    {
+        if ($this->actionUrls === null || $this->security === null) {
+            return '';
+        }
+
+        return '<form method="post" action="'
+            . htmlspecialchars($this->actionUrls->actionUrl(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">'
+            . $this->security->hiddenFields('oj_quiz_bank_copy')
+            . '<input type="hidden" name="bank_id" value="' . $bankId . '">'
+            . '<div class="ojp-command-group"><button class="ojp-button ojp-button--primary" type="submit">'
+            . '복제해서 내 문항으로</button></div></form>';
     }
 }

@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Kernel} from '../resources/js/kernel.js';
+import {scenario} from '../resources/js/scenarios.js';
+import {systemDemo} from '../resources/js/system-demo.js';
+import {flowModel,renderSystem,renderDevice} from '../resources/js/visuals.js';
+const visual=(k,definition)=>({...k.snapshot(),definition});
+test('whole-computer input is static initially and moves on its actual acceptance tick',()=>{const d=systemDemo(),k=new Kernel(d);assert.equal(flowModel(visual(k,d)).flows.length,0);k.step(false);assert.ok(flowModel(visual(k,d)).flows.some(f=>f.id==='input-cpu'));});
+test('zero-fill memory fault does not invent a storage transfer',()=>{const d=scenario('l06'),k=new Kernel(d);k.step(false);const model=flowModel(visual(k,d));assert.ok(model.flows.some(f=>f.id==='cpu-memory'));assert.ok(!model.flows.some(f=>f.id==='storage-memory'));});
+test('final redirected stdout write preserves its actual pipe target after task cleanup',()=>{const d={title:'파이프 대상',pipes:{p:{capacity:16}},processes:[{name:'송신',fds:{1:{type:'pipe-write',id:'p'}},code:[{op:'write',fd:1,data:'abc'}]},{name:'수신',fds:{0:{type:'pipe-read',id:'p'}},code:[{op:'sleep',ticks:5},{op:'read',fd:0,length:16,result:'data'}]}],config:{contextCost:0}};const k=new Kernel(d);k.step(false);const model=flowModel(visual(k,d));assert.equal(k.s.tasks[0].state,'exited');assert.equal(k.s.groups[1].fds[1],undefined);assert.ok(model.flows.some(f=>f.id==='cpu-communication'));assert.ok(!model.flows.some(f=>f.id==='cpu-output'));assert.deepEqual(k.s.console,[]);});
+test('all device renderers preserve the exact kernel state and escape authored labels',()=>{const d=systemDemo();d.processes[0].name='<script>alert(1)</script>';const k=new Kernel(d);for(let tick=0;tick<42;tick++){const before=JSON.stringify(k.s),v=visual(k,d);const html=renderSystem(v)+['cpu','memory','storage','input','output','communication'].map(id=>renderDevice(v,id)).join('');assert.equal(JSON.stringify(k.s),before);assert.ok(!html.includes('<script>'));k.step(false);}});

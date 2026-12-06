@@ -109,7 +109,7 @@ final class LoginActionHandler implements ActionHandler
                     $result->legacyCandidate(),
                     $this->transitionContext($request)
                 ),
-                default => $this->invalidCredentials(),
+                default => $this->invalidCredentials($this->retryLocation($request)),
             };
         } catch (DomainException $error) {
             return $this->responses->redirect(
@@ -126,7 +126,7 @@ final class LoginActionHandler implements ActionHandler
         } catch (Throwable $error) {
             $this->errors->report($error);
 
-            return $this->invalidCredentials();
+            return $this->invalidCredentials($this->retryLocation($request));
         }
     }
 
@@ -165,16 +165,22 @@ final class LoginActionHandler implements ActionHandler
             || $token === ''
             || strlen($token) > 256
         ) {
-            return '/login';
+            return $this->retryLocation($request);
         }
 
         return '/login?mode=transition&transition=' . rawurlencode($token);
     }
 
-    private function invalidCredentials(): HttpResponse
+    private function retryLocation(HttpRequest $request): string
+    {
+        $path = $this->redirects->afterLogin($request->bodyString('redirect_to'));
+        return $path === '/' ? '/login' : '/login?redirect_to=' . rawurlencode($path);
+    }
+
+    private function invalidCredentials(string $location = '/login'): HttpResponse
     {
         return $this->responses->redirect(
-            '/login',
+            $location,
             $this->message(
                 'auth.invalid_credentials',
                 MessageTone::Danger,

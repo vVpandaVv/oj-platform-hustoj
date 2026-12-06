@@ -43,12 +43,23 @@ final class WordPress_Submission_External_Ai_Consent_Repository implements Submi
 	 * @param Canonical_Json      $canonical Canonical JSON encoder used for stable digests.
 	 * @param Public_Id_Generator $ids Ids.
 	 * @param object|null         $database Database.
+	 * @param string|null         $workflow_task Separate common task stream, otherwise the original native stream.
+	 * @param string|null         $workflow_destination Exact common destination hash.
+	 * @throws InvalidArgumentException Rejects invalid task/destination scope.
 	 */
 	public function __construct(
 		private Canonical_Json $canonical,
 		private Public_Id_Generator $ids,
-		private ?object $database = null
+		private ?object $database = null,
+		private ?string $workflow_task = null,
+		private ?string $workflow_destination = null
 	) {
+		if ( null !== $workflow_destination && ! preg_match( '/^[a-f0-9]{64}$/D', $workflow_destination ) ) {
+			throw new InvalidArgumentException( 'Workflow consent destination is invalid.' );
+		}
+		if ( null !== $workflow_task && ! in_array( $workflow_task, Submission_External_Ai_Consent_Record::WORKFLOW_TASKS, true ) ) {
+			throw new InvalidArgumentException( 'Workflow consent task is invalid.' );
+		}
 	}
 
 	/**
@@ -60,6 +71,9 @@ final class WordPress_Submission_External_Ai_Consent_Repository implements Submi
 	public function current_record(): ?array {
 		try {
 			$state = $this->current_state( false );
+			if ( null !== $state['record'] && null !== $this->workflow_task && $state['record']['task_key'] !== $this->workflow_task ) {
+				throw new InvalidArgumentException( 'Workflow consent scope differs.' );
+			}
 			return $state['record'];
 		} catch ( Submission_External_Ai_Consent_Failure $failure ) {
 			throw $failure;
@@ -131,6 +145,9 @@ final class WordPress_Submission_External_Ai_Consent_Repository implements Submi
 		string $occurred_at_utc,
 		string $correlation_id
 	): array {
+		if ( null !== $record && null !== $this->workflow_task && ( $record['task_key'] ?? null ) !== $this->workflow_task ) {
+			throw new InvalidArgumentException( 'Workflow consent scope differs.' );
+		}
 		$this->assert_command(
 			$operation,
 			$actor_user_id,
@@ -214,6 +231,11 @@ final class WordPress_Submission_External_Ai_Consent_Repository implements Submi
 		}
 	}
 
+	/** Return the separate immutable stream id for this explicit task. @return string */
+	private function aggregate_public_id(): string {
+		return null === $this->workflow_task ? self::AGGREGATE_PUBLIC_ID : '0' . strtoupper( substr( hash( 'sha256', 'worksheet-workflow-consent:' . $this->workflow_task . ':' . ( $this->workflow_destination ?? '' ) ), 0, 25 ) );
+	}
+
 	/**
 	 * Current state.
 	 *
@@ -227,7 +249,7 @@ final class WordPress_Submission_External_Ai_Consent_Repository implements Submi
 			$sql .= ' FOR UPDATE';
 		}
 		$row = $this->get_row(
-			$this->prepare( $sql, array( self::AGGREGATE_TYPE, self::AGGREGATE_PUBLIC_ID ) )
+			$this->prepare( $sql, array( self::AGGREGATE_TYPE, $this->aggregate_public_id() ) )
 		);
 		if ( null === $row ) {
 			return array(
@@ -281,7 +303,7 @@ final class WordPress_Submission_External_Ai_Consent_Repository implements Submi
 	private function payload_from_row( array $row ): array {
 		if (
 			self::AGGREGATE_TYPE !== ( $row['aggregate_type'] ?? null )
-			|| self::AGGREGATE_PUBLIC_ID !== ( $row['aggregate_public_id'] ?? null )
+			|| $this->aggregate_public_id() !== ( $row['aggregate_public_id'] ?? null )
 			|| self::PAYLOAD_SCHEMA !== ( $row['payload_schema'] ?? null )
 			|| self::VERSION !== $this->positive_integer( $row['payload_version'] ?? null )
 			|| ! in_array( $row['event_type'] ?? null, array( self::EVENT_APPROVED, self::EVENT_REVOKED ), true )
@@ -356,7 +378,7 @@ final class WordPress_Submission_External_Ai_Consent_Repository implements Submi
 				'updated_by_user_id'   => $actor_user_id,
 				'updated_at_utc'       => $occurred_at_utc,
 				'aggregate_type'       => self::AGGREGATE_TYPE,
-				'aggregate_public_id'  => self::AGGREGATE_PUBLIC_ID,
+				'aggregate_public_id'  => $this->aggregate_public_id(),
 				'event_type'           => 'approve' === $operation ? self::EVENT_APPROVED : self::EVENT_REVOKED,
 				'idempotency_key'      => $storage_key,
 				'payload_schema'       => self::PAYLOAD_SCHEMA,
@@ -429,7 +451,7 @@ final class WordPress_Submission_External_Ai_Consent_Repository implements Submi
 					'before_digest'       => $before_digest,
 					'correlation_id'      => $correlation_id,
 					'metadata_hash'       => $metadata_hash,
-					'object_public_id'    => self::AGGREGATE_PUBLIC_ID,
+					'object_public_id'    => $this->aggregate_public_id(),
 					'object_type'         => self::AGGREGATE_TYPE,
 					'occurred_at_utc'     => $occurred_at_utc,
 					'previous_event_hash' => null === $previous_hash ? null : (string) $previous_hash,
@@ -444,7 +466,7 @@ final class WordPress_Submission_External_Ai_Consent_Repository implements Submi
 				'actor_user_id'       => $actor_user_id,
 				'action_key'          => $action_key,
 				'object_type'         => self::AGGREGATE_TYPE,
-				'object_public_id'    => self::AGGREGATE_PUBLIC_ID,
+				'object_public_id'    => $this->aggregate_public_id(),
 				'context_type'        => null,
 				'context_id'          => null,
 				'context_revision'    => null,

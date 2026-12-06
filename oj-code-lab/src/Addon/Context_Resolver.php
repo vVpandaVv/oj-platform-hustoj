@@ -21,26 +21,35 @@ final class Context_Resolver {
     public const OPERATION_REPORT = 'report';
 
     /**
+     * Classes and groups by default (reading existing records); pass
+     * array('group') for new assignments (1.11.0: only groups are targets).
+     *
+     * @param list<string> $types
      * @return list<array{type: string, id: string, label: string}>
      */
-    public static function list_teaching_contexts(int $actor_user_id): array {
+    public static function list_teaching_contexts(int $actor_user_id, array $types = array('class', 'group')): array {
         $gateway = Runtime_Bridge::contexts();
         if (null === $gateway) {
             return array();
         }
 
-        $page = $gateway->listTeachingContexts(new AddonTeachingContextQueryV1($actor_user_id, array('class', 'group')));
+        $page = $gateway->listTeachingContexts(new AddonTeachingContextQueryV1($actor_user_id, $types));
         if (! $page->isSuccessful()) {
             return array();
         }
 
-        return array_map(static function ($context): array {
-            return array(
+        $items = array();
+        foreach ($page->items() as $context) {
+            if (! in_array($context->type(), $types, true)) {
+                continue;
+            }
+            $items[] = array(
                 'type' => $context->type(),
                 'id' => $context->id(),
                 'label' => $context->label(),
             );
-        }, $page->items());
+        }
+        return $items;
     }
 
     /**
@@ -50,25 +59,33 @@ final class Context_Resolver {
      * active member of this exact context. Returns null on denial or when
      * the gateway is unavailable.
      */
-    public static function authorize(int $actor_user_id, string $context_type, string $context_id, string $operation, ?int $learner_user_id = null): ?string {
+    public static function authorize(int $actor_user_id, string $context_type, string $context_id, string $operation, ?int $learner_user_id = null, bool $strict = false): ?string {
         $gateway = Runtime_Bridge::contexts();
         if (null === $gateway) {
+            if ($strict) { throw new \RuntimeException('Context gateway unavailable.'); }
             return null;
         }
 
         $decision = $gateway->authorize(new AddonContextAccessRequestV1($actor_user_id, $context_type, $context_id, $operation, $learner_user_id));
         if (! $decision->isAllowed()) {
+            if ($strict && $decision->code() !== 'addon_context_denied') { throw new \RuntimeException('Context decision unavailable.'); }
             return null;
         }
-
-        return $decision->snapshot()?->revision();
+        $snapshot = $decision->snapshot();
+        if ($strict && (!$snapshot || $snapshot->id() !== $context_id || $snapshot->type() !== $context_type || $snapshot->revision() === '')) {
+            throw new \RuntimeException('Invalid context decision.');
+        }
+        return $snapshot?->revision();
     }
 
-    public static function learner_page(int $actor, string $type, string $id, string $revision, string $cursor = '', ?string $roster_revision = null): array|\WP_Error {
+    public static function learner_page(int $actor, string $type, string $id, string $revision, string $cursor = '', ?string $roster_revision = null, bool $strict = false): array|\WP_Error {
         $gateway = Runtime_Bridge::roster_gateway();
-        if (null === $gateway) { return new \WP_Error('oj_code_lab_roster_unavailable', '학급 명단을 불러올 수 없습니다.', array('status' => 503)); }
+        if (null === $gateway) { return new \WP_Error('oj_code_lab_roster_unavailable', '학생 명단을 불러올 수 없습니다.', array('status' => 503)); }
         $page = $gateway->listAssignmentLearners(new AddonAssignmentRosterQueryV1($actor, $type, $id, $revision, $roster_revision, $cursor, 50));
-        if (! $page->isSuccessful()) { return new \WP_Error('oj_code_lab_roster_changed', '학급 명단이 변경되었거나 조회에 실패했습니다. 목록을 다시 불러와 주세요.', array('status' => 409)); }
+        if (! $page->isSuccessful()) {
+            if ($strict && $page->problem()?->code() === 'addon_context_denied') { return new \WP_Error('oj_code_lab_roster_denied', '명단에 접근할 수 없습니다.', ['status'=>403]); }
+            return new \WP_Error('oj_code_lab_roster_changed', '학생 명단이 변경되었거나 조회에 실패했습니다. 목록을 다시 불러와 주세요.', array('status' => 409));
+        }
         return array('ids' => array_values(array_unique(array_map(static fn ($item): int => $item->learnerUserId(), $page->items()))),
             'nextCursor' => $page->nextCursor(), 'rosterRevision' => $page->rosterRevision());
     }

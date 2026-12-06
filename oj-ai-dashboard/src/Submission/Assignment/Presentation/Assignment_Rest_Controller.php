@@ -219,7 +219,7 @@ final class Assignment_Rest_Controller {
 	 */
 	public function permissions_list( object $request ) {
 		try {
-			$query = $this->context_query( $request ); } catch ( Throwable ) {
+			$query = $this->context_query( $request, true ); } catch ( Throwable ) {
 			return $this->problem( 422, $this->correlations->create() );
 			}
 			return $this->permissions->check(
@@ -293,8 +293,26 @@ final class Assignment_Rest_Controller {
 		}
 		$correlation_id = $grant->authorization()->correlation_id();
 		try {
-			$query = $this->context_query( $request );
-			$page  = $this->read_assignments->list( $query['context_type'], $query['context_id'], $query['context_revision'], $query['cursor'], $query['limit'] );
+			$query = $this->context_query( $request, true );
+			if ( $query['roster_count'] ) {
+				$count = $this->create_assignment->preview_count( $grant->metadata()->actor_user_id(), $query['context_type'], $query['context_id'], $query['context_revision'] );
+				return $this->envelopes->success( array( 'target_count' => $count ), $correlation_id );
+			}
+			$page = $this->read_assignments->list( $query['context_type'], $query['context_id'], $query['context_revision'], $query['cursor'], $query['limit'] );
+			if ( $query['receipt_directory'] ) {
+				$page['items'] = array_map(
+					static fn ( array $item ): array => array(
+						'id'                       => $item['id'],
+						'title'                    => $item['title'],
+						'worksheet_id'             => $item['worksheet_id'],
+						'worksheet_publication_id' => $item['worksheet_publication_id'],
+						'publication_hash'         => $item['publication_hash'],
+						'target_count'             => $item['progress']['roster'],
+						'progress'                 => array( 'submitted' => $item['progress']['submitted'] ),
+					),
+					$page['items']
+				);
+			}
 		} catch ( InvalidArgumentException ) {
 			return $this->problem( 422, $correlation_id );
 		} catch ( Assignment_Failure $failure ) {
@@ -411,16 +429,27 @@ final class Assignment_Rest_Controller {
 	 * Context query.
 	 *
 	 * @param object $request Request.
-	 * @return array{context_type:string,context_id:string,context_revision:string,cursor:string,limit:int}
+	 * @param bool   $preview Whether roster-count and receipt-directory views are accepted.
+	 * @return array{context_type:string,context_id:string,context_revision:string,roster_count:bool,receipt_directory:bool,cursor:string,limit:int}
 	 * @throws \Throwable Propagates validation or dependency failures.
 	 */
-	private function context_query( object $request ): array {
+	private function context_query( object $request, bool $preview = false ): array {
 		if ( ! method_exists( $request, 'get_query_params' ) ) {
 			throw new InvalidArgumentException( 'Assignment query is unavailable.' );
 		}
 		$params = $request->get_query_params();
 		if ( ! is_array( $params ) || array_is_list( $params ) ) {
 			throw new InvalidArgumentException( 'Assignment query is invalid.' );
+		}
+		$count     = false;
+		$directory = false;
+		if ( $preview && array_key_exists( 'view', $params ) ) {
+			$count     = 'roster_count' === $params['view'];
+			$directory = 'receipt_directory' === $params['view'];
+			if ( ( ! $count && ! $directory ) || ( $count && ( isset( $params['limit'] ) || isset( $params['cursor'] ) ) ) ) {
+				throw new InvalidArgumentException( 'Invalid roster preview.' );
+			}
+			unset( $params['view'] );
 		}
 		$this->allowed_keys( $params, array( 'context_id', 'context_revision', 'context_type', 'cursor', 'limit' ), array( 'context_id', 'context_revision', 'context_type' ) );
 		$type     = $params['context_type'] ?? null;
@@ -435,11 +464,13 @@ final class Assignment_Rest_Controller {
 			throw new InvalidArgumentException( 'Assignment query values are invalid.' );
 		}
 		return array(
-			'context_type'     => $type,
-			'context_id'       => $id,
-			'context_revision' => $revision,
-			'cursor'           => $cursor,
-			'limit'            => $limit,
+			'context_type'      => $type,
+			'context_id'        => $id,
+			'context_revision'  => $revision,
+			'roster_count'      => $count,
+			'receipt_directory' => $directory,
+			'cursor'            => $cursor,
+			'limit'             => $limit,
 		);
 	}
 
@@ -583,8 +614,10 @@ final class Assignment_Rest_Controller {
 	 */
 	private function assignment_problem( Assignment_Failure $failure, string $correlation_id ) {
 		$definition = match ( $failure->reason() ) {
+			Assignment_Failure::PARTICIPATION_CONFIGURATION_REQUIRED => array( 409, '공통 응시 설정의 통제 해제 기한을 저장하거나 배포 종료 시각을 지정해 주세요.' ),
 			Assignment_Failure::ROSTER_DENIED => array( 403, '배포 대상을 불러올 수 없습니다.' ),
 			Assignment_Failure::ROSTER_EMPTY => array( 422, '배포할 학생이 없습니다.' ),
+			Assignment_Failure::GROUP_REQUIRED => array( 422, '새 배포는 그룹을 선택해 만들어 주세요. 기존 수업 대상 배포는 그대로 열람·평가할 수 있습니다.' ),
 			Assignment_Failure::TARGETS_CLOSED => array( 409, '학생을 추가하려면 배포를 다시 열고 제출 기한을 확인해 주세요.' ),
 			Assignment_Failure::TARGET_OVERLAP => array( 409, '같은 발행본을 이미 배포받은 학생이 있습니다. 기존 배포나 대상 그룹을 확인해 주세요.' ),
 			Assignment_Failure::ROSTER_TOO_LARGE => array( 422, '한 번에 배포할 수 있는 학생 수를 넘었습니다.' ),

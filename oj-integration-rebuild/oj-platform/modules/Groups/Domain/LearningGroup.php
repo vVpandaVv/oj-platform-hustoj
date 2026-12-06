@@ -18,7 +18,8 @@ final class LearningGroup
         private readonly string $evaluationMode,
         private readonly ?string $joinCodeHash,
         private readonly int $ownerUserId,
-        private readonly ?string $deletedAt
+        private readonly ?string $deletedAt,
+        private readonly ?int $schoolId = null
     ) {
     }
 
@@ -39,7 +40,8 @@ final class LearningGroup
             (string) ($row['evaluation_mode'] ?? 'normal'),
             self::nullableString($row['join_code_hash'] ?? null),
             (int) ($row['owner_user_id'] ?? 0),
-            self::nullableString($row['deleted_at'] ?? null)
+            self::nullableString($row['deleted_at'] ?? null),
+            isset($row['school_id']) && (int) $row['school_id'] > 0 ? (int) $row['school_id'] : null
         );
     }
 
@@ -54,6 +56,8 @@ final class LearningGroup
     public function evaluationMode(): string { return $this->evaluationMode; }
     public function ownerUserId(): int { return $this->ownerUserId; }
     public function isDeleted(): bool { return $this->deletedAt !== null; }
+    /** D-013: stored school id; NULL is the default school. */
+    public function schoolId(): ?int { return $this->schoolId; }
     public function isPerformanceMode(): bool
     {
         return $this->evaluationMode === 'performance';

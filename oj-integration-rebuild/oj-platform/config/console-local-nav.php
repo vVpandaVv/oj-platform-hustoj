@@ -24,11 +24,15 @@ return [
 
     ['key' => 'problems.index', 'label' => '문제', 'members' => [
         ['problems.index', '문제 목록'],
+        ['problems.categories', '카테고리'],
         ['problems.new', '문제 추가', 'action'],
     ]],
     ['key' => 'problems.xml', 'label' => '문제 도구', 'members' => [
         ['problems.xml', 'XML 가져오기·내보내기'],
         ['problems.change_id', '번호 변경'],
+    ]],
+    ['key' => 'problems.quiz', 'label' => '퀴즈', 'members' => [
+        ['problems.quiz', '퀴즈 목록'],
     ]],
 
     ['key' => 'submissions.ai_feedback', 'label' => 'AI 피드백', 'members' => [

@@ -112,6 +112,13 @@ function dbopt_container(): object {
 }
 function dbopt_activity(int $teacher, string $type, string $id, string $name, int $start, int $end): int {
     dbopt_user($teacher);
+    if ($type === 'class') {
+        // 1.2.0 refuses new class (수업) targets; seed one as earlier releases stored it.
+        $settings = \FocusTracker\Support\School_Defaults::for_teacher($teacher);
+        return (int) \FocusTracker\Database\Activity_Repository::create(array('name'=>$name,'owner_user_id'=>$teacher,'context_type'=>'class','context_id'=>$id,'problem_ids'=>null,
+            'starts_at'=>gmdate('Y-m-d H:i:s',intdiv($start,1000)),'ends_at'=>gmdate('Y-m-d H:i:s',intdiv($end,1000)),
+            'weight_focus'=>$settings['weight_focus'],'weight_selfreg'=>$settings['weight_selfreg'],'weight_activity'=>$settings['weight_activity']));
+    }
     $result = dbopt_ok(dbopt_rest('POST','/activities',array('name'=>$name,'context_type'=>$type,'context_id'=>$id,'problem_ids'=>null,'starts_at'=>gmdate('c',intdiv($start,1000)),'ends_at'=>gmdate('c',intdiv($end,1000)))));
     return (int) $result['id'];
 }

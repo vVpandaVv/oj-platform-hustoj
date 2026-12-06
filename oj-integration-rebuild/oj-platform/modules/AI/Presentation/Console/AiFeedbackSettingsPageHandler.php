@@ -28,7 +28,9 @@ final class AiFeedbackSettingsPageHandler implements RouteHandler
         private readonly AiTaskRouter $ai,
         private readonly ActionUrlProvider $actionUrls,
         private readonly ActionSecurity $security,
-        private readonly AiHtml $html
+        private readonly AiHtml $html,
+        private readonly ?\CodingPanda\OjPlatform\Modules\AI\Application\LearningAssistanceSettingsService $assistance = null,
+        private readonly ?ChatScreenPreview $screenPreview = null
     ) {
     }
 
@@ -93,6 +95,7 @@ final class AiFeedbackSettingsPageHandler implements RouteHandler
             . '<p class="ojp-field-help">공급자와 모델 연결은 운영의 공통 AI 설정에서 관리합니다.</p>'
             . '</aside></div>';
 
+        $content .= $this->assistanceForm() . ($this->screenPreview?->render($request) ?? '');
         return $this->pages->respond(
             'AI 피드백',
             $content,
@@ -101,9 +104,42 @@ final class AiFeedbackSettingsPageHandler implements RouteHandler
         );
     }
 
-    /**
-     * @param list<FeedbackGuide> $guides
-     */
+    private function assistanceForm(): string
+    {
+        if ($this->assistance === null) { return ''; }
+        $value = $this->assistance->current();
+        $html = '<section class="ojp-section"><h2>학습 챗봇·반복 오답 도움</h2><form class="ojp-form-stack" method="post" action="'
+            . $this->html->escape($this->actionUrls->actionUrl()) . '">'
+            . $this->security->hiddenFields('oj_save_learning_assistance_settings')
+            . '<input type="hidden" name="chat_policy_version" value="1">'
+            . '<input type="hidden" name="expected_revision" value="' . $this->assistance->snapshot()->revision() . '">';
+        foreach ([['chat_enabled', 'chatEnabled', '학습 챗봇 사용 (전체 화면)'], ['repeat_enabled', 'repeatEnabled', '제출 결과 반복 오답 안내 사용'],
+            ['auto_generate', 'autoGenerate', '반복 오답 안내 시 AI 도움 자동 생성'],
+            ['restrict_problem_solutions', 'restrictProblemSolutions', '채팅에서 현재 문제 정답 제공 제한']] as [$name, $property, $label]) {
+            $html .= '<label class="ojp-check"><input type="checkbox" name="' . $name . '" value="1"'
+                . ($value->$property ? ' checked' : '') . '><span>' . $label . '</span></label>';
+        }
+        $html .= '<p class="ojp-field-help">정답 제한은 AI 시스템 지침에 적용합니다. 일반 문법 예제와 코드 설명은 허용하며, 모델이 지침을 항상 준수한다고 보장하지는 않습니다.</p>';
+        foreach ([['threshold', 'threshold', '최초 안내 오답 횟수', 2, 100], ['repeat_every', 'repeatEvery', '추가 안내 간격(오답 횟수)', 1, 100],
+            ['cooldown_seconds', 'cooldownSeconds', 'AI 재안내 최소 간격(초)', 30, 86400], ['history_minutes', 'historyMinutes', '대화 세션 유휴 시간(분)', 5, 1440]] as [$name, $property, $label, $min, $max]) {
+            $html .= '<label class="ojp-field"><span class="ojp-label">' . $label . '</span><input class="ojp-input" type="number" name="'
+                . $name . '" min="' . $min . '" max="' . $max . '" value="' . $value->$property . '" required></label>';
+        }
+        $html .= '<fieldset id="chat-screen-policy"><legend>챗봇 화면 접근 정책</legend><input type="hidden" name="screen_policy_version" value="1">'
+            . '<label class="ojp-field"><span>읽기 금지 경로 (한 줄에 하나, 하위 경로 포함)</span><textarea name="blocked_pages" class="ojp-textarea" rows="3" placeholder="/classes/15">'
+            . $this->html->escape(implode("\n",$value->screenPolicy->blocked)) . '</textarea></label>'
+            . '<label class="ojp-field"><span>기본 안내만 허용할 경로</span><textarea class="ojp-textarea" rows="2" name="guide_only_pages">'
+            . $this->html->escape(implode("\n",$value->screenPolicy->guideOnly)) . '</textarea></label><p>전송에서 제외할 데이터</p>';
+        foreach (\CodingPanda\OjPlatform\Modules\AI\Domain\ChatScreenPolicy::FIELDS as $key=>$label) {
+            $html .= '<label class="ojp-check"><input type="checkbox" name="exclude_'.$key.'" value="1"'
+                . ($value->screenPolicy->allows($key)?'':' checked').'><span>'.$label.'</span></label>';
+        }
+        return $html . '</fieldset><p><a class="ojp-action-link" href="#chat-screen-preview">학생 기준 전송 미리보기</a> · <a class="ojp-action-link" href="/oj-console/settings/ai-routing">챗봇 모델 선택: 작업별 AI 배정 → 학습 챗봇</a></p>'
+            . '<p class="ojp-field-help">대회와 수행 제한이 우선합니다. 수업 문제는 참여·공개 조건을 확인하며, 본인 제출과 실습 상태에는 별도 권한이 적용됩니다.</p>'
+            . '<div class="ojp-form-actions"><button class="ojp-button ojp-button--primary" type="submit">학습 도움 설정 저장</button></div></form></section>';
+    }
+
+    /** @param list<FeedbackGuide> $guides */
     private function options(
         array $guides,
         string $level,

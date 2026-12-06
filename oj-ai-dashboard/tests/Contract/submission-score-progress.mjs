@@ -108,16 +108,16 @@ assert.doesNotMatch(readBlock, /result_id:/, 'Polling must fetch the latest resu
 
 // Execute the real detail and metric renderers with a minimal synthetic DOM.
 function node(tag, className = '', text = '') {
-  return { tag, className, text, dataset: {}, children: [], appendChild(child) { this.children.push(child); return child; } };
+  return { tag, className, text, dataset: {}, children: [], append(...items) { this.children.push(...items); }, appendChild(child) { this.children.push(child); return child; } };
 }
 const textOf = element => [element.text, ...element.children.map(textOf)].join(' ');
 const renderState = { detail: null, canAssess: true, submitting: false };
 let rendered;
 let totalUpdates = 0;
 const runtime = vm.createContext({
-  state: renderState, workflowStage: 'assessment', scorePending, selectedScoreRejection, canRetryScore, scoreApproved,
+  root: { dataset: {} }, state: renderState, workflowStage: 'assessment', scorePending, selectedScoreRejection, canRetryScore, scoreApproved,
   document: { createDocumentFragment: () => node('fragment') }, node,
-  append: (parent, ...children) => children.filter(Boolean).forEach(child => parent.appendChild(child)),
+  append: (parent, ...children) => { children.filter(Boolean).forEach(child => parent.appendChild(child)); return parent; },
   section: title => node('section', '', title),
   detailHeader: detail => node('header', '', detail.evaluation.state),
   replaceDetail: content => { rendered = content; },
@@ -151,7 +151,7 @@ renderState.detail = {
   selected_result: { candidate_score: 7, maximum_score: 10, overall_confidence: 0.9, summary: 'Synthetic result', items: [] },
 };
 vm.runInContext('renderDetail()', runtime);
-assert.ok(textOf(rendered).includes('7/10'));
+assert.ok(textOf(rendered).replace(/\s+/g, '').includes('7/10'));
 assert.ok(textOf(rendered).includes('Synthetic result'));
 assert.equal(totalUpdates, 1, 'A completed result must render its score controls.');
 assert.ok(!textOf(rendered).includes('서버 대기열'));

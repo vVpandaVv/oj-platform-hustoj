@@ -25,7 +25,7 @@ final class Validator {
             }
             $rules=Code_Typing_Module::rules(); $key=$p['key']??null; $input=$p['input']??null;
             if (!is_string($key)||strlen($key)>120||!is_string($input)||strlen($input)>40000) throw new \InvalidArgumentException('타이핑 기록을 확인하세요.');
-            $parts=explode(':',$key);$modern=count($parts)===5&&$parts[3]==='typing-v3'&&in_array($parts[4],array('enter','space-enter'),true);
+            $parts=explode(':',$key);$modern=count($parts)===5&&in_array($parts[3],array('typing-v3','typing-v4','typing-v5'),true)&&in_array($parts[4],array('enter','space-enter'),true);
             if((count($parts)!==3&&!$modern)||!isset($rules['languages'][$parts[0]],$rules['modes'][$parts[1]])) throw new \InvalidArgumentException('연습 종류를 확인하세요.');
             if ($parts[1]==='keyword'&&$parts[2]==='streak') {
                 $target=$p['target']??null; $streak=$p['streak']??null;
@@ -43,7 +43,8 @@ final class Validator {
             if(!is_array($typed)||count($typed)<count($target)||!is_numeric($seconds)||!is_finite((float)$seconds)||$seconds<1||$seconds>86400) throw new \InvalidArgumentException('완료된 코드와 소요 시간을 확인하세요.');
             $correct=0;$validCode=0; foreach($target as $i=>$char) if($typed[$i]===$char){$correct++;if(!preg_match('/\s/u',$char))$validCode++;}
             if(!$target||$correct/count($typed)<.97) throw new \InvalidArgumentException('정확도 97% 이상인 완료 기록만 저장합니다.');
-            return array($key=>min(6000,(int)round(($modern?$validCode:$correct)*60/(float)$seconds)));
+            $valid=$modern&&$parts[3]==='typing-v5'?\EduGames\Typing\Rules::weighted($target,$typed):($modern&&$parts[3]==='typing-v3'?$validCode:$correct);
+            return array($key=>min(6000,(int)round($valid*60/(float)$seconds)));
         }
         if ($game==='device-matching') {
             $row=self::score($game,$p['scoreId']??null);

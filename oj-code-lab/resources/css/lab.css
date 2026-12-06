@@ -2,531 +2,235 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  * Additional permission: see PLATFORM-LINKING-EXCEPTION.txt.
  */
-/*
- * 학생 노트북(몰입형 화면). 버튼·입력·머리말은 OJ Platform 공용 부품(ojp-*)을
- * 쓰고, 여기에는 노트북 배치(도구 막대, 셀, 출력, 입력 상자, 디버거)만 둔다.
- * 색은 --ojp-* 토큰만 쓰므로 어두운 화면도 따라간다. Ace 편집기 색은 플랫폼
- * 편집기 테마를 따른다.
- */
-.ocl-lab {
-    max-width: 960px;
-    margin: 0 auto;
-    padding: 0 0 var(--ojp-space-8, 56px);
-}
+/* Notebook workbench: source cells and live execution evidence are separate working regions. */
+.ocl-lab{container:notebook/inline-size;min-width:0;width:100%;max-width:1440px;margin-inline:auto;color:var(--ojp-color-ink);font-family:var(--ojp-font-sans);padding-bottom:32px}
+.ocl-lab [hidden][hidden]{display:none}
+.ocl-lab .ocl-toolbar{position:relative;display:flex;align-items:center;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;padding-block:8px 20px;margin-bottom:24px;border-bottom:1px solid var(--ojp-color-line);background:var(--ojp-color-surface);z-index:2}
+.ocl-lab .ocl-notebook-identity{min-width:0;display:grid;gap:8px}
+.ocl-lab .ocl-toolbar h1{font-size:28px;line-height:36px;font-weight:600;margin:0;overflow-wrap:anywhere}
+.ocl-lab .ocl-notebook-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ocl-lab .ocl-execution-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex-basis:100%;padding-top:12px;border-top:1px solid var(--ojp-color-line)}
+.ocl-lab .ocl-status{font-size:12px;color:var(--ojp-color-muted);overflow-wrap:anywhere;margin-inline-start:8px;min-width:0}
+.ocl-lab .ocl-workbar-menu{position:relative}
+.ocl-lab .ocl-workbar-menu>summary{display:flex;align-items:center;min-height:40px;gap:8px;cursor:pointer;color:var(--ojp-color-muted);font-size:14px}
+.ocl-lab .ocl-workbar-menu>summary::after{content:'⌄'}
+.ocl-lab .ocl-workbar-menu>div{position:absolute;inset-inline-end:0;top:calc(100% + 8px);width:280px;max-width:calc(100vw - 32px);padding:8px;display:grid;gap:4px;z-index:30;background:var(--ojp-color-elevated);border:1px solid var(--ojp-color-line);border-radius:12px;box-shadow:var(--ojp-shadow)}
+.ocl-lab .ocl-workbar-menu>div :is(button,a){justify-content:start;text-align:left;width:100%}
+.ocl-lab .ocl-datasets{margin-block:24px;padding-block:24px;border-block:1px solid var(--ojp-color-line);display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.ocl-lab .ocl-datasets>.ocl-description{grid-column:1/-1;font-size:14px;color:var(--ojp-color-muted);margin:0}
+.ocl-lab .ocl-datasets-section{min-width:0}
+.ocl-lab .ocl-datasets-section h2{font-size:20px;line-height:28px;margin:0 0 16px}
+.ocl-lab .ocl-dataset-search{display:flex;align-items:center;gap:8px;min-width:0;margin-bottom:16px}
+.ocl-lab .ocl-dataset-search .ojp-input{flex:1;min-width:0}
+.ocl-lab .ocl-dataset-list{display:grid;gap:0}
+.ocl-lab .ocl-dataset-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-block:16px;border-bottom:1px solid var(--ojp-color-line);min-width:0}
+.ocl-lab .ocl-dataset-row-main{min-width:0;flex:1}
+.ocl-lab .ocl-dataset-row-main strong{display:block;font-size:14px;overflow-wrap:anywhere}
+.ocl-lab .ocl-dataset-row-main span{display:block;font-size:12px;color:var(--ojp-color-muted);overflow-wrap:anywhere}
+.ocl-lab .ocl-cells{display:grid;gap:24px;min-width:0}
+.ocl-lab .ocl-cell{min-width:0;background:var(--ojp-color-surface);border:1px solid var(--ojp-color-line);border-radius:12px;overflow:clip}
+.ocl-lab .ocl-cell:focus-within{border-color:var(--ojp-color-primary)}
+.ocl-lab .ocl-cell-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;padding:12px 16px;border-bottom:1px solid var(--ojp-color-line)}
+.ocl-lab .ocl-cell-label{font-size:12px;color:var(--ojp-color-muted);margin-inline-end:auto;overflow-wrap:anywhere}
+.ocl-lab .ocl-role-badge{font-size:12px}
+.ocl-lab .ocl-cell-source{min-width:0;align-self:start}
+.ocl-lab .ocl-cell-input{display:block;width:100%;border:0;border-radius:0;resize:vertical;min-height:160px;padding:16px;font:14px/24px var(--ojp-font-mono);color:var(--ojp-color-ink);background:var(--ojp-color-surface);tab-size:4}
+.ocl-lab .ocl-cell-input.ocl-text{font-family:var(--ojp-font-sans)}
+.ocl-lab .ocl-cell:has(.ocl-debug-panel){display:grid;grid-template-columns:minmax(260px,1fr) minmax(360px,1.15fr);align-items:start}
+.ocl-lab .ocl-cell:has(.ocl-debug-panel)>.ocl-cell-toolbar{grid-column:1/-1}
+.ocl-lab .ocl-cell:has(.ocl-debug-panel)>.ocl-cell-source{grid-column:1;grid-row:2}
+.ocl-lab .ocl-cell:has(.ocl-debug-panel)>.ocl-debug-panel{grid-column:2;grid-row:2/span 8;margin:0;border-inline-start:1px solid var(--ojp-color-line);border-top:0}
+.ocl-lab .ocl-cell:has(.ocl-debug-panel)>:is(.ocl-execution-notice,.ocl-output-tools,.ocl-output){grid-column:1}
+.ocl-lab .ocl-output{font:14px/24px var(--ojp-font-mono);padding:16px;min-width:0;overflow:auto;max-height:640px}
+.ocl-lab .ocl-output:empty{display:none}
+.ocl-lab .ocl-output pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.ocl-lab .ocl-output img{display:block;max-width:100%;height:auto}
+.ocl-lab .ocl-output .ocl-stderr{color:var(--ojp-color-danger)}
+.ocl-lab .ocl-output-tools{display:flex;justify-content:end;padding:8px 16px;border-top:1px solid var(--ojp-color-line)}
+.ocl-lab .ocl-output-tools:has(+.ocl-output:empty){display:none}
+.ocl-lab .ocl-cell-insert{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;min-height:48px;margin-block:8px}
+.ocl-lab .ocl-cell-insert:has(button:focus-visible){outline:2px solid var(--ojp-color-primary);outline-offset:2px}
+.ocl-lab .ocl-stdin{display:grid;gap:8px;margin:12px 0;padding:16px;border-inline-start:3px solid var(--ojp-color-primary);background:var(--ojp-color-accent-bg)}
+.ocl-lab .ocl-stdin input{min-width:0;max-width:100%}
+.ocl-lab .ocl-execution-notice{padding:12px 16px;color:var(--ojp-color-muted);font-size:12px;overflow-wrap:anywhere}
+.ocl-lab .ocl-error,.ocl-lab .ocl-execution-notice.is-error{color:var(--ojp-color-danger)}
+.ocl-lab .ocl-empty{margin:0;color:var(--ojp-color-muted);font-size:14px}
+.ocl-lab .ocl-debug-panel{display:flex;flex-direction:column;min-width:0;padding:16px;border-top:1px solid var(--ojp-color-line);gap:12px;background:var(--ojp-color-surface)}
+.ocl-lab .ocl-debug-where{font-size:14px;font-weight:600;overflow-wrap:anywhere}
+.ocl-lab .ocl-debug-actions,.ocl-lab .ocl-debug-nav,.ocl-lab .ocl-debug-modes{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0}
+.ocl-lab .ocl-debug-slider{min-width:80px;flex:1;accent-color:var(--ojp-color-primary)}
+.ocl-lab .ocl-debug-counter{font:12px/18px var(--ojp-font-mono);color:var(--ojp-color-muted)}
+.ocl-lab .ocl-debug-mode[aria-pressed=true]{background:var(--ojp-color-accent-bg);color:var(--ojp-color-primary)}
+.ocl-lab .ocl-debug-body{min-width:0;max-width:100%;overflow:auto;overscroll-behavior:contain}
+.ocl-lab .ocl-debug-hint,.ocl-lab .ocl-debug-empty{font-size:12px;line-height:18px;color:var(--ojp-color-muted);margin:0;overflow-wrap:anywhere}
+.ocl-lab .ocl-debug-code,.ocl-lab .ocl-debug-stack{font:12px/20px var(--ojp-font-mono);white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 12px}
+.ocl-lab .ocl-debug-table{border-collapse:collapse;width:100%;font:12px/20px var(--ojp-font-mono)}
+.ocl-lab .ocl-debug-table :is(th,td){padding:8px;text-align:left;border-bottom:1px solid var(--ojp-color-line);vertical-align:top;overflow-wrap:anywhere}
+.ocl-lab .ocl-debug-table th{color:var(--ojp-color-muted);font-weight:600}
+.ocl-lab .ocl-debug-changed{background:var(--ojp-color-warning-bg)}
+.ocl-lab .ocl-ace-host{width:100%;min-width:0;min-height:160px;border:0;font:14px/24px var(--ojp-font-mono)}
+.ocl-lab.ocl-lab--wide{max-width:none}
+@container notebook (max-width:1023px){.ocl-lab .ocl-cell:has(.ocl-debug-panel){display:block}.ocl-lab .ocl-cell:has(.ocl-debug-panel)>.ocl-debug-panel{border-inline-start:0;border-top:1px solid var(--ojp-color-line)}.ocl-lab .ocl-datasets{grid-template-columns:1fr}}
+@container notebook (max-width:767px){.ocl-lab .ocl-toolbar h1{font-size:24px;line-height:32px}.ocl-lab .ocl-notebook-identity{flex-basis:100%}.ocl-lab .ocl-debug-panel{padding:12px}.ocl-lab .ocl-cell-toolbar{padding:8px}.ocl-lab .ocl-cell-label{flex-basis:100%}.ocl-lab .ocl-status{margin-inline:0;flex-basis:100%}.ocl-lab .ocl-execution-line{gap:8px}}
 
-.ocl-lab [hidden],
-.ocl-lab .ojp-button[hidden] {
-    display: none;
-}
-
-.ocl-lab-header {
-    padding-bottom: var(--ojp-space-2, 8px);
-}
-
-.ocl-network-notice {
-    margin: 0 0 var(--ojp-space-3, 12px);
-    color: var(--ojp-color-muted);
-    font-size: var(--ojp-text-footnote, 12px);
-}
-
-/* Toolbar: sticks to the top while the notebook scrolls. */
-.ocl-toolbar {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--ojp-space-2, 8px) var(--ojp-space-4, 16px);
-    margin-bottom: var(--ojp-space-4, 16px);
-    padding: var(--ojp-space-2, 8px) var(--ojp-space-3, 12px);
-    border: 1px solid var(--ojp-color-line);
-    border-radius: var(--ojp-radius-md, 12px);
-    background: var(--ojp-color-material, var(--ojp-color-surface));
-    backdrop-filter: saturate(180%) blur(20px);
-    -webkit-backdrop-filter: saturate(180%) blur(20px);
-}
-
-.ocl-toolbar-group {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--ojp-space-1, 4px);
-}
-
-.ocl-toolbar-save {
-    margin-left: auto;
-    gap: var(--ojp-space-3, 12px);
-}
-
-.ocl-lab .ojp-button .ojp-icon {
-    width: 16px;
-    height: 16px;
-    flex-basis: 16px;
-}
-
-.ocl-status {
-    color: var(--ojp-color-muted);
-    font-size: var(--ojp-text-footnote, 12px);
-}
-
-.ocl-description {
-    margin: 0 0 var(--ojp-space-3, 12px);
-    color: var(--ojp-color-muted);
-    font-size: var(--ojp-text-subhead, 13px);
-}
-
-.ocl-empty {
-    margin: 0;
-    color: var(--ojp-color-tertiary);
-    font-size: var(--ojp-text-subhead, 13px);
-}
-
-/* Data import panel */
-.ocl-datasets {
-    margin-bottom: var(--ojp-space-4, 16px);
-    padding: var(--ojp-space-4, 16px);
-    border: 1px solid var(--ojp-color-line);
-    border-radius: var(--ojp-radius-lg, 16px);
-    background: var(--ojp-color-surface);
-}
-
-.ocl-datasets-section {
-    margin-bottom: var(--ojp-space-4, 16px);
-}
-
-.ocl-datasets-section:last-child {
-    margin-bottom: 0;
-}
-
-.ocl-datasets-section h2 {
-    margin: 0 0 var(--ojp-space-2, 8px);
-    font-size: var(--ojp-text-callout, 14px);
-}
-
-.ocl-dataset-search {
-    display: flex;
-    gap: var(--ojp-space-2, 8px);
-    margin-bottom: var(--ojp-space-2, 8px);
-}
-
-.ocl-dataset-search .ojp-input {
-    flex: 1;
-    min-width: 0;
-}
-
-.ocl-dataset-list {
+/* Memory picture: frames (left) and objects (right) joined by arrows. */
+.ocl-mem {
+    position: relative;
     display: grid;
-    gap: var(--ojp-space-2, 8px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    gap: var(--ojp-space-2, 8px) 56px;
+    padding-right: 40px;
+    align-items: start;
 }
 
-.ocl-dataset-row {
-    display: flex;
-    align-items: center;
-    gap: var(--ojp-space-3, 12px);
-    padding: var(--ojp-space-2, 8px) var(--ojp-space-3, 12px);
-    border: 1px solid var(--ojp-color-line);
-    border-radius: var(--ojp-radius-md, 12px);
-    background: var(--ojp-color-subtle);
-}
-
-.ocl-dataset-row-main {
-    flex: 1;
-    min-width: 0;
-}
-
-.ocl-dataset-row-main strong {
-    display: block;
-    font-size: var(--ojp-text-subhead, 13px);
-}
-
-.ocl-dataset-row-main span {
-    display: block;
-    overflow: hidden;
-    color: var(--ojp-color-muted);
-    font-size: var(--ojp-text-footnote, 12px);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-/* Cells */
-.ocl-cell {
-    overflow: hidden;
-    border: 1px solid var(--ojp-color-line);
-    border-radius: var(--ojp-radius-md, 12px);
-    background: var(--ojp-color-surface);
-}
-
-.ocl-cell:focus-within {
-    border-color: var(--ojp-color-line-strong);
-    box-shadow: var(--ojp-shadow-1, none);
-}
-
-/* Insert pills between cells */
-.ocl-cell-insert {
-    display: flex;
-    align-items: center;
-    gap: var(--ojp-space-2, 8px);
-    padding: var(--ojp-space-1, 4px) 0;
-}
-
-.ocl-cell-insert::before,
-.ocl-cell-insert::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    background: var(--ojp-color-separator, var(--ojp-color-line));
-}
-
-.ocl-cell-insert .ocl-btn-insert,
-.ocl-cell-insert .ocl-btn-insert-text {
-    min-width: 88px;
-    min-height: 44px;
-    border-radius: var(--ojp-radius-pill, 999px);
-    color: var(--ojp-color-primary);
-}
-
-.ocl-cell-insert .ocl-btn-insert:hover,
-.ocl-cell-insert .ocl-btn-insert-text:hover {
-    border-color: var(--ojp-color-primary);
-    background: var(--ojp-color-accent-bg);
-    color: var(--ojp-color-primary);
-}
-
-.ocl-cell-toolbar {
-    display: flex;
-    align-items: center;
-    gap: var(--ojp-space-1, 4px);
-    padding: var(--ojp-space-1, 4px) var(--ojp-space-2, 8px);
-    border-bottom: 1px solid var(--ojp-color-separator, var(--ojp-color-line));
-    background: var(--ojp-color-subtle);
-}
-
-.ocl-text-cell .ocl-cell-toolbar {
-    background: var(--ojp-color-accent-bg);
-}
-
-.ocl-cell-label {
-    flex: 1;
-    padding: 0 var(--ojp-space-2, 8px);
-    color: var(--ojp-color-muted);
-    font-size: var(--ojp-text-footnote, 12px);
-}
-
-.ocl-cell-toolbar .ocl-btn-danger {
-    color: var(--ojp-color-danger);
-}
-
-.ocl-ace-host {
-    width: 100%;
-    min-height: 80px;
-    line-height: 1.5;
-}
-
-.ocl-text {
-    display: block;
-    box-sizing: border-box;
-    width: 100%;
-    min-height: 100px;
-    padding: var(--ojp-space-4, 16px);
-    border: 0;
-    background: var(--ojp-color-surface);
-    color: var(--ojp-color-ink);
-    font: inherit;
-    font-size: var(--ojp-text-body, 15px);
-    line-height: 1.7;
-    resize: vertical;
-}
-
-.ocl-text:focus {
-    outline: 2px solid var(--ojp-color-focus, var(--ojp-color-primary));
-    outline-offset: -2px;
-}
-
-.ocl-text::placeholder {
-    color: var(--ojp-color-tertiary);
-}
-
-/* Plain textarea used when the platform Ace editor is unavailable. */
-.ocl-code {
-    display: block;
-    box-sizing: border-box;
-    width: 100%;
-    padding: var(--ojp-space-3, 12px);
-    border: 0;
-    background: var(--ojp-color-surface);
-    color: var(--ojp-color-ink);
-    font-family: var(--ojp-font-mono);
-    font-size: var(--ojp-text-subhead, 13px);
-    line-height: 1.5;
-    resize: vertical;
-    /* Height is set inline by autoResizeTextarea() to fit all content —
-       auto lets a manual drag-resize (resize: vertical above) still scroll
-       instead of silently clipping code out of view. */
-    overflow-y: auto;
-}
-
-.ocl-code:focus {
-    outline: 2px solid var(--ojp-color-focus, var(--ojp-color-primary));
-    outline-offset: -2px;
-}
-
-/* Outputs */
-.ocl-output-tools {
-    display: flex;
-    justify-content: flex-end;
-    padding: var(--ojp-space-1, 4px) var(--ojp-space-3, 12px);
-    border-bottom: 1px solid var(--ojp-color-line);
-}
-
-.ocl-execution-notice {
-    margin: 0;
-    padding: var(--ojp-space-2, 8px) var(--ojp-space-3, 12px);
-    color: var(--ojp-color-muted);
-    font-size: var(--ojp-text-footnote, 12px);
-}
-
-.ocl-output {
-    padding: 0 var(--ojp-space-3, 12px);
-}
-
-.ocl-output:empty {
-    padding: 0;
-}
-
-.ocl-output-running {
-    margin: 0;
-    padding: var(--ojp-space-2, 8px) 0;
-    color: var(--ojp-color-muted);
-    font-size: var(--ojp-text-footnote, 12px);
-}
-
-.ocl-lab .ocl-output-text,
-.ocl-lab .ocl-output-error {
-    margin: var(--ojp-space-2, 8px) 0;
-    padding: var(--ojp-space-2, 8px) var(--ojp-space-3, 12px);
-    border-radius: var(--ojp-radius-sm, 8px);
-    background: var(--ojp-color-fill);
-    color: var(--ojp-color-ink);
-    font-family: var(--ojp-font-mono);
-    font-size: var(--ojp-text-footnote, 12px);
-    white-space: pre-wrap;
-    word-break: break-word;
-}
-
-.ocl-lab .ocl-output-error {
-    background: var(--ojp-color-danger-bg);
-    color: var(--ojp-color-danger);
-}
-
-.ocl-output-image {
-    display: block;
-    max-width: 100%;
-    margin: var(--ojp-space-2, 8px) 0;
-    border-radius: var(--ojp-radius-sm, 8px);
-}
-
-/* Inline stdin box (Worker runtime only — see resources/js/lab.js
-   showInlineInput()) — appears right inside the running cell's own output,
-   at the point input() was called, instead of a native browser dialog. */
-.ocl-input-request {
-    margin: var(--ojp-space-2, 8px) 0;
-    padding: var(--ojp-space-3, 12px);
-    border: 1px solid var(--ojp-color-primary);
-    border-radius: var(--ojp-radius-sm, 8px);
-    background: var(--ojp-color-accent-bg);
-}
-
-.ocl-input-request label {
-    display: block;
-    margin-bottom: var(--ojp-space-2, 8px);
-    color: var(--ojp-color-primary);
-    font-size: var(--ojp-text-footnote, 12px);
-    font-weight: 600;
-}
-
-.ocl-input-request-row {
-    display: flex;
-    gap: var(--ojp-space-1, 4px);
-}
-
-.ocl-input-request-row .ojp-input {
-    flex: 1;
-    min-width: 0;
-    font-family: var(--ojp-font-mono);
-}
-
-/* Attached mid-line to an already-printed prompt (e.g. input("이름: "))
-   instead of starting a new block below it — see showInlineInput()'s
-   inlineTarget logic. Sits as a normal inline child inside that <pre>. */
-.ocl-input-request.ocl-input-request-inline {
-    display: inline-flex;
-    vertical-align: baseline;
-    margin: 0 0 0 2px;
-    padding: 1px 4px;
-}
-
-.ocl-input-request-inline .ocl-input-request-row {
-    display: inline-flex;
-}
-
-.ocl-input-request-inline .ocl-input-request-row .ojp-input {
-    width: 12em;
-    min-height: 0;
-    height: auto;
-    padding: 2px var(--ojp-space-2, 8px);
-    font-size: var(--ojp-text-footnote, 12px);
-}
-
-.ocl-input-request-inline .ojp-button {
-    min-height: 0;
-    padding: 2px var(--ojp-space-2, 8px);
-    font-size: var(--ojp-text-caption, 11px);
-}
-
-.ocl-lab .ocl-input-echo {
-    background: var(--ojp-color-info-bg);
-    color: var(--ojp-color-info);
-}
-
-/* Step debugger */
-.ocl-debug-panel {
-    margin: 0;
-    padding: var(--ojp-space-3, 12px);
-    border-top: 1px solid var(--ojp-color-warning);
-    background: var(--ojp-color-warning-bg);
-    color: var(--ojp-color-ink);
-    font-size: var(--ojp-text-subhead, 13px);
-}
-
-.ocl-debug-where {
-    margin-bottom: var(--ojp-space-2, 8px);
-    font-weight: 600;
-}
-
-.ocl-debug-actions,
-.ocl-debug-nav {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--ojp-space-1, 4px);
-    margin-bottom: var(--ojp-space-2, 8px);
-}
-
-.ocl-debug-panel .ojp-button:disabled {
-    opacity: .5;
-    cursor: default;
-}
-
-.ocl-debug-panel .ocl-debug-code {
-    margin: 0 0 var(--ojp-space-2, 8px);
-    padding: var(--ojp-space-1, 4px) var(--ojp-space-2, 8px);
-    border-radius: var(--ojp-radius-xs, 6px);
-    background: var(--ojp-color-surface);
-    color: var(--ojp-color-ink);
-    font-family: var(--ojp-font-mono);
-    white-space: pre-wrap;
-    word-break: break-word;
-}
-
-.ocl-debug-stack,
-.ocl-debug-hint {
-    margin: 0 0 var(--ojp-space-2, 8px);
-    color: var(--ojp-color-ink-2, var(--ojp-color-muted));
-    font-size: var(--ojp-text-footnote, 12px);
-}
-
-.ocl-debug-counter {
-    min-width: 84px;
-    color: var(--ojp-color-ink-2, var(--ojp-color-muted));
-    font-size: var(--ojp-text-footnote, 12px);
-    font-variant-numeric: tabular-nums;
-    text-align: center;
-}
-
-.ocl-debug-vars h3 {
+.ocl-mem h3 {
     margin: var(--ojp-space-2, 8px) 0 var(--ojp-space-1, 4px);
     color: var(--ojp-color-muted);
     font-size: var(--ojp-text-footnote, 12px);
 }
 
-.ocl-debug-vars table {
+.ocl-mem-arrows {
+    position: absolute;
+    top: 0;
+    left: 0;
     width: 100%;
-    border-collapse: collapse;
-    table-layout: fixed;
-    background: var(--ojp-color-surface);
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+    z-index: 1;
 }
 
-.ocl-debug-vars th,
-.ocl-debug-vars td {
-    padding: 3px var(--ojp-space-2, 8px);
+.ocl-mem-arrow {
+    fill: none;
+    stroke: var(--ojp-color-primary);
+    stroke-width: 1.5;
+    opacity: .85;
+}
+
+.ocl-mem-head path {
+    fill: var(--ojp-color-primary);
+}
+
+.ocl-mem-frames,
+.ocl-mem-objects {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ojp-space-2, 8px);
+    min-width: 0;
+}
+
+.ocl-mem-frame,
+.ocl-mem-obj {
     border: 1px solid var(--ojp-color-line);
-    text-align: left;
-    vertical-align: top;
+    border-radius: var(--ojp-radius-xs, 6px);
+    background: var(--ojp-color-surface);
+    overflow: hidden;
 }
 
-.ocl-debug-vars th {
+.ocl-mem-frame.is-current {
+    border-color: var(--ojp-color-warning);
+}
+
+.ocl-mem-obj {
+    align-self: flex-start;
+    max-width: 100%;
+}
+
+.ocl-mem-obj.is-changed {
+    border-color: var(--ojp-color-warning);
+    box-shadow: 0 0 0 2px var(--ojp-color-warning-bg);
+}
+
+.ocl-mem-title {
+    display: flex;
+    gap: var(--ojp-space-1, 4px);
+    align-items: baseline;
+    padding: 3px var(--ojp-space-2, 8px);
+    border-bottom: 1px solid var(--ojp-color-line);
     background: var(--ojp-color-subtle);
     font-size: var(--ojp-text-footnote, 12px);
     font-weight: 600;
 }
 
-.ocl-debug-vars th:nth-child(1),
-.ocl-debug-vars th:nth-child(2) {
-    width: 22%;
+.ocl-mem-label {
+    color: var(--ojp-color-primary);
+    font-family: var(--ojp-font-mono);
 }
 
-.ocl-debug-name,
-.ocl-debug-value {
+.ocl-mem-type {
     font-family: var(--ojp-font-mono);
+}
+
+.ocl-mem-rows {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.ocl-mem-rows td {
+    padding: 3px var(--ojp-space-2, 8px);
+    border-top: 1px solid var(--ojp-color-line);
+    font-family: var(--ojp-font-mono);
+    vertical-align: top;
+    word-break: break-word;
+}
+
+.ocl-mem-rows tr:first-child td {
+    border-top: 0;
+}
+
+.ocl-mem-key {
+    width: 40%;
+    color: var(--ojp-color-ink-2, var(--ojp-color-muted));
+}
+
+.ocl-mem-obj .ocl-mem-key {
+    width: auto;
+    white-space: nowrap;
+}
+
+.ocl-mem-seq {
+    display: flex;
+    flex-wrap: wrap;
+}
+
+.ocl-mem-slot {
+    display: flex;
+    flex-direction: column;
+    min-width: 36px;
+    padding: 2px 6px 4px;
+    border-right: 1px solid var(--ojp-color-line);
+    font-family: var(--ojp-font-mono);
+}
+
+.ocl-mem-seq > .ocl-debug-empty {
+    padding: 3px var(--ojp-space-2, 8px);
+}
+
+.ocl-mem-index {
+    color: var(--ojp-color-tertiary, var(--ojp-color-muted));
+    font-size: 10px;
+}
+
+.ocl-mem-val {
     white-space: pre-wrap;
     word-break: break-word;
 }
 
-.ocl-debug-type {
+.ocl-mem-ptr {
+    color: var(--ojp-color-primary);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.ocl-mem-note {
+    margin: 0;
+    padding: 2px var(--ojp-space-2, 8px);
     color: var(--ojp-color-muted);
     font-size: var(--ojp-text-footnote, 12px);
 }
 
-.ocl-debug-changed td {
-    background: var(--ojp-color-warning-bg);
+.ocl-mem-frame > .ocl-debug-empty,
+.ocl-mem-obj > .ocl-debug-empty {
+    padding: 3px var(--ojp-space-2, 8px);
 }
 
-.ocl-debug-changed .ocl-debug-name {
-    font-weight: 700;
-}
-
-.ocl-debug-empty {
-    margin: 0;
-    color: var(--ojp-color-tertiary);
-}
-
-/* Ace markers: current debug line, gutter cell and breakpoints. */
-.ocl-ace-host .ocl-debug-line {
-    position: absolute;
-    background: color-mix(in srgb, var(--ojp-color-warning) 28%, transparent);
-}
-
-.ocl-ace-host .ace_gutter-cell.ocl-debug-gutter {
-    background: var(--ojp-color-warning);
-    color: var(--ojp-color-ink);
-}
-
-.ocl-ace-host .ace_gutter-cell {
-    cursor: pointer;
-}
-
-.ocl-ace-host .ace_gutter-cell.ace_breakpoint {
-    background-image: radial-gradient(circle at 8px 50%, var(--ojp-color-danger) 0 4px, transparent 5px);
-    background-repeat: no-repeat;
-}
-
-@media (max-width: 640px) {
-    .ocl-toolbar {
-        position: static;
-    }
-
-    .ocl-toolbar-save {
-        margin-left: 0;
-    }
-}

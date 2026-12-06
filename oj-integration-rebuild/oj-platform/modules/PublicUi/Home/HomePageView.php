@@ -46,15 +46,16 @@ final class HomePageView
             $primary = $this->startLearning() . $primary;
         }
 
-        return '<header class="ojp-home-heading"><div><h1>'
+        return '<section class="ojp-workspace ojp-workspace--list ojp-home-workspace">'
+            . '<header class="ojp-workspace__header ojp-home-heading"><div class="ojp-workspace__identity"><p class="ojp-eyebrow">내 작업 공간</p><h1>'
             . $this->escape($name) . '님, 안녕하세요.</h1>'
-            . '<p>지금 이어서 할 학습과 최근 결과를 확인하세요.</p></div>'
-            . '<span class="ojp-home-date">'
+            . '<p>진행 중인 학습을 이어 가고 새로 공개된 결과를 확인하세요.</p></div>'
+            . '<time class="ojp-home-date" datetime="'.$state->now()->format('Y-m-d').'">'
             . $this->escape($state->now()->format('Y년 n월 j일'))
-            . '</span></header>' . $blocks
+            . '</time></header>' . $blocks
             . '<div class="ojp-home-grid"><div class="ojp-home-column">'
             . $primary . '</div><aside class="ojp-home-column">'
-            . $secondary . '</aside></div>';
+            . $secondary . '</aside></div></section>';
     }
 
     private function block(HomeBlock $block): string
@@ -99,7 +100,7 @@ final class HomePageView
                 : '';
         }
 
-        return '<section class="ojp-continue-band"><div><span>'
+        return '<section class="ojp-continue-band" aria-label="이어서 학습"><div><span class="ojp-eyebrow">이어서 학습 · '
             . $this->escape($item->badge()) . '</span><strong>'
             . $this->escape($item->title()) . '</strong><span>'
             . $this->escape($item->description()) . '</span></div><a class="ojp-button '
@@ -114,16 +115,16 @@ final class HomePageView
         $html = '';
         foreach ($items as $item) {
             $html .= '<a class="ojp-space-card" href="' . $this->target($item->target())
-                . '"><div><span class="' . $this->badgeClass($item->tone()) . '">'
+                . '"><div class="ojp-space-card__identity"><span class="' . $this->badgeClass($item->tone()) . '">'
                 . $this->escape($item->badge()) . '</span><h3>'
                 . $this->escape($item->title()) . '</h3><p>'
                 . $this->escape($item->description()) . '</p></div><div class="ojp-space-card__footer"><span>'
-                . $this->escape($item->meta()) . '</span><b>'
+                . $this->escape($item->meta()) . '</span><b class="ojp-space-card__action">'
                 . $this->escape($item->actionLabel()) . $this->icons->render(IconName::ArrowRight)
                 . '</b></div></a>';
         }
 
-        return '<div class="ojp-space-grid">' . $html . '</div>';
+        return '<div class="ojp-space-grid" role="list">' . str_replace('class="ojp-space-card"', 'role="listitem" class="ojp-space-card"', $html) . '</div>';
     }
 
     /** @param list<HomeBlockItem> $items */
@@ -148,7 +149,7 @@ final class HomePageView
     {
         $html = '';
         foreach ($items as $item) {
-            $html .= '<li><a href="' . $this->target($item->target()) . '">'
+            $html .= '<li><a class="ojp-home-action-row" href="' . $this->target($item->target()) . '">'
                 . '<span class="' . $this->badgeClass($item->tone()) . '">'
                 . $this->escape($item->badge()) . '</span><strong>'
                 . $this->escape($item->title()) . '</strong><span>'
@@ -163,7 +164,7 @@ final class HomePageView
     {
         $html = '';
         foreach ($items as $item) {
-            $html .= '<a href="' . $this->target($item->target()) . '"><span><strong>'
+            $html .= '<a class="ojp-quick-row" href="' . $this->target($item->target()) . '"><span><strong>'
                 . $this->escape($item->title()) . '</strong><small>'
                 . $this->escape($item->description()) . '</small></span><b>'
                 . $this->escape($item->actionLabel()) . $this->icons->render(IconName::ArrowRight)

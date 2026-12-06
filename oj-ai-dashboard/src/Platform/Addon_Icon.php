@@ -52,7 +52,7 @@ final class Addon_Icon {
 
 		$href = self::sprite_url() . '#' . $name;
 
-		return '<svg class="' . self::escape( $class ) . '" aria-hidden="true" focusable="false">'
+		return '<svg class="ojp-icon ' . self::escape( $class ) . '" aria-hidden="true" focusable="false">'
 			. '<use href="' . self::escape( $href ) . '"></use></svg>';
 	}
 

@@ -140,11 +140,9 @@ final class QuizResultPageHandler implements RouteHandler
         return [
             $selected === null
                 ? '선택하지 않음'
-                : $this->html->escape($selected->label() . ' · ' . $selected->body()),
-            $this->html->escape(
-                $question->correctChoice()->label() . ' · '
-                    . $question->correctChoice()->body()
-            ),
+                : $this->html->escape($selected->label()) . ' · ' . $this->problemHtml->richText($selected->body()),
+            $this->html->escape($question->correctChoice()->label()) . ' · '
+                . $this->problemHtml->richText($question->correctChoice()->body()),
         ];
     }
 

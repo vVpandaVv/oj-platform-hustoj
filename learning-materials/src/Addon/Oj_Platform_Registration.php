@@ -34,12 +34,18 @@ final class Oj_Platform_Registration {
     }
 
     public static function manifest(AddonManifestBuilderV1 $addon): void {
+        if (method_exists($addon, 'registerParticipationResources')) {
+            $addon->registerParticipationResources([Participation_Resources::class, 'query']);
+        }
+        if (method_exists($addon, 'registerLearningWorkspace')) {
+            $addon->registerLearningWorkspace('학습자료', [Workspace_Provider::class, 'query'], false);
+        }
         $addon->manifest(
             namespace: 'learning_materials',
             version: LEARNING_MATERIALS_VERSION,
             pluginFile: LEARNING_MATERIALS_FILE,
-            requiresPlatform: '>=2.3.0 <3.0.0',
-            requiresAddonApi: '^1.4',
+            requiresPlatform: '>=2.18.0 <3.0.0',
+            requiresAddonApi: '^1.17',
             diagnosticLabel: '학습자료 공유 애드온',
             supportReference: 'learning-materials/addon-api-v1'
         );
@@ -66,6 +72,7 @@ final class Oj_Platform_Registration {
 
         $addon->onReady(static function (AddonRuntimeContextV1 $runtime): void {
             Runtime_Bridge::connect($runtime);
+            Participation_Resources::connect($runtime);
         });
     }
 
@@ -73,8 +80,8 @@ final class Oj_Platform_Registration {
         $addon->assetBundle(new AddonAssetBundleDefinitionV1(
             'addon.learning_materials.console_assets',
             'learning-materials-console',
-            array('resources/css/console.css', 'resources/css/catalog.css'),
-            array(),
+            array('resources/css/workspace.css'),
+            array('resources/js/edit-form.js'),
             array(),
             LEARNING_MATERIALS_VERSION
         ));
@@ -117,7 +124,7 @@ final class Oj_Platform_Registration {
         $addon->assetBundle(new AddonAssetBundleDefinitionV1(
             'addon.learning_materials.public_assets',
             'learning-materials-public',
-            array('resources/css/public.css', 'resources/css/catalog.css'),
+            array('resources/css/workspace.css'),
             array('resources/js/preview.js'),
             array(),
             LEARNING_MATERIALS_VERSION
@@ -139,6 +146,9 @@ final class Oj_Platform_Registration {
             array('addon.learning_materials.public_assets')
         ));
 
+        if($addon instanceof \CodingPanda\OjPlatform\AddonApi\V1\AddonChatContextManifestBuilderV1){
+            $addon->chatContextProvider(new \CodingPanda\OjPlatform\AddonApi\V1\AddonChatContextProviderDefinitionV1('addon.learning_materials.chat',['addon.learning_materials.show','addon.learning_materials.index'],new ChatContextProvider()));
+        }
         $addon->publicMenu(new AddonPublicMenuDefinitionV1(
             'addon.learning_materials.public_menu',
             __('학습자료', 'learning-materials'),

@@ -159,6 +159,43 @@ final class MigrationState
         return $this->completedWaves;
     }
 
+    public function hasCompletedRequiredWaves(): bool
+    {
+        $required = match ($this->wave) {
+            MigrationWave::AiFeedback => [MigrationWave::Auth, MigrationWave::Problems, MigrationWave::Submissions,
+                MigrationWave::Classes, MigrationWave::Contests, MigrationWave::Groups, MigrationWave::AiFeedback],
+            MigrationWave::AssessmentParticipation => [MigrationWave::Auth, MigrationWave::Problems, MigrationWave::Submissions,
+                MigrationWave::Classes, MigrationWave::Contests, MigrationWave::Groups, MigrationWave::AiFeedback,
+                MigrationWave::Messaging, MigrationWave::Research, MigrationWave::Settings,
+                MigrationWave::AssessmentWorkflow, MigrationWave::AssessmentParticipation],
+            default => null,
+        };
+        if ($required === null) { return false; }
+        $expected = array_map(static fn (MigrationWave $wave): string => $wave->value, $required);
+        return $this->hasExactCompletedWaveNames($expected);
+    }
+
+    public function canResumeParticipationWave(): bool
+    {
+        if ($this->wave !== MigrationWave::AssessmentWorkflow
+            || ! in_array($this->stage, [MigrationStage::JudgeCompatibility, MigrationStage::Cleanup], true)
+            || ! in_array($this->status, ['planned', 'needs_attention'], true)
+            || ! in_array($this->lastResultCode, ['migration.all_waves_observed', 'migration.plan_created', 'migration.cleanup_report_ready'], true)) {
+            return false;
+        }
+        return $this->hasExactCompletedWaveNames(['auth', 'problems', 'submissions', 'classes', 'contests', 'groups',
+            'ai_feedback', 'messaging', 'research', 'settings', 'assessment_workflow']);
+    }
+
+    /** @param list<string> $expected */
+    private function hasExactCompletedWaveNames(array $expected): bool
+    {
+        $actual = $this->completedWaves;
+        sort($expected, SORT_STRING);
+        sort($actual, SORT_STRING);
+        return $actual === $expected;
+    }
+
     /** @return array<string, string> */
     public function observationDays(): array
     {
@@ -508,7 +545,7 @@ final class MigrationState
     public function beginLegacyPluginDeactivation(DateTimeImmutable $now): self
     {
         if ($this->stage !== MigrationStage::Cleanup
-            || count($this->completedWaves) !== 7
+            || ! $this->hasCompletedRequiredWaves()
             || ! in_array($this->status, ['planned', 'needs_attention'], true)
             || ! in_array($this->lastResultCode, [
                 'migration.cleanup_report_ready',

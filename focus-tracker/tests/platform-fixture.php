@@ -28,6 +28,11 @@ function platform_fixture_root(): string {
     return dirname(__DIR__, 2) . '/oj-integration-rebuild/oj-platform';
 }
 
+function platform_fixture_core_version(): string {
+    preg_match('/^ \* Version:\s*(\S+)/m', file_get_contents(platform_fixture_root() . '/oj-platform.php'), $version);
+    return $version[1];
+}
+
 require_once platform_fixture_root() . '/src/Kernel/Autoloader.php';
 \CodingPanda\OjPlatform\Kernel\Autoloader::register(platform_fixture_root());
 require_once __DIR__ . '/check-context-fixture.php';
@@ -106,7 +111,7 @@ final class Platform_Fixture_Context_Gateway implements Api\AddonLearningContext
 
     public function listTeachingContexts(Api\AddonTeachingContextQueryV1 $query): Api\AddonContextPageV1 {
         $this->teachingCalls++;
-        return $this->page($query->cursor(), $query->limit());
+        return $this->page($query->cursor(), $query->limit(), $query->types());
     }
 
     public function listLearningContexts(Api\AddonLearningContextQueryV1 $query): Api\AddonContextPageV1 {
@@ -121,7 +126,7 @@ final class Platform_Fixture_Context_Gateway implements Api\AddonLearningContext
 
     public function authorize(Api\AddonContextAccessRequestV1 $request): Api\AddonContextAccessDecisionV1 {
         if (! empty($GLOBALS['focus_test_statistics_deny_context'])) {
-            return new Api\AddonContextAccessDecisionV1(false, 'fixture_denied', null, 'fixture-context');
+            return new Api\AddonContextAccessDecisionV1(false, 'addon_context_denied', null, 'fixture-context');
         }
         return new Api\AddonContextAccessDecisionV1(true, '', $this->context($request->contextType(), $request->contextId()), 'fixture-context');
     }
@@ -138,12 +143,49 @@ final class Platform_Fixture_Context_Gateway implements Api\AddonLearningContext
     }
 }
 
+/**
+ * Creates a schedule for a test. New schedules go through the production
+ * controller, which accepts groups only. A class (수업) target is seeded the
+ * way releases before 1.2.0 stored it, then reconciled exactly like the
+ * controller did, so tests keep proving that older class-targeted schedules
+ * still collect, score and report unchanged.
+ */
+function platform_fixture_create_activity(WP_REST_Request $request): WP_REST_Response|WP_Error {
+    $params = $request->get_json_params();
+    if (! is_array($params) || ($params['context_type'] ?? '') !== 'class') {
+        return \FocusTracker\Rest\Controllers\Activities_Controller::create($request);
+    }
+    $controller = \FocusTracker\Rest\Controllers\Activities_Controller::class;
+    $call = static function (string $method, ...$args) use ($controller) {
+        $reflection = new ReflectionMethod($controller, $method);
+        return $reflection->invoke(null, ...$args);
+    };
+    $user_id = get_current_user_id();
+    $revision = \FocusTracker\Addon\Context_Resolver::authorize($user_id, 'class', (string) $params['context_id'], \FocusTracker\Addon\Context_Resolver::OPERATION_MANAGE);
+    if (null === $revision) { return new WP_Error('focus_tracker_context_denied', 'legacy fixture denied', array('status' => 403)); }
+    $settings = \FocusTracker\Support\School_Defaults::for_teacher($user_id);
+    $id = \FocusTracker\Database\Activity_Repository::create(array(
+        'name' => (string) $params['name'], 'owner_user_id' => $user_id,
+        'context_type' => 'class', 'context_id' => (string) $params['context_id'],
+        'problem_ids' => $call('sanitize_problem_ids', $params['problem_ids'] ?? null),
+        'starts_at' => $call('to_mysql_utc', (string) $params['starts_at']),
+        'ends_at' => $call('to_mysql_utc', (string) $params['ends_at']),
+        'weight_focus' => isset($params['weight_focus']) ? (float) $params['weight_focus'] : $settings['weight_focus'],
+        'weight_selfreg' => isset($params['weight_selfreg']) ? (float) $params['weight_selfreg'] : $settings['weight_selfreg'],
+        'weight_activity' => isset($params['weight_activity']) ? (float) $params['weight_activity'] : $settings['weight_activity'],
+    ));
+    if (null === $id) { return new WP_Error('focus_tracker_create_failed', 'legacy fixture insert failed', array('status' => 500)); }
+    $created = \FocusTracker\Database\Activity_Repository::find($id);
+    $call('reconcile', $created, $revision);
+    return new WP_REST_Response($call('present', $created));
+}
+
 function platform_fixture_connect_runtime(int $contexts = 1, array $learners = array(1)): Platform_Fixture_Context_Gateway {
     $gateway = new Platform_Fixture_Context_Gateway($contexts, $learners);
     $runtime = new class($gateway) implements Api\AddonLearningCheckRuntimeContextV1 {
         public function __construct(private Api\AddonContextGatewayV1 $gateway) {}
         public function snapshot(): Api\AddonRuntimeSnapshotV1 {
-            return new Api\AddonRuntimeSnapshotV1('focus-tracker', FOCUS_TRACKER_VERSION, '>=2.3.0 <3.0.0', '2.3.22', '^1.4', '1.4.0', 'accepted', '', 'fixture-catalog', array(), 'fixture-runtime');
+            return new Api\AddonRuntimeSnapshotV1('focus-tracker', FOCUS_TRACKER_VERSION, '^2.16.0', platform_fixture_core_version(), '^1.16', '1.16.0', 'accepted', '', 'fixture-catalog', array(), 'fixture-runtime');
         }
         public function contexts(): Api\AddonContextGatewayV1 { return $this->gateway; }
         public function aiTasks(): Api\AddonAiTaskGatewayV1 { throw new LogicException('AI is outside this fixture.'); }
@@ -167,7 +209,7 @@ function platform_fixture_form(string $mode = 'code'): string {
     $features = new class implements Setting\FeatureFlags {
         public function isEnabled(string $featureKey): bool { return true; }
     };
-    $environment = PluginEnvironment::fromPluginFile(platform_fixture_root() . '/oj-platform.php', '2.3.22', '6.6', '8.3');
+    $environment = PluginEnvironment::fromPluginFile(platform_fixture_root() . '/oj-platform.php', platform_fixture_core_version(), '6.6', '8.3');
     $editors = new Submission\SubmissionEditorExtensionRegistry();
     $editors->register(new BlocklyEditorExtension(new BlocklySettingsProvider($settings, $features), new BlocklyProfileCatalog(), new WordPressBlocklyAssets($environment)));
     $urls = new class implements Access\ActionUrlProvider {
@@ -196,7 +238,7 @@ function platform_fixture_renderer(): HtmlDocumentRenderer {
     $catalog->commitAndFreeze(array(new Addon\AddonCatalogEntry('focus-tracker', platform_fixture_manifest(), 'accepted', '')));
     $extensions = new Addon\AddonDocumentExtensions(new Addon\WordPressAddonAssetRenderer());
     $extensions->replace($catalog);
-    $assets = new WordPressUiAssetLocator(PluginEnvironment::fromPluginFile(platform_fixture_root() . '/oj-platform.php', '2.3.22', '6.6', '8.3'));
+    $assets = new WordPressUiAssetLocator(PluginEnvironment::fromPluginFile(platform_fixture_root() . '/oj-platform.php', platform_fixture_core_version(), '6.6', '8.3'));
     return new HtmlDocumentRenderer($assets, 'OJ Platform fixture', $extensions);
 }
 

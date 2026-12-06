@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="660" viewBox="0 0 1000 660">
+<rect width="1000" height="660" fill="white"/><style>text{font-family:'Malgun Gothic',Arial,sans-serif;font-size:29px;fill:#17232a}.t{font-size:36px;font-weight:700}.s{font-size:24px}</style>
+<text x="40" y="55" class="t">359도에서 1도까지: 가까운 변화는 2도</text>
+<text x="40" y="98" class="s">0도와 360도는 같은 방향이다. 일반 수직선의 평균을 그대로 쓰지 않는다.</text>
+<circle cx="310" cy="355" r="185" fill="none" stroke="#b9cbd3" stroke-width="3"/>
+<path d="M310 170V540 M125 355H495" stroke="#d6e0e4" stroke-width="2"/>
+<path d="M310 355L306.8 170.0 M310 355L313.2 170.0" stroke="#c34c4c" stroke-width="5"/>
+<text x="266" y="142">0도·북</text><text x="518" y="330">90도·동</text><text x="245" y="584">180도·남</text><text x="34" y="359" class="s">270도</text>
+<path d="M277 172Q310 138 344 172" fill="none" stroke="#c34c4c" stroke-width="4"/>
+<text x="610" y="227">359도 ↔ 1도</text><text x="610" y="281">가까운 간격 = 2도</text>
+<text x="610" y="378" class="s">산술 평균은 180도지만</text><text x="610" y="420" class="s">두 방향은 북쪽 근처다.</text>
+<text x="40" y="635" class="s">논리 각도의 설명도다. 센서 보정·자기 간섭·미준비값 −1003은 본문에서 따로 판정한다.</text>
+</svg>

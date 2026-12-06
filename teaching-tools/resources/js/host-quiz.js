@@ -418,11 +418,12 @@
                 if (options.length < 2) {
                     throw new Error('선택지를 2개 이상 입력하세요.');
                 }
-                if (gradedInput.checked && (correctIndex === null || correctIndex >= options.length)) {
+                if (gradedInput.checked && (correctIndex === null || !optionValues[correctIndex]?.trim())) {
                     throw new Error('정답 선택지를 지정하세요.');
                 }
                 state.options = options;
-                state.correctIndex = gradedInput.checked ? correctIndex : null;
+                state.correctIndex = gradedInput.checked
+                    ? optionValues.slice(0, correctIndex).filter(value => value.trim()).length : null;
                 state.votes = [];
             } else if (responseType === 'scale') {
                 state.scaleMin = 1;
@@ -432,6 +433,24 @@
             }
             return state;
         }
+
+        window.HttAssessmentDesign?.(root, 'quiz', request, function () {
+            return {...buildState(), mode: root.querySelector('input[name="htt-quiz-mode"]:checked').value};
+        }, function (data) {
+            root.querySelector('input[name="htt-quiz-mode"][value="'+(data.mode === 'live' ? 'live' : 'solo')+'"]').checked = true;
+            root.querySelector('input[name="htt-quiz-type"][value="'+data.responseType+'"]').checked = true;
+            questionInput.value = data.question;
+            blockedWordsInput.value = data.blockedWords.join(', ');
+            moderationRequiredInput.checked = data.moderationRequired;
+            optionValues = data.options?.slice() || ['', ''];
+            correctIndex = data.correctIndex ?? null;
+            gradedInput.checked = correctIndex !== null;
+            scaleMaxInput.value = String(data.scaleMax || 5);
+            scaleLowInput.value = data.scaleLowLabel || '';
+            scaleHighInput.value = data.scaleHighLabel || '';
+            renderOptionRows();
+            updateTypeFields();
+        }, function (message) { showMessages([{type:'warning', text:message}]); });
 
         gradedInput.addEventListener('change', function () {
             readOptionsFromInputs();
@@ -462,7 +481,7 @@
             quizState = state;
             latestResponses = [];
 
-            request('/sessions', 'POST', { toolType: 'quiz', mode: mode, state: state }).then(function (data) {
+            request('/sessions', 'POST', { toolType: 'quiz', mode: mode, state: state, designRef: root.dataset.assessmentDesignRef || '' }).then(function (data) {
                 joinCode = data.joinCode;
                 setup.hidden = true;
                 resultEl.hidden = false;

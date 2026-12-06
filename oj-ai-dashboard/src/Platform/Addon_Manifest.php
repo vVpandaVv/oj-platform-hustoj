@@ -43,7 +43,9 @@ final class Addon_Manifest {
 	public const CONSOLE_STORAGE_DETAIL   = 'addon.oj_ai_dashboard.console.settings.storage_detail';
 	public const PUBLIC_WORKSHEETS        = 'addon.oj_ai_dashboard.public.worksheets';
 	public const PUBLIC_ASSIGNMENT        = 'addon.oj_ai_dashboard.public.assignments.show';
+	public const PUBLIC_CLASS_PREVIEW     = 'addon.oj_ai_dashboard.public.assignment_preview';
 	public const PUBLIC_RESULT            = 'addon.oj_ai_dashboard.public.results.show';
+	public const PUBLIC_WORKFLOW_RESULT   = 'addon.oj_ai_dashboard.public.assignment_results.show';
 	public const ASSET_CONSOLE            = 'addon.oj_ai_dashboard.asset.console';
 	public const ASSET_SETTINGS           = 'addon.oj_ai_dashboard.asset.settings';
 	public const ASSET_WORKSHEET_EDITOR   = 'addon.oj_ai_dashboard.asset.worksheet_editor';
@@ -87,10 +89,38 @@ final class Addon_Manifest {
 		);
 
 		self::add_capabilities( $builder );
+		$participation_source = $page_handlers['participation_source'] ?? null;
+		if ( $participation_source instanceof Participation_Source && method_exists( $builder, 'registerParticipationSource' ) ) {
+			$builder->registerParticipationSource( $participation_source );
+		}
+		$workflow_source = $page_handlers['assessment_workflow_source'] ?? null;
+		if ( $workflow_source instanceof Assessment_Workflow_Source && method_exists( $builder, 'registerAssessmentWorkflowSource' ) ) {
+			$builder->registerAssessmentWorkflowSource( $workflow_source );
+		}
+		if ( method_exists( $builder, 'registerLearningWorkspace' ) ) {
+			$publication = $page_handlers['assessment_workflow_publication'] ?? null;
+			Learning_Workspace::connect(
+				$policy,
+				$publication instanceof Assessment_Workflow_Publication ? $publication->legacy_allowed( ... ) : null,
+				$publication instanceof Assessment_Workflow_Publication ? $publication->results( ... ) : null
+			);
+			$builder->registerLearningWorkspace( 'AI 활동지', array( Learning_Workspace::class, 'query' ) );
+		}
 		foreach ( self::asset_bundles() as $bundle ) {
 			$builder->assetBundle( $bundle );
 		}
 		self::add_pages( $builder, $policy, $page_handlers );
+		$result_handler = $page_handlers[ self::PUBLIC_RESULT ] ?? null;
+		if ( $result_handler instanceof Student_Result_Page_Handler && class_exists( \CodingPanda\OjPlatform\AddonApi\V1\AddonChatContextCallbackV1::class )
+			&& $builder instanceof \CodingPanda\OjPlatform\AddonApi\V1\AddonChatContextManifestBuilderV1 ) {
+			$builder->chatContextProvider(
+				new \CodingPanda\OjPlatform\AddonApi\V1\AddonChatContextProviderDefinitionV1(
+					'addon.oj_ai_dashboard.chat',
+					array( self::PUBLIC_RESULT ),
+					new \CodingPanda\OjPlatform\AddonApi\V1\AddonChatContextCallbackV1( $result_handler->chat_context( ... ) )
+				)
+			);
+		}
 		// Addon API 1.3 (OJ Platform 2.1+): the platform draws the local navigation.
 		$platform_local_nav = $builder instanceof AddonConsoleLocalNavBuilderV1;
 		foreach ( self::console_menus( $platform_local_nav ) as $menu ) {
@@ -167,7 +197,7 @@ final class Addon_Manifest {
 				self::ASSET_SUBMISSION_DOCUMENT,
 				'oj-ai-dashboard-submission-document',
 				array( 'resources/css/submission-document.css' ),
-				array( 'resources/js/submission-document.js' ),
+				array( 'resources/js/submission-document.js', 'resources/js/native-assessment-documents.js' ),
 				array(),
 				OJ_AI_DASHBOARD_VERSION
 			),
@@ -202,6 +232,7 @@ final class Addon_Manifest {
 				),
 				array(
 					'resources/js/worksheet-workflow.js',
+					'resources/js/submission-studio.js',
 					'resources/js/assessment-projects.js',
 					'resources/js/assignment-workbench.js',
 					'resources/js/worksheet-authoring-workbench.js',
@@ -371,8 +402,8 @@ final class Addon_Manifest {
 					$page['key'],
 					$page['path'],
 					$handler,
-					Addon_Capabilities::PARTICIPATE,
-					array( $page['asset'] )
+					self::PUBLIC_CLASS_PREVIEW === $page['key'] ? Addon_Capabilities::VIEW_REPORTS : Addon_Capabilities::PARTICIPATE,
+					self::PUBLIC_CLASS_PREVIEW === $page['key'] ? array() : ( self::ASSET_PUBLIC === $page['asset'] ? array( self::ASSET_SUBMISSION_DOCUMENT, $page['asset'] ) : array( $page['asset'] ) )
 				)
 			);
 		}
@@ -423,12 +454,8 @@ final class Addon_Manifest {
 			return array();
 		}
 		$items = array(
-			array( 'projects', '평가 프로젝트', self::CONSOLE_PROJECTS, 10 ),
+			array( 'projects', '평가 목록', self::CONSOLE_PROJECTS, 10 ),
 			array( 'worksheets', '활동지 보관함', self::CONSOLE_WORKSHEETS, 20 ),
-			array( 'assignments', '배포·제출', self::CONSOLE_ASSIGNMENTS, 30 ),
-			array( 'assessments', '평가', self::CONSOLE_ASSESSMENTS, 40 ),
-			array( 'criteria', '평가 기준', self::CONSOLE_CRITERIA, 50 ),
-			array( 'reports', '보고서', self::CONSOLE_REPORTS, 60 ),
 			array( 'settings', '설정', self::CONSOLE_SETTINGS, 70 ),
 		);
 		return array_map(
@@ -593,6 +620,18 @@ final class Addon_Manifest {
 				'path'  => '/oj-addons/oj-ai-dashboard/assignments/{assignment_id}',
 				'title' => '활동지 작성',
 				'asset' => self::ASSET_STUDENT_WORKSHEET,
+			),
+			array(
+				'key'   => self::PUBLIC_CLASS_PREVIEW,
+				'path'  => '/oj-addons/oj-ai-dashboard/assignment-previews/{group_id}/{assignment_id}',
+				'title' => '수업 활동지 미리보기',
+				'asset' => '',
+			),
+			array(
+				'key'   => self::PUBLIC_WORKFLOW_RESULT,
+				'path'  => '/oj-addons/oj-ai-dashboard/assignment-results/{assignment_id}',
+				'title' => '내 결과',
+				'asset' => self::ASSET_PUBLIC,
 			),
 			array(
 				'key'   => self::PUBLIC_RESULT,

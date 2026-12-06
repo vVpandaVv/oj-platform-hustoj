@@ -4,13 +4,13 @@ namespace EduGames\Multiplayer;
 
 /** Shared room membership and start rules, independent of a game board. */
 final class Room_Lobby {
-    public static function create(string $code,array $actor,array $config,int $now,string $seed): array {
+    public static function create(string $code,array $actor,array $config,int $now,string $seed,bool $individual=false): array {
         $mode=$config['mode']??(Room_Policy::teacher($actor)?'official':'practice');
         if(!in_array($mode,array('official','practice'),true))throw new Failure('경기 종류를 확인하세요.',422);
         if($mode==='official'&&!Room_Policy::teacher($actor))throw new Failure('학생은 연습방만 만들 수 있습니다.',403);
         $assignment=$config['assignment']??'auto';$pace=$config['botPace']??'slow';
         if(!in_array($assignment,array('auto','manual'),true)||!in_array($pace,array('slow','normal','fast'),true))throw new Failure('팀 배정 또는 봇 속도를 확인하세요.',422);
-        $teams=Binary_Room::integer($config['teams']??2,2,6);$capacity=Binary_Room::integer($config['capacity']??5,2,6);
+        $teams=Binary_Room::integer($config['teams']??2,2,6);$capacity=Binary_Room::integer($config['capacity']??5,$individual?1:2,6);
         $duration=Binary_Room::integer($config['duration']??180,120,300);
         if(!in_array($duration,array(120,180,300),true))throw new Failure('경기 시간은 2·3·5분 중 선택하세요.',422);
         $difficulty=$config['difficulty']??'standard';
@@ -19,7 +19,7 @@ final class Room_Lobby {
         $title=trim($config['title']??'실시간 팀전');
         if($title===''||strlen($title)>180||preg_match('/[<>\x00-\x1f]/u',$title))throw new Failure('방 이름을 확인하세요.',422);
         $s=array('code'=>$code,'title'=>$title,'host'=>(int)$actor['id'],'createdAt'=>$now,'updatedAt'=>$now,'status'=>'lobby','revision'=>1,'round'=>1,'seed'=>$seed,
-            'creationKey'=>(string)($config['op']??''),'config'=>array('teams'=>$teams,'capacity'=>$capacity,'duration'=>$duration,'difficulty'=>$difficulty,'mode'=>$mode,'assignment'=>$assignment,'botPace'=>$pace),
+            'creationKey'=>(string)($config['op']??''),'config'=>array('teams'=>$teams,'capacity'=>$capacity,'duration'=>$duration,'difficulty'=>$difficulty,'mode'=>$mode,'assignment'=>$assignment,'botPace'=>$pace,'individual'=>$individual),
             'players'=>array(),'boards'=>array(),'operations'=>array());
         return !empty($config['participate'])?self::command($s,$actor,array('type'=>'join'),$now):$s;
     }
@@ -84,7 +84,7 @@ final class Room_Lobby {
             elseif($type==='bot-add')$s=self::add_bot($s,Binary_Room::integer($c['team']??0,1,$s['config']['teams']),$now);
             else{
                 $counts=array_fill(1,$s['config']['teams'],0);foreach($s['players'] as $p){if($p['team']<1)throw new Failure('미배정 참가자의 팀을 먼저 정하세요.');$counts[$p['team']]++;}
-                $target=max(2,max($counts));foreach($counts as $team=>$count)for($i=$count;$i<$target;$i++)$s=self::add_bot($s,$team,$now);
+                $target=max(!empty($s['config']['individual'])?1:2,max($counts));foreach($counts as $team=>$count)for($i=$count;$i<$target;$i++)$s=self::add_bot($s,$team,$now);
             }
             return self::unready($s);
         }
@@ -96,7 +96,7 @@ final class Room_Lobby {
             if(!$host)throw new Failure('방장만 시작할 수 있습니다.',403);
             self::phase($s,'lobby');$counts=array_fill(1,$s['config']['teams'],0);
             foreach($s['players'] as $p){if($p['team']<1)throw new Failure('미배정 참가자의 팀을 먼저 정하세요.');if(!$p['ready']||(empty($p['bot'])&&$p['seen']<$now-15000))throw new Failure('접속한 모든 참가자가 준비해야 합니다.');$counts[$p['team']]++;}
-            if(min($counts)<2||count(array_unique($counts))!==1)throw new Failure('각 팀 2명 이상, 같은 인원으로 편성하세요.');
+            if(!empty($s['config']['individual'])?array_sum($counts)<2:(min($counts)<2||count(array_unique($counts))!==1))throw new Failure(!empty($s['config']['individual'])?'레이스는 2명 이상 참가해야 합니다.':'각 팀 2명 이상, 같은 인원으로 편성하세요.');
             $s['status']='playing';$s['startedAt']=$now+3000;$s['wallStartedAt']=$now+3000;$s['endsAt']=$s['startedAt']+$s['config']['duration']*1000;$s['pausedMs']=0;$s['botState']=array();
             return $s;
         }

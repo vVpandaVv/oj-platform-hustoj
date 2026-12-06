@@ -10,6 +10,10 @@ use CodingPanda\OjPlatform\AddonApi\V1\AddonPageResponseV1;
  * Older Addon API versions retain their existing HTML response contract.
  */
 final class Page_Response {
+    public static function denied(string $message): AddonPageResponseV1 {
+        return AddonPageResponseV1::html('접근 제한', esc_html($message), 403);
+    }
+
     public static function console(string $title, string $body, int $status = 200): AddonPageResponseV1 {
         return self::themed($title, $body, $status);
     }
@@ -22,9 +26,13 @@ final class Page_Response {
         return AddonPageResponseV1::html($title, $body, $status);
     }
 
-    /** Page header in the shared shell style: eyebrow, h1, one-line description, optional actions. */
-    public static function header(string $eyebrow, string $title, string $description, string $actions_html = ''): string {
-        $html = '<header class="ojp-page-header"><div>'
+    /**
+     * Page header in the shared shell style: optional back link (pre-escaped
+     * HTML, D-011 item views), eyebrow, h1, one-line description, optional actions.
+     */
+    public static function header(string $eyebrow, string $title, string $description, string $actions_html = '', string $back_html = ''): string {
+        $html = '<header class="ojp-workspace__header"><div class="ojp-workspace__identity">'
+            . $back_html
             . '<p class="ojp-eyebrow">' . esc_html($eyebrow) . '</p>'
             . '<h1>' . esc_html($title) . '</h1>';
         if ('' !== $description) {
@@ -32,7 +40,7 @@ final class Page_Response {
         }
         $html .= '</div>';
         if ('' !== $actions_html) {
-            $html .= '<div class="ojp-heading-actions">' . $actions_html . '</div>';
+            $html .= '<div class="ojp-workspace__actions">' . $actions_html . '</div>';
         }
 
         return $html . '</header>';

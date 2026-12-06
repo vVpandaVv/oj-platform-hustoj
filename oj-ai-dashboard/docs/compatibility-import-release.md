@@ -59,3 +59,10 @@ npm run release:package
 ```
 
 결과물은 `dist/oj-ai-dashboard-<version>.zip`에 생성한다. 패키지는 플러그인 폴더를 포함하며 `.git`, `.agents`, `.codex`, `node_modules`, `vendor`, `dist`는 제외한다.
+
+### 1.7.0 평가 프로젝트 공유
+
+교사 화면에서 평가 프로젝트를 파일로 옮길 때 플랫폼의 평가 공유 제공자 필터로 프로젝트, 활동지, 첨부와 루브릭을 복원합니다. 공개 API 1.15.0 소스에 `AddonAssessmentProblemsV1`과 `AddonPracticeTemplateV1`이 추가된 조합을 검증했습니다. 대시보드의 등록 진입점과 교사용 화면 변경을 반영해 `scripts/fingerprint-release-boundaries.mjs`로 배포 경계 지문을 다시 산출했습니다. 데이터베이스와 REST 경계의 지문은 이전과 같습니다.
+
+1.7.1에서는 혼합 수업이 가리키는 활동지 한 건을 배포 시점의 원본 및 기준 판과 함께 복원합니다. 작업공간은 교사에게 새 활동지 편집 주소를 반환합니다. 학생에게는 새 활동지와 같은 그룹·대상·일정을 확인한 뒤 해당 그룹 배포 주소를 반환합니다.
+

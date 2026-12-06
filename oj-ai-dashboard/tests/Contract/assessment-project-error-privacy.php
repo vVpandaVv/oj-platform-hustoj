@@ -83,6 +83,16 @@ $project_permissions = new Rest_Permission_Handoff(
 );
 $project_repository  = new class() implements Project_Repository_Port_Interface {
 	/**
+	 * Reject an unexpected review lookup in this REST fixture.
+	 *
+	 * @param int    $actor Requesting user.
+	 * @param string $id    Project identifier.
+	 * @throws LogicException Always, because this request must not query reviews.
+	 */
+	public function current_checks( int $actor, string $id ): array {
+		throw new LogicException( 'Unexpected project review query' );
+	}
+	/**
 	 * Failure.
 	 *
 	 * @var Throwable
@@ -176,7 +186,8 @@ $project_repository  = new class() implements Project_Repository_Port_Interface 
 	 * @throws \Throwable Propagates validation or dependency failures.
 	 */
 	public function for_worksheet( string $worksheet, ?array $pin = null, ?int $actor = null, bool $workspace = false ): ?array {
-		throw new LogicException( 'Unexpected lookup' );
+		s17_assert( 42 === $actor && $workspace, 'Worksheet preference requires owner lookup.' );
+		return $worksheet === s17_id( 915 ) ? array( 'project_id' => s17_id( 912 ) ) : null;
 	}
 	/**
 	 * For publication.
@@ -297,3 +308,57 @@ s17_assert( true !== $project_permissions->check( $missing_nonce, Access_Policy_
 $missing_key = new S17_Request( 'POST', array( 'X-WP-Nonce' => 's17-valid-nonce' ), array(), array( 'project_id' => s17_id( 912 ) ) );
 s17_assert( true !== $project_permissions->check( $missing_key, Access_Policy_Request::SHELL_CONSOLE, 'assessment_project.archive', array( Addon_Capabilities::MANAGE_WORKSHEETS ) ), 'Archive accepted missing idempotency key.' );
 echo "Project archive REST passed: authenticated actor, capability, nonce/key, strict boolean/version input, owner injection rejected, exception privacy.\n";
+
+if ( ! function_exists( 'get_option' ) ) {
+	/**
+	 * Read a preference from the in-memory option store.
+	 *
+	 * @param string $name    Option key.
+	 * @param mixed  $default Fallback for an unset option.
+	 * @return mixed
+	 */
+	function get_option( $name, $default = false ) {
+		return $GLOBALS['test_gradebook_options'][ $name ] ?? $default;
+	}
+}
+if ( ! function_exists( 'update_option' ) ) {
+	/**
+	 * Save a preference after checking its autoload policy.
+	 *
+	 * @param string $name     Option key.
+	 * @param mixed  $value    New value.
+	 * @param bool   $autoload Requested autoload flag.
+	 * @return bool
+	 */
+	function update_option( $name, $value, $autoload ) {
+		s17_assert( false === $autoload, 'Preferences must not autoload.' );
+		$GLOBALS['test_gradebook_options'][ $name ] = $value;
+		return true;
+	}
+}
+foreach ( array(
+	array( 'GET', 915, '', '', 200 ),
+	array( 'POST', 916, 'auto', 'graded', 404 ),
+	array( 'GET', 916, '', '', 404 ),
+	array( 'POST', 915, 'auto', 'invalid', 422 ),
+	array( 'POST', 915, 'auto', 'writing', 200 ),
+	array( 'POST', 915, 'auto', 'writing', 200 ),
+	array( 'POST', 915, 'auto', 'graded', 409 ),
+	array( 'GET', 915, '', '', 200 ),
+) as [$method, $sheet, $expected, $mode, $status] ) {
+	$op  = 'POST' === $method ? 'set_gradebook_mode' : 'gradebook_mode';
+	$req = new S17_Request(
+		$method,
+		array( 'X-WP-Nonce' => 's17-valid-nonce' ) + ( 'POST' === $method ? array( 'Idempotency-Key' => 'gradebook-test-0001' ) : array() ),
+		array(
+			'command_id' => 'gradebook-test-0001',
+			'expected'   => array( 'mode' => $expected ),
+			'payload'    => array( 'mode' => $mode ),
+		),
+		array( 'worksheet_id' => s17_id( $sheet ) )
+	);
+	s17_same( true, $project_permissions->check( $req, Access_Policy_Request::SHELL_CONSOLE, 'assessment_project.' . $op, array( Addon_Capabilities::MANAGE_WORKSHEETS ) ), 'Grant for gradebook mode.' );
+	$result = $project_controller->execute( $req, $op );
+	s17_same( $status, $result instanceof WP_Error ? $result->get_error_data()['status'] : $result->get_status(), 'Gradebook preference ownership and stale data.' );
+}
+echo "Worksheet gradebook mode REST: own worksheet read/write, other owner denied, invalid mode and stale edit rejected.\n";

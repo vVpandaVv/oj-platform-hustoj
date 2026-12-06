@@ -19,12 +19,13 @@ $old = envLogic('OLD_ZIP'); $upgrader = new Plugin_Upgrader(new Automatic_Upgrad
 $active = activate_plugin('oj-logic-lab/oj-logic-lab.php'); checkLogic(!is_wp_error($active) && is_plugin_active('oj-logic-lab/oj-logic-lab.php'), 'real addon activation with dependencies');
 $beforeTables = $wpdb->get_col('SHOW TABLES'); $beforeQueries = $wpdb->num_queries; \OjLogicLab\Core\Plugin::activate(false); checkLogic($wpdb->num_queries === $beforeQueries, 'addon activation adds zero DB queries');
 deactivate_plugins('oj-logic-lab/oj-logic-lab.php');
-$baseUpgrade = $upgrader->install(envLogic('BASE_ZIP'), ['overwrite_package' => true]); checkLogic($baseUpgrade === true, '0.5.0 replaced by immutable 1.0.1 ZIP with WordPress upgrader');
-$baseHeaders = get_plugin_data(WP_PLUGIN_DIR . '/oj-logic-lab/oj-logic-lab.php', false, false); checkLogic($baseHeaders['Version'] === '1.0.1', 'intermediate stable version');
+$baseVersion = envLogic('BASE_VERSION'); $targetVersion = envLogic('TARGET_VERSION');
+$baseUpgrade = $upgrader->install(envLogic('BASE_ZIP'), ['overwrite_package' => true]); checkLogic($baseUpgrade === true, '0.5.0 replaced by immutable ' . $baseVersion . ' ZIP with WordPress upgrader');
+$baseHeaders = get_plugin_data(WP_PLUGIN_DIR . '/oj-logic-lab/oj-logic-lab.php', false, false); checkLogic($baseHeaders['Version'] === $baseVersion, 'intermediate stable version');
 $newZip = getenv('LOGIC_TEST_NEW_ZIP');
-if ($newZip) { $upgraded = $upgrader->install($newZip, ['overwrite_package' => true]); checkLogic($upgraded === true, 'release ZIP replaced 1.0.1 with WordPress upgrader'); }
+if ($newZip) { $upgraded = $upgrader->install($newZip, ['overwrite_package' => true]); checkLogic($upgraded === true, 'release ZIP replaced ' . $baseVersion . ' with WordPress upgrader'); }
 else { $next = envLogic('NEW_DIR'); foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($next, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::SELF_FIRST) as $file) { $relative = substr($file->getPathname(), strlen($next) + 1); $target = WP_PLUGIN_DIR . '/oj-logic-lab/' . $relative; if ($file->isDir()) { if (!is_dir($target)) mkdir($target, 0777, true); } else copy($file->getPathname(), $target); } }
-$headers = get_plugin_data(WP_PLUGIN_DIR . '/oj-logic-lab/oj-logic-lab.php', false, false); checkLogic($headers['Version'] === '1.0.2', 'upgrade source version');
+$headers = get_plugin_data(WP_PLUGIN_DIR . '/oj-logic-lab/oj-logic-lab.php', false, false); checkLogic($headers['Version'] === $targetVersion, 'upgrade source version');
 $active = activate_plugin('oj-logic-lab/oj-logic-lab.php'); checkLogic(!is_wp_error($active), 'reactivation after upgrade'); checkLogic($beforeTables === $wpdb->get_col('SHOW TABLES'), 'upgrade creates no addon DB tables');
 $student = wp_insert_user(['user_login' => 'logic_student', 'user_pass' => bin2hex(random_bytes(16)), 'user_email' => 'logic_student@example.invalid', 'role' => 'subscriber']); $other = wp_insert_user(['user_login' => 'logic_other', 'user_pass' => bin2hex(random_bytes(16)), 'user_email' => 'logic_other@example.invalid', 'role' => 'subscriber']); checkLogic(is_int($student) && is_int($other), 'real separate WordPress users');
 get_user_by('id', $student)->add_cap('oj_logic_lab_learn'); get_user_by('id', 1)->add_cap('oj_logic_lab_learn');
@@ -33,7 +34,18 @@ $keys = []; $handler = new \OjLogicLab\Addon\PageHandler();
 foreach ([$student, $other] as $id) { wp_set_current_user($id); $response = $handler->handle(new \CodingPanda\OjPlatform\AddonApi\V1\AddonPageRequestV1('addon.oj_logic_lab.learn', $id, [], [], 'ko_KR', 'test')); preg_match('/data-storage-key="([a-f0-9]+)"/', $response->body(), $m); $keys[] = $m[1] ?? ''; }
 checkLogic($keys[0] !== '' && $keys[0] !== $keys[1], 'account-specific browser storage namespaces');
 function freshLogicRequest(): string { $process = proc_open(['D:/php/php.exe', '-d', 'extension=mysqli', '-d', 'extension=mbstring', '-r', 'require getenv("LOGIC_TEST_NEW_DIR") . "/tests/wordpress-upgraded.php";'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes); $out = stream_get_contents($pipes[1]); $error = stream_get_contents($pipes[2]); fclose($pipes[1]); fclose($pipes[2]); $exit = proc_close($process); if ($exit !== 0) throw new RuntimeException('Fresh release request: ' . $error); return $out; }
-$childOut = freshLogicRequest(); checkLogic(str_contains($childOut, '1.0.2 routeCases=4'), 'fresh request runs final code and checks all four real platform route statuses');
+$childOut = freshLogicRequest(); checkLogic(str_contains($childOut, $targetVersion . ' routeCases=4'), 'fresh request runs final code and checks all four real platform route statuses');
 preg_match('/handlerQueries=(\d+)/', $childOut, $budget); $added = isset($budget[1]) ? (int) $budget[1] : -1; checkLogic($added === 0, '1000 steady-state page-handler renders add zero DB queries');
-if ($newZip) { wp_set_current_user(1); deactivate_plugins('oj-logic-lab/oj-logic-lab.php'); $deleted = delete_plugins(['oj-logic-lab/oj-logic-lab.php']); checkLogic($deleted === true && !is_dir(WP_PLUGIN_DIR . '/oj-logic-lab'), 'fixture addon files removed before clean final installation'); $installedFinal = $upgrader->install($newZip); checkLogic($installedFinal === true, 'final ZIP clean installation with WordPress upgrader'); checkLogic(!is_wp_error(activate_plugin('oj-logic-lab/oj-logic-lab.php')), 'final clean installation activation'); $fresh = freshLogicRequest(); checkLogic(str_contains($fresh, '1.0.2 routeCases=4') && str_contains($fresh, 'handlerQueries=0'), 'clean installation fresh request: routes and zero-query budget'); checkLogic($beforeTables === $wpdb->get_col('SHOW TABLES'), 'clean installation creates no addon tables'); }
-echo json_encode(['wordpress' => get_bloginfo('version'), 'checks' => $checks, 'handlerRenders' => 1000, 'addedHandlerQueries' => $added, 'tablesAddedByAddon' => 0, 'upgrade' => '0.5.0 -> 1.0.1 -> 1.0.2', 'cleanFinalInstallation' => (bool) $newZip, 'roleChecks' => ['anonymous', 'denied', 'learner', 'administrator']], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) . PHP_EOL;
+if ($newZip) {
+    wp_set_current_user(1);
+    deactivate_plugins('oj-logic-lab/oj-logic-lab.php');
+    $deleted = delete_plugins(['oj-logic-lab/oj-logic-lab.php']);
+    checkLogic($deleted === true && !is_dir(WP_PLUGIN_DIR . '/oj-logic-lab'), 'fixture addon files removed before clean final installation');
+    $installedFinal = $upgrader->install($newZip);
+    checkLogic($installedFinal === true, 'final ZIP clean installation with WordPress upgrader');
+    checkLogic(!is_wp_error(activate_plugin('oj-logic-lab/oj-logic-lab.php')), 'final clean installation activation');
+    $fresh = freshLogicRequest();
+    checkLogic(str_contains($fresh, $targetVersion . ' routeCases=4') && str_contains($fresh, 'handlerQueries=0'), 'clean installation fresh request: routes and zero-query budget');
+    checkLogic($beforeTables === $wpdb->get_col('SHOW TABLES'), 'clean installation creates no addon tables');
+}
+echo json_encode(['wordpress' => get_bloginfo('version'), 'checks' => $checks, 'handlerRenders' => $newZip ? 2000 : 1000, 'handlerAccount' => 'learner', 'addedHandlerQueries' => $added, 'tablesAddedByAddon' => 0, 'upgrade' => '0.5.0 -> ' . $baseVersion . ' -> ' . $targetVersion, 'cleanFinalInstallation' => (bool) $newZip, 'roleChecks' => ['anonymous', 'denied', 'learner', 'administrator']], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) . PHP_EOL;

@@ -41,14 +41,16 @@ function snapshot():array{
     return array('cells'=>hash('sha256',(string)$wpdb->get_var($wpdb->prepare('SELECT cells FROM '.Installer::notebooks_table().' WHERE user_id=%d',(int)$state['student']))),
       'cell_types'=>array_map(static fn($cell)=>$cell['type']??'code',$book['cells']),'body_hashes'=>array_map(static fn($cell)=>hash('sha256',$cell['code']??''),$book['cells']),'datasets'=>hash('sha256',wp_json_encode($datasets)),'uploads'=>hash('sha256',wp_json_encode($uploads)),
       'key_readable'=>Kaggle_Settings::key()==='fixture-rehearsal-key','sample_count'=>count($datasets),'schema'=>get_option('oj_code_lab_db_version'),
-      'credential_option_hash'=>hash('sha256',wp_json_encode(get_option('oj_code_lab_kaggle_credentials',null))));
+      'credential_option_hash'=>hash('sha256',wp_json_encode(get_option('oj_code_lab_kaggle_credentials',null))),
+      // Schema 3 (1.5.0) project tables; absent in older releases.
+      'projects'=>method_exists(Installer::class,'projects_table')?hash('sha256',wp_json_encode($wpdb->get_results('SELECT uuid,kind,visibility,status,title,revision FROM '.Installer::projects_table().' ORDER BY id',ARRAY_A))):'none');
 }
 wp_set_current_user(1);
 if($phase==='fresh-install'){
     $expected=json_decode(getenv('OCL_REHEARSAL_FRESH_SAMPLE_KEYS'),true,512,JSON_THROW_ON_ERROR);
     if(!is_array($expected) || !$expected || array_filter($expected,static fn($key)=>!is_string($key)||preg_match('/^[a-z0-9_]+$/D',$key)!==1)){throw new RuntimeException('Explicit expected fresh sample keys required');}
     sort($expected);oj_code_lab_activate();
-    must(Installer::tables_exist() && get_option('oj_code_lab_db_version')==='2','fresh new ZIP creates verified schema 2');
+    must(Installer::tables_exist() && get_option('oj_code_lab_db_version')===Installer::SCHEMA_VERSION,'fresh new ZIP creates verified schema '.Installer::SCHEMA_VERSION);
     $rows=Datasets::all();$keys=array_column($rows,'sampleKey');sort($keys);
     must($keys===$expected,'fresh new ZIP seeds exactly the approved sample keys');
     must(count($rows)===count($expected),'fresh new ZIP has no unapproved legacy sample rows');
@@ -77,7 +79,15 @@ if($phase==='fresh-install'){
 }elseif($phase==='upgrade'){
     oj_code_lab_activate();$after=snapshot();
     foreach(array('cells','cell_types','body_hashes','datasets','uploads','key_readable','sample_count') as $key){must($after[$key]===$state['before'][$key],'upgrade preserves '.$key);}
-    must(get_option('oj_code_lab_db_version')==='2','upgrade reaches schema 2');
+    must(get_option('oj_code_lab_db_version')===Installer::SCHEMA_VERSION && Installer::tables_exist(),'upgrade reaches schema '.Installer::SCHEMA_VERSION.' with all tables');
+    if(method_exists(Installer::class,'projects_table')){
+        must((int)$wpdb->get_var('SELECT COUNT(*) FROM '.Installer::projects_table()." WHERE visibility='sample'")===3,'upgrade adds the three sample project templates');
+        $projectsCap=\CodingPanda\OjPlatform\AddonApi\V1\AddonCapabilityKeyV1::wordpress('oj_code_lab_projects');
+        must(array()===array_filter(array_keys(wp_roles()->roles),static fn($role)=>'administrator'!==$role&&!empty(get_role($role)->capabilities[$projectsCap])),'upgrade grants no project capability to teacher roles automatically (D-012)');
+        oj_code_lab_activate();
+        must((int)$wpdb->get_var('SELECT COUNT(*) FROM '.Installer::projects_table())===3,'repeat activation does not duplicate sample projects');
+        must((int)$wpdb->get_var('SELECT COUNT(*) FROM '.Installer::work_table())===0 && (int)$wpdb->get_var('SELECT COUNT(*) FROM '.Installer::submissions_table())===0,'upgrade creates empty learner project tables');
+    }
     $book=Books::find_for_user((int)$state['student']);must($book['revision']===1,'old notebook receives initial revision');
     if(in_array('text',$state['before']['cell_types'],true)){must($book['cells'][1]['type']==='text' && hash('sha256',$book['cells'][1]['code'])===$state['before']['body_hashes'][1],'upgrade preserves the pre-existing mixed-format note unchanged');}
     $nextCells=array(array('id'=>'after','code'=>'print("업데이트 후")','outputs'=>array()));

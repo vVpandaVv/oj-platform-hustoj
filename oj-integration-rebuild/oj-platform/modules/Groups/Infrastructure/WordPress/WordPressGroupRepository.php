@@ -6,10 +6,11 @@ namespace CodingPanda\OjPlatform\Modules\Groups\Infrastructure\WordPress;
 
 use CodingPanda\OjPlatform\Modules\Groups\Application\GroupRepository;
 use CodingPanda\OjPlatform\Modules\Groups\Application\GroupSaveCommand;
+use CodingPanda\OjPlatform\Modules\Groups\Contract\GroupSchoolScopedRepository;
 use CodingPanda\OjPlatform\Modules\Groups\Domain\LearningGroup;
 use CodingPanda\OjPlatform\Modules\PlatformDb\Contract\ApplicationDatabase;
 
-final class WordPressGroupRepository implements GroupRepository, \CodingPanda\OjPlatform\Modules\Groups\Contract\GroupHomeRepository, \CodingPanda\OjPlatform\Modules\Groups\Contract\GroupLearningRepository
+final class WordPressGroupRepository implements GroupRepository, \CodingPanda\OjPlatform\Modules\Groups\Contract\GroupHomeRepository, \CodingPanda\OjPlatform\Modules\Groups\Contract\GroupLearningRepository, GroupSchoolScopedRepository
 {
     public function __construct(private readonly ApplicationDatabase $database)
     {
@@ -40,6 +41,65 @@ final class WordPressGroupRepository implements GroupRepository, \CodingPanda\Oj
         }
         $sql .= ' ORDER BY g.id DESC LIMIT %d'; $values[] = max(1, min(100, $limit));
         return array_map([LearningGroup::class, 'fromRow'], $this->database->rows($sql, $values));
+    }
+
+    public function homeInSchools(int $userId, bool $managed, array $schoolKeys, int $limit): array
+    {
+        $sql = 'SELECT DISTINCT g.* FROM learning_groups g'
+            . ' LEFT JOIN group_memberships m ON m.group_id = g.id AND m.user_id = %d AND m.status = %s'
+            . ' LEFT JOIN group_managers gm ON gm.group_id = g.id AND gm.user_id = %d AND gm.revoked_at IS NULL'
+            . ' WHERE g.deleted_at IS NULL AND g.enabled = 1';
+        $values = [$userId, 'active', $userId];
+        if ($managed) {
+            $sql .= ' AND (g.owner_user_id = %d OR gm.id IS NOT NULL OR ';
+            $values[] = $userId;
+            $sql .= $this->schoolCondition('g.school_id', $schoolKeys, $values) . ')';
+        } else {
+            $sql .= ' AND ((g.visibility IN (%s, %s) AND ';
+            array_push($values, 'public', 'code');
+            $sql .= $this->schoolCondition('g.school_id', $schoolKeys, $values)
+                . ') OR g.owner_user_id = %d OR m.id IS NOT NULL OR gm.id IS NOT NULL)';
+            $values[] = $userId;
+        }
+        $sql .= ' ORDER BY g.id DESC LIMIT %d'; $values[] = max(1, min(100, $limit));
+        return array_map([LearningGroup::class, 'fromRow'], $this->database->rows($sql, $values));
+    }
+
+    public function visibleInSchools(int $userId, array $schoolKeys): array
+    {
+        $values = [$userId, 'active', $userId, 'public', 'code'];
+        $school = $this->schoolCondition('g.school_id', $schoolKeys, $values);
+        $values[] = $userId;
+        $rows = $this->database->rows(
+            'SELECT DISTINCT g.* FROM learning_groups g'
+            . ' LEFT JOIN group_memberships m ON m.group_id = g.id'
+            . ' AND m.user_id = %d AND m.status = %s'
+            . ' LEFT JOIN group_managers gm ON gm.group_id = g.id'
+            . ' AND gm.user_id = %d AND gm.revoked_at IS NULL'
+            . ' WHERE g.deleted_at IS NULL AND g.enabled = 1'
+            . ' AND ((g.visibility IN (%s, %s) AND ' . $school . ')'
+            . ' OR g.owner_user_id = %d OR m.id IS NOT NULL OR gm.id IS NOT NULL)'
+            . ' ORDER BY g.id DESC',
+            $values
+        );
+
+        return array_map([LearningGroup::class, 'fromRow'], $rows);
+    }
+
+    public function managedInSchools(int $userId, array $schoolKeys): array
+    {
+        $values = [$userId, $userId];
+        $school = $this->schoolCondition('g.school_id', $schoolKeys, $values);
+        $rows = $this->database->rows(
+            'SELECT DISTINCT g.* FROM learning_groups g'
+            . ' LEFT JOIN group_managers gm ON gm.group_id = g.id'
+            . ' AND gm.user_id = %d AND gm.revoked_at IS NULL'
+            . ' WHERE g.owner_user_id = %d OR gm.id IS NOT NULL OR ' . $school
+            . ' ORDER BY g.deleted_at IS NOT NULL, g.id DESC',
+            $values
+        );
+
+        return array_map([LearningGroup::class, 'fromRow'], $rows);
     }
 
     public function visibleFor(int $userId): array
@@ -150,6 +210,23 @@ final class WordPressGroupRepository implements GroupRepository, \CodingPanda\Oj
         ) !== null;
     }
 
+    /** Earliest proven class access through an active group, using the later of its two start dates. */
+    public function learnerDatesThroughGroupLinks(array $linkedAt): array
+    {
+        if (!$linkedAt) { return []; }
+        $slots = implode(',', array_fill(0,count($linkedAt),'%d'));
+        $rows = $this->database->rows('SELECT m.group_id,m.user_id,m.approved_at FROM group_memberships m'
+            . ' JOIN learning_groups g ON g.id=m.group_id WHERE g.deleted_at IS NULL AND g.enabled=1'
+            . " AND m.status=%s AND m.approved_at IS NOT NULL AND m.group_id IN ($slots)", ['active',...array_keys($linkedAt)]);
+        $dates = [];
+        foreach ($rows as $row) {
+            $date = max($linkedAt[(int)$row['group_id']], $row['approved_at']);
+            $student = (int)$row['user_id'];
+            $dates[$student] = isset($dates[$student]) ? min($dates[$student],$date) : $date;
+        }
+        return $dates;
+    }
+
     public function membershipStatus(int $groupId, int $userId): ?string
     {
         $value = $this->database->value(
@@ -222,6 +299,8 @@ final class WordPressGroupRepository implements GroupRepository, \CodingPanda\Oj
             return $command->groupId();
         }
         $data['owner_user_id'] = $actorUserId;
+        // D-013: the school is fixed when the group is created.
+        $data['school_id'] = $command->storedSchoolId();
         $data['created_at'] = $now;
 
         return $this->database->insert('learning_groups', $data);
@@ -318,6 +397,31 @@ final class WordPressGroupRepository implements GroupRepository, \CodingPanda\Oj
             ],
             ['id' => $groupId]
         );
+    }
+
+    /**
+     * School key 0 is the default school, stored as NULL.
+     *
+     * @param list<int> $schoolKeys
+     * @param list<mixed> $values
+     */
+    private function schoolCondition(string $column, array $schoolKeys, array &$values): string
+    {
+        $parts = [];
+        $ids = [];
+        foreach (array_unique(array_map('intval', $schoolKeys)) as $key) {
+            if ($key === 0) {
+                $parts[0] = $column . ' IS NULL';
+            } elseif ($key > 0) {
+                $ids[] = $key;
+            }
+        }
+        if ($ids !== []) {
+            $parts[1] = $column . ' IN (' . implode(', ', array_fill(0, count($ids), '%d')) . ')';
+            array_push($values, ...$ids);
+        }
+
+        return $parts === [] ? '1 = 0' : '(' . implode(' OR ', $parts) . ')';
     }
 
     /**

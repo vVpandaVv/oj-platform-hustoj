@@ -20,14 +20,13 @@ async function inspectPage(browser, viewport, label) {
   await page.waitForFunction(() => !document.querySelector('[data-action="new"]')?.disabled && document.querySelectorAll('[data-role="assignment-list"] tr').length === 1);
 
   await page.getByRole('button', { name: '새 배포', exact: true }).click();
-  const focused = await page.evaluate(() => document.activeElement?.getAttribute('data-field'));
-  if (focused !== 'publication') errors.push(`${label}: the wizard did not focus the publication choice`);
+  const focused = await page.evaluate(() => document.activeElement?.getAttribute('data-role'));
+  if (focused !== 'step-title') errors.push(`${label}: the wizard did not focus the step heading`);
   await page.getByRole('button', { name: '다음', exact: true }).click();
   if ((await page.locator('[data-role="wizard-notice"]').textContent()) !== '활동지를 선택해 주세요.') errors.push(`${label}: missing publication validation`);
   await page.selectOption('[data-field="publication"]', '0');
-  await page.getByRole('button', { name: '다음', exact: true }).click();
-  if (!(await page.locator('[data-step="2"]').isVisible())) errors.push(`${label}: target step did not open`);
-  await page.getByRole('button', { name: '다음', exact: true }).click();
+  if (await page.locator('[data-step="2"]').isVisible() || !(await page.locator('[data-step="3"]').isVisible())) errors.push(`${label}: the selected group must not be requested again`);
+  if (!(await page.locator('[data-step="1"]').isVisible())) errors.push(`${label}: select the publication alongside the schedule`);
   await page.fill('[data-field="opens-at"]', '2026-08-22T10:30');
   await page.fill('[data-field="due-at"]', '2026-08-22T10:00');
   await page.fill('[data-field="closes-at"]', '2026-08-22T11:00');
@@ -36,7 +35,7 @@ async function inspectPage(browser, viewport, label) {
   await page.fill('[data-field="opens-at"]', '2026-08-22T09:00');
   await page.getByRole('button', { name: '다음', exact: true }).click();
   if ((await page.locator('[data-review="publication"]').textContent()) !== '분수 비교 활동지') errors.push(`${label}: review publication drifted`);
-  if ((await page.locator('[data-review="context"]').textContent()) !== '2학년 1반 (수업)') errors.push(`${label}: review Context drifted`);
+  if ((await page.locator('[data-review="context"]').textContent()) !== '2학년 1반 (그룹)') errors.push(`${label}: review Context drifted`);
 
   const layout = await page.evaluate(() => {
     const wizard = document.querySelector('[data-role="wizard"]');
@@ -52,9 +51,22 @@ async function inspectPage(browser, viewport, label) {
   });
   if (layout.horizontalOverflow || layout.wizardOutside || layout.controlOutside || layout.undersizedButton || layout.textLength < 50) errors.push(`${label}: invalid wizard layout ${JSON.stringify(layout)}`);
 
-  await page.getByRole('button', { name: '배포 만들기', exact: true }).click();
-  await page.waitForFunction(() => document.querySelector('[data-role="wizard"]')?.hidden && document.querySelectorAll('[data-role="assignment-list"] tr').length === 2);
-  const request = await page.evaluate(() => window.__assignmentRequests[0]);
+  await page.getByText('24명',{exact:true}).filter({visible:true}).first().waitFor();
+  let request;
+  await page.exposeFunction('observeCreate', value=>{request=value;});
+  await page.evaluate(()=>{
+    const original=window.fetch;
+    window.fetch=async (...args)=>{
+      const response=await original(...args);
+      if (args[1]?.method==='POST') await window.observeCreate(window.__assignmentRequests[0]);
+      return response;
+    };
+    document.querySelector('#oj-ai-assignment-app').dataset.workflowBase='https://example.test/oj-console/addons/oj-ai-dashboard/';
+  });
+  await page.route('https://example.test/oj-console/**', route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Scoped receipts fixture</title>'}));
+  await page.getByRole('button', { name: '배포 확정', exact: true }).click();
+  await page.waitForURL(u=>u.searchParams.get('stage')==='submissions' && u.searchParams.get('assignment_id')==='01HZY3M4N5P6Q7R8S9T0V1W2X5' && u.searchParams.get('context_id')==='group-21');
+  await page.goto(fixtureUrl);
   const topKeys = Object.keys(request?.body || {}).sort();
   const payloadKeys = Object.keys(request?.body?.payload || {}).sort();
   if (JSON.stringify(topKeys) !== JSON.stringify(['command_id', 'expected', 'payload'])) errors.push(`${label}: C13 top-level body drifted`);
@@ -63,9 +75,9 @@ async function inspectPage(browser, viewport, label) {
   if (request?.headers?.['Idempotency-Key'] !== request?.body?.command_id) errors.push(`${label}: command and idempotency tokens diverged`);
   if (!request?.body?.payload?.schedule?.opens_at_utc?.endsWith('Z')) errors.push(`${label}: local schedule was not normalized to UTC`);
 
-  await page.getByRole('button', { name: '지난 배포', exact: true }).click();
+  await page.getByRole('button', { name: '지난 배포 상세 보기', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('[data-detail="title"]')?.textContent === '지난 배포');
-  await page.getByRole('button', { name: '제출 현황', exact: true }).click();
+  await page.getByRole('button', { name: '제출 관리', exact: true }).click();
   await page.waitForFunction(() => document.querySelectorAll('[data-role="submission-rows"] tr').length === 1);
   const routeConfig = await page.evaluate(() => ({
     canAssess: document.querySelector('#oj-ai-assignment-app')?.dataset.canAssessSubmissions,
@@ -103,6 +115,20 @@ async function inspectPage(browser, viewport, label) {
   const returnedFocus = await page.evaluate(() => document.activeElement?.getAttribute('data-action'));
   if (returnedFocus !== 'new') errors.push(`${label}: close did not return focus to the trigger`);
   await page.screenshot({ path: path.join(artifactDir, `assignment-workbench-${label}.png`), fullPage: true });
+  const project = new URL(fixtureUrl);
+  project.search = new URLSearchParams({ worksheet_id: '01HZY3M4N5P6Q7R8S9T0V1W2X2', context_type: 'group', context_id: 'group-21', context_revision: 'context-r1' });
+  await page.goto(project.href);
+  await page.getByRole('button', { name: '새 배포', exact: true }).click();
+  const wizard = page.locator('[data-role="wizard"]');
+  if (await wizard.locator('[data-role="step-label"]').textContent() !== '1 / 2'
+    || !await wizard.locator('[data-step="3"]').isVisible()
+    || !(await wizard.locator('[data-role="wizard-scope"]').textContent()).includes('분수 비교 활동지 · 대상 그룹: 2학년 1반')) errors.push(label + ': a selected project and group must start at schedule, visibly scoped');
+  await wizard.locator('[data-field="due-at"]').fill('2026-12-01T10:00');
+  await wizard.locator('[data-field="closes-at"]').fill('2026-12-01T11:00');
+  await wizard.getByRole('button', { name: '다음', exact: true }).click();
+  if (!await wizard.locator('[data-step="4"]').isVisible() || await wizard.locator('[data-role="step-label"]').textContent() !== '2 / 2') errors.push(label + ': scoped schedule must advance directly to confirmation');
+  await wizard.getByRole('button', { name: '이전', exact: true }).click();
+  if (!await wizard.locator('[data-step="3"]').isVisible()) errors.push(label + ': back from a scoped confirmation must return to schedule');
   pageErrors.forEach((message) => errors.push(`${label}: browser error: ${message}`));
   await page.close();
   console.log(`[OK] assignment workbench ${label} ${JSON.stringify(layout)}`);

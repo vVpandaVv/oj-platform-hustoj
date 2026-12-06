@@ -167,6 +167,8 @@ foundationSame(
         'classes',
         'contests',
         'groups',
+        'assessment_workflow',
+        'assessment_participation',
         'ai_feedback',
         'learning_dashboard',
         'ranking',
@@ -182,7 +184,7 @@ foundationSame(
 
 $manifest = $container->get(ModuleManifest::class);
 foundationAssert($manifest instanceof ModuleManifest, '목표 모듈 manifest가 없습니다.');
-foundationSame(21, $manifest->count(), '목표 모듈 수가 올바르지 않습니다.');
+foundationSame(23, $manifest->count(), '목표 모듈 수가 올바르지 않습니다.');
 $moduleTypeCounts = [
     ModuleType::Required->value => 0,
     ModuleType::Optional->value => 0,
@@ -192,7 +194,7 @@ foreach ($manifest->all() as $moduleItem) {
     ++$moduleTypeCounts[$moduleItem->type()->value];
 }
 foundationSame(
-    ['required' => 9, 'optional' => 11, 'locked' => 1],
+    ['required' => 9, 'optional' => 13, 'locked' => 1],
     $moduleTypeCounts,
     '목표 모듈 유형 분포가 올바르지 않습니다.'
 );
@@ -203,18 +205,18 @@ foundationSame(
 );
 
 $registryCounts = [
-    FoundationServiceIds::CAPABILITIES => 62,
+    FoundationServiceIds::CAPABILITIES => 63,
     FoundationServiceIds::ROLES => 17,
     FoundationServiceIds::PERMISSION_PRESETS => 11,
-    FoundationServiceIds::FEATURES => 31,
-    FoundationServiceIds::SETTINGS => 33,
-    FoundationServiceIds::TARGET_TABLES => 50,
-    FoundationServiceIds::TABLE_SCHEMAS => 50,
+    FoundationServiceIds::FEATURES => 33,
+    FoundationServiceIds::SETTINGS => 34,
+    FoundationServiceIds::TARGET_TABLES => 78,
+    FoundationServiceIds::TABLE_SCHEMAS => 78,
     FoundationServiceIds::JUDGE_PROFILES => 1,
-    FoundationServiceIds::JOBS => 13,
-    FoundationServiceIds::ROUTES => 170,
-    FoundationServiceIds::ACTIONS => 144,
-    FoundationServiceIds::MENUS => 65, // Includes archived contests and feedback review.
+    FoundationServiceIds::JOBS => 15,
+    FoundationServiceIds::ROUTES => 186,
+    FoundationServiceIds::ACTIONS => 171,
+    FoundationServiceIds::MENUS => 73, // Quiz XML remains a compatible tool inside the unified file entry.
 ];
 
 foreach ($registryCounts as $serviceId => $expectedCount) {
@@ -299,7 +301,7 @@ foundationSame(
     [
         'context_only' => 1,
         'creation' => 1,
-        'global' => 51,
+        'global' => 52,
         'global_or_context' => 9,
     ],
     $scopeCounts,
@@ -321,18 +323,38 @@ sort($schemaNames);
 foundationSame(
     [
         'addon_ai_requests',
+        'admin_notifications',
         'agreement_document_types',
         'agreement_documents',
         'ai_usage_logs',
+        'assessment_participation_audit',
+        'assessment_participation_collectors',
+        'assessment_participation_commands',
+        'assessment_participation_events',
+        'assessment_participation_handoffs',
+        'assessment_participation_leases',
+        'assessment_participation_locks',
+        'assessment_participation_native_deployments',
+        'assessment_participation_native_runs',
+        'assessment_participation_policies',
+        'assessment_participation_quiz_access_grants',
+        'assessment_workflow_commands',
+        'assessment_workflow_history',
+        'assessment_workflow_records',
         'background_job_events',
         'background_job_items',
         'background_job_steps',
         'background_jobs',
+        'change_log',
+        'class_assessment_history',
+        'class_assessment_results',
         'class_enrollments',
         'class_group_links',
         'class_instructors',
         'class_problem_links',
         'classes',
+        'content_editors',
+        'content_shares',
         'contest_ip_logs',
         'contest_managers',
         'contest_participants',
@@ -340,6 +362,10 @@ foundationSame(
         'contest_settings',
         'deleted_contests',
         'deleted_users',
+        'group_assessment_events',
+        'group_assessment_manual',
+        'group_assessment_marks',
+        'group_assessment_reports',
         'group_managers',
         'group_memberships',
         'guardian_verifications',
@@ -362,17 +388,21 @@ foundationSame(
         'quiz_question_bank_choices',
         'quiz_questions',
         'quiz_revisions',
+        'school_defaults',
+        'school_members',
+        'schools',
         'submission_ai_feedback',
         'submission_contexts',
         'submission_events',
         'submission_language_settings_log',
+        'teacher_variants',
         'user_agreement_log',
         'user_login_log',
         'user_preferences',
         'user_profiles',
     ],
     $schemaNames,
-    '현재 스키마는 AI 사용량 원장을 포함해 49개여야 합니다.'
+    '현재 스키마는 기존 67개와 평가 참여 원장 11개를 포함해 78개여야 합니다.'
 );
 
 $compiler = $container->get(SchemaSqlCompiler::class);
@@ -458,7 +488,7 @@ foreach ($routes->all() as $route) {
 ksort($routeAreaCounts);
 sort($anonymousRoutes);
 foundationSame(
-    ['console' => 109, 'public' => 59, 'response' => 2],
+    ['console' => 123, 'public' => 61, 'response' => 2],
     $routeAreaCounts,
     'Route 영역 분포가 동결 계약과 다릅니다.'
 );
@@ -508,6 +538,7 @@ $problemRouteHandlers = array_values(array_filter(
 foundationSame(
     [
         'console.problem_books.index',
+        'console.problems.categories',
         'console.problems.change_id',
         'console.problems.delete',
         'console.problems.edit',
@@ -521,6 +552,7 @@ foundationSame(
         'console.quizzes.index',
         'console.quizzes.new',
         'console.quizzes.statistics',
+        'console.quizzes.xml',
         'problem_books.index',
         'problems.index',
         'problems.ranking',
@@ -533,7 +565,7 @@ foundationSame(
         'quizzes.statistics',
     ],
     $problemRouteHandlers,
-    'Problems 모듈 Route Handler 24개가 구현 계약과 다릅니다.'
+    'Problems 모듈 Route Handler 26개가 구현 계약과 다릅니다.'
 );
 
 $actionHandlers = $container->get(ActionHandlerRegistry::class);
@@ -548,12 +580,14 @@ $problemActionHandlers = array_values(array_filter(
 foundationSame(
     [
         'oj_problem_ai_generate',
+        'oj_problem_book_copy',
         'oj_problem_book_delete_category',
         'oj_problem_book_personal_add',
         'oj_problem_book_personal_remove',
         'oj_problem_book_save_category',
         'oj_problem_bulk_apply_metadata_draft',
         'oj_problem_bulk_visibility',
+        'oj_problem_category_save',
         'oj_problem_change_id',
         'oj_problem_delete',
         'oj_problem_generate_metadata',
@@ -565,18 +599,22 @@ foundationSame(
         'oj_problem_upload_image',
         'oj_problem_xml_export',
         'oj_problem_xml_import',
+        'oj_quiz_bank_copy',
         'oj_quiz_bank_delete',
         'oj_quiz_bank_save',
         'oj_quiz_create',
+        'oj_quiz_delete',
         'oj_quiz_export_to_bank',
         'oj_quiz_import_bank_question',
+        'oj_quiz_publish',
         'oj_quiz_save',
         'oj_quiz_start_attempt',
         'oj_quiz_submit_attempt',
+        'oj_quiz_xml',
         'oj_save_problem_test_data_settings',
     ],
     $problemActionHandlers,
-    'Problems 모듈 Action Handler 25개가 구현 계약과 다릅니다.'
+    'Problems 모듈 Action Handler 목록이 구현 계약과 다릅니다.'
 );
 
 $urlGenerator = $container->get(RouteUrlGenerator::class);
@@ -596,9 +634,9 @@ foundationSame(['problem_id' => '1000'], $routeMatch->parameters(), 'Route 매�
 $menuTree = $container->get(MenuTree::class);
 foundationAssert($menuTree instanceof MenuTree, '관리 메뉴 트리가 없습니다.');
 foundationSame(
-    ['dashboard', 'classes', 'problems', 'submissions', 'learning_support', 'community', 'users', 'operations'],
+    ['dashboard', 'classes', 'assessments', 'problems', 'submissions', 'physical_computing', 'learning_support', 'practice', 'community', 'users', 'operations'],
     array_map(static fn ($root): string => $root->key(), $menuTree->roots()),
-    'D-010: 관리자 1차 메뉴는 8개이며 교사 업무 순서, 관리자 영역(사용자·운영) 순이어야 합니다.'
+    '관리자 기본 1차 메뉴는 교사 업무 순서이며 피지컬 컴퓨팅은 별도 묶음, 관리자 영역(사용자·운영)은 마지막이어야 합니다.'
 );
 
 $missingRoutes = new DefinitionRegistry(

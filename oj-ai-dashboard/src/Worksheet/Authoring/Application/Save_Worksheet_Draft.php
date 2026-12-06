@@ -105,11 +105,12 @@ final class Save_Worksheet_Draft {
 	/**
 	 * Execute save worksheet draft.
 	 *
-	 * @param Save_Worksheet_Draft_Command $command Command.
+	 * @param Save_Worksheet_Draft_Command        $command Command.
+	 * @param array<int,array<string,mixed>>|null $package_snapshots Standard snapshots supplied by the package, or null to look them up.
 	 * @return Save_Worksheet_Draft_Result
 	 * @throws \Throwable Propagates validation or dependency failures.
 	 */
-	public function execute( Save_Worksheet_Draft_Command $command ): Save_Worksheet_Draft_Result {
+	public function execute( Save_Worksheet_Draft_Command $command, ?array $package_snapshots = null ): Save_Worksheet_Draft_Result {
 		$saved_at = ( $this->clock )();
 		if ( 1 !== preg_match( '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D', $saved_at ) ) {
 			throw new InvalidArgumentException( 'SaveWorksheetDraft clock returned an invalid UTC value.' );
@@ -132,15 +133,27 @@ final class Save_Worksheet_Draft {
 				throw \OJAI\Dashboard\Worksheet\Authoring\Domain\Worksheet_Document_Validation_Failure::property_not_allowed( '$.achievement_links' );
 			}
 		}
-		$standard_snapshots = $this->standards->find_snapshots( $standard_ids );
-		$projection         = $this->projector->project(
+		$standard_snapshots = $package_snapshots ?? $this->standards->find_snapshots( $standard_ids );
+		if ( null === $package_snapshots && count( $standard_snapshots ) < count( $standard_ids ) ) {
+			// A copied standard can belong to this worksheet without a destination-school catalog entry.
+			$previous = $this->worksheets->find_owned_revision( $command->actor_user_id(), $command->expected_revision_id() );
+			if ( ( $previous['worksheet_id'] ?? null ) === $command->worksheet_id() ) {
+				$missing = array_flip( array_diff( $standard_ids, array_column( $standard_snapshots, 'standard_public_id' ) ) );
+				foreach ( $previous['standard_snapshots'] as $snapshot ) {
+					if ( isset( $missing[ $snapshot['standard_public_id'] ] ) ) {
+						$standard_snapshots[] = $snapshot;
+					}
+				}
+			}
+		}
+		$projection  = $this->projector->project(
 			$document,
 			$achievement_links,
 			$standard_snapshots
 		);
-		$revision_id        = $this->ids->create()->value();
-		$audit_id           = $this->ids->create()->value();
-		$outbox_id          = $this->ids->create()->value();
+		$revision_id = $this->ids->create()->value();
+		$audit_id    = $this->ids->create()->value();
+		$outbox_id   = $this->ids->create()->value();
 
 		$generated_row_ids = array_merge(
 			array( $revision_id, $audit_id, $outbox_id ),

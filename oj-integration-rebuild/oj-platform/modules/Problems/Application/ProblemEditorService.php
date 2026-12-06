@@ -15,6 +15,7 @@ use CodingPanda\OjPlatform\Modules\Problems\Domain\CodeEntryMode;
 use CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemDraft;
 use CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemId;
 use CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemMetadata;
+use CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemShare;
 use CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemVisibility;
 use CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemWriteConsistencyException;
 use CodingPanda\OjPlatform\Shared\Judge\JudgeLanguageCatalog;
@@ -36,7 +37,8 @@ final class ProblemEditorService
         private readonly ProblemNumberChangeLock $numberChangeLock,
         private readonly JudgeLanguageCatalog $languages,
         private readonly ?CodeOrderingAuthoringPolicy $orderingAuthoring = null,
-        private readonly ?\CodingPanda\OjPlatform\Modules\Problems\Contract\ProblemChangePublisher $changes = null
+        private readonly ?\CodingPanda\OjPlatform\Modules\Problems\Contract\ProblemChangePublisher $changes = null,
+        private readonly ?ProblemCategoryService $categories = null
     ) {
     }
 
@@ -50,15 +52,25 @@ final class ProblemEditorService
         }
         $this->assertLanguageExclusivity($command);
         $this->topics->assertSelectableDetails($command->topicKeys());
-        $candidateId = $this->problems->nextId();
+        $candidateId = $command->categoryStart() !== null && $this->categories !== null
+            && $this->problems instanceof \CodingPanda\OjPlatform\Modules\Problems\Contract\ProblemRangeGateway
+            ? $this->problems->nextIdInRanges($this->categories->tree()->allocationRanges($command->categoryStart()))
+            : $this->problems->nextId();
 
         return $this->numberChangeLock->withExclusiveLock(
             [$candidateId->value()],
             function () use ($actorUserId, $command): ProblemId {
                 $requestedVisibility = $command->problem()->visibility();
-                $problemId = $this->problems->createNext(
-                    $command->problem()->withVisibility(ProblemVisibility::Archived)
-                );
+                $draft = $command->problem()->withVisibility(ProblemVisibility::Archived);
+                if ($command->categoryStart() !== null) {
+                    if ($this->categories === null || ! $this->problems instanceof \CodingPanda\OjPlatform\Modules\Problems\Contract\ProblemRangeGateway) {
+                        throw new DomainException('카테고리 번호 배정을 사용할 수 없습니다.');
+                    }
+                    $ranges = $this->categories->tree(true)->allocationRanges($command->categoryStart());
+                    $problemId = $this->problems->createNextInRanges($draft, $ranges);
+                } else {
+                    $problemId = $this->problems->createNext($draft);
+                }
                 try {
                     $metadata = $this->metadataFor(
                         $problemId,
@@ -83,6 +95,16 @@ final class ProblemEditorService
                             (string) $metadata->dictionaryVersion()
                         );
                     });
+                    // D-013: new problems belong to the creator's home school, 학교 내부 unless chosen otherwise.
+                    if ($this->problems instanceof ScopedProblemGateway && $this->access->isSharingEnabled()) {
+                        $this->problems->applyScope(
+                            $problemId,
+                            $this->access->homeStoredSchoolId($actorUserId),
+                            $command->shareScope() ?? ProblemShare::SCHOOL,
+                            $actorUserId,
+                            false
+                        );
+                    }
                 } catch (Throwable $error) {
                     throw new ProblemWriteConsistencyException(
                         $problemId,
@@ -125,12 +147,17 @@ final class ProblemEditorService
             throw new DomainException('이 문제를 수정할 권한이 없습니다.');
         }
         $this->assertUnlocked($problemId);
+        if ($command->categoryStart() !== null
+            && $this->categories?->tree()->forProblem($problemId->value())?->start() !== $command->categoryStart()) {
+            throw new DomainException('기존 문제의 카테고리는 문제 번호로 결정됩니다. 문제 번호 변경에서 먼저 번호를 변경해 주세요.');
+        }
         $existing = $this->problems->find($problemId);
         if ($existing === null) {
             throw new DomainException('수정할 문제를 찾을 수 없습니다.');
         }
         $this->assertLanguageExclusivity($command);
         $this->topics->assertSelectableDetails($command->topicKeys());
+        $scopeChange = $this->scopeChange($actorUserId, $problemId, $existing->visibility(), $command->shareScope());
         $metadata = $this->metadataFor($problemId, $actorUserId, $command);
         $this->problems->update($problemId, $command->problem());
         try {
@@ -167,7 +194,37 @@ final class ProblemEditorService
                 $error
             );
         }
+        if ($scopeChange !== null && $this->problems instanceof ScopedProblemGateway) {
+            $this->problems->applyScope(
+                $problemId,
+                $this->access->shareOf($problemId)->storedSchoolId(),
+                $scopeChange,
+                $actorUserId
+            );
+        }
         $this->changes?->saved($problemId->value(),$actorUserId,'updated');
+    }
+
+    /**
+     * D-013: the sharing scope changes only when it differs from the current
+     * (or, for legacy problems, derived) one, and only by the owner.
+     */
+    private function scopeChange(int $actorUserId, ProblemId $problemId, ProblemVisibility $current, ?string $requested): ?string
+    {
+        if ($requested === null || ! $this->access->isSharingEnabled() || ! $this->problems instanceof ScopedProblemGateway) {
+            return null;
+        }
+        if (! ProblemShare::isValidScope($requested)) {
+            throw new DomainException('공개 범위는 나만, 학교 내부, 사이트 공개 중에서 고르세요.');
+        }
+        if ($this->access->shareOf($problemId)->scope($current) === $requested) {
+            return null;
+        }
+        if (! $this->access->canChangeScope($actorUserId, $problemId)) {
+            throw new DomainException('공개 범위는 문제 소유자만 바꿀 수 있습니다.');
+        }
+
+        return $requested;
     }
 
     public function archive(

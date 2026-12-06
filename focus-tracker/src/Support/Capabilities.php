@@ -34,16 +34,12 @@ final class Capabilities {
     }
 
     /**
-     * Site settings (console 설정 page and its admin-post save handler):
-     * site administrators always pass; teachers need the addon capability,
-     * granted per role in /oj-console/roles.
+     * Site settings (console 설정 page and its admin-post save handler). D-012:
+     * the operator capability is granted only on the addon permission screen;
+     * administrators do not bypass it.
      */
     public static function can_manage_settings(): bool {
-        if (! is_user_logged_in()) {
-            return false;
-        }
-
-        return is_super_admin() || self::current_user_can(self::SETTINGS);
+        return self::current_user_can(self::SETTINGS);
     }
 
     private static function current_user_can(string $declared_key): bool {

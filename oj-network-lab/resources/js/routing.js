@@ -1,5 +1,5 @@
-import {cidr, contains, ipString, ipv4} from './model.js?ver=1.4.0-rc.4';
-import {iosACL} from './device-traffic.js?ver=1.4.0-rc.4';
+import {cidr, contains, ipString, ipv4} from './model.js?ver=2.0.0-rc.5';
+import {iosACL} from './device-traffic.js?ver=2.0.0-rc.5';
 
 const addr = f => f?.address ? cidr(f.address).address : '';
 const prefix = f => { const c = cidr(f.address); return `${ipString(c.network)}/${c.bits}`; };
@@ -10,7 +10,7 @@ const ospfPort = (n, f) => {
 };
 function directlyConnected(e, n, f) {
     const link = e.project.links.find(l => l.up && l.loss < 100 && ((l.a.node === n.id && l.a.port === f.name) || (l.b.node === n.id && l.b.port === f.name)));
-    if (!link || !f.up || !f.address) return null;
+    if (!link || !e.portUp(n, f) || !f.address) return null;
     const end = link.a.node === n.id ? link.b : link.a, peer = e.node(end.node), remote = peer.interfaces.find(f => f.name === end.port);
     if (!remote?.up || !remote.address || !contains(f.address, addr(remote)) || !contains(remote.address, addr(f))) return null;
     return {peer, remote, link};
@@ -21,7 +21,7 @@ function permitted(e, n, f, peer, remote, protocol) {
     return iosACL(e, n, 'out', f.name, a) && iosACL(e, peer, 'in', remote.name, a) && iosACL(e, peer, 'out', remote.name, b) && iosACL(e, n, 'in', f.name, b);
 }
 export function refreshRouting(e, force = false) {
-    const stamp = JSON.stringify([e.project.links, e.project.nodes.map(n => [n.id, n.interfaces, n.routes, n.ospf, n.bgp, n.device?.acls, n.device?.bindings])]);
+    const stamp = JSON.stringify([e.project.links, e.project.nodes.map(n => [n.id, n.interfaces, n.hardware, n.routes, n.ospf, n.bgp, n.device?.acls, n.device?.bindings])]);
     if (!force && e.routingStamp === stamp) return;
     const active = e.project.nodes.some(n => n.ospf || n.bgp || e.rt(n)?.dynamic.length);
     e.routingStamp = stamp;

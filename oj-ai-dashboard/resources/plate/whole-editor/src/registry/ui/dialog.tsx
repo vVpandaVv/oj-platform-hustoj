@@ -1,5 +1,6 @@
 "use client"
 
+import { editorPortalContainer } from '@/lib/editor-scope';
 import * as React from "react"
 import { XIcon } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
@@ -22,7 +23,7 @@ function DialogTrigger({
 function DialogPortal({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Portal>) {
-  return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />
+  return <DialogPrimitive.Portal container={editorPortalContainer()} data-slot="dialog-portal" {...props} />
 }
 
 function DialogClose({

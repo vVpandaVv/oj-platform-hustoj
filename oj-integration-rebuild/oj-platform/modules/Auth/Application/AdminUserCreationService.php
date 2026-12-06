@@ -6,6 +6,7 @@ namespace CodingPanda\OjPlatform\Modules\Auth\Application;
 
 use CodingPanda\OjPlatform\Modules\Auth\Contract\AuthTransaction;
 use CodingPanda\OjPlatform\Modules\Auth\Contract\LearnerAccountProvisioner;
+use CodingPanda\OjPlatform\Modules\Auth\Contract\SchoolScope;
 use CodingPanda\OjPlatform\Modules\Auth\Contract\UserPreferenceRepository;
 use CodingPanda\OjPlatform\Modules\Auth\Contract\UserProfileRepository;
 use CodingPanda\OjPlatform\Modules\Auth\Contract\WordPressUserGateway;
@@ -23,7 +24,8 @@ final class AdminUserCreationService implements LearnerAccountProvisioner
         private readonly UserProfileRepository $profiles,
         private readonly UserPreferenceRepository $preferences,
         private readonly AccountInputPolicy $inputs,
-        private readonly AuthTransaction $transaction
+        private readonly AuthTransaction $transaction,
+        private readonly ?SchoolScope $schools = null
     ) {
     }
 
@@ -51,7 +53,8 @@ final class AdminUserCreationService implements LearnerAccountProvisioner
         string $displayName,
         ?string $affiliation,
         ?string $birthDate,
-        string $role
+        string $role,
+        int $actorUserId = 0
     ): UserIdentity {
         $input = $this->normalize(
             $userLogin,
@@ -70,7 +73,7 @@ final class AdminUserCreationService implements LearnerAccountProvisioner
             throw new DomainException('사용할 수 없는 계정 정보입니다.');
         }
 
-        return $this->createNormalized($input);
+        return $this->placed($this->createNormalized($input), $input['role'], $actorUserId);
     }
 
     public function createIdempotently(
@@ -80,7 +83,8 @@ final class AdminUserCreationService implements LearnerAccountProvisioner
         string $displayName,
         ?string $affiliation,
         ?string $birthDate,
-        string $role
+        string $role,
+        int $actorUserId = 0
     ): UserIdentity {
         $input = $this->normalize(
             $userLogin,
@@ -92,11 +96,33 @@ final class AdminUserCreationService implements LearnerAccountProvisioner
             $role
         );
         $existing = $this->matchingExisting($input);
-        if ($existing !== null) {
-            return $existing;
+
+        // A retried job places the account it created earlier (placement is idempotent).
+        return $this->placed($existing ?? $this->createNormalized($input), $input['role'], $actorUserId);
+    }
+
+    /**
+     * D-013: accounts made by someone who is not a site operator join the
+     * maker's home school — as a teacher when given a console role,
+     * otherwise as a student. Site operators' accounts stay in the default
+     * school.
+     */
+    private function placed(UserIdentity $identity, string $role, int $actorUserId): UserIdentity
+    {
+        if (
+            $this->schools !== null
+            && $actorUserId > 0
+            && ! $this->schools->isSiteOperator($actorUserId)
+        ) {
+            $this->schools->placeNewAccount(
+                $identity->userId(),
+                $this->schools->homeSchoolKey($actorUserId),
+                $role !== 'subscriber',
+                $actorUserId
+            );
         }
 
-        return $this->createNormalized($input);
+        return $identity;
     }
 
     /**

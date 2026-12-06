@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="620" viewBox="0 0 1000 620">
+<rect width="1000" height="620" fill="white"/>
+<style>text{font-family:'Malgun Gothic',Arial,sans-serif;fill:#17232a;font-size:28px} .t{font-size:36px;font-weight:700}.s{font-size:23px}.wire{stroke:#263842;stroke-width:4;fill:none}.blue{stroke:#007b9e;stroke-width:5;fill:none}.red{stroke:#bd4050;stroke-width:4;fill:none}</style>
+<text x="48" y="58" class="t">V2.21 전원 경로의 개략도</text>
+<text x="48" y="98" class="s">USB 쪽 5V · 배터리 쪽 명목 3V · 핀 전압은 같은 뜻이 아니다</text>
+<rect x="55" y="150" width="150" height="85" rx="4" fill="#e3f3f8" stroke="#263842" stroke-width="4"/>
+<text x="78" y="187">USB</text><text x="78" y="222">약 5V</text>
+<path d="M205 192H290 M325 192H490V310H560" class="blue"/>
+<path d="M290 171L325 192L290 213Z M325 166V218" fill="#e3f3f8" stroke="#007b9e" stroke-width="4"/>
+<text x="265" y="148" class="s">역급전 억제 경로</text>
+<path d="M80 405V365 M55 365H105 M67 345H93 M80 345V315 M80 405H215" class="wire"/>
+<text x="48" y="453">건전지 팩</text><text x="48" y="490">명목 3V</text>
+<path d="M215 405H270 M305 405H340 M375 405H490V310" class="blue"/>
+<path d="M270 384L305 405L270 426Z M305 379V431 M340 384L375 405L340 426Z M375 379V431" fill="#e3f3f8" stroke="#007b9e" stroke-width="4"/>
+<circle cx="490" cy="310" r="7" fill="#007b9e"/><text x="373" y="283" class="s">VCOMBINED</text>
+<rect x="560" y="253" width="166" height="114" fill="#e7f4e9" stroke="#263842" stroke-width="4"/>
+<text x="615" y="294">전압</text><text x="615" y="333">조정</text>
+<path d="M726 310H910 M820 310V405H910" class="blue"/>
+<circle cx="820" cy="310" r="7" fill="#007b9e"/>
+<text x="748" y="260" class="s">VREG</text><text x="756" y="299" class="s">보드 전원</text>
+<text x="844" y="355">MCU 등</text><text x="845" y="451">3V 접점</text>
+<text x="48" y="530" class="s">공통 GND와 일부 보호 부품은 생략한 전원 경로 개략도다.</text>
+<text x="48" y="560" class="s">다이오드·레귤레이터의 전압 강하와 공급 전류 한계는 남는다.</text>
+<text x="48" y="591" class="s">신호 GPIO에 USB 5V를 연결하는 회로가 아니다. 실물 배선 승인용 도면이 아니다.</text>
+</svg>

@@ -226,17 +226,15 @@ final class CompositionRoot
         }
 
         $report = $bootableKernel->boot();
+        $embeddedUi = $container->get(UiAssetEnqueuer::class);
+        if ($embeddedUi instanceof WordPressUiAssetEnqueuer) {
+            $this->hooks->addAction('oj_platform_enqueue_ui', [$embeddedUi, 'enqueueEmbedded']);
+        }
         $setupBootstrap = $container->get(SetupBootstrap::class);
         if (! $setupBootstrap instanceof SetupBootstrap) {
             throw new \LogicException('The build container returned an invalid SetupBootstrap service.');
         }
-        $setupCoordinator = $container->get(SetupCoordinator::class);
-        if (! $setupCoordinator instanceof SetupCoordinator) {
-            throw new \LogicException('The build container returned an invalid SetupCoordinator service.');
-        }
-
-        $setupSnapshot = $setupCoordinator->inspectRuntime();
-        $setupBootstrap->registerTemporaryHooks($setupSnapshot);
+        $setupSnapshot = $setupBootstrap->registerHooks();
         if ($setupSnapshot->allowsRuntime()) {
             $permissionManager = $container->get(WordPressPermissionManager::class);
             if (! $permissionManager instanceof WordPressPermissionManager) {
@@ -245,6 +243,22 @@ final class CompositionRoot
                 );
             }
             $permissionManager->registerHooks($this->hooks);
+            // D-014: a deleted addon's grants leave with it; built-in job
+            // roles lose leftover addon grants nobody relies on (once).
+            $capabilityLifecycle = $container->get(\CodingPanda\OjPlatform\Kernel\Addon\AddonCapabilityLifecycle::class);
+            if ($capabilityLifecycle instanceof \CodingPanda\OjPlatform\Kernel\Addon\AddonCapabilityLifecycle) {
+                $this->hooks->addAction('deleted_plugin', function (mixed $pluginFile, mixed $deleted) use ($capabilityLifecycle): void {
+                    try { $capabilityLifecycle->onDeletedPlugin($pluginFile, $deleted); }
+                    catch (\Throwable $error) { $this->errorReporter->report($error); }
+                }, 10, 2);
+            }
+            $builtInRoleCleanup = $container->get(\CodingPanda\OjPlatform\Modules\Auth\Application\BuiltInRoleAddonCleanup::class);
+            if ($builtInRoleCleanup instanceof \CodingPanda\OjPlatform\Modules\Auth\Application\BuiltInRoleAddonCleanup && $setupSnapshot->isRuntimeReady()) {
+                $this->hooks->addAction('init', function () use ($builtInRoleCleanup): void {
+                    try { $builtInRoleCleanup->migrateOnce(); }
+                    catch (\Throwable $error) { $this->errorReporter->report($error); }
+                }, 20);
+            }
 
             $migrationRuntime = $setupSnapshot->isMigrationRuntime();
             $webRuntime = $container->get(WordPressWebRuntime::class);
@@ -257,6 +271,8 @@ final class CompositionRoot
                 $setupSnapshot->isRuntimeReady()
             );
             if (! $migrationRuntime && $setupSnapshot->isRuntimeReady()) {
+                \CodingPanda\OjPlatform\Kernel\WordPress\AssessmentSharing::register();
+                $container->get(\CodingPanda\OjPlatform\Kernel\WordPress\AssessmentParticipationRuntime::class)->register();
                 $profiles = $container->get(UserProfileRepository::class);
                 if (! $profiles instanceof UserProfileRepository) {
                     throw new \LogicException('The build container returned an invalid user profile repository.');
@@ -284,6 +300,28 @@ final class CompositionRoot
                     10
                 );
             }
+            $chatScheduler = $container->get('learning.chat.scheduler');
+            $this->hooks->addAction('init', [$chatScheduler, 'ensureScheduled'], 20);
+            $this->hooks->addAction('oj_platform_chat_jobs_tick', [$chatScheduler, 'run'], 10);
+            foreach (['admin_post_', 'admin_post_nopriv_'] as $prefix) {
+                $this->hooks->addAction($prefix . WordPressJobWakeup::ACTION . '_chat', [$chatScheduler, 'handleWakeup'], 10);
+            }
+            $conversationStore = $container->get(\CodingPanda\OjPlatform\Modules\AI\Contract\LearningAssistanceStore::class);
+            $learningChat = $container->get(\CodingPanda\OjPlatform\Modules\AI\Application\LearningChatService::class);
+            $this->hooks->addAction('wp_logout', function (int $userId) use ($learningChat): void {
+                if ($userId < 1) { return; }
+                try { $learningChat->endSession($userId, 'logout'); }
+                catch (\Throwable $error) { $this->errorReporter->report($error); }
+            }, 10, 1);
+            $this->hooks->addAction('set_logged_in_cookie', function (string $cookie, int $expire, int $expiration, int $userId, string $scheme, string $token) use ($learningChat): void {
+                if ($userId < 1 || $token === '') { return; }
+                try { $learningChat->endSession($userId, 'login', hash('sha256', $token)); }
+                catch (\Throwable $error) { $this->errorReporter->report($error); }
+            }, 10, 6);
+            $this->hooks->addAction(WordPressJobScheduler::HOOK, function () use ($conversationStore): void {
+                try { $conversationStore->purgeExpired(100); }
+                catch (\Throwable $error) { $this->errorReporter->report($error); }
+            }, 20);
             if ($migrationRuntime) {
                 return $report;
             }
@@ -426,17 +464,20 @@ final class CompositionRoot
             new LegacyJudgePasswordVerifier()
         );
         $idempotencyKeyFactory = new IdempotencyKeyFactory();
-        $jobQueue = WordPressJobQueue::fromGlobals();
+        $jobQueue = WordPressJobQueue::fromGlobals(false);
+        $chatQueue = WordPressJobQueue::fromGlobals(true);
         $jobResultJournal = WordPressJobResultJournal::fromGlobals();
         $jobStepJournal = WordPressJobStepJournal::fromGlobals();
         $jobHandlers = new JobHandlerRegistry();
         $jobWakeup = WordPressJobWakeup::fromGlobals($runtimeErrorReporter);
+        $chatWakeup = WordPressJobWakeup::fromGlobals($runtimeErrorReporter, '_chat');
+        $allJobWakeup = new \CodingPanda\OjPlatform\Modules\Jobs\Infrastructure\WordPress\LearningChatWakeup($jobWakeup, $chatWakeup, $chatQueue, $jobQueue);
         $jobManager = new JobManager(
             $jobs,
             $idempotencyKeyFactory,
             $formDrafts,
             $jobQueue,
-            $jobWakeup
+            $allJobWakeup
         );
         $jobWorker = new JobWorker(
             $jobQueue,
@@ -455,6 +496,10 @@ final class CompositionRoot
             $jobQueue
         );
         $featureDisableGuards = new FeatureDisableGuardRegistry();
+        $chatScheduler = new WordPressJobScheduler(
+            new JobWorker($chatQueue, $jobHandlers, $jobs, $systemSettings, $formDrafts, $jobResultJournal, $runtimeErrorReporter),
+            $formDrafts, $runtimeErrorReporter, $chatWakeup, $chatQueue, 'oj_platform_chat_jobs_tick'
+        );
         $featureService = new FeatureService($features, $settingsService, $featureDisableGuards);
         $capabilityChecker = new WordPressCapabilityChecker();
         $permissionService = new PermissionService($capabilities, $capabilityChecker);
@@ -515,6 +560,31 @@ final class CompositionRoot
         $addonDocuments = new AddonDocumentExtensions(new WordPressAddonAssetRenderer());
         $addonPrivacy = new AddonPrivacyInventory();
         $addonCatalog = new AcceptedAddonCatalog();
+        $accountShell = null;
+        // D-014: addon grants survive deactivation and leave with deletion.
+        $addonCapabilityLifecycle = new \CodingPanda\OjPlatform\Kernel\Addon\AddonCapabilityLifecycle(
+            $addonCatalog,
+            new \CodingPanda\OjPlatform\Kernel\WordPress\WordPressAddonCapabilityLedger(),
+            new \CodingPanda\OjPlatform\Modules\Permission\Infrastructure\WordPress\WordPressAddonCapabilityAssignmentGateway(),
+            static function (string $addon, string $label, int $removed, array $targets) use (&$accountShell): void {
+                if (! $accountShell instanceof AccountShellBundle) {
+                    return;
+                }
+                $changes = $accountShell->changeLog();
+                $actor = $accountShell->currentAccounts()->current()->identity()?->userId() ?? 0;
+                $item = $label . ' 애드온 삭제: 권한 ' . $removed . '건 회수';
+                $after = ['애드온' => $addon, '회수한 권한' => $removed, '대상' => $targets];
+                if ($actor > 0) {
+                    $changes->recordSite($actor, \CodingPanda\OjPlatform\Modules\Auth\Application\CustomRoleService::CHANGE_SOURCE, 'addon:' . $addon, $item, null, $after);
+                } else {
+                    $changes->recordSiteBySystem(\CodingPanda\OjPlatform\Modules\Auth\Application\CustomRoleService::CHANGE_SOURCE, 'addon:' . $addon, $item, null, $after);
+                }
+            },
+            static fn (string $file): bool => ! defined('WP_PLUGIN_DIR') || is_file(rtrim((string) constant('WP_PLUGIN_DIR'), '/') . '/' . $file),
+            static fn (string $file): string => function_exists('plugin_basename')
+                ? (string) plugin_basename($file)
+                : basename(dirname($file)) . '/' . basename($file)
+        );
         $accountShell = (new AccountShellComposition())->assemble(
             $this->environment,
             $this->hooks,
@@ -547,9 +617,25 @@ final class CompositionRoot
             $capabilities,
             $addonDocuments,
             $addonPrivacy,
-            new AcceptedAddonLearnerCapabilities($addonCatalog)
+            new AcceptedAddonLearnerCapabilities($addonCatalog),
+            new \CodingPanda\OjPlatform\Kernel\Addon\AcceptedAddonPermissionCatalog($addonCatalog),
+            $addonCapabilityLifecycle->inactiveCatalog()
         );
         $nativeLearning = new \CodingPanda\OjPlatform\Kernel\Addon\NativeLearningCatalog($addonCatalog, $accountShell->currentAccounts(), $permissionService, $routeUrlGenerator, $featureService);
+        $learningWorkspace = new \CodingPanda\OjPlatform\Kernel\Addon\LearningWorkspaceCatalog($addonCatalog, $accountShell->currentAccounts(), $permissionService, $featureService);
+        $featureAssets = new \CodingPanda\OjPlatform\Ui\Infrastructure\WordPress\WordPressUiAssetLocator($this->environment);
+        $assessmentWorkflow = (new AssessmentWorkflowComposition())->assemble($loader,$tableSchemas,$applicationDatabase,
+            $addonCatalog,$accountShell,$permissionService,$featureService,$aiTaskRouter,$runtimeErrorReporter,$routeUrlGenerator,
+            ['css'=>static fn():string=>$featureAssets->featureUrl('assessment-workflow','workspace.css'),'js'=>static fn():string=>$featureAssets->featureUrl('assessment-workflow','workspace.js'),'pdf'=>static fn():string=>$featureAssets->featureUrl('assessment-workflow','report-pdf.js')]);
+        $assessmentParticipation = (new AssessmentParticipationComposition())->assemble($loader,$tableSchemas,$applicationDatabase,$addonCatalog,$accountShell,$permissionService,$featureService,[
+            'style'=>static fn():string=>$featureAssets->featureUrl('assessment-participation','workspace.css'),
+            'script'=>static fn():string=>$featureAssets->featureUrl('assessment-participation','workspace.js'),
+            'api'=>static fn():string=>function_exists('rest_url')?rest_url('oj-platform/v1/participation'):'/wp-json/oj-platform/v1/participation',
+            'nonce'=>static fn():string=>function_exists('wp_create_nonce')?wp_create_nonce('wp_rest'):'',
+        ]);
+        $aiTaskRouter->attachExecutionGuard(static function(\CodingPanda\OjPlatform\Shared\Ai\AiTaskRequest $request)use($assessmentParticipation,$accountShell):void{
+            $actor=$accountShell->currentAccounts()->current()->identity()?->userId()??0;if($actor>0){$mode=$request->input()['mode']??null;$assessmentParticipation['service']->assertAiTask($actor,$request->taskType(),is_string($mode)?$mode:null);}
+        });
         $addonAiTasks = new AddonAiTaskContributions();
         $operations = (new OperationsComposition())->assemble(
             $runtimeErrorReporter,
@@ -614,7 +700,8 @@ final class CompositionRoot
             $clock,
             $siteClock,
             $accountShell,
-            $loader->load('migration-extra-tables')
+            $loader->load('migration-extra-tables'),
+            static fn():array => $loader->load('backup-addons')
         );
         $submissionManagedScope = new SubmissionManagedScopeProvider();
         $submissions = (new SubmissionsComposition())->assemble(
@@ -655,8 +742,27 @@ final class CompositionRoot
             $clock,
             $siteClock,
             $featureService,
-            $nativeLearning
+            $nativeLearning,
+            $learningWorkspace,
+            static function(int $actor,array $context)use($featureService,$assessmentWorkflow):array{
+                if(!$featureService->isEnabled('assessment_workflow')){throw new \DomainException('공통 평가 기능이 꺼져 있습니다.');}
+                return $assessmentWorkflow['service']->read($actor,$context);
+            },
+            ['css'=>static fn():string=>$featureAssets->featureUrl('assessment-workflow','workspace.css'),
+             'js'=>static fn():string=>$featureAssets->featureUrl('assessment-workflow','workspace.js'),
+             'pdf'=>static fn():string=>$featureAssets->featureUrl('assessment-workflow','report-pdf.js')]
         );
+        $assessmentWorkflow['sources']->register('core-classes',new \CodingPanda\OjPlatform\Modules\Classes\Application\ClassAssessmentWorkflowSource(
+            $applicationDatabase,$classes->service(),$classes->assessments(),$accountShell->currentAccounts(),
+            static function(int $actor,string $login,int $classId,int $sid,array $receipt)use($submissions):?string{
+                $view=$submissions->queries()->view($actor,$login,new \CodingPanda\OjPlatform\Modules\Submissions\Domain\SubmissionId($sid));
+                if(!$view||!$view->detail()){return null;}$summary=$view->summary();
+                if(!$summary->isValid()||$summary->classId()!==$classId||$summary->contestId()!==0||$summary->userLogin()!==$receipt['login']||$summary->problemId()!==$receipt['problem']||$summary->submittedAt()!==$receipt['at']){return null;}
+                return $submissions->storedSourceDecoders()->view($view->detail()->userSource())->displaySource();
+            }));
+        $classes->assessments()->setPublicationReader((new \CodingPanda\OjPlatform\Kernel\Integration\Learning\ClassWorkflowPublicationReader(
+            $applicationDatabase,$classes->service(),$accountShell->currentAccounts()))->read(...));
+
         $contests = (new ContestsComposition())->assemble(
             $runtimeErrorReporter,
             $loader,
@@ -675,6 +781,15 @@ final class CompositionRoot
         $problems->contextAccess()->register(
             new ContestProblemContextAccessProvider($contests->service())
         );
+        $assessmentParticipation['service']->attachParentResourceAuthorizer(new \CodingPanda\OjPlatform\Kernel\Addon\ParticipationParentResources($classes->service(),$classes->workspace()));
+        $assessmentParticipation['sources']->registerResources('oj-platform',new \CodingPanda\OjPlatform\Kernel\Addon\CoreParticipationResources($problems->learningProblems(),$submissions->queries(),$accountShell->users(),$problems->quizzes()));
+        $coreQuizParticipation=new \CodingPanda\OjPlatform\Kernel\Addon\CoreQuizParticipation($assessmentParticipation['service'],$assessmentParticipation['sources'],$applicationDatabase,$problems,$assessmentParticipation['assets']+[
+            'quizScript'=>static fn():string=>$featureAssets->featureUrl('assessment-participation','quiz.js'),
+        ],$accountShell->users(),static fn():bool=>$featureService->isEnabled('assessment_participation'));
+        $nativeAssessmentParticipation=new \CodingPanda\OjPlatform\Kernel\Addon\CoreAssessmentParticipation($applicationDatabase,
+            new \CodingPanda\OjPlatform\Modules\AssessmentParticipation\Infrastructure\NativeParticipationRepository($applicationDatabase),
+            $assessmentParticipation['service'],$assessmentParticipation['sources'],$classes->service(),$classes->assessments(),$contests->service(),$problems->learningProblems(),$siteClock,$accountShell->users(),static fn():bool=>$featureService->isEnabled('assessment_participation'));
+        foreach(['core-classes','core-contests']as$nativeSource){$assessmentParticipation['runtime']->registerNativeCommands($nativeSource,$nativeAssessmentParticipation->command(...));}
         $featureDisableGuards->register(new GroupsFeatureDisableGuard(
             $classes->service(),
             $contests->service()
@@ -691,7 +806,11 @@ final class CompositionRoot
             $submissions,
             $jobManager,
             $jobHandlers,
-            $siteClock
+            $siteClock,
+            $learningWorkspace,
+            $classes->assessments()->groupRows(...),
+            $assessmentWorkflow['service'],
+            ['css'=>static fn():string=>$featureAssets->featureUrl('group-assessment','workspace.css'),'js'=>static fn():string=>$featureAssets->featureUrl('group-assessment','workspace.js'),'pdf'=>static fn():string=>$featureAssets->featureUrl('assessment-workflow','report-pdf.js')]
         );
         $groupChoices->attach($groups->service());
         $submissionManagedScope->attach(
@@ -779,6 +898,7 @@ final class CompositionRoot
             $migration->jobAccessRule(),
             $groups->jobAccessRule(),
             $aiFeedbackJobAccess,
+            new \CodingPanda\OjPlatform\Modules\AI\Application\LearningChatJobAccessRule(),
         ]);
         $jobsUi = (new JobsUiComposition())->assemble(
             $runtimeErrorReporter,
@@ -787,7 +907,7 @@ final class CompositionRoot
             $formDrafts,
             $jobAccessRules,
             $accountShell,
-            $jobWakeup
+            $allJobWakeup
         );
         $accountShell->dashboardBlocks()->register(
             new RecentJobsDashboardProvider($jobQuery, $jobsUi->access())
@@ -813,8 +933,17 @@ final class CompositionRoot
             $submissions,
             $learningHistory,
             $clock,
-            $researchPolicy
+            $researchPolicy,
+            new \CodingPanda\OjPlatform\Kernel\Addon\AddonLearningChatPageContext($addonCatalog, $permissionService, $featureService, $runtimeErrorReporter),
+            static function(int $actor, int $classId, int $problemId) use ($classes): bool {
+                try { $classes->service()->validateSubmission($actor,$classId,$problemId); return true; }
+                catch (\DomainException) { return false; }
+            }
         );
+        $participationAiSupport=new \CodingPanda\OjPlatform\Kernel\Addon\ParticipationAiSupport($assessmentParticipation['service'],$problems->learningProblems(),$submissions->queries(),$accountShell->users());
+        $aiFeedback->learningChat()->attachParticipationPolicy($participationAiSupport);
+        $aiFeedback->feedbackJobs()->attachParticipationPolicy($participationAiSupport);
+        $assessmentParticipation['service']->attachAiSupportTransport();
         $research = $researchExtension?->build(new \CodingPanda\OjPlatform\AddonApi\V1\Research\ResearchHostV1(
             $applicationDatabase, $featureService, $permissionService, $aiTaskRouter, $clock,
             $runtimeErrorReporter, $tableSchemas, $groups->service(), $accountShell->users(),
@@ -822,13 +951,20 @@ final class CompositionRoot
                 $aiFeedback->levels(), $accountShell->users(), $submissions->projections(), $problems->learningProblems(), $aiFeedback->feedbackJobs()
             ),
             $accountShell->currentAccounts(), $accountShell->consolePages(), $accountShell->publicPages(),
-            $accountShell->actionUrls(), $accountShell->actionSecurity(), $accountShell->actionGuard()
+            $accountShell->actionUrls(), $accountShell->actionSecurity(), $accountShell->actionGuard(),
+            new \CodingPanda\OjPlatform\Kernel\Addon\AddonParticipationGateway('oj-research',$assessmentParticipation['service'],$assessmentParticipation['assets']),
+            static fn(callable $callback)=>$assessmentParticipation['sources']->register('oj-research',$callback),
+            static fn(callable $callback)=>$assessmentParticipation['sources']->registerResources('oj-research',$callback)
         ));
         $missingResearch = new \CodingPanda\OjPlatform\Kernel\Integration\Learning\UnavailableResearchPolicy($applicationDatabase);
+        $assessmentWorkflow['executor']->setActorAccessGuard(static function () use ($research,$missingResearch,$accountShell): void {
+            ($research?->actorAiAccess ?? $missingResearch)->assertAiAccess($accountShell->currentAccounts()->current()->identity()?->userId() ?? 0);
+        });
         $researchPolicy->attach($research?->feedback ?? $missingResearch);
         $submissions->submitter()->attachResearch($research?->submissions ?? $missingResearch);
         $accountShell->accountErasureParticipants()->register($research?->erasure ?? $missingResearch);
         if ($research !== null) {
+            if ($research->workspace) { $learningWorkspace->attachResearch($research->workspace); }
             $featureDisableGuards->register($research->disableGuard);
             $problems->detailSections()->register($research->problemSection);
             foreach ($research->routes as $key => $handler) { $accountShell->routeHandlers()->register($key, $handler); }
@@ -845,7 +981,11 @@ final class CompositionRoot
                 $featureService
             ),
             $siteClock,
-            $research?->recommendations ?? $missingResearch
+            $research?->recommendations ?? $missingResearch,
+            $learningWorkspace,
+            $groups->service(),
+            $featureService,
+            $classes->assessments()->groupRows(...)
         );
         $ranking = (new RankingComposition())->assemble(
             $accountShell,
@@ -950,6 +1090,8 @@ final class CompositionRoot
             $classes->module(),
             $contests->module(),
             $groups->module(),
+            $assessmentWorkflow['module'],
+            $assessmentParticipation['module'],
             $aiFeedback->module(),
             ...($research === null ? [] : [$research->module]),
             $learningDashboard->module(),
@@ -993,8 +1135,25 @@ final class CompositionRoot
             $addonAiLedger,
             static fn():array=>$submissions->executionSupport()->allowed(),
             static fn():string=>(new \CodingPanda\OjPlatform\Kernel\WordPress\WordPressCodeExecutionIdentityKey())->key(),
-            $submissions->drafts()
+            $submissions->drafts(),
+            // D-013 phase 6a (Addon API 1.14): school facts, change log, school defaults and sharing per addon.
+            new \CodingPanda\OjPlatform\Kernel\Addon\AddonSchoolServices(
+                $accountShell->schoolScope(),
+                $accountShell->changeLog(),
+                $accountShell->schoolDefaults(),
+                $accountShell->contentSharing(),
+                $accountShell->contentSharingPanel(),
+                $accountShell->schoolDefaultBanner(),
+                static fn (int $schoolKey): string => $accountShell->schools()->find($schoolKey)?->name() ?? '',
+                new \CodingPanda\OjPlatform\Kernel\Addon\LearnerTeachersQuery($applicationDatabase)
+            )
         );
+        $addonRuntimeServices->attachAssessmentWorkflow($assessmentWorkflow['service'],[
+            'style'=>static fn():string=>$featureAssets->featureUrl('assessment-workflow','workspace.css'),
+            'script'=>static fn():string=>$featureAssets->featureUrl('assessment-workflow','workspace.js'),
+            'pdfScript'=>static fn():string=>$featureAssets->featureUrl('assessment-workflow','report-pdf.js'),
+        ]);
+        $addonRuntimeServices->attachParticipation($assessmentParticipation['service'],$assessmentParticipation['assets']);
         $addonComposer = new AddonContributionComposer(
             $features,
             new AddonCapabilityContributor($capabilities),
@@ -1044,7 +1203,13 @@ final class CompositionRoot
             $addonCorrelations,
             $runtimeErrorReporter,
             $addonComposer,
-            $addonRuntimeReadiness
+            $addonRuntimeReadiness,
+            new \CodingPanda\OjPlatform\Kernel\Addon\AddonPermissionBaseline(
+                new \CodingPanda\OjPlatform\Kernel\Addon\AcceptedAddonPermissionCatalog($addonCatalog),
+                new \CodingPanda\OjPlatform\Modules\Permission\Infrastructure\WordPress\WordPressAddonCapabilityAssignmentGateway(),
+                new \CodingPanda\OjPlatform\Kernel\WordPress\WordPressAddonPermissionBaselineStore()
+            ),
+            $addonCapabilityLifecycle
         );
         $operations->service(SystemStatusRegistry::class)->register(
             new AddonSystemStatusProvider($addonCatalog, $addonRuntimeReadiness)
@@ -1104,6 +1269,7 @@ final class CompositionRoot
         $container->bind(RecordingErrorReporter::class, $runtimeErrorReporter);
         $container->bind(AddonLifecycle::class, $addonLifecycle);
         $container->bind(AcceptedAddonCatalog::class, $addonCatalog);
+        $container->bind(\CodingPanda\OjPlatform\Kernel\Addon\AddonCapabilityLifecycle::class, $addonCapabilityLifecycle);
         $container->bind(AddonRuntimeServiceFactory::class, $addonRuntimeServices);
         $container->bind(Clock::class, $clock);
         $container->bind(PhpConfigLoader::class, $loader);
@@ -1153,6 +1319,7 @@ final class CompositionRoot
         $container->bind(JobDispatcher::class, $jobManager);
         $container->bind(JobWorker::class, $jobWorker);
         $container->bind(WordPressJobScheduler::class, $jobScheduler);
+        $container->bind('learning.chat.scheduler', $chatScheduler);
         $jobsUi->bindInto($container);
         $container->bind(FeatureService::class, $featureService);
         $container->bind(FeatureFlags::class, $featureService);
@@ -1172,6 +1339,7 @@ final class CompositionRoot
             $judgeProbe
         );
         $container->bind(ApplicationDatabase::class, $applicationDatabase);
+        $container->bind(\CodingPanda\OjPlatform\Shared\Learning\WorkspaceCatalog::class, $learningWorkspace);
         $container->bind(PlatformConnection::class, $platformConnection);
         $container->bind(SchemaOwnershipMarker::class, $ownershipMarker);
         $container->bind(SchemaSqlCompiler::class, $sqlCompiler);
@@ -1190,6 +1358,12 @@ final class CompositionRoot
         $container->bind(UiAssetEnqueuer::class, $uiAssets);
         $container->bind(SetupScreen::class, $setupScreen);
         $container->bind(SetupBootstrap::class, $setupBootstrap);
+        $container->bind(\CodingPanda\OjPlatform\Modules\AssessmentWorkflow\Application\WorkflowService::class,$assessmentWorkflow['service']);
+        $container->bind(\CodingPanda\OjPlatform\Modules\AssessmentWorkflow\Application\SourceRegistry::class,$assessmentWorkflow['sources']);
+        $container->bind(\CodingPanda\OjPlatform\Shared\Ai\AssessmentAiExecutor::class,$assessmentWorkflow['executor']);
+        $container->bind(\CodingPanda\OjPlatform\Modules\AssessmentParticipation\Application\ParticipationService::class,$assessmentParticipation['service']);
+        $container->bind(\CodingPanda\OjPlatform\Modules\AssessmentParticipation\Application\SourceRegistry::class,$assessmentParticipation['sources']);
+        $container->bind(\CodingPanda\OjPlatform\Kernel\WordPress\AssessmentParticipationRuntime::class,$assessmentParticipation['runtime']);
         $accountShell->bindInto($container);
         $problems->bindInto($container);
         $submissions->bindInto($container);

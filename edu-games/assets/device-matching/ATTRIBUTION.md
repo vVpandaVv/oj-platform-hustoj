@@ -2,6 +2,38 @@
 
 Images are downloaded from Wikimedia Commons and stored in `assets/device-matching/images/` for local classroom use.
 
+## Modern device refresh (2026-11-18)
+
+These active WebP photographs supersede the corresponding older assets below. Images were resized to fit 640x480 and re-encoded, without changing the depicted object. `modern-sources.json` records original URLs, image dates, licenses and SHA-256 checksums. Models are recent recognizable examples, not a promise that every category depicts the newest available model. Sensors and actuators remain representative educational components.
+
+| Asset | Source | Author | License |
+| --- | --- | --- | --- |
+| cpu-modern.webp | [AMD Ryzen 9 9950X.jpg](https://commons.wikimedia.org/wiki/File:AMD_Ryzen_9_9950X.jpg) | 4300streetcar | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) |
+| desktop-computer-modern.webp | [Mac mini 2024 M4.jpg](https://commons.wikimedia.org/wiki/File:Mac_mini_2024_M4.jpg) | Seasider53 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) |
+| laptop-modern.webp | [MacBook Air (13-inch, M4, Silver).jpg](https://commons.wikimedia.org/wiki/File:MacBook_Air_(13-inch,_M4,_Silver).jpg) | AzureSaturn | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| printer-modern.webp | [Canon PIXMA TS 3480 Multifunction ink-jet Printer.jpg](https://commons.wikimedia.org/wiki/File:Canon_PIXMA_TS_3480_Multifunction_ink-jet_Printer.jpg) | Dinkun Chen | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
+| graphics-card-modern.webp | [Sapphire Pulse Radeon RX 9070 XT - Lufter 2.jpg](https://commons.wikimedia.org/wiki/File:Sapphire_Pulse_Radeon_RX_9070_XT_-_L%C3%BCfter_2.jpg) | Chaddy | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
+| smartphone-modern.webp | [Samsung Galaxy S25 Ultra](https://commons.wikimedia.org/wiki/File:Samsung_Galaxy_S25_Ultra_phone%27s_screen.jpg) | HuangWending18072009 | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) |
+| monitor-modern.webp | [Apple Studio Display 2024.jpg](https://commons.wikimedia.org/wiki/File:Apple_Studio_Display_2024.jpg) | Seasider53 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) |
+| router-modern.webp | [Archer GE800.jpg](https://commons.wikimedia.org/wiki/File:Archer_GE800.jpg) | Joetimetodo | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
+| vr-headset-modern.webp | [Meta Quest 3 front View.jpg](https://commons.wikimedia.org/wiki/File:Meta_Quest_3_front_View.jpg) | Roy.wonder.cohen | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
+| usb-hub-modern.webp | [USB-C Hubb 5 portar.jpg](https://commons.wikimedia.org/wiki/File:USB-C_Hubb_5_portar.jpg) | Khalid Bencherifa | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
+
+## Connector close-ups (2026-11-18)
+
+Cable cards use connector close-ups rather than coiled cable photographs, so the HDMI plug profile and the Ethernet plug's retaining clip remain recognizable at card size. These were selected for connector visibility, not for their capture date. Both are real photographs, resized to fit 640x480 and encoded as WebP without cropping or object edits. Original dates, URLs and hashes are recorded in `modern-sources.json`.
+
+| Asset | Source | Author | License |
+| --- | --- | --- | --- |
+| hdmi-cable-modern.webp | [HDMI CableEnd 02.jpg](https://commons.wikimedia.org/wiki/File:HDMI_CableEnd_02.jpg) | Pradeep717 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
+| ethernet-cable-modern.webp | [RJ45top.jpg](https://commons.wikimedia.org/wiki/File:RJ45top.jpg) | fr:User:Quark67 | [CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5) |
+
+## Generated educational image
+
+`usb-drive-generated.webp` was created with the built-in OpenAI image-generation tool on 2026-11-18 for this project. It depicts a generic unbranded USB-A/USB-C flash drive and is **not a photograph or representation of a particular commercial model**. The card category and alt text identify it as AI-generated. Prompt, provenance and SHA-256 are recorded in `generated-sources.json`. No Wikimedia or Creative Commons license is asserted for this generated asset. It was resized to fit 640x480 and encoded as WebP without object edits.
+
+## Earlier catalog assets
+
 | Asset | Source file | License | Author |
 | --- | --- | --- | --- |
 | desktop-computer.jpg | [RGB desktop computer setup with keyboard and monitor.jpg](https://commons.wikimedia.org/wiki/File:RGB_desktop_computer_setup_with_keyboard_and_monitor.jpg) | CC0 | SankalpSasnur |

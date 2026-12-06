@@ -21,7 +21,7 @@ class WP_Error { public function __construct(public string $code, public string 
 class WP_REST_Server { const READABLE = 'GET', CREATABLE = 'POST', EDITABLE = 'PUT', DELETABLE = 'DELETE'; }
 class CapabilityDouble { public static function wordpress($key) { return $key; } }
 class_alias(CapabilityDouble::class, 'CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonCapabilityKeyV1');
-function current_user_can($cap) { return str_ends_with($cap, '_publish') ? $GLOBALS['canPublish'] : $GLOBALS['canEdit']; }
+function current_user_can($cap) { return str_ends_with($cap, '_view') ? ($GLOBALS['canView'] ?? false) : (str_ends_with($cap, '_publish') ? $GLOBALS['canPublish'] : $GLOBALS['canEdit']); }
 function register_rest_route($namespace, $route, $config) { $GLOBALS['routes'][$route] = $config; }
 function oj_log_audit_event(...$args) { $GLOBALS['audit'][] = $args; }
 function __($text, ...$rest) { return $text; }
@@ -43,6 +43,7 @@ function wp_delete_post($id, $force = false) {
 }
 function get_posts($args) {
     $result = array_filter($GLOBALS['posts'], static function ($post) use ($args) {
+        if (isset($args['post_parent__in']) && !in_array($post->post_parent, $args['post_parent__in'], true)) return false;
         foreach (['post_type', 'post_parent'] as $key) if (isset($args[$key]) && $post->$key !== $args[$key]) return false;
         if (isset($args['post_status']) && !in_array($post->post_status, (array) $args['post_status'], true)) return false;
         foreach ($args['meta_query'] ?? [] as $filter) {
@@ -53,7 +54,7 @@ function get_posts($args) {
         return true;
     });
     usort($result, static fn ($a, $b) => $a->menu_order <=> $b->menu_order);
-    return $result;
+    return ($args['posts_per_page'] ?? -1) > 0 ? array_slice($result, $args['offset'] ?? 0, $args['posts_per_page']) : $result;
 }
 function check(bool $condition, string $message): void { if (!$condition) throw new RuntimeException($message); }
 function response($response): array { check($response instanceof WP_REST_Response, 'REST error: ' . ($response->message ?? '')); return $response->data; }
@@ -73,6 +74,16 @@ update_post_meta($attachment, 'unrelated', 'keep');
 $api->register();
 $canEdit = false;
 foreach (['/nodes/(?P<id>[\d]+)/delete', '/nodes/(?P<id>[\d]+)/restore'] as $route) check(!$routes[$route]['permission_callback'](), 'Edit permission required');
+// D-012: content reads need an addon capability; server import needs edit + publish only.
+$canPublish = false; $canView = false;
+check(!$api->canReadContent(), 'Content reads are closed without view, edit or publish');
+$canView = true;
+check($api->canReadContent(), 'View capability opens content reads');
+$canView = false; $canEdit = true;
+check($api->canReadContent() && !$api->canImportServerPackages(), 'Edit opens reads; server import also needs publish');
+$canPublish = true;
+check($api->canImportServerPackages(), 'Edit + publish allow server import without WordPress capabilities');
+$canEdit = false;
 $canEdit = true; $canPublish = false;
 foreach (['archiveNode', 'deleteNode'] as $action) {
     $result = $api->$action(new WP_REST_Request(['id' => $lesson->id]));

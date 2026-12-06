@@ -327,7 +327,7 @@ final class Classroom_Controller {
         $type = sanitize_key((string) ($context['type'] ?? ''));
         $id = sanitize_text_field((string) ($context['id'] ?? ''));
         if ('' === $type || '' === $id) {
-            return new WP_Error('teaching_tools_context_required', __('자동 참여 학급이 연결된 수업에서만 사용할 수 있습니다.', 'teaching-tools'), array('status' => 400));
+            return new WP_Error('teaching_tools_context_required', __('그룹에 배정한 수업에서만 사용할 수 있습니다.', 'teaching-tools'), array('status' => 400));
         }
         $latest = Roster_Controller::latest_context($type, $id, get_current_user_id());
         if (is_wp_error($latest)) {
@@ -338,7 +338,7 @@ final class Classroom_Controller {
             return $students;
         }
 
-        $current_rows = Tool_Session_Repository::participants((int) $session['id']);
+        $current_rows = Tool_Session_Repository::participants((int) $session['id'], true);
         $current = array_fill_keys(array_map(static fn (array $row): int => (int) $row['user_id'], $current_rows), true);
         $next = array_fill_keys(array_map(static fn (array $student): int => (int) $student['id'], $students), true);
         $added = array_values(array_diff(array_keys($next), array_keys($current)));
@@ -348,14 +348,14 @@ final class Classroom_Controller {
             $by_id = array_column($students, null, 'id');
             foreach ($added as $student_id) {
                 $student = $by_id[$student_id];
-                Tool_Session_Repository::add_participant((int) $session['id'], (int) $student_id, array(
+                if (!Tool_Session_Repository::invite_participant((int) $session['id'], (int) $student_id, array(
                     'lastSeenAt' => 0,
                     'signal' => '',
                     'signalAt' => 0,
                     'autoEnrolled' => true,
                     'displayName' => (string) $student['displayName'],
                     'managementName' => (string) $student['managementName'],
-                ));
+                ))) { return new WP_Error('teaching_tools_invite_failed', __('배정 명단을 갱신하지 못했습니다.', 'teaching-tools'), array('status'=>409)); }
             }
             foreach ($removed as $student_id) {
                 Tool_Session_Repository::remove_participant((int) $session['id'], (int) $student_id);

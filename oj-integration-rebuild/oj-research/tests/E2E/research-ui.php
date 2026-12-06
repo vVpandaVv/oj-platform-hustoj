@@ -28,15 +28,16 @@ $security = new class implements ActionSecurity {
     public function verify(string $actionKey,HttpRequest $request):bool{return false;}
 };
 $view = new ResearchPageHandler($service,$accounts,$pages,$pages,$urls,$security);
-$render = function(string $key,int $id=0)use($view):HttpResponse {
+$render = function(string $key,int $id=0,array $query=[])use($view):HttpResponse {
     $public = $key==='research.index';
     $route=new RouteDefinition($key,new ModuleId('research'),'research',$public?'/research':'/oj-console/research', $public?RouteArea::PublicArea:RouteArea::Console,['GET'],AuthenticationRequirement::Authenticated,'html');
-    return $view->handle(new RouteMatch($route,['study_id'=>(string)$id]),new HttpRequest('GET',$route->path()));
+    return $view->handle(new RouteMatch($route,['study_id'=>(string)$id]),new HttpRequest('GET',$route->path(),$query));
 };
 $snapshots=[];
 $response=$render('console.research.index');$snapshots['index']=$response->body();
 researchAssert($response->status()===200&&str_contains($response->body(),'연구 만들기'),'Teacher can reach native research creation view');
-researchAssert(str_contains($response->body(),'name="_wpnonce"')&&str_contains($response->body(),'/wp-admin/admin-post.php'),'Creation form uses platform action URL and nonce fields');
+$creation=$render('console.research.index',0,['compose'=>'independent']);$snapshots['creation']=$creation->body();
+researchAssert(str_contains($response->body(),'compose=independent')&&str_contains($creation->body(),'name="_wpnonce"')&&str_contains($creation->body(),'/wp-admin/admin-post.php'),'Native list opens the dedicated creation form with the platform action URL and nonce fields');
 $id=$service->create(1,array_replace($input,['title'=>'수준별 피드백 효과 연구 <script>alert(1)</script>']));
 $rev=fn()=> $store->study($id)['revision'];
 $snapshots['draft']=$render('console.research.show',$id)->body();

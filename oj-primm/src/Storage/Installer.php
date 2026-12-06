@@ -6,8 +6,8 @@ final class Installer
 {
     public static function maybeInstall(): void
     {
-        if (get_option('oj_primm_schema_version', '') === '3') { return; }
-        $revision = '3:' . (defined('OJ_PRIMM_VERSION') ? OJ_PRIMM_VERSION : 'development');
+        if (get_option('oj_primm_schema_version', '') === '4') { return; }
+        $revision = '4:' . (defined('OJ_PRIMM_VERSION') ? OJ_PRIMM_VERSION : 'development');
         $retry = get_option('oj_primm_schema_retry', []);
         if (is_array($retry) && ($retry['revision'] ?? '') === $revision && (int) ($retry['after'] ?? 0) > time()) { return; }
         global $wpdb;
@@ -19,7 +19,7 @@ final class Installer
                 // Connection-owned lock is also released if the request terminates unexpectedly.
                 // Another worker may have completed or failed after this request cached its options.
                 $stored = self::migrationState();
-                if ($stored === null || $stored['version'] === '3') { return; }
+                if ($stored === null || $stored['version'] === '4') { return; }
                 $retry = $stored['retry'];
                 if (($retry['revision'] ?? '') === $revision && (int) ($retry['after'] ?? 0) > time()) { return; }
                 $retry = ['revision' => $revision, 'after' => time() + 60];
@@ -58,6 +58,20 @@ final class Installer
         $generations = $wpdb->prefix . 'oj_primm_generations';
         $control = $wpdb->prefix . 'oj_primm_generation_control';
         $practices = $wpdb->prefix . 'oj_primm_practices';
+        $reports = $wpdb->prefix . 'oj_primm_reports';
+        dbDelta("CREATE TABLE {$reports} (
+            id bigint unsigned NOT NULL AUTO_INCREMENT,
+            activity_id bigint unsigned NOT NULL,
+            teacher_id bigint unsigned NOT NULL,
+            student_id bigint unsigned NOT NULL DEFAULT 0,
+            revision bigint unsigned NOT NULL,
+            members longtext NOT NULL,
+            body longtext NOT NULL,
+            saved_at datetime NOT NULL,
+            PRIMARY KEY  (id),
+            UNIQUE KEY scoped_revision (activity_id,teacher_id,student_id,revision),
+            KEY retention_lookup (saved_at)
+        ) ENGINE=InnoDB {$charset};");
         dbDelta("CREATE TABLE {$activities} (
             id bigint unsigned NOT NULL AUTO_INCREMENT,
             creator_user_id bigint unsigned NOT NULL,
@@ -146,12 +160,13 @@ final class Installer
             KEY activity_learner (activity_id,user_id,id),
             KEY retention_lookup (updated_at)
         ) ENGINE=InnoDB {$charset};");
-        foreach ([$activities, $attempts, $events, $generations, $control, $practices] as $table) {
+        foreach ([$activities, $attempts, $events, $generations, $control, $practices, $reports] as $table) {
             if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) !== $table) { return false; }
             $engine = $wpdb->get_row($wpdb->prepare('SHOW TABLE STATUS LIKE %s', $wpdb->esc_like($table)), ARRAY_A);
             if (! is_array($engine) || strcasecmp((string) ($engine['Engine'] ?? ''), 'InnoDB') !== 0) { return false; }
         }
         $columns = [
+            $reports => ['id','activity_id','teacher_id','student_id','revision','members','body','saved_at'],
             $activities => ['id', 'creator_user_id', 'context_type', 'context_id', 'title', 'family_id', 'parent_activity_id', 'content_version', 'revision', 'status', 'request_key_hash', 'data_json', 'created_at', 'updated_at'],
             $attempts => ['id', 'activity_id', 'user_id', 'version', 'state_json', 'last_request_hash', 'created_at', 'updated_at'],
             $events => ['id', 'attempt_id', 'user_id', 'stage', 'event_type', 'payload_json', 'created_at'],
@@ -164,6 +179,7 @@ final class Installer
             if (! is_array($actual) || array_diff($required, array_column($actual, 'Field')) !== []) { return false; }
         }
         $keys = [
+            $reports => ['PRIMARY'=>['id'],'scoped_revision'=>['activity_id','teacher_id','student_id','revision']],
             $activities => ['PRIMARY' => ['id'], 'creator_request' => ['creator_user_id', 'request_key_hash']],
             $attempts => ['PRIMARY' => ['id'], 'learner_activity' => ['activity_id', 'user_id']],
             $events => ['PRIMARY' => ['id']],
@@ -180,8 +196,8 @@ final class Installer
                 if (array_column($parts, 'Column_name') !== $fields) { return false; }
             }
         }
-        update_option('oj_primm_schema_version', '3', false);
-        return (self::migrationState()['version'] ?? '') === '3';
+        update_option('oj_primm_schema_version', '4', false);
+        return (self::migrationState()['version'] ?? '') === '4';
     }
 
     /** Read committed migration markers without trusting WordPress option caches. */

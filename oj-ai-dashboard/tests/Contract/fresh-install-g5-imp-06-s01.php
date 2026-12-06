@@ -99,8 +99,8 @@ $valid_environment = array(
 	'php_version'            => '8.1.0',
 	'is_multisite'           => false,
 	'network_wide'           => false,
-	'platform_version'       => '2.0.0-dev.35',
-	'addon_api_version'      => '1.1.0',
+	'platform_version'       => '2.18.0',
+	'addon_api_version'      => '1.17.0',
 	'api_contract_available' => true,
 	'extensions'             => $extensions,
 	'private_storage_ready'  => true,
@@ -115,8 +115,11 @@ $failure_cases = array(
 	'network'          => array( array( 'network_wide' => true ), 'multisite_unsupported' ),
 	'platform_missing' => array( array( 'platform_version' => '' ), 'platform_missing' ),
 	'platform_range'   => array( array( 'platform_version' => '3.0.0' ), 'addon_platform_incompatible' ),
+	'platform_old'     => array( array( 'platform_version' => '2.15.1' ), 'addon_platform_incompatible' ),
+	'platform_ai_fix'  => array( array( 'platform_version' => '2.17.3' ), 'addon_platform_incompatible' ),
 	'api_missing'      => array( array( 'addon_api_version' => '' ), 'addon_api_missing' ),
 	'api_range'        => array( array( 'addon_api_version' => '2.0.0' ), 'addon_api_incompatible' ),
+	'api_old'          => array( array( 'addon_api_version' => '1.15.0' ), 'addon_api_incompatible' ),
 	'api_symbols'      => array( array( 'api_contract_available' => false ), 'addon_api_unavailable' ),
 	'private_storage'  => array(
 		array(

@@ -167,6 +167,9 @@ final class AddonManifestValidator
             'site_asset' => 4,
             'privacy_data' => 16,
             'native_learning_provider' => 4,
+            'chat_context_provider' => 4,
+            'participation_source' => 1,
+            'participation_resources' => 1,
         ];
         foreach ($limits as $kind => $limit) {
             if (($counts[$kind] ?? 0) > $limit) {
@@ -188,6 +191,10 @@ final class AddonManifestValidator
         }
 
         $capabilities = [];
+        $chatPages = array_column(array_map(static fn ($page): array => ['key'=>$page->key()], array_merge($manifest->publicPages(),$manifest->consolePages())), 'key');
+        foreach ($manifest->chatContextProviders() as $provider) {
+            foreach ($provider->pageKeys() as $key) { if (!in_array($key,$chatPages,true)) { $this->invalid(); } }
+        }
         foreach ($manifest->capabilities() as $definition) {
             if (
                 ! str_starts_with($definition->key(), $manifest->namespace() . '_')
@@ -252,6 +259,11 @@ final class AddonManifestValidator
                 $this->invalid();
             }
             $consoleMenuRoutes[$menu->route()] = true;
+        }
+        // D-011 (Addon API 1.13): one sidebar entry per addon; its other pages
+        // are local-nav segments. Addons written for 1.12 or older keep loading.
+        if (count($manifest->consoleMenus()) > 1 && $this->requiresMenuRules($manifest)) {
+            throw new AddonValidationException('rejected', 'addon_console_menu_count');
         }
 
         // Local navigation: each segment opens one console page of this
@@ -439,7 +451,8 @@ final class AddonManifestValidator
             $manifest->activityProviders(),
             $manifest->siteAssets(),
             $manifest->privacyData(),
-            $manifest->nativeLearningProviders()
+            $manifest->nativeLearningProviders(),
+            $manifest->chatContextProviders()
         );
     }
 
@@ -449,6 +462,16 @@ final class AddonManifestValidator
         preg_match_all('/\{([a-z][a-z0-9_]*)\}/', $path, $matches);
 
         return array_values($matches[1] ?? []);
+    }
+
+    /** Menu rules bind addons that no longer accept Addon API 1.12. */
+    private function requiresMenuRules(AddonManifest $manifest): bool
+    {
+        try {
+            return ! SemverRange::matches('1.12.0', $manifest->requiresAddonApi());
+        } catch (Throwable) {
+            return true;
+        }
     }
 
     private function invalid(): never

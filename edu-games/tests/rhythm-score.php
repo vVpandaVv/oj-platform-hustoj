@@ -1,0 +1,20 @@
+<?php
+declare(strict_types=1);
+require __DIR__.'/bootstrap.php';
+use EduGames\Rest\Controllers\Games_Controller as Games;
+use EduGames\Scoring\Score_Validator as Validator;
+$wpdb=new Fake_DB();
+$data=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR);
+$invalid=$data;
+++$invalid['meta']['tally'][0];
+if (!is_wp_error(Validator::validate('typing-rhythm',$invalid,600))) throw new RuntimeException('Wrong chart count accepted');
+if (!is_wp_error(Validator::validate('typing-rhythm',$data,1))) throw new RuntimeException('Short play session accepted');
+$request=new WP_REST_Request('typing-rhythm',$data);
+$result=Games::record_score($request);
+if(is_wp_error($result)||$wpdb->score_inserts!==1||$wpdb->last_score['game_slug']!=='typing-rhythm'||$wpdb->last_score['score']!==$data['score']) throw new RuntimeException('Official rhythm result differs from client score');
+if(!is_wp_error(Games::record_score($request))||$wpdb->score_inserts!==1) throw new RuntimeException('Duplicate save');
+$perfect=$data;$perfect['score']=1000000;$perfect['correctCount']=$perfect['roundsPlayed'];$perfect['meta']['tally']=[$perfect['roundsPlayed'],0,0,0,0];
+$wpdb=new Fake_DB();
+$full=Games::record_score(new WP_REST_Request('typing-rhythm',$perfect));
+if(is_wp_error($full)||$wpdb->last_score['score']!==1000000) throw new RuntimeException('Perfect score must not be capped');
+echo json_encode(['score'=>$result['score'],'rank'=>1],JSON_THROW_ON_ERROR);

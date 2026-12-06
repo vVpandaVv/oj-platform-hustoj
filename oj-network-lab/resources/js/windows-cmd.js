@@ -1,10 +1,10 @@
-import {cidr, ipv4, ipString, integer, contains} from './model.js?ver=1.4.0-rc.4';
-import {maskPrefix, update} from './cli-common.js?ver=1.4.0-rc.4';
-import {winAlias, winAdapter, windowsResolver} from './windows-config.js?ver=1.4.0-rc.4';
-import {winNeed} from './windows-parser.js?ver=1.4.0-rc.4';
-import {windowsConnections, windowsMask, windowsGateway, selectWindowsAdapters} from './windows-query.js?ver=1.4.0-rc.4';
-import {renewWindows, releaseWindows} from './windows-admin.js?ver=1.4.0-rc.4';
-import {WINDOWS_HELP} from './windows-help.js?ver=1.4.0-rc.4';
+import {cidr, ipv4, ipString, integer, contains} from './model.js?ver=2.0.0-rc.5';
+import {maskPrefix, update} from './cli-common.js?ver=2.0.0-rc.5';
+import {winAlias, winAdapter, windowsResolver} from './windows-config.js?ver=2.0.0-rc.5';
+import {winNeed} from './windows-parser.js?ver=2.0.0-rc.5';
+import {windowsConnections, windowsMask, windowsGateway, selectWindowsAdapters} from './windows-query.js?ver=2.0.0-rc.5';
+import {renewWindows, releaseWindows} from './windows-admin.js?ver=2.0.0-rc.5';
+import {WINDOWS_HELP} from './windows-help.js?ver=2.0.0-rc.5';
 function ipconfig(e, n, all) { return 'Windows IP Configuration\n' + (all ? `\n   Host Name . . . . . . . . . . . . : ${n.name}\n   IP Routing Enabled. . . . . . . . : No\n` : '') + n.interfaces.map(f => {
     const a = winAdapter(n, f), up = e.portUp(n, f);
     return `\nEthernet adapter ${winAlias(n, f)}:\n${!up ? '   Media State . . . . . . . . . . . : Media disconnected\n' : ''}${all ? `   Physical Address. . . . . . . . . : ${f.mac.replace(/:/g, '-').toUpperCase()}\n   DHCP Enabled. . . . . . . . . . . : ${a.dhcp ? 'Yes' : 'No'}\n` : ''}   IPv4 Address. . . . . . . . . . . : ${f.address ? cidr(f.address).address : ''}\n   Subnet Mask . . . . . . . . . . . : ${windowsMask(f)}\n   Default Gateway . . . . . . . . . : ${windowsGateway(n, f)}${all ? `\n   DNS Servers . . . . . . . . . . . : ${a.dns}` : ''}`;

@@ -12,14 +12,14 @@ final class Data_Structure_Lab_Assets {
         wp_register_style(
             'edu-games-data-structure-lab',
             plugins_url('blocks/data-structure-lab/style.css', EDU_GAMES_FILE),
-            array(),
+            array('oj-platform-ui-system'),
             self::asset_version('blocks/data-structure-lab/style.css')
         );
 
         wp_register_script(
             'edu-games-data-structure-lab',
             plugins_url('blocks/data-structure-lab/view.js', EDU_GAMES_FILE),
-            array('edu-games-rank-pager'),
+            array('oj-platform-ui', 'edu-games-rank-pager'),
             self::asset_version('blocks/data-structure-lab/view.js'),
             true
         );
@@ -30,6 +30,7 @@ final class Data_Structure_Lab_Assets {
             return;
         }
 
+        \EduGames\Blocks\Game_Shell_Renderer::platform_assets();
         wp_enqueue_style('edu-games-data-structure-lab');
         wp_enqueue_script('edu-games-data-structure-lab');
     }

@@ -8,12 +8,16 @@ use CodingPanda\OjPlatform\Kernel\Registry\DefinitionRegistry;
 use CodingPanda\OjPlatform\Modules\Settings\Contract\SecretReference;
 use CodingPanda\OjPlatform\Modules\Settings\Contract\SettingDefinition;
 use CodingPanda\OjPlatform\Modules\Settings\Contract\SettingsManager;
+use CodingPanda\OjPlatform\Modules\Settings\Contract\SettingsSaveObserver;
 use CodingPanda\OjPlatform\Modules\Settings\Contract\SettingsSnapshot;
 use CodingPanda\OjPlatform\Modules\Settings\Contract\SettingStore;
 use RuntimeException;
 
 final class SettingsService implements SettingsManager
 {
+    /** @var list<SettingsSaveObserver> */
+    private array $observers = [];
+
     /**
      * @param DefinitionRegistry<SettingDefinition> $settings
      */
@@ -21,6 +25,12 @@ final class SettingsService implements SettingsManager
         private readonly DefinitionRegistry $settings,
         private readonly SettingStore $store
     ) {
+    }
+
+    /** D-013: observers learn about every successful save (the change log). */
+    public function addObserver(SettingsSaveObserver $observer): void
+    {
+        $this->observers[] = $observer;
     }
 
     public function read(string $key, mixed $default = null): SettingsSnapshot
@@ -69,6 +79,13 @@ final class SettingsService implements SettingsManager
             'value' => $storedValue,
         ])) {
             throw new RuntimeException('설정을 저장하지 못했습니다.');
+        }
+        foreach ($this->observers as $observer) {
+            try {
+                $observer->saved($key, $current->value(), $value);
+            } catch (\Throwable) {
+                // Recording a change must never undo or block the save itself.
+            }
         }
 
         return $next;

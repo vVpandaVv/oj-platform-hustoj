@@ -1,0 +1,62 @@
+{
+  "core": "2.13.6",
+  "wp": "7.1",
+  "db": "11.4.10-MariaDB",
+  "sourceVisible": true,
+  "classSubmittedPeople": 2,
+  "quizAttempts": 3,
+  "quizPeople": 2,
+  "checks": [
+    {
+      "label": "class-overview",
+      "values": {
+        "320": {
+          "lines": 1,
+          "overflow": false,
+          "links": 4
+        },
+        "1440": {
+          "lines": 1,
+          "overflow": false,
+          "links": 4
+        }
+      }
+    },
+    {
+      "label": "legacy student content layout",
+      "route": "/oj-addons/oj-primm/learn",
+      "box": {
+        "width": 1220,
+        "widthRule": "none"
+      }
+    },
+    {
+      "label": "legacy student content layout",
+      "route": "/oj-addons/oj-essay-interview/learn",
+      "box": {
+        "width": 1220,
+        "widthRule": "none"
+      }
+    },
+    {
+      "label": "width: native, PRIMM teacher/settings/student",
+      "normal": 1220,
+      "wide": 1888
+    },
+    {
+      "label": "quiz-receipts",
+      "values": {
+        "320": {
+          "lines": 1,
+          "overflow": false,
+          "links": 4
+        },
+        "1440": {
+          "lines": 1,
+          "overflow": false,
+          "links": 4
+        }
+      }
+    }
+  ]
+}

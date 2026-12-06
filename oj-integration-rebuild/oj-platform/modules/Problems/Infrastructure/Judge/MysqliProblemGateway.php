@@ -6,6 +6,7 @@ namespace CodingPanda\OjPlatform\Modules\Problems\Infrastructure\Judge;
 
 use CodingPanda\OjPlatform\Modules\JudgeDb\Contract\JudgeConnectionSettingsProvider;
 use CodingPanda\OjPlatform\Modules\JudgeDb\Contract\JudgeConnector;
+use CodingPanda\OjPlatform\Modules\JudgeDb\Contract\JudgeDatabaseNotConfigured;
 use CodingPanda\OjPlatform\Modules\Problems\Contract\ProblemGateway;
 use CodingPanda\OjPlatform\Modules\Problems\Domain\JudgeProblem;
 use CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemDraft;
@@ -16,7 +17,7 @@ use CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemStatistics;
 use CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemVisibility;
 use RuntimeException;
 
-final class MysqliProblemGateway implements ProblemGateway, \CodingPanda\OjPlatform\Modules\Problems\Contract\ProblemListGateway
+final class MysqliProblemGateway implements ProblemGateway, \CodingPanda\OjPlatform\Modules\Problems\Contract\ProblemListGateway, \CodingPanda\OjPlatform\Modules\Problems\Contract\ProblemRangeGateway
 {
     private const CREATE_LOCK = 'oj-platform.problem.create';
 
@@ -185,6 +186,27 @@ final class MysqliProblemGateway implements ProblemGateway, \CodingPanda\OjPlatf
 
     public function createNext(ProblemDraft $draft): ProblemId
     {
+        return $this->allocate($draft, null);
+    }
+
+    public function nextIdInRanges(array $ranges): ProblemId
+    {
+        $plan = new \CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemNumberRanges($ranges);
+        $connection = $this->readConnection();
+        try {
+            return $this->nextInRangesFrom($connection, $plan);
+        } finally {
+            $connection->close();
+        }
+    }
+
+    public function createNextInRanges(ProblemDraft $draft, array $ranges): ProblemId
+    {
+        return $this->allocate($draft, new \CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemNumberRanges($ranges));
+    }
+
+    private function allocate(ProblemDraft $draft, ?\CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemNumberRanges $ranges): ProblemId
+    {
         $connection = $this->writeConnection();
         $locked = false;
         try {
@@ -202,7 +224,8 @@ final class MysqliProblemGateway implements ProblemGateway, \CodingPanda\OjPlatf
             }
 
             $columns = $this->columns($connection);
-            $problemId = $this->nextIdFrom($connection);
+            $problemId = $ranges === null ? $this->nextIdFrom($connection)
+                : $this->nextInRangesFrom($connection, $ranges);
             $this->insertProblem($connection, $columns, $problemId, $draft);
 
             return $problemId;
@@ -247,6 +270,50 @@ final class MysqliProblemGateway implements ProblemGateway, \CodingPanda\OjPlatf
                 '`problem_id` = ?',
                 [$problemId->value()]
             );
+        } finally {
+            $connection->close();
+        }
+    }
+
+    /** Compare the persisted import marker under the same lock used for cleanup. */
+    public function recoverAssessmentImport(array $entry, bool $committed, ?callable $fileCleanup): void
+    {
+        if ($this->settings->current()?->storageFingerprint() !== $entry['backend']) {
+            throw new RuntimeException('The assessment judge database changed.');
+        }
+        $connection = $this->writeConnection();
+        try {
+            if (!$connection->query('LOCK TABLES problem WRITE, solution READ')) {
+                throw new RuntimeException('Assessment problem recovery lock unavailable.');
+            }
+            $id = $entry['id'];
+            $row = $this->row($connection,'SELECT title, defunct FROM problem WHERE problem_id = ?', 'i', [$id]);
+            if ($row === null || $row['title'] !== $entry['marker']) { return; }
+            if ($committed) {
+                $this->statement($connection,'UPDATE problem SET title = ? WHERE problem_id = ? AND BINARY title = ?',
+                    'sis',[$entry['title'],$id,$entry['marker']])->close();
+                return;
+            }
+            if ($row['defunct'] !== 'Y' || $this->row($connection,'SELECT solution_id FROM solution WHERE problem_id = ? LIMIT 1','i',[$id]) !== null) {
+                throw new RuntimeException('The imported problem has become active.');
+            }
+            if ($fileCleanup !== null) { $fileCleanup(); return; }
+            $this->statement($connection,'DELETE FROM problem WHERE problem_id = ? AND BINARY title = ?','is',[$id,$entry['marker']])->close();
+        } finally { $connection->close(); }
+    }
+
+    /** Undo only a newly allocated, hidden import which has no submissions. */
+    public function discardUnpublishedImport(ProblemId $problemId): void
+    {
+        $connection = $this->writeConnection();
+        try {
+            $this->statement(
+                $connection,
+                "DELETE FROM `problem` WHERE `problem_id` = ? AND `defunct` = 'Y' AND NOT EXISTS "
+                    . "(SELECT 1 FROM `solution` WHERE `problem_id` = ?)",
+                'ii',
+                [$problemId->value(), $problemId->value()]
+            )->close();
         } finally {
             $connection->close();
         }
@@ -355,7 +422,7 @@ final class MysqliProblemGateway implements ProblemGateway, \CodingPanda\OjPlatf
     {
         $settings = $this->settings->current();
         if ($settings === null) {
-            throw new RuntimeException('Judge DB 연결 설정을 먼저 완료해 주세요.');
+            throw new JudgeDatabaseNotConfigured('Judge DB 연결 설정을 먼저 완료해 주세요.');
         }
 
         return $this->connector->read($settings);
@@ -460,9 +527,27 @@ final class MysqliProblemGateway implements ProblemGateway, \CodingPanda\OjPlatf
         $values = [];
 
         if ($search->visibility() !== null) {
-            $clauses[] = '`defunct` = ?';
+            // D-013: scoped problems that are published but not site-public are hidden here.
+            $hiddenPublished = $search->publishedHiddenIds() ?? [];
+            if ($hiddenPublished === []) {
+                $clauses[] = '`defunct` = ?';
+            } else {
+                $clauses[] = '(`defunct` = ?'
+                    . ($search->visibility() === ProblemVisibility::Published ? ' OR' : ' AND NOT')
+                    . ' `problem_id` IN (' . implode(', ', array_fill(0, count($hiddenPublished), '?')) . '))';
+            }
             $types .= 's';
             $values[] = $search->visibility()->judgeDefunct();
+            if ($hiddenPublished !== []) {
+                $types .= str_repeat('i', count($hiddenPublished));
+                array_push($values, ...$hiddenPublished);
+            }
+        }
+        if ($search->excludedProblemIds() !== []) {
+            $clauses[] = '`problem_id` NOT IN ('
+                . implode(', ', array_fill(0, count($search->excludedProblemIds()), '?')) . ')';
+            $types .= str_repeat('i', count($search->excludedProblemIds()));
+            array_push($values, ...$search->excludedProblemIds());
         }
         if ($search->keyword() !== '') {
             if (ctype_digit($search->keyword()) && strlen($search->keyword()) <= 10) {
@@ -487,6 +572,15 @@ final class MysqliProblemGateway implements ProblemGateway, \CodingPanda\OjPlatf
                 $types .= str_repeat('i', count($search->problemIds()));
                 array_push($values, ...$search->problemIds());
             }
+        }
+        if ($search->category() !== null) {
+            $categoryClauses = [];
+            foreach ($search->category()->ranges() as [$start, $end]) {
+                $categoryClauses[] = '`problem_id` BETWEEN ? AND ?';
+                $types .= 'ii';
+                array_push($values, $start, $end);
+            }
+            $clauses[] = '(' . implode(' OR ', $categoryClauses) . ')';
         }
 
         return [
@@ -567,6 +661,19 @@ final class MysqliProblemGateway implements ProblemGateway, \CodingPanda\OjPlatf
         return new ProblemId((int) ($row['next_id'] ?? 1000));
     }
 
+    private function nextInRangesFrom(\mysqli $connection, \CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemNumberRanges $ranges): ProblemId
+    {
+        $clauses = [];
+        $values = [];
+        foreach ($ranges->all() as [$start, $end]) {
+            $clauses[] = '`problem_id` BETWEEN ? AND ?';
+            array_push($values, $start, $end);
+        }
+        $row = $this->row($connection, 'SELECT MAX(`problem_id`) AS `maximum_id` FROM `problem` WHERE ('
+            . implode(' OR ', $clauses) . ')', str_repeat('i', count($values)), $values);
+        return $ranges->nextAfter(isset($row['maximum_id']) ? (int) $row['maximum_id'] : null);
+    }
+
     /**
      * @param list<string> $columns
      */
@@ -578,6 +685,11 @@ final class MysqliProblemGateway implements ProblemGateway, \CodingPanda\OjPlatf
     ): void {
         $data = ['problem_id' => $problemId->value()]
             + $this->writeData($draft, $columns);
+        if (\CodingPanda\OjPlatform\Shared\Assessment\ImportWrites::active()) {
+            $data['title'] = \CodingPanda\OjPlatform\Shared\Assessment\ImportWrites::judgeTitle(
+                'problem', $draft->title(), $problemId->value(), $this->settings->current()->storageFingerprint()
+            );
+        }
         if (in_array('in_date', $columns, true)) {
             $data['in_date'] = gmdate('Y-m-d H:i:s');
         }

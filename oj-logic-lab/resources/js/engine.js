@@ -1,5 +1,5 @@
-import { spec, key, inv, combinational, isSequential, isFF, nodeWidth, pinWidth, signal } from './model.js?v=1.0.2';
-import { compileProject } from './compile.js?v=1.0.2';
+import { spec, key, inv, combinational, isSequential, isFF, nodeWidth, pinWidth, signal } from './model.js?v=1.0.4';
+import { compileProject } from './compile.js?v=1.0.4';
 
 export class Engine {
     constructor(project, options = {}) {
@@ -14,7 +14,7 @@ export class Engine {
         for (const n of project.nodes) if (Object.hasOwn(options.initialState || {}, n.id)) n.config.initial = options.initialState[n.id];
         this.project = project; this.now = 0; this.events = []; this.serial = 0; this.outputs = new Map();
         this.records = new Map(); this.recordLimit = Math.max(1, Math.min(3000, Math.floor(100000 / Math.max(1, this.displayProject.nodes.reduce((sum, n) => sum + (spec(n).outputs.length || spec(n).inputs.length), 0))))); this.previous = new Map(); this.changedAt = new Map(); this.lastEdge = new Map();
-        this.generation = new Map(); this.pending = new Map(); this.state = new Map(); this.stateEpoch = new Map(); this.warnings = []; this.fault = ''; this.ended = false;
+        this.pending = new Map(); this.state = new Map(); this.stateEpoch = new Map(); this.warnings = []; this.fault = ''; this.ended = false;
         this.inputs = new Map(project.wires.map(w => [key(w.to.node, w.to.pin), key(w.from.node, w.from.pin)]));
         this.fanout = new Map();
         for (const w of project.wires) { const k = key(w.from.node, w.from.pin); if (!this.fanout.has(k)) this.fanout.set(k, new Set()); this.fanout.get(k).add(w.to.node); }
@@ -47,16 +47,22 @@ export class Engine {
     value(id, pin = 'Q') { const e = this.endpoint(id, pin, true); return this.outputs.get(key(e.node, e.pin)) ?? signal('X', this.outputWidths.get(key(e.node, e.pin)) || 1); }
     input(id, pin) { const e = this.endpoint(id, pin, false), target = key(e.node, e.pin), k = this.inputs.get(target), width = this.inputWidths.get(target) || 1; return k && this.outputWidths.get(k) === width ? this.outputs.get(k) ?? signal('X', width) : signal('X', width); }
     readInputs(n) { return Object.fromEntries(spec(n).inputs.map(p => [p, p === 'RST' && !this.inputs.has(key(n.id, p)) ? 0 : this.input(n.id, p)])); }
-    schedule(n, result, force = false) {
+    schedule(n, result) {
         if (!result) return;
-        result = Object.fromEntries(Object.entries(result).map(([p, v]) => [p, signal(v, pinWidth(n, p, true))]));
-        const signature = JSON.stringify(result);
-        if (!force && this.pending.get(n.id)?.signature === signature) return;
-        const gen = (this.generation.get(n.id) || 0) + 1; this.generation.set(n.id, gen);
-        this.pending.delete(n.id);
-        if (Object.entries(result).every(([p, v]) => this.value(n.id, p) === v)) return;
-        const e = { time: this.now + n.config.delay, kind: 'output', node: n.id, result, gen, signature };
-        this.pending.set(n.id, e); this.push(e);
+        for (const [pin, raw] of Object.entries(result)) {
+            const output = key(n.id, pin), value = signal(raw, pinWidth(n, pin, true));
+            const previous = this.pending.get(output);
+            if (previous?.value === value) continue;
+            if (previous) {
+                const index = this.events.indexOf(previous);
+                if (index >= 0) this.events.splice(index, 1);
+                this.pending.delete(output);
+            }
+            if (this.outputs.get(output) === value) continue;
+            const event = { time: this.now + n.config.delay, kind: 'output', node: n.id, output, pin, value };
+            this.pending.set(output, event);
+            this.push(event);
+        }
     }
     warn(n, kind) {
         if (this.warnings.some(w => w.node === n.id && w.time === this.now && w.kind === kind)) return;
@@ -97,20 +103,29 @@ export class Engine {
         const n = this.nodes.get(id); if (!n || !['SWITCH', 'BUS_IN'].includes(n.type)) return;
         n.config.value = signal(value, pinWidth(n, 'Q', true)); this.push({ time: this.now, kind: 'source', node: id, value: n.config.value }); this.advanceTo(this.now);
     }
-    advanceTo(target) {
-        if (this.fault) return;
-        target = Math.max(this.now, Math.round(target)); let count = 0;
+    advanceTo(target, deadline = Infinity) {
+        if (this.fault) return false;
+        target = Math.max(this.now, Math.round(target));
+        let previousTime = null, deltaCycles = 0;
         while (this.events.length && this.events[0].time <= target) {
             const t = this.events[0].time;
-            if (++count > 10000) { this.fault = '이벤트 한도를 초과했습니다. 조합 피드백 또는 클록 설정을 확인하세요.'; return; }
+            if (t !== previousTime) {
+                // Yield only after all zero-delay propagation at a timestamp has settled.
+                if (previousTime !== null && deadline !== Infinity && performance.now() >= deadline) return false;
+                previousTime = t;
+                deltaCycles = 0;
+            }
+            if (++deltaCycles > 10000) { this.fault = '같은 시각의 이벤트 한도를 초과했습니다. 지연이 없는 조합 피드백을 확인하세요.'; return false; }
             this.now = t;
             const batch = []; while (this.events.length && this.events[0].time === t) batch.push(this.events.shift());
             const affected = new Set();
             for (const e of batch) {
-                if (e.kind === 'output' && e.gen !== this.generation.get(e.node)) continue;
+                if (e.kind === 'output') {
+                    if (this.pending.get(e.output) !== e) continue;
+                    this.pending.delete(e.output);
+                }
                 if (e.kind === 'state-output' && e.epoch !== (this.stateEpoch.get(e.node) || 0)) continue;
-                if (e.kind === 'output') this.pending.delete(e.node);
-                const values = e.kind === 'output' || e.kind === 'state-output' ? e.result : { Q: e.value };
+                const values = e.kind === 'state-output' ? e.result : { [e.pin || 'Q']: e.value };
                 for (const [pin, value] of Object.entries(values)) {
                     const k = key(e.node, pin); if (this.outputs.get(k) === value) continue;
                     this.outputs.set(k, value); for (const id of this.fanout.get(k) || []) affected.add(id);
@@ -126,8 +141,10 @@ export class Engine {
                 this.evaluate(n, changed);
             }
             this.record();
+            if (this.fault) return false;
         }
         this.now = target;
+        return true;
     }
     step(delta) { this.advanceTo(this.now + delta); }
     next() { if (this.events.length) this.advanceTo(this.events[0].time); }

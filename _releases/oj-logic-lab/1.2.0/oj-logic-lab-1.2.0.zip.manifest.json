@@ -1,0 +1,190 @@
+{
+    "plugin":  "oj-logic-lab",
+    "version":  "1.2.0",
+    "builder":  "_release-kit generic",
+    "archive":  "oj-logic-lab-1.2.0.zip",
+    "sha256":  "7104463e1f27f094bb71124f6e911284c30f5b507f865cb7fa07a0dbe55ecce2",
+    "fileCount":  36,
+    "files":  [
+                  {
+                      "path":  "oj-logic-lab/CHANGELOG.md",
+                      "bytes":  1534,
+                      "sha256":  "31e9e1b4cda3b21abc65187d51238ac0aa24ed1c1e83d2f511df9cd1fe714cf0"
+                  },
+                  {
+                      "path":  "oj-logic-lab/oj-logic-lab.php",
+                      "bytes":  660,
+                      "sha256":  "9674fb202dabb8caacc04363389d07ae24f4d08024523ba501787a07c78ea406"
+                  },
+                  {
+                      "path":  "oj-logic-lab/plugin-package.php",
+                      "bytes":  261,
+                      "sha256":  "18fdb617fcf85374e71a0e8a0a4e54795543b23fbfd7206319bc4c3b3f30042c"
+                  },
+                  {
+                      "path":  "oj-logic-lab/README.md",
+                      "bytes":  24754,
+                      "sha256":  "74e89cdbfb3317f427f4864ddcbc9c177a96335e2d6bce5a9adc6656db05956e"
+                  },
+                  {
+                      "path":  "oj-logic-lab/resources/css/logic-lab.css",
+                      "bytes":  17899,
+                      "sha256":  "f1a2e86b257d9646b7174ddc9c988d62d7b7483b7eada51e91c8c6b4718a3e29"
+                  },
+                  {
+                      "path":  "oj-logic-lab/resources/js/analysis.js",
+                      "bytes":  8256,
+                      "sha256":  "dd1d8e9b6333ce00d8b93a5a9c285cff3cda67048cfc9fca55a82b3fe44fcf2d"
+                  },
+                  {
+                      "path":  "oj-logic-lab/resources/js/app.js",
+                      "bytes":  84214,
+                      "sha256":  "7a972b7ba8a6d96e4cd7405c1a36558f311d93071c1a8307ff0827edaf261b94"
+                  },
+                  {
+                      "path":  "oj-logic-lab/resources/js/bootstrap.js",
+                      "bytes":  381,
+                      "sha256":  "c6d073735d44c2ab5d382f11a485fc9b1d4c7b7b612965d4cb45bd3d2e779ccc"
+                  },
+                  {
+                      "path":  "oj-logic-lab/resources/js/compile.js",
+                      "bytes":  4136,
+                      "sha256":  "3548b97b2c683292e9c91c467bba247e420b8c5bd9e03ff09212b25447bf3c97"
+                  },
+                  {
+                      "path":  "oj-logic-lab/resources/js/drag-planner.js",
+                      "bytes":  1132,
+                      "sha256":  "ea4a36392dfcc71757d2bf3fedf133c800c71cdcb0b8b18a875d11028511370c"
+                  },
+                  {
+                      "path":  "oj-logic-lab/resources/js/drag-worker.js",
+                      "bytes":  537,
+                      "sha256":  "614e30ccefdcf330b9ba641a1cdcd061ee26aa08c54d9ab9ee84549a89b60940"
+                  },
+                  {
+                      "path":  "oj-logic-lab/resources/js/editing.js",
+                      "bytes":  4492,
+                      "sha256":  "7ce64d2ceac876792eedff7d01f6dde57dc70dc7280e56c0c2bcc53f73374e03"
+                  },
+                  {
+                      "path":  "oj-logic-lab/resources/js/engine.js",
+                      "bytes":  12578,
+                      "sha256":  "152c222db0ca355ed8ac86c01ca1b1844804e83e46eb9928ad91305618deff62"
+                  },
+                  {
+                      "path":  "oj-logic-lab/resources/js/examples.js",
+                      "bytes":  7895,
+                      "sha256":  "6c4914264fe4fd9165ba97df762602813a47cfa3a9bf3eea146d81061bdacdba"
+                  },
+                  {
+                      "path":  "oj-logic-lab/resources/js/exercises.js",
+                      "bytes":  6215,
+                      "sha256":  "cc68f6c079ffd62f8c8335e3fac6f078fd7bf2565b67192421f58a244c772eb8"
+                  },
+                  {
+                      "path":  "oj-logic-lab/resources/js/model.js",
+                      "bytes":  20764,
+                      "sha256":  "5b89c88013b078f7efad9d81b32200e90b06cdbe502e3202e64bb69b6d8393fb"
+                  },
+                  {
+                      "path":  "oj-logic-lab/resources/js/modes.js",
+                      "bytes":  1700,
+                      "sha256":  "a1fb62f6079aa385a6d291d10342683d7ab17dd74efb3518e57b2d65f2b8e2ac"
+                  },
+                  {
+                      "path":  "oj-logic-lab/resources/js/move.js",
+                      "bytes":  761,
+                      "sha256":  "5807058d98519fad0c0c9cf2b6aa0e840fbe774da5323eef49bb784249c8a4e0"
+                  },
+                  {
+                      "path":  "oj-logic-lab/resources/js/package.json",
+                      "bytes":  32,
+                      "sha256":  "d218e29ec01186542b0d85bdc6691d12514e4cdd0ba3b9cd81f253250c8d1e34"
+                  },
+                  {
+                      "path":  "oj-logic-lab/resources/js/project-state.js",
+                      "bytes":  3082,
+                      "sha256":  "a625f883647e1551a84413946dd8aad1bd8deab1f5017c91014195e73ac35d66"
+                  },
+                  {
+                      "path":  "oj-logic-lab/resources/js/router.js",
+                      "bytes":  10983,
+                      "sha256":  "7d3aebc776b0af78778ef81217bc805d5ff4d0baa1928f5fa785fef92967458a"
+                  },
+                  {
+                      "path":  "oj-logic-lab/resources/js/schematic.js",
+                      "bytes":  4550,
+                      "sha256":  "9620c339e2e329e1f3ef22aacee0138f2c860fe18c85cbcd7e710e896d55ed53"
+                  },
+                  {
+                      "path":  "oj-logic-lab/resources/js/share-design.js",
+                      "bytes":  1159,
+                      "sha256":  "8aba590700e18c12987770d80d0e67375c618397ea6c1314234429c08cfdcf71"
+                  },
+                  {
+                      "path":  "oj-logic-lab/resources/js/symbols.js",
+                      "bytes":  4606,
+                      "sha256":  "1edc6bc579c7b3f97925013f8a00a1b689158b48f6f880866befdd29b0b546a6"
+                  },
+                  {
+                      "path":  "oj-logic-lab/resources/js/tools-ui.js",
+                      "bytes":  23334,
+                      "sha256":  "6a5fc8d3050bf48976d7939bbc786f1374238da821595e6498e276f190c1d215"
+                  },
+                  {
+                      "path":  "oj-logic-lab/resources/js/viewport.js",
+                      "bytes":  1402,
+                      "sha256":  "f1b4fc3420f96c7b7376352b289b9011fe854b3007fdc702ddce3af7ac5fa258"
+                  },
+                  {
+                      "path":  "oj-logic-lab/resources/js/waveform.js",
+                      "bytes":  1469,
+                      "sha256":  "0122b6ab5e745bf4584a88aaf468c9f5169a9e511dee268b3fe3fefec8c0b360"
+                  },
+                  {
+                      "path":  "oj-logic-lab/resources/js/wire-move.js",
+                      "bytes":  2619,
+                      "sha256":  "d1154c4a2922e096df77c7f0c13457df40f72f29eebcc2f52f5b37f1ccf58d74"
+                  },
+                  {
+                      "path":  "oj-logic-lab/resources/js/wire-points.js",
+                      "bytes":  4294,
+                      "sha256":  "6c7761357bbe2d9bee8035832bc59d73ac736ead061e644aa4938699ffb21dda"
+                  },
+                  {
+                      "path":  "oj-logic-lab/resources/js/workbench-view.js",
+                      "bytes":  10879,
+                      "sha256":  "2fd461efb8e4444e7858183bbd83cdd01019199429475f8f819d7e6b649282a8"
+                  },
+                  {
+                      "path":  "oj-logic-lab/src/Addon/PageHandler.php",
+                      "bytes":  2154,
+                      "sha256":  "5d8aaa55375b72738c38717285bc3a4e7651992e23d4c9d1f3a86c877e3f08f1"
+                  },
+                  {
+                      "path":  "oj-logic-lab/src/Addon/ParticipationResources.php",
+                      "bytes":  7918,
+                      "sha256":  "30f25e1d165cc4b85e7106a5695c61278d759e771a76cd7e77d5614e6284bbc9"
+                  },
+                  {
+                      "path":  "oj-logic-lab/src/Addon/PracticeTemplates.php",
+                      "bytes":  2781,
+                      "sha256":  "8d297bc30811ef654aab1593d613178301a3a70f0b9b5b6e5440411f73956c63"
+                  },
+                  {
+                      "path":  "oj-logic-lab/src/Addon/Registration.php",
+                      "bytes":  3915,
+                      "sha256":  "0475953db633f241795d01ebfd93294a821ca69701a088423f7e090050d2eaf8"
+                  },
+                  {
+                      "path":  "oj-logic-lab/src/Core/Autoloader.php",
+                      "bytes":  491,
+                      "sha256":  "68503e8ade1c591657f0f04f0510d5536bda69ba37ae22aa295d03869a79b60e"
+                  },
+                  {
+                      "path":  "oj-logic-lab/src/Core/Plugin.php",
+                      "bytes":  689,
+                      "sha256":  "b354aaf6fe4a716ed942e786d121f185cb9064c7d7d0c85bf97d2e568440a1e0"
+                  }
+              ]
+}

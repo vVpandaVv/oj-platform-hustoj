@@ -4,7 +4,9 @@ import vm from 'node:vm';
 import {resolveLaunch} from '../resources/js/curriculum.js';
 import {LESSONS, scenario} from '../resources/js/scenarios.js';
 import {validateProject} from '../resources/js/model.js';
+import {networkWorkbench} from '../resources/js/workbench-view.js';
 
+// The restored native entry owns its original workbench DOM and real curriculum handlers.
 const source = fs.readFileSync(new URL('../resources/js/app.js', import.meta.url), 'utf8');
 function extract(pattern) { const match = source.match(pattern); assert(match, String(pattern)); return match[0]; }
 function functionSource(name) { return extract(new RegExp(`^        (?:async )?function ${name}\\([^]*?^        }`, 'm')); }
@@ -90,20 +92,33 @@ assert.deepEqual(context.snapshot.project, validateProject(imported));
 assert.equal(context.currentLesson, '');
 assert.equal(goal.children.length, 0);
 
-assert.match(source, /<label>다음에 열 예제 <select data-scenario>/);
+const workbench = networkWorkbench({lessons:LESSONS,types:{pc:'PC'},escapeHtml:value=>String(value)});
+assert.match(source, /root\.innerHTML=networkWorkbench\(/, 'The app loads its actual workbench renderer.');
+assert.match(workbench, /<label>다음에 열 예제<select class="ojp-select" data-scenario>/);
 assert.doesNotMatch(source, /\$\('\[data-scenario\]'\)\.addEventListener/);
 assert.match(source, /await begin\(restored\.project, restored\.meta, restored\.dirty\); currentLesson = ''; \$\('\[data-goal\]'\)\.textContent = '이 브라우저의 마지막 초안을 복원했습니다\./);
-assert.match(source, /backup = backup \|\| !!linkedLesson;/, 'linked tabs keep the main draft protected');
+assert.match(source, /backup = backup \|\| !!linkedLesson \|\| !!linkedCourse \|\| !!config\.sharedStart;/, 'linked tabs keep the main draft protected');
 assert.match(source, /if \(snapshot && dirty\) await saveLocal\(true\);/, 'switching projects retains dirty backups');
 assert.match(source, /context: localContext/, 'backup records keep the launch context');
 assert.match(source, /\.filter\(r => \(r.context \|\| ''\) === localContext\)/, 'backup lists stay context-scoped');
 assert.match(source, /if \(inLocalContext\(cursor.key\)\) cursor.delete\(\)/, 'deletion stays context-scoped');
 const localScope = extract(/^        const localContext = .*\r?\n        const inLocalContext = .*$/m);
 for (const exercise of [l23, resolveLaunch('?exercise=l21').exercise, null]) {
-    const scope = vm.runInNewContext(`${localScope}\n({localContext, backupPrefix, inLocalContext})`, {linkedExercise: exercise});
+    const scope = vm.runInNewContext(`${localScope}\n({localContext, backupPrefix, inLocalContext})`, {linkedExercise: exercise, linkedCourse: null, config:{}});
     assert.equal(scope.localContext, exercise?.id || '');
     for (const key of ['current', 'backup:test', 'exercise:l21:backup:test', 'exercise:l23:backup:test']) {
         assert.equal(scope.inLocalContext(key), exercise ? key.startsWith(`exercise:${exercise.id}:backup:`) : key === 'current' || key === 'backup:test', key);
     }
 }
+for (const course of ['ssh', 'recovery']) {
+    const scope = vm.runInNewContext(`${localScope}\n({localContext, backupPrefix, inLocalContext})`, {linkedExercise: null, linkedCourse: {id: course}, config:{}});
+    assert.equal(scope.localContext, `course:${course}`);
+    for (const key of ['current', 'backup:test', 'exercise:l21:backup:test', 'course:ssh:backup:test', 'course:recovery:backup:test']) {
+        assert.equal(scope.inLocalContext(key), key.startsWith(`course:${course}:backup:`), key);
+    }
+}
+const lessonScope = vm.runInNewContext(localScope + '\n({localContext, inLocalContext})', {config:{sharedRef:'design:37'},linkedExercise:null,linkedCourse:null});
+assert.equal(lessonScope.localContext,'lesson:design:37');
+assert(lessonScope.inLocalContext('lesson:design:37:backup:test'));
+assert(!lessonScope.inLocalContext('current') && !lessonScope.inLocalContext('lesson:design:38:backup:test'));
 console.log('Goal checks passed: linked/mismatched presets, server/file/local restore, no provenance inference, next-example label, draft isolation.');

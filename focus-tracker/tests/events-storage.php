@@ -24,7 +24,7 @@ function post_events(string $uid, int $start, array $events, bool $final = false
     return Ingest::handle(new WP_REST_Request(array('user_id' => get_current_user_id(), 'session_uid' => $uid, 'session_started_at' => $start, 'problem_id' => $problem, 'is_final' => $final, 'events' => $events)));
 }
 function create_activity(int $start, int $end, ?array $problems = array(123)): array {
-    $result = ActivityApi::create(new WP_REST_Request(array(
+    $result = platform_fixture_create_activity(new WP_REST_Request(array(
         'name' => '수집·계산 회귀', 'context_type' => 'class', 'context_id' => 'class:1',
         'starts_at' => gmdate('c', intdiv($start, 1000)), 'ends_at' => gmdate('c', intdiv($end, 1000)), 'problem_ids' => $problems,
     )));

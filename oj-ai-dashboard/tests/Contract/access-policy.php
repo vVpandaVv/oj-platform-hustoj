@@ -457,7 +457,14 @@ try {
 } catch ( InvalidArgumentException ) {
 	$invalid_core_rejected = true;
 }
-policy_assert( $invalid_core_rejected, 'Only the frozen delete_plugins core capability may be requested.' );
+policy_assert( $invalid_core_rejected, 'D-012: WordPress core capabilities may not be requested.' );
+$delete_plugins_rejected = false;
+try {
+	policy_request( array(), null, null, Access_Policy_Request::SHELL_CONSOLE, Access_Policy_Request::SURFACE_PAGE, true, array( 'delete_plugins' ) );
+} catch ( InvalidArgumentException ) {
+	$delete_plugins_rejected = true;
+}
+policy_assert( $delete_plugins_rejected, 'D-012: the former purge core capability is no longer accepted either.' );
 
 list( $policy, , $actors ) = policy_fixture( false );
 $decision                  = $policy->authorize( policy_request() );
@@ -657,12 +664,9 @@ $purge_request = policy_request(
 	null,
 	Access_Policy_Request::SHELL_CONSOLE,
 	Access_Policy_Request::SURFACE_REST,
-	true,
-	array( Access_Policy_Request::CORE_DELETE_PLUGINS )
+	true
 );
-policy_same( 403, $policy->authorize( $purge_request )->status(), 'Irreversible operations must additionally require delete_plugins.' );
-$actors->grants[ Access_Policy_Request::CORE_DELETE_PLUGINS ] = true;
-policy_assert( $policy->authorize( $purge_request )->is_allowed(), 'The explicit delete_plugins AND gate must be satisfiable.' );
+policy_assert( $policy->authorize( $purge_request )->is_allowed(), 'D-012: irreversible operations need only the granted manage_migrations operator capability.' );
 
 list( $policy, , $actors, $contexts, $objects ) = policy_fixture();
 grant_console( $actors, array( Addon_Capabilities::VIEW_WORKSHEETS ) );
@@ -721,11 +725,11 @@ policy_same( 7, $actor_checked_id, 'Capability checks must preserve the responsi
 policy_assert( ! $actor_adapter->has_capability( 7, 'oj_addon_oj_ai_dashboard_manage_policies' ), 'A user without the settings capability must stay denied.' );
 $site_admin_adapter = new WordPress_Actor_Authorization(
 	null,
-	static fn ( int $actor_user_id, string $capability ): bool => false,
-	static fn ( int $actor_user_id ): bool => 9 === $actor_user_id
+	static fn ( int $actor_user_id, string $capability ): bool => false
 );
-policy_assert( $site_admin_adapter->has_capability( 9, 'oj_addon_oj_ai_dashboard_manage_policies' ), 'A site administrator must pass the settings capability without a granted role.' );
-policy_assert( ! $site_admin_adapter->has_capability( 7, 'oj_addon_oj_ai_dashboard_manage_policies' ), 'Only the site administrator may skip the capability check.' );
+policy_assert( ! $site_admin_adapter->has_capability( 9, 'oj_addon_oj_ai_dashboard_manage_policies' ), 'D-012: no actor, including a site administrator, passes without a granted capability.' );
+$adapter_source = (string) file_get_contents( $addon_root . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR . 'Security' . DIRECTORY_SEPARATOR . 'Policy' . DIRECTORY_SEPARATOR . 'Infrastructure' . DIRECTORY_SEPARATOR . 'WordPress_Actor_Authorization.php' );
+policy_assert( ! str_contains( $adapter_source, 'is_super_admin' ), 'D-012: the actor adapter must not bypass capabilities for super admins.' );
 
 $policy_sources   = '';
 $policy_directory = $addon_root . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR . 'Security'

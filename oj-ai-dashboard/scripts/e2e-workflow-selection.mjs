@@ -1,3 +1,4 @@
+import {servePlatformUi} from './lib/platform-ui-fixture.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -5,7 +6,8 @@ import { browserLaunchOptions, loadPlaywright } from './lib/playwright-runtime.m
 
 const script=await readFile(new URL('../resources/js/worksheet-workflow.js',import.meta.url),'utf8');
 const stages=['criteria','author','review','assignment','assessment','report','release'];
-const server=createServer((request,response)=>{
+const server=createServer(async (request, response) => {
+  if(await servePlatformUi(new URL(request.url,'http://fixture.local'),response))return;
   response.setHeader('Content-Type','text/html; charset=utf-8');
   response.end(`<section id="oj-ai-projects" data-project-stage="author"><nav data-oj-ai-workflow data-current-step="author" data-workflow-base="/projects/"><select data-workflow-select>${stages.map(stage=>`<option value="${stage}">${stage}</option>`).join('')}</select>${stages.map(stage=>stage==='release'?`<span data-workflow-step="release" aria-disabled="true">release</span>`:`<a data-workflow-step="${stage}">${stage}</a>`).join('')}</nav></section><script>${script}</script>`);
 });

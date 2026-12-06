@@ -66,7 +66,8 @@ final class ContestHtml
                         . $contest->id() . '/delete">'
                         . ($contest->isArchived() ? '복원' : '보관') . '</a>';
                 }
-                $editAction = '<div class="ojp-command-group">' . $editAction . '</div>';
+                $editAction = '<div class="ojp-command-group">' . $editAction
+                    . \CodingPanda\OjPlatform\Shared\AssessmentShareButtons::download('oj-contest', $contest->id()) . '</div>';
             }
             $rows .= '<tr><td>' . $contest->id() . '</td><td>'
                 . '<a class="ojp-row-link" href="' . $path . '">'
@@ -179,7 +180,7 @@ final class ContestHtml
                 'statistics' => [$base . '/statistics', '통계'],
                 'ip' => [$base . '/ip-check', 'IP 확인'],
             ];
-        $html = '<nav class="ojp-tabs" aria-label="대회 메뉴">';
+        $html = '<nav class="ojp-tabs" data-ojp-item-nav aria-label="대회 메뉴">';
         foreach ($items as $key => [$path, $label]) {
             $html .= '<a class="ojp-tab'
                 . ($key === $current ? ' is-active' : '')
@@ -226,7 +227,7 @@ final class ContestHtml
                 $report->contest()->id(),
                 $problem->number()
             );
-            $head .= '<th class="ojp-ranking-problem-head"><a href="'
+            $head .= '<th class="ojp-ranking-problem-head"><a class="ojp-table-title" href="'
                 . $this->escape($navigation->detailUrl($problem->problemId()))
                 . '">' . $problem->numberLabel()
                 . '</a><span>#' . $problem->problemId() . ' · '
@@ -532,7 +533,7 @@ final class ContestHtml
                     . '" aria-label="제출 ' . $id . ' 선택"></td>'
                 : '') . '<td>' . $submissionCell . '</td><td>'
                 . $this->escape($submission->userLogin()) . '</td><td>'
-                . '<a href="/problems/' . $submission->problemId()
+                . '<a class="ojp-table-title" href="/problems/' . $submission->problemId()
                 . '?contest_id=' . $contestId . '">'
                 . $submission->problemId() . '</a></td><td>'
                 . $this->resultLabel($submission->resultCode()) . '</td>'

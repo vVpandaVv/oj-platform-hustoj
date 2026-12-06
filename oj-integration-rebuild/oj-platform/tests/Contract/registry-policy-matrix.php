@@ -13,12 +13,12 @@ $routeAccess = require $pluginRoot . '/config/route-access.php';
 $errors = [];
 
 $expectedCounts = [
-    'Route' => [count($routes), 170],
-    'Action' => [count($actions), 144],
-    'capability' => [count($permissionConfig['capabilities'] ?? []), 62],
+    'Route' => [count($routes), 186],
+    'Action' => [count($actions), 171],
+    'capability' => [count($permissionConfig['capabilities'] ?? []), 63],
     'role' => [count($permissionConfig['roles'] ?? []), 17],
     'preset' => [count($permissionConfig['presets'] ?? []), 11],
-    'menu' => [count($menus), 65],
+    'menu' => [count($menus), 73], // Quiz XML is reached through the single quiz file-tools entry.
 ];
 foreach ($expectedCounts as $label => [$actual, $expected]) {
     if ($actual !== $expected) {
@@ -60,6 +60,19 @@ $indexBy = static function (
 $moduleIndex = $indexBy($modules, 'key', 'module');
 $featureIndex = $indexBy($features, 'key', 'feature');
 $routeIndex = $indexBy($routes, 'name', 'Route');
+$backupActions = array_column($actions,null,'key');
+foreach (['oj_plugin_backup_download','oj_plugin_backup_preview','oj_plugin_backup_restore'] as $backupKey) {
+    $definition = $backupActions[$backupKey] ?? [];
+    if (($definition['authentication'] ?? null) !== 'authenticated'
+        || ($definition['transport'] ?? null) !== 'admin_post' || ($definition['owner_module'] ?? null) !== 'migration') {
+        $errors[] = '백업 작업은 인증된 POST로만 등록해야 합니다: '.$backupKey;
+    }
+}
+if (($routeIndex['console.groups.gradebook']['path'] ?? '') !== '/oj-console/groups/{group_id}/gradebook'
+    || ($routeIndex['console.groups.gradebook']['area'] ?? '') !== 'console'
+    || ($routeAccess['console.groups.gradebook'] ?? null) !== ['oj_access_console']) {
+    $errors[] = '그룹 성적표는 콘솔 접근 정책을 적용하는 독립 경로여야 합니다.';
+}
 $actionIndex = $indexBy($actions, 'key', 'Action');
 $capabilityIndex = $indexBy(
     is_array($permissionConfig['capabilities'] ?? null)

@@ -3,10 +3,19 @@ declare(strict_types=1);
 namespace EduGames\Blocks;
 
 final class Game_Hub_Presentation {
+    /** An optional hubPath is supplied by the game for the current actor. Null hides the card. */
+    public static function available_cards(array $games): array {
+        return array_filter($games, static function (array $game): bool {
+            return !array_key_exists('hubPath', $game)
+                || (is_string($game['hubPath']) && preg_match('~^/oj-addons/[a-z0-9-]+(?:/[a-z0-9-]+)*$~D', $game['hubPath']) === 1);
+        });
+    }
+
     private const CARDS = [
         'binary-conversion'=>['binary','blue','비트로 숫자 맞히기'],
         'image-data'=>['image','coral','16색 만들기·복원'],
         'ai-model-lab'=>['bot','amber','손글씨 가르치기'],
+        'typing-rhythm'=>['music','coral','리듬에 맞춰 자판 연주'],
         'code-typing'=>['code-xml','mint','Python · C 타이핑'],
         'device-matching'=>['copy','coral','사진·이름 짝 맞추기'],
         'keyword-rain'=>['cloud-rain','blue','키워드 빠르게 입력'],
@@ -14,8 +23,9 @@ final class Game_Hub_Presentation {
         'dance-bot'=>['music-2','mint','동작 묶고 반복하기'],
     ];
     public static function assets(): void {
+        Game_Shell_Renderer::platform_assets();
         $file='resources/css/public-hub.css';
-        wp_enqueue_style('edu-games-public-hub',plugins_url($file,EDU_GAMES_FILE),[],(string)filemtime(EDU_GAMES_PATH.$file));
+        wp_enqueue_style('edu-games-public-hub',plugins_url($file,EDU_GAMES_FILE),['oj-platform-ui-system'],(string)filemtime(EDU_GAMES_PATH.$file));
     }
     public static function icon(string $name): string {
         return '<svg class="eg-hub-icon" aria-hidden="true" focusable="false"><use href="'.esc_url(plugins_url('assets/hub/icons.svg',EDU_GAMES_FILE)).'#'.esc_attr($name).'"></use></svg>';

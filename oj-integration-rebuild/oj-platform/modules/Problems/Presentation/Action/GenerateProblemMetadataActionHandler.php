@@ -29,7 +29,8 @@ final class GenerateProblemMetadataActionHandler implements ActionHandler
         private readonly ProblemCatalogService $catalog,
         private readonly ActionAccessGuard $guard,
         private readonly ActionResponse $responses,
-        private readonly ErrorReporter $errors
+        private readonly ErrorReporter $errors,
+        private readonly ?\CodingPanda\OjPlatform\Modules\Problems\Application\ProblemCategoryService $categories = null
     ) {
     }
 
@@ -115,11 +116,17 @@ final class GenerateProblemMetadataActionHandler implements ActionHandler
             'standard' => false,
             default => null,
         };
+        $categoryValue = trim($request->bodyString('category'));
+        $category = $categoryValue === '' ? null : $this->categories?->tree()->find((int) $categoryValue);
+        if ($categoryValue !== '' && $category === null) {
+            throw new DomainException('선택한 카테고리가 변경되었습니다. 목록에서 다시 선택해 주세요.');
+        }
         $total = $this->catalog->managedCount(
             $actorUserId,
             $keyword,
             $visibility,
-            $specialJudge
+            $specialJudge,
+            $category
         );
         if ($total > 500) {
             throw new DomainException(
@@ -127,16 +134,12 @@ final class GenerateProblemMetadataActionHandler implements ActionHandler
             );
         }
 
-        return array_map(
-            static fn (JudgeProblem $problem): ProblemId => $problem->id(),
-            $this->catalog->managedPage(
-                $actorUserId,
-                $keyword,
-                $visibility,
-                500,
-                0,
-                $specialJudge
-            )
-        );
+        $ids = [];
+        for ($offset = 0; $offset < $total; $offset += 100) {
+            foreach ($this->catalog->managedPage($actorUserId, $keyword, $visibility, 100, $offset, $specialJudge, $category) as $problem) {
+                $ids[] = $problem->id();
+            }
+        }
+        return $ids;
     }
 }

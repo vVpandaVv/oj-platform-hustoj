@@ -24,17 +24,17 @@ final class Whiteboard_Host_Page_Handler implements AddonPageHandlerV1 {
 
         ob_start();
         ?>
-        <div class="htt-whiteboard-host" data-htt-whiteboard-host data-htt-host data-config="<?php echo esc_attr((string) wp_json_encode($config)); ?>">
+        <div class="htt-whiteboard-host htt-workspace ojp-workspace ojp-workspace--lab" data-htt-whiteboard-host data-htt-host data-config="<?php echo esc_attr((string) wp_json_encode($config)); ?>">
             <?php echo Ui::tool_header(__('판서', 'teaching-tools'), __('수업용 디지털 판서 캔버스입니다.', 'teaching-tools')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?>
 
-            <div class="htt-whiteboard-setup" data-field="setup">
+            <div class="ojp-workspace__body htt-whiteboard-setup" data-field="setup">
                 <div class="htt-step">
                     <span class="htt-step-badge">1</span>
                     <div class="htt-step-body">
                         <p class="htt-step-title"><?php esc_html_e('진행 방식', 'teaching-tools'); ?></p>
                         <div class="htt-mode-toggle">
                             <label>
-                                <input type="radio" name="htt-whiteboard-mode" value="solo" checked>
+                                <input class="ojp-input" type="radio" name="htt-whiteboard-mode" value="solo" checked>
                                 <span class="htt-mode-toggle-icon" aria-hidden="true"><?php echo Ui::icon('user', 22); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
                                 <span class="htt-mode-toggle-text">
                                     <strong><?php esc_html_e('교사 화면만', 'teaching-tools'); ?></strong>
@@ -42,7 +42,7 @@ final class Whiteboard_Host_Page_Handler implements AddonPageHandlerV1 {
                                 </span>
                             </label>
                             <label>
-                                <input type="radio" name="htt-whiteboard-mode" value="live">
+                                <input class="ojp-input" type="radio" name="htt-whiteboard-mode" value="live">
                                 <span class="htt-mode-toggle-icon" aria-hidden="true"><?php echo Ui::icon('users', 22); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
                                 <span class="htt-mode-toggle-text">
                                     <strong><?php esc_html_e('학생 화면에도 실시간 표시', 'teaching-tools'); ?></strong>
@@ -60,7 +60,7 @@ final class Whiteboard_Host_Page_Handler implements AddonPageHandlerV1 {
                             <div class="htt-whiteboard-material-fields">
                                 <label>
                                     <?php esc_html_e('PDF 자료', 'teaching-tools'); ?>
-                                    <select data-field="material-select">
+                                    <select class="ojp-select" data-field="material-select">
                                         <option value=""><?php esc_html_e('빈 칠판', 'teaching-tools'); ?></option>
                                         <?php foreach ($materials as $material) : ?>
                                             <option value="<?php echo esc_attr((string) $material['id']); ?>"><?php echo esc_html((string) $material['title']); ?></option>
@@ -69,11 +69,11 @@ final class Whiteboard_Host_Page_Handler implements AddonPageHandlerV1 {
                                 </label>
                                 <label>
                                     <?php esc_html_e('가져올 범위', 'teaching-tools'); ?>
-                                    <select data-field="material-import-mode"><option value="all"><?php esc_html_e('전체 페이지', 'teaching-tools'); ?></option><option value="single"><?php esc_html_e('선택한 한 쪽', 'teaching-tools'); ?></option></select>
+                                    <select class="ojp-select" data-field="material-import-mode"><option value="all"><?php esc_html_e('전체 페이지', 'teaching-tools'); ?></option><option value="single"><?php esc_html_e('선택한 한 쪽', 'teaching-tools'); ?></option></select>
                                 </label>
                                 <label>
                                     <?php esc_html_e('시작 쪽', 'teaching-tools'); ?>
-                                    <input type="number" min="1" max="999" value="1" data-field="material-page">
+                                    <input class="ojp-input" type="number" min="1" max="999" value="1" data-field="material-page">
                                 </label>
                             </div>
                             <button type="button" class="ojp-button ojp-button--plain" data-action="preview-initial-material"><?php esc_html_e('PDF 미리보기', 'teaching-tools'); ?></button>
@@ -81,14 +81,14 @@ final class Whiteboard_Host_Page_Handler implements AddonPageHandlerV1 {
                     </div>
                 <?php endif; ?>
                 <label class="htt-whiteboard-material-help"><?php esc_html_e('학생 PDF 배경', 'teaching-tools'); ?>
-                    <select data-field="background-sharing"><option value="permissions"><?php esc_html_e('기존 자료 열람 권한 유지', 'teaching-tools'); ?></option><option value="session"><?php esc_html_e('이 수업 참가자에게 배경 공유', 'teaching-tools'); ?></option></select>
+                    <select class="ojp-select" data-field="background-sharing"><option value="permissions"><?php esc_html_e('기존 자료 열람 권한 유지', 'teaching-tools'); ?></option><option value="session"><?php esc_html_e('이 수업 참가자에게 배경 공유', 'teaching-tools'); ?></option></select>
                 </label>
                 <button type="button" class="ojp-button ojp-button--primary ojp-button--large htt-primary-action" data-action="start"><?php esc_html_e('칠판 열기', 'teaching-tools'); ?></button>
             </div>
 
             <div class="htt-whiteboard-messages" data-field="messages"></div>
 
-            <div class="htt-whiteboard-board" data-field="board" hidden>
+            <div class="ojp-workspace__main htt-whiteboard-board" data-field="board" hidden>
                 <p class="htt-whiteboard-connection" data-field="connection-status" role="status" hidden></p>
                 <p class="htt-whiteboard-connection" data-field="background-sharing-status" role="status" hidden></p>
                 <details class="htt-whiteboard-join" data-field="join-info" open hidden>
@@ -101,7 +101,7 @@ final class Whiteboard_Host_Page_Handler implements AddonPageHandlerV1 {
                     </div>
                 </details>
 
-                <div class="htt-whiteboard-toolbar">
+                <div class="ojp-workspace__toolbar htt-whiteboard-toolbar" aria-label="판서 도구">
                     <span class="htt-whiteboard-tools" data-field="tools">
                         <button type="button" class="htt-whiteboard-tool is-active" data-tool="pen" aria-label="<?php echo esc_attr__('펜', 'teaching-tools'); ?>" title="<?php echo esc_attr__('펜', 'teaching-tools'); ?>"><?php echo Ui::icon('pen'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
                         <button type="button" class="htt-whiteboard-tool" data-tool="eraser" aria-label="<?php echo esc_attr__('지우개', 'teaching-tools'); ?>" title="<?php echo esc_attr__('지우개', 'teaching-tools'); ?>"><?php echo Ui::icon('eraser'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
@@ -134,7 +134,7 @@ final class Whiteboard_Host_Page_Handler implements AddonPageHandlerV1 {
                         <button type="button" class="ojp-button ojp-button--plain htt-icon-button" data-action="next-page" aria-label="<?php echo esc_attr__('다음 페이지', 'teaching-tools'); ?>"><?php echo Ui::icon('chevron-right'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
                         <button type="button" class="ojp-button ojp-button--plain" data-action="add-page"><?php esc_html_e('페이지 추가', 'teaching-tools'); ?></button>
                         <button type="button" class="ojp-button ojp-button--plain" data-action="choose-material"><?php esc_html_e('PDF 배경', 'teaching-tools'); ?></button>
-                        <select data-field="background-sharing-live" aria-label="<?php echo esc_attr__('학생 PDF 배경', 'teaching-tools'); ?>"><option value="permissions"><?php esc_html_e('자료 권한 유지', 'teaching-tools'); ?></option><option value="session"><?php esc_html_e('수업 배경 공유', 'teaching-tools'); ?></option></select>
+                        <select class="ojp-select" data-field="background-sharing-live" aria-label="<?php echo esc_attr__('학생 PDF 배경', 'teaching-tools'); ?>"><option value="permissions"><?php esc_html_e('자료 권한 유지', 'teaching-tools'); ?></option><option value="session"><?php esc_html_e('수업 배경 공유', 'teaching-tools'); ?></option></select>
                         <button type="button" class="ojp-button ojp-button--plain htt-icon-button" data-action="retry-background-sharing" aria-label="<?php echo esc_attr__('배경 공유 다시 시도', 'teaching-tools'); ?>" title="<?php echo esc_attr__('배경 공유 다시 시도', 'teaching-tools'); ?>" hidden><?php echo Ui::icon('reset'); ?></button>
                     </span>
 
@@ -159,10 +159,10 @@ final class Whiteboard_Host_Page_Handler implements AddonPageHandlerV1 {
                         <button type="button" class="ojp-button ojp-button--plain htt-icon-button" data-action="close-material" aria-label="<?php echo esc_attr__('닫기', 'teaching-tools'); ?>"><?php echo Ui::icon('close'); ?></button>
                     </div>
                     <div class="htt-pdf-controls">
-                        <label><?php esc_html_e('PDF 자료', 'teaching-tools'); ?><select data-field="pdf-material"></select></label>
-                        <label><?php esc_html_e('가져올 범위', 'teaching-tools'); ?><select data-field="pdf-import-mode"><option value="all"><?php esc_html_e('전체 페이지', 'teaching-tools'); ?></option><option value="single"><?php esc_html_e('선택한 한 쪽', 'teaching-tools'); ?></option></select></label>
+                        <label><?php esc_html_e('PDF 자료', 'teaching-tools'); ?><select class="ojp-select" data-field="pdf-material"></select></label>
+                        <label><?php esc_html_e('가져올 범위', 'teaching-tools'); ?><select class="ojp-select" data-field="pdf-import-mode"><option value="all"><?php esc_html_e('전체 페이지', 'teaching-tools'); ?></option><option value="single"><?php esc_html_e('선택한 한 쪽', 'teaching-tools'); ?></option></select></label>
                         <button type="button" class="ojp-button ojp-button--plain" data-action="refresh-materials"><?php esc_html_e('자료 새로고침', 'teaching-tools'); ?></button>
-                        <label><?php esc_html_e('쪽', 'teaching-tools'); ?><input type="number" data-field="pdf-page" value="1" min="1" max="1"></label>
+                        <label><?php esc_html_e('쪽', 'teaching-tools'); ?><input class="ojp-input" type="number" data-field="pdf-page" value="1" min="1" max="1"></label>
                         <button type="button" class="ojp-button ojp-button--plain htt-icon-button" data-action="pdf-prev" aria-label="<?php echo esc_attr__('이전 쪽', 'teaching-tools'); ?>"><?php echo Ui::icon('chevron-left'); ?></button>
                         <span data-field="pdf-page-count"></span>
                         <button type="button" class="ojp-button ojp-button--plain htt-icon-button" data-action="pdf-next" aria-label="<?php echo esc_attr__('다음 쪽', 'teaching-tools'); ?>"><?php echo Ui::icon('chevron-right'); ?></button>

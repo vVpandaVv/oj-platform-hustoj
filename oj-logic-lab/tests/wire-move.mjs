@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { emptyProject, makeNode, GRID, height, port, validateProject } from '../resources/js/model.js?v=1.0.2';
-import { routeCircuit } from '../resources/js/router.js?v=1.0.2';
-import { previewWireMove } from '../resources/js/wire-move.js?v=1.0.2';
-import { previewMove } from '../resources/js/move.js?v=1.0.2';
-import { Engine } from '../resources/js/engine.js?v=1.0.2';
-import { schematicSVG } from '../resources/js/schematic.js?v=1.0.2';
-import { example, EXAMPLES } from '../resources/js/examples.js?v=1.0.2';
+import { WORLD, emptyProject, makeNode, GRID, height, port, validateProject } from '../resources/js/model.js?v=1.0.4';
+import { routeCircuit } from '../resources/js/router.js?v=1.0.4';
+import { previewWireMove } from '../resources/js/wire-move.js?v=1.0.4';
+import { previewMove } from '../resources/js/move.js?v=1.0.4';
+import { Engine } from '../resources/js/engine.js?v=1.0.4';
+import { schematicSVG } from '../resources/js/schematic.js?v=1.0.4';
+import { example, EXAMPLES } from '../resources/js/examples.js?v=1.0.4';
 
 function check(project, routing = routeCircuit(project)) {
     assert.deepEqual(routing.failures, []);
@@ -44,12 +44,12 @@ assert.ok(schematicSVG(manual, engine).includes(`,${horizontal.fixed + 96}`), 'S
 const vertical = first.routing.segments.find(s => s.dir === 'v');
 const second = previewWireMove(manual, first.routing, vertical, 36); assert.ok(second); check({ ...manual, wires: second.wires }, second.routing);
 assert.ok(second.routing.segments.some(s => s.dir === 'v' && s.fixed === vertical.fixed + 36), 'vertical drag moves sideways');
-assert.equal(previewWireMove(p, route, horizontal, -10000), null, 'world boundary enforced');
+assert.equal(previewWireMove(p, route, horizontal, WORLD.top - horizontal.fixed), null, 'world boundary enforced');
 assert.deepEqual(previewWireMove(manual, first.routing, vertical, 0).wires, manual.wires, 'zero movement preserves the path');
 assert.ok(previewMove(manual, 'a', 36, 96), 'pins follow a moved device with a manual spine');
 const obstacle = { ...p, nodes: [...p.nodes, makeNode('AND', 300, 216, 'obstacle')] };
 assert.equal(previewWireMove(obstacle, check(obstacle), horizontal, 96), null, 'manual drag through a device is rejected');
-for (const path of [[{ x: 192, y: 240 }, { x: 588, y: 241 }], [{ x: -12, y: 240 }, { x: 588, y: 240 }], Array.from({ length: 65 }, (_, i) => ({ x: 192 + i * GRID, y: 240 }))]) assert.throws(() => validateProject({ ...p, wires: [{ ...p.wires[0], path }] }), /수동 배선/);
+for (const path of [[{ x: 192, y: 240 }, { x: 588, y: 241 }], [{ x: WORLD.left - 12, y: 240 }, { x: 588, y: 240 }], Array.from({ length: 65 }, (_, i) => ({ x: 192 + i * GRID, y: 240 }))]) assert.throws(() => validateProject({ ...p, wires: [{ ...p.wires[0], path }] }), /수동 배선/);
 
 // Forced unrelated collinear spines are rejected; a straight crossing has a bridge.
 const cross = emptyProject();

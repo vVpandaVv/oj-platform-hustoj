@@ -10,7 +10,7 @@ use CodingPanda\OjPlatform\Modules\Settings\Contract\HostAddressResolver;
 use CodingPanda\OjPlatform\Modules\Settings\Contract\AiProviderException;
 use CodingPanda\OjPlatform\Modules\Settings\Domain\AiEndpointAddress;
 
-final class WordPressAiHttpTransport implements AiHttpTransport
+final class WordPressAiHttpTransport implements AiHttpTransport, \CodingPanda\OjPlatform\Modules\Settings\Contract\StreamingAiHttpTransport
 {
     public function __construct(private readonly HostAddressResolver $addresses)
     {
@@ -25,6 +25,18 @@ final class WordPressAiHttpTransport implements AiHttpTransport
         int $timeoutSeconds,
         array $expectedResolvedIps
     ): AiHttpResponse {
+        return $this->perform($method, $url, $headers, $body, $connectTimeoutSeconds, $timeoutSeconds, $expectedResolvedIps);
+    }
+
+    public function requestStream(string $method, string $url, array $headers, ?string $body,
+        int $connectTimeoutSeconds, int $timeoutSeconds, array $expectedResolvedIps, callable $onChunk): AiHttpResponse
+    {
+        return $this->perform($method, $url, $headers, $body, $connectTimeoutSeconds, $timeoutSeconds, $expectedResolvedIps, $onChunk);
+    }
+
+    private function perform(string $method, string $url, array $headers, ?string $body,
+        int $connectTimeoutSeconds, int $timeoutSeconds, array $expectedResolvedIps, ?callable $onChunk = null): AiHttpResponse
+    {
         if (! function_exists('wp_remote_request')) {
             throw new AiProviderException(
                 'transport_unavailable',
@@ -48,7 +60,10 @@ final class WordPressAiHttpTransport implements AiHttpTransport
         $ips = AiEndpointAddress::canonicalList($expectedResolvedIps);
         $port = (int) (parse_url($url, PHP_URL_PORT) ?? 443);
         $pinned = false;
-        $pinConnection = static function (mixed $handle) use ($host, $port, $ips, &$pinned): void {
+        $streamError = null;
+        $errorBody = '';
+        $received = 0;
+        $pinConnection = static function (mixed $handle) use ($host, $port, $ips, &$pinned, $onChunk, &$streamError, &$errorBody, &$received): void {
             $addresses = array_map(
                 static fn (string $ip): string => str_contains($ip, ':') ? '[' . $ip . ']' : $ip,
                 $ips
@@ -66,6 +81,20 @@ final class WordPressAiHttpTransport implements AiHttpTransport
             ])) {
                 throw new AiProviderException('transport_unavailable', 'AI 연결 주소를 안전하게 고정하지 못했습니다.', false);
             }
+            if ($onChunk !== null && ! curl_setopt($handle, CURLOPT_WRITEFUNCTION,
+                static function (mixed $curl, string $bytes) use ($onChunk, &$streamError, &$received, &$errorBody): int {
+                    try {
+                        $received += strlen($bytes);
+                        if ($received > 2097152) {
+                            throw new AiProviderException('response_too_large', 'AI 응답 전송 한도를 초과했습니다.', false);
+                        }
+                        $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+                        if ($status >= 200 && $status < 300) { $onChunk($bytes); }
+                        else { $errorBody .= substr($bytes, 0, max(0, 65536 - strlen($errorBody))); }
+                        return strlen($bytes);
+                    } catch (\Throwable $error) { $streamError = $error; return 0; }
+                }
+            )) { throw new AiProviderException('transport_unavailable', 'AI 실시간 수신을 설정하지 못했습니다.', false); }
             $pinned = true;
         };
         $allowConfiguredHost = static function (
@@ -149,6 +178,7 @@ final class WordPressAiHttpTransport implements AiHttpTransport
                 );
             }
         }
+        if ($streamError !== null) { throw $streamError; }
         if (! $pinned) {
             throw new AiProviderException(
                 'transport_unavailable',
@@ -181,6 +211,7 @@ final class WordPressAiHttpTransport implements AiHttpTransport
         $responseBody = function_exists('wp_remote_retrieve_body')
             ? (string) wp_remote_retrieve_body($response)
             : (string) ($response['body'] ?? '');
+        if ($onChunk !== null) { $responseBody = $errorBody; }
         if (strlen($responseBody) > 2097152) {
             throw new AiProviderException(
                 'response_too_large',
@@ -223,7 +254,8 @@ final class WordPressAiHttpTransport implements AiHttpTransport
             || trim($parts['host']) === ''
             || isset($parts['user'])
             || isset($parts['pass'])
-            || isset($parts['query'])
+            || (isset($parts['query']) && ! ($parts['query'] === 'alt=sse'
+                && strtoupper($method) === 'POST' && str_ends_with((string) ($parts['path'] ?? ''), ':streamGenerateContent')))
             || isset($parts['fragment'])
         ) {
             throw new AiProviderException(

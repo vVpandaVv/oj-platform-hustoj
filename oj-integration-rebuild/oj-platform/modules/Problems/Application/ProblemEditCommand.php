@@ -26,7 +26,9 @@ final class ProblemEditCommand
         private readonly ?string $difficultySource = 'manual',
         private readonly VisualGradingMode $visualGradingMode = VisualGradingMode::None,
         private readonly ?string $orderingSchema = null,
-        private readonly ?string $orderingHash = null
+        private readonly ?string $orderingHash = null,
+        private readonly ?int $categoryStart = null,
+        private readonly ?string $shareScope = null
     ) {
         if (count($this->topicKeys) > 3) {
             throw new InvalidArgumentException('문제 주제는 최대 3개까지 선택할 수 있습니다.');
@@ -84,4 +86,9 @@ final class ProblemEditCommand
     public function orderingSchema(): ?string { return $this->orderingSchema; }
 
     public function orderingHash(): ?string { return $this->orderingHash; }
+
+    public function categoryStart(): ?int { return $this->categoryStart; }
+
+    /** D-013: requested sharing scope (private, school, site); null keeps the current one. */
+    public function shareScope(): ?string { return $this->shareScope; }
 }

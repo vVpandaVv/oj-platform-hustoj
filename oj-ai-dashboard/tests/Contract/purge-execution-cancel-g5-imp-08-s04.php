@@ -964,7 +964,7 @@ $execute_request = new G5_Imp08_S04_Request( $snapshot->public_id(), $execute_bo
 g5_imp08_s04_same( true, $controller->permissions_execute( $execute_request ), 'C73 REST permission handoff failed.' );
 g5_imp08_s04_same( Purge_Control_Rest_Controller::ACTION_EXECUTE, $policy->request?->action_key(), 'C73 policy action drifted.' );
 g5_imp08_s04_same( array( Addon_Capabilities::MANAGE_MIGRATIONS ), $policy->request?->required_capabilities(), 'C73 capability drifted.' );
-g5_imp08_s04_same( array( Access_Policy_Request::CORE_DELETE_PLUGINS ), $policy->request?->required_core_capabilities(), 'C73 delete_plugins AND gate drifted.' );
+g5_imp08_s04_same( array(), $policy->request?->required_core_capabilities(), 'C73 must not require a WordPress core capability (D-012).' );
 $execute_response = $controller->execute( $execute_request );
 g5_imp08_s04_assert( $execute_response instanceof WP_REST_Response, 'C73 did not return the common REST envelope.' );
 g5_imp08_s04_same( 202, $execute_response->get_status(), 'C73 REST status must be 202.' );

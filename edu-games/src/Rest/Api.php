@@ -9,11 +9,11 @@ use EduGames\Rest\Controllers\Games_Admin_Controller;
 use EduGames\Rest\Controllers\Games_Controller;
 use EduGames\Rest\Controllers\Leaderboard_Controller;
 use EduGames\Rest\Controllers\Player_Stats_Controller;
-use EduGames\Rest\Controllers\Teams_Controller;
 
 final class Api {
     public static function register_routes(): void {
         Games_Controller::register_routes();
+        Controllers\Workflow_Controller::register_routes();
         Controllers\Typing_Controller::register_routes();
         Controllers\Learning_Controller::register_routes();
         Controllers\Warehouse_Controller::register_routes();
@@ -25,7 +25,6 @@ final class Api {
         Leaderboard_Controller::register_routes();
         Controllers\Ranking_Records_Controller::register_routes();
         Player_Stats_Controller::register_routes();
-        Teams_Controller::register_routes();
         Controllers\Binary_Team_Controller::register_routes();
         Controllers\Binary_Team_Controller::register_routes('device-matching');
         Controllers\Binary_Team_Controller::register_routes('cipher-vault');

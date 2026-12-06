@@ -1,6 +1,6 @@
 # PHP 애드온 API
 
-기준: **OJ Platform 2.5.9 · Addon API 1.9.0 · PHP 8.3 이상 · WordPress 6.6 이상**.
+기준: **OJ Platform 2.18.0 · Addon API 1.17.0 · PHP 8.3 이상 · WordPress 6.6 이상**. [API 형식](api-reference.json)은 공개 타입 127개를 포함한다.
 공개 타입의 namespace는 `CodingPanda\OjPlatform\AddonApi\V1`이다. `V1`은 API 주 버전이며, 실제 부 버전은 `OJ_PLATFORM_ADDON_API_VERSION`으로 확인한다.
 
 [개발 시작](README.md) · [전체 생성자·메서드·기본값 목록](api-reference.json) · [공개 PHP 타입 원본](../oj-integration-rebuild/oj-platform/src/AddonApi/V1/)
@@ -205,6 +205,9 @@ $runtime->aiTasks(): AddonAiTaskGatewayV1;
 | `AddonCodeExecutionRuntimeContextV1` | `codeExecution()` → `AddonCodeExecutionGatewayV1` |
 | `AddonPracticeRuntimeContextV1` | `practice()` → `AddonPracticeGatewayV1` |
 | `AddonSubmissionDraftRuntimeContextV1` | `submissionDrafts()` → `AddonSubmissionDraftGatewayV1` |
+| `AddonSchoolRuntimeContextV1` | `schools()` → `AddonSchoolGatewayV1` (API 1.14) |
+| `AddonAssessmentWorkflowRuntimeContextV1` | `assessmentWorkflow()` → `AddonAssessmentWorkflowGatewayV1` |
+| `AddonParticipationRuntimeContextV1` | `participation()` → `AddonParticipationGatewayV1` (API 1.17) |
 
 ### 수업·그룹·참여 권한
 
@@ -227,6 +230,8 @@ new AddonContextSnapshotRequestV1(int $actorUserId, string $contextType,
 ```
 
 `types`는 중복 없는 `site`, `class`, `group`, `user` 목록이다. `limit`은 1~100이다. ID는 플랫폼이 반환한 문자열(`class:12` 등)을 보존한다. `operation`은 `view`, `assign`, `evaluate`, `report`, `manage`, `participate` 중 하나다.
+
+새 과제·평가·활동의 배정 대상은 학생 묶음인 `group`이다. `class`는 수업 자료 묶음이며 기존 배정과의 호환을 위해 계속 받는다. 학생 자신의 학습 Context는 `contexts()`가 `AddonLearningContextGatewayV1`인지 확인한 뒤 `listLearningContexts(AddonLearningContextQueryV1)`로 조회한다. 자세한 형식은 [학교·Context 계약](../oj-integration-rebuild/oj-platform/docs/addon-api-1.14.md)에 있다.
 
 목록 결과는 `isSuccessful()`, `items()`, `nextCursor()`, `problem()`을 제공한다. 각 `AddonContextSummaryV1`의 `type()`, `id()`, `label()`, `lifecycleState()`, `revision()`, `attributes()`를 읽는다. 다음 페이지에는 `nextCursor()`를 그대로 전달하며 빈 문자열이면 끝이다.
 
@@ -439,3 +444,24 @@ new AddonSubmissionDraftRequestV1(int $actorUserId, int $problemId,
 애드온과 플랫폼의 연결에는 이 문서의 `AddonApi\V1` 공개 인터페이스·DTO와 WordPress API를 사용한다. 자신의 자료는 애드온 전용 테이블·옵션에 저장한다. 플랫폼의 `Kernel`, `Modules`, DI 컨테이너, 저장소 구현, 채점 DB 스키마는 내부 구현이므로 직접 결합하지 않는다. API 타입은 활성화된 OJ Platform이 로드한다.
 
 배포 전에는 등록 성공, 교사·학습자 권한, 동적 경로의 자료 소유권, REST nonce, 실패 결과 처리, 자산 존재와 UTF-8(BOM 없음)을 확인한다. 설치 가능한 기본 코드는 [시작 예제](README.md)에서 받는다.
+
+## 10. API 1.10~1.17 확장 찾기
+
+기존 시작 예제의 최소 호환 범위는 유지한다. 아래 기능을 사용하는 애드온은 해당 API 버전 이상을 요구하고, 선택형 builder·runtime은 `instanceof`로 확인한다. 생성자·메서드의 전체 인자는 [API 형식](api-reference.json)을 기준으로 한다.
+
+| API | 연결할 기능 | 공개 계약·원문 |
+| --- | --- | --- |
+| 1.10 | 현재 화면의 허용된 텍스트·코드를 학습 채팅에 제공 | `AddonChatContextManifestBuilderV1::chatContextProvider()`와 [제공자](../oj-integration-rebuild/oj-platform/src/AddonApi/V1/AddonChatContextProviderV1.php) |
+| 1.11 | 학생이 명시적으로 선택한 작업영역의 필드만 제공 | [AddonChatSnapshotProviderV1::snapshot()](../oj-integration-rebuild/oj-platform/src/AddonApi/V1/AddonChatSnapshotProviderV1.php) |
+| 1.12 | AI 작업에 PNG·JPEG·WebP 이미지 첨부 | [AddonAiTaskRequestV1](../oj-integration-rebuild/oj-platform/src/AddonApi/V1/AddonAiTaskRequestV1.php)의 선택 인자 `images = []`. 항목은 `{mime, data}`이며 `data`는 base64 문자열 |
+| 1.13 | 콘솔 메뉴 하나와 로컬 내비, 명시적 애드온 권한 | [메뉴·권한 계약](../oj-integration-rebuild/oj-platform/docs/addon-api-1.13.md) |
+| 1.14 | 학교 소속·학교 기본값·교사 분기·공유 자료 | `AddonSchoolRuntimeContextV1::schools()`와 [학교 계약](../oj-integration-rebuild/oj-platform/docs/addon-api-1.14.md) |
+| 1.15 | 수업 활동·평가 목록 제공과 학습 Context 조회 | [registerLearningWorkspace()](../oj-integration-rebuild/oj-platform/src/AddonApi/V1/AddonLearningWorkspaceManifestBuilderV1.php), [listLearningContexts()](../oj-integration-rebuild/oj-platform/src/AddonApi/V1/AddonLearningContextGatewayV1.php) |
+| 1.16 | 기존 평가 화면에서 공통 초안·승인·공개 문서·PDF 사용 | `AddonAssessmentWorkflowManifestBuilderV1::registerAssessmentWorkflowSource()`, `AddonAssessmentWorkflowCommandGatewayV1`와 [평가 계약](../oj-integration-rebuild/oj-platform/docs/addon-api-1.16.md) |
+| 1.17 | 평가 참여 정책·응시 준비·시작·재개·종료·모니터링 | `AddonParticipationManifestBuilderV1`과 `AddonParticipationRuntimeContextV1::participation()`, [참여 계약](../oj-integration-rebuild/oj-platform/docs/addon-api-1.17.md) |
+
+화면·작업영역 제공자는 매번 현재 사용자의 원본 자료 접근과 소유권을 확인한다. 학생의 선택·동의 없이 전체 DOM이나 다른 학생 자료를 전송하지 않는다. AI 이미지 한도는 base64 문자열 기준 4개, 각 6MiB·합계 12MiB다.
+
+공통 평가의 원본 연결 콜백은 현재 원본 권한과 자료 버전을 검증한 뒤 허용 자료만 반환한다. `assessmentWorkflow()`가 `AddonAssessmentWorkflowCommandGatewayV1`인 경우에만 `read()`, `execute()`, `reportSnapshot()`, `assets()`, `aiRouting()`을 호출한다. 기존 배포·공개 조회만 지원하는 gateway도 있으므로 반환형을 확인한다.
+
+참여 정책의 `registerParticipationSource()`와 `registerParticipationResources()` 콜백은 승인된 애드온에 묶인다. 원본의 학생·교사 권한, 배포와 응시 ID를 서버에서 재검증한다. 채점·문서 승인·학생 공개는 각각 기존 평가 계약으로 처리한다.

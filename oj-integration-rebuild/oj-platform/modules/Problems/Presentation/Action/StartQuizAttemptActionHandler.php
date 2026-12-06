@@ -50,7 +50,8 @@ final class StartQuizAttemptActionHandler implements ActionHandler
                 $userId,
                 new ProblemId($problemId),
                 strtolower(trim($request->bodyString('attempt_key'))),
-                $navigation->accessContext()
+                $navigation->accessContext(),
+                ['fullscreenSupported'=>$request->bodyString('_ojp_fullscreen_supported')==='1','fullscreenReady'=>$request->bodyString('_ojp_fullscreen_ready')==='1']
             );
             $path = $attempt->status() === 'graded'
                 ? $navigation->quizUrl($problemId, 'attempts/' . $attempt->id())

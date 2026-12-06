@@ -77,7 +77,7 @@ final class WordPressPlatformConnection implements PlatformConnection
 
         $outputMode = defined('ARRAY_A') ? constant('ARRAY_A') : 'ARRAY_A';
         $rows = $this->database->get_results('SHOW TABLE STATUS', $outputMode);
-        if (! is_array($rows)) {
+        if (! is_array($rows) || ($this->database->last_error ?? '') !== '') {
             throw new RuntimeException('플랫폼 테이블 상태를 읽지 못했습니다.');
         }
 

@@ -25,6 +25,12 @@
         }
 
         var config = JSON.parse(root.getAttribute('data-config') || '{}');
+        // 1.5.0: the project notebook reuses this page logic with its own
+        // endpoint and notebook format 3 (cells carry role/locked). The free
+        // notebook keeps '/notebook' and format 2.
+        var notebookPath = config.notebookPath || '/notebook';
+        var formatVersion = config.formatVersion === 3 ? 3 : 2;
+        var projectMode = formatVersion === 3;
         var cellsEl = root.querySelector('[data-field="cells"]');
         var statusEl = root.querySelector('[data-field="status"]');
         var cells = [];
@@ -37,9 +43,38 @@
         var pendingInput = null;
         var editors = new Map();
         var editorManager = window.OclCellEditors ? new window.OclCellEditors(config.editor) : null;
+        var chatCellId = '';
+        root.addEventListener('focusin', function (event) {
+            var row = event.target.closest('[data-cell-id]');
+            if (row) { chatCellId = row.dataset.cellId; }
+        });
+        if (config.chat !== false && window.OJP && window.OJP.chatContext) {
+            window.OJP.chatContext.connect(root, {provider_key:'addon.oj_code_lab.chat',page_key:'addon.oj_code_lab.lab',resource_type:'workspace',resource_id:'current'}, function () {
+                var cell = cells.find(function (item) { return item.id === chatCellId; });
+                if (!notebookLoaded || !cell) { throw new Error('먼저 질문할 노트북 셀을 선택하세요.'); }
+                if (cell.type === 'text') { return {notes:cell.code}; }
+                var fields = {code:cell.code || '(빈 코드 셀)'};
+                var output = (cell.outputs || []).filter(function (item) { return item.type !== 'image' && typeof item.text === 'string'; })
+                    .map(function (item) { return item.type + ': ' + item.text; }).join('\n');
+                if (output) { fields.output = output; }
+                var debug = activeDebug || debugReview;
+                if (debug && debug.cellId === cell.id && !debug.closed && debug.history[debug.view]) {
+                    var snapshot = debug.history[debug.view];
+                    var variables = function (items) { return (Array.isArray(items)?items:[]).filter(function(item){return !/password|secret|token|api.?key|credential|cookie|private.?key/i.test(item.name);}).slice(0,20).map(function(item){return {name:item.name,type:item.type,value:item.value};}); };
+                    fields.debug=JSON.stringify({scope:'현재 표시된 단계·지역/전역 각각 최대 20개 변수',line:snapshot.line,function:snapshot.function,locals:variables(snapshot.locals),globals:variables(snapshot.globals)});
+                }
+                return fields;
+            });
+        }
 
         function setStatus(text) {
             statusEl.textContent = text || '';
+        }
+
+        // Page extensions (project-lab.js) listen for these; the free notebook has none.
+        function emit(name, detail) {
+            if (typeof root.dispatchEvent !== 'function' || typeof CustomEvent !== 'function') { return; }
+            root.dispatchEvent(new CustomEvent(name, { detail: detail }));
         }
 
         function uid() {
@@ -188,7 +223,20 @@
         // ---- Cells --------------------------------------------------------
 
         function newCell(code, type) {
-            return { id: uid(), type: type || 'code', code: code || '', outputs: [] };
+            var cell = { id: uid(), type: type || 'code', code: code || '', outputs: [] };
+            if (projectMode) { cell.role = 'work'; cell.locked = false; }
+            return cell;
+        }
+
+        function isLocked(cell) {
+            return projectMode && !!cell && cell.locked === true;
+        }
+
+        function roleLabel(cell) {
+            if (!projectMode) { return ''; }
+            if (cell.role === 'guide') { return '안내 · 수정할 수 없음'; }
+            if (cell.role === 'check') { return '점검 · 결과는 참고용' + (cell.locked ? ' · 수정할 수 없음' : ''); }
+            return cell.locked ? '수정할 수 없음' : '';
         }
 
         function renderAll() {
@@ -245,13 +293,17 @@
 
         function mountEditor(cell, wrap) {
             var textarea = wrap.querySelector('.ocl-cell-input');
+            if (isLocked(cell) && cell.type === 'text') { return; }
             autoResizeTextarea(textarea);
             if (cell.type === 'code' && editorManager) {
-                editors.set(cell.id, editorManager.attach(textarea, function () {
+                var entry = editorManager.attach(textarea, function () {
+                    if (isLocked(cell)) { return; }
                     cell.code = textarea.value;
                     markDirty();
                     onCellEdited(cell.id);
-                }, function () { runCell(cell.id); }));
+                }, function () { runCell(cell.id); });
+                if (isLocked(cell) && entry.setReadOnly) { entry.setReadOnly(true); }
+                editors.set(cell.id, entry);
             } else if (cell.type === 'text' && window.OclTextCell) {
                 editors.set(cell.id, window.OclTextCell.attach(textarea, function () {
                     cell.code = textarea.value;
@@ -271,11 +323,14 @@
 
         function renderCell(cell) {
             var wrap = document.createElement('div');
-            wrap.className = 'ocl-cell' + (cell.type === 'text' ? ' ocl-text-cell' : '');
+            wrap.className = 'ocl-cell' + (cell.type === 'text' ? ' ocl-text-cell' : '')
+                + (projectMode && cell.role ? ' ocl-cell--' + cell.role : '') + (isLocked(cell) ? ' ocl-cell--locked' : '');
             wrap.dataset.cellId = cell.id;
 
             var toolbar = document.createElement('div');
             toolbar.className = 'ocl-cell-toolbar';
+            var source = document.createElement('div');
+            source.className = 'ocl-cell-source';
 
             var runBtn = document.createElement('button');
             runBtn.type = 'button';
@@ -300,18 +355,30 @@
             if (cell.type === 'code') { toolbar.appendChild(runBtn); toolbar.appendChild(debugBtn); }
             var label = document.createElement('span');
             label.className = 'ocl-cell-label';
-            label.textContent = cell.type === 'text' ? '텍스트 · Markdown' : 'Python · Ctrl+Enter 실행';
             toolbar.appendChild(label);
-            toolbar.appendChild(delBtn);
+            label.textContent = cell.type === 'text' ? '텍스트 · Markdown' : 'Python · Ctrl+Enter 실행';
+            toolbar.insertBefore(label, toolbar.firstChild);
+            if (roleLabel(cell)) {
+                var badge = document.createElement('span');
+                badge.className = 'ojp-status-badge ocl-role-badge';
+                badge.textContent = roleLabel(cell);
+                toolbar.appendChild(badge);
+            }
+            if (!isLocked(cell)) { toolbar.appendChild(delBtn); }
 
             var textarea = document.createElement('textarea');
-            textarea.className = 'ocl-cell-input ' + (cell.type === 'text' ? 'ocl-text' : 'ocl-code');
+            textarea.className = 'ojp-textarea ocl-cell-input ' + (cell.type === 'text' ? 'ocl-text' : 'ocl-code');
             textarea.setAttribute('aria-label', cell.type === 'text' ? '마크다운 텍스트' : 'Python 코드');
             textarea.spellcheck = cell.type === 'text';
             if (cell.type === 'text') { textarea.placeholder = '# 제목\n설명, 풀이 과정, 배운 점을 마크다운으로 기록하세요.'; }
             textarea.value = cell.code;
             textarea.rows = 3;
+            if (isLocked(cell)) {
+                textarea.readOnly = true;
+                textarea.setAttribute('aria-readonly', 'true');
+            }
             textarea.addEventListener('input', function () {
+                if (isLocked(cell)) { textarea.value = cell.code; return; }
                 cell.code = textarea.value;
                 markDirty();
                 onCellEdited(cell.id);
@@ -330,7 +397,21 @@
             renderOutputs(output, cell.outputs);
 
             wrap.appendChild(toolbar);
-            wrap.appendChild(textarea);
+            source.appendChild(textarea);
+            wrap.appendChild(source);
+            if (isLocked(cell) && cell.type === 'text') {
+                // A locked explanation is read, not edited: show only the rendered text.
+                textarea.hidden = true;
+                var preview = document.createElement('div');
+                preview.className = 'ocl-markdown ocl-locked-text';
+                if (window.OclMarkdown && typeof window.OclMarkdown.render === 'function') {
+                    window.OclMarkdown.render(preview, cell.code);
+                } else {
+                    preview.style.whiteSpace = 'pre-wrap';
+                    preview.textContent = cell.code;
+                }
+                source.appendChild(preview);
+            }
             if (cell.type === 'code') {
                 var notice = document.createElement('p');
                 notice.className = 'ocl-execution-notice';
@@ -436,6 +517,7 @@
         }
 
         function deleteCell(id) {
+            if (isLocked(findCell(id))) { return; }
             if (activeDebug && activeDebug.cellId === id) { stop(); }
             onCellEdited(id);
             if (pendingInput && pendingInput.cellId === id) { pendingInput.cancel(); }
@@ -506,6 +588,7 @@
             function appendOutput(output) {
                 if (!current()) { return; }
                 markDirty();
+                if (session && 'stream' === output.type) { session.outChars += output.text.length; }
                 // Consecutive stream chunks merge into one growing text
                 // block instead of one <pre> per individual write() call
                 // (print() alone can trigger two: the text, then its
@@ -533,7 +616,9 @@
             var execution = debug
                 ? Runtime.debug(cell.id, cell.code, onStream, begin, function (snapshot, resume) {
                     if (current() && session) { showDebugPause(session, snapshot, resume); }
-                }, cellBreakpoints(cell.id))
+                }, cellBreakpoints(cell.id), function (snapshot) {
+                    if (current() && session) { recordLiveStep(session, snapshot); }
+                })
                 : Runtime.run(cell.id, cell.code, onStream, begin);
             return execution.then(function (result) {
                 if (!current()) { return; }
@@ -564,12 +649,14 @@
         // for review (its step history) until closed, edited or re-run.
         var activeDebug = null;
         var debugReview = null;
-        var DEBUG_HISTORY_LIMIT = 500;
+        var DEBUG_HISTORY_LIMIT = 1000;
+        var DEBUG_RECORD_LIMIT = 1000;
         var DEBUG_ACTIONS = [
             { action: 'over', label: '다음 줄', title: '다음 줄로 이동 (F10). 함수 호출은 한 번에 실행' },
             { action: 'step', label: '함수 안으로', title: '호출하는 함수 안으로 들어가기 (F11)' },
             { action: 'out', label: '함수 밖으로', title: '현재 함수를 끝까지 실행하고 나오기 (Shift+F11)' },
             { action: 'continue', label: '계속 실행', title: '다음 중단점까지 실행. 중단점이 없으면 끝까지 실행' },
+            { action: 'record', label: '끝까지 기록', title: '멈추지 않고 끝까지 실행하며 모든 단계를 기록합니다. 기록한 뒤 슬라이더로 원하는 단계를 봅니다' },
         ];
 
         function debugCell(id) {
@@ -588,14 +675,15 @@
         // valid, and marks the line about to run.
         function setDebugView(cellId, locked, line) {
             var editor = editors.get(cellId);
+            var keepLocked = isLocked(findCell(cellId));
             if (editor) {
-                editor.setReadOnly(locked);
+                editor.setReadOnly(locked || keepLocked);
                 editor.highlightLine(line);
                 return;
             }
             var wrap = cellElement(cellId);
             var textarea = wrap ? wrap.querySelector('.ocl-cell-input') : null;
-            if (textarea) { textarea.readOnly = locked; }
+            if (textarea) { textarea.readOnly = locked || keepLocked; }
         }
 
         function debugElement(tag, className, text) {
@@ -621,6 +709,7 @@
             var session = {
                 cellId: cell.id, code: cell.code, panel: panel, buttons: [], resume: null,
                 live: true, running: true, closed: false, history: [], dropped: 0, view: -1,
+                cell: cell, outChars: 0, recording: false, renderTimer: null, memory: null, observer: null,
             };
             session.where = debugElement('div', 'ocl-debug-where', '디버거를 준비하는 중…');
             session.where.setAttribute('aria-live', 'polite');
@@ -640,21 +729,45 @@
             session.nextButton = debugButton('ocl-debug-next', '다음 단계', '다음 단계의 줄과 변수 보기', function () { viewDebugStep(session, session.view + 1); });
             session.latestButton = debugButton('ocl-debug-latest', '마지막 단계로', '가장 최근 단계로 돌아가기', function () { viewDebugStep(session, session.history.length - 1); });
             session.counter = debugElement('span', 'ocl-debug-counter', '');
+            session.slider = debugElement('input', 'ocl-debug-slider');
+            session.slider.type = 'range';
+            session.slider.min = '0';
+            session.slider.step = '1';
+            session.slider.setAttribute('aria-label', '실행 단계');
+            session.slider.addEventListener('input', function () { viewDebugStep(session, Number(session.slider.value)); });
             session.nav.appendChild(session.prevButton);
+            session.nav.appendChild(session.slider);
             session.nav.appendChild(session.counter);
             session.nav.appendChild(session.nextButton);
             session.nav.appendChild(session.latestButton);
             session.nav.hidden = true;
 
             session.hint = debugElement('p', 'ocl-debug-hint', editors.has(cell.id)
-                ? '줄 번호를 누르거나 F9를 누르면 중단점을 놓거나 뺍니다. ‘계속 실행’은 다음 중단점에서 멈춥니다.'
+                ? '줄 번호를 누르거나 F9를 누르면 중단점을 놓거나 뺍니다. ‘계속 실행’은 다음 중단점에서 멈추고, ‘끝까지 기록’은 멈추지 않고 모든 단계를 기록합니다.'
                 : '');
             session.hint.hidden = !editors.has(cell.id);
             session.body = debugElement('div', 'ocl-debug-body');
+            session.modes = debugElement('div', 'ocl-debug-modes');
+            session.modes.setAttribute('role', 'group');
+            session.modes.setAttribute('aria-label', '보기 방식');
+            session.modeButtons = DEBUG_VIEWS.map(function (item) {
+                var button = debugButton('ocl-debug-mode ocl-debug-mode-' + item.mode, item.label, item.title, function () {
+                    setDebugViewMode(item.mode);
+                    renderDebug(session);
+                });
+                button.setAttribute('data-mode', item.mode);
+                session.modes.appendChild(button);
+                return button;
+            });
+            if (typeof ResizeObserver === 'function') {
+                session.observer = new ResizeObserver(function () { if (session.memory) { drawMemoryArrows(session.memory); } });
+                session.observer.observe(session.body);
+            }
             panel.appendChild(session.where);
             panel.appendChild(session.actions);
             panel.appendChild(session.nav);
             panel.appendChild(session.hint);
+            panel.appendChild(session.modes);
             panel.appendChild(session.body);
             var wrap = cellElement(cell.id);
             if (wrap && outputEl) { wrap.insertBefore(panel, outputEl); }
@@ -664,7 +777,10 @@
         }
 
         function recordDebugStep(session, snapshot) {
-            session.history.push(snapshot || {});
+            snapshot = snapshot || {};
+            // Output printed before this step: lets a past step show what it had printed.
+            snapshot.outChars = session.outChars;
+            session.history.push(snapshot);
             if (session.history.length > DEBUG_HISTORY_LIMIT) {
                 session.history.shift();
                 session.dropped += 1;
@@ -675,8 +791,21 @@
         function showDebugPause(session, snapshot, resume) {
             session.resume = resume;
             session.running = false;
+            session.recording = false;
             recordDebugStep(session, snapshot);
             renderDebug(session);
+        }
+
+        // Recorded steps arrive quickly; redraw a few times a second, not per line.
+        function recordLiveStep(session, snapshot) {
+            session.recording = true;
+            recordDebugStep(session, snapshot);
+            if (session.renderTimer === null) {
+                session.renderTimer = window.setTimeout(function () {
+                    session.renderTimer = null;
+                    if (!session.closed) { renderDebug(session); }
+                }, 150);
+            }
         }
 
         function viewDebugStep(session, index) {
@@ -690,6 +819,7 @@
             var fn = snapshot.function && snapshot.function !== '<module>' ? ' · 함수 ' + snapshot.function + '()' : '';
             if (snapshot.event === 'finished') { return '실행이 끝났습니다 · 마지막 변수 값'; }
             if (snapshot.event === 'exception') { return line + '번째 줄에서 오류가 났습니다' + fn; }
+            if (snapshot.event === 'record-limit') { return '기록 한도(' + DEBUG_RECORD_LIMIT + '단계)에 도달해 멈췄습니다 · ' + line + '번째 줄을 실행하기 직전' + fn; }
             if (session.live && latest) { return line + '번째 줄을 실행하기 직전입니다' + fn; }
             return line + '번째 줄을 실행하기 직전' + fn + (session.live ? ' · 지난 단계 보기 (실행은 마지막 단계에서 멈춰 있음)' : '');
         }
@@ -706,18 +836,26 @@
             session.nextButton.disabled = latest;
             session.latestButton.hidden = latest;
             session.counter.textContent = '단계 ' + (session.dropped + session.view + 1) + ' / ' + (session.dropped + history.length);
+            session.slider.max = String(Math.max(0, history.length - 1));
+            session.slider.value = String(Math.max(0, session.view));
+            session.slider.setAttribute('aria-valuetext', session.counter.textContent);
+            session.modeButtons.forEach(function (button) {
+                button.setAttribute('aria-pressed', button.getAttribute('data-mode') === debugViewMode ? 'true' : 'false');
+            });
 
             if (!snapshot || (session.running && latest)) {
-                session.where.textContent = session.running ? '실행 중…' : '디버거를 준비하는 중…';
+                session.where.textContent = session.recording
+                    ? '끝까지 기록하는 중… ' + (session.dropped + history.length) + '단계'
+                    : (session.running ? '실행 중…' : '디버거를 준비하는 중…');
                 setDebugView(session.cellId, session.live, null);
-                if (!snapshot) { session.body.innerHTML = ''; return; }
+                if (!snapshot || session.recording) { clearDebugBody(session); return; }
             } else {
                 session.where.textContent = describeStep(session, snapshot, latest);
                 setDebugView(session.cellId, session.live, Number(snapshot.line) || null);
             }
 
             var body = session.body;
-            body.innerHTML = '';
+            clearDebugBody(session);
             var line = Number(snapshot.line) || 0;
             var source = line ? String(session.code).split('\n')[line - 1] : undefined;
             if (source !== undefined) {
@@ -729,11 +867,217 @@
                     return (frame.function === '<module>' ? '셀' : frame.function + '()') + ' ' + frame.line + '줄';
                 }).join(' → ')));
             }
-            var before = previous ? variableSignatures(previous) : null;
-            if (Array.isArray(snapshot.locals)) {
-                body.appendChild(variableTable('지역 변수 · ' + snapshot.function + '()', localScope(snapshot), snapshot.locals, before));
+            if (debugViewMode === 'memory' && snapshot.memory) {
+                session.memory = memoryPicture(snapshot.memory, previous && previous.memory ? previous.memory : null);
+                body.appendChild(session.memory);
+                window.requestAnimationFrame(function () { if (session.memory) { drawMemoryArrows(session.memory); } });
+            } else {
+                var before = previous ? variableSignatures(previous) : null;
+                if (Array.isArray(snapshot.locals)) {
+                    body.appendChild(variableTable('지역 변수 · ' + snapshot.function + '()', localScope(snapshot), snapshot.locals, before));
+                }
+                body.appendChild(variableTable('전역 변수', 'G', Array.isArray(snapshot.globals) ? snapshot.globals : [], before));
             }
-            body.appendChild(variableTable('전역 변수', 'G', Array.isArray(snapshot.globals) ? snapshot.globals : [], before));
+            var printed = stepOutput(session, snapshot);
+            if (printed !== null) { body.appendChild(printed); }
+        }
+
+        function clearDebugBody(session) {
+            session.memory = null;
+            session.body.innerHTML = '';
+        }
+
+        // ---- Memory picture -------------------------------------------------
+        // Frames on the left, the objects their variables point to on the
+        // right; an arrow joins each reference to its object, so aliasing
+        // (b = a) and copies (c = a[:]) look different. Values are text only.
+
+        var DEBUG_VIEWS = [
+            { mode: 'table', label: '변수 표', title: '변수 이름·종류·값을 표로 보기' },
+            { mode: 'memory', label: '메모리 그림', title: '변수가 가리키는 리스트·딕셔너리·객체를 화살표로 보기' },
+        ];
+        var DEBUG_VIEW_KEY = 'oclDebugView';
+        var debugViewMode = (function () {
+            try { return window.localStorage.getItem(DEBUG_VIEW_KEY) === 'memory' ? 'memory' : 'table'; } catch (error) { return 'table'; }
+        }());
+        var memoryArrowIds = 0;
+
+        function setDebugViewMode(mode) {
+            debugViewMode = mode === 'memory' ? 'memory' : 'table';
+            try { window.localStorage.setItem(DEBUG_VIEW_KEY, debugViewMode); } catch (error) { /* per-viewer convenience only */ }
+        }
+
+        function memorySignatures(memory) {
+            var map = { vars: {}, objects: {} };
+            (Array.isArray(memory.frames) ? memory.frames : []).forEach(function (frame, index) {
+                (Array.isArray(frame.vars) ? frame.vars : []).forEach(function (item) {
+                    map.vars[index + ':' + frame.title + ':' + item.k] = item.r !== undefined ? 'r' + item.r : 'v' + item.v;
+                });
+            });
+            (Array.isArray(memory.objects) ? memory.objects : []).forEach(function (object) {
+                map.objects[object.id] = JSON.stringify([object.items, object.more]);
+            });
+            return map;
+        }
+
+        function memoryValue(item) {
+            if (item && item.r !== undefined) {
+                var pointer = debugElement('span', 'ocl-mem-ptr', '→ #' + item.r);
+                pointer.setAttribute('data-ref', String(item.r));
+                pointer.title = '객체 #' + item.r + '을(를) 가리킵니다';
+                return pointer;
+            }
+            return debugElement('span', 'ocl-mem-val', String(item && item.v !== undefined ? item.v : ''));
+        }
+
+        function memoryRows(items, changedKey) {
+            var table = debugElement('table', 'ocl-mem-rows');
+            items.forEach(function (item) {
+                var row = debugElement('tr', changedKey && changedKey(item) ? 'ocl-debug-changed' : '');
+                row.appendChild(debugElement('td', 'ocl-mem-key', String(item.k)));
+                var cell = debugElement('td', 'ocl-mem-cell');
+                cell.appendChild(memoryValue(item));
+                row.appendChild(cell);
+                table.appendChild(row);
+            });
+            return table;
+        }
+
+        function memoryPicture(memory, previousMemory) {
+            var now = memorySignatures(memory);
+            var before = previousMemory ? memorySignatures(previousMemory) : null;
+            var wrap = debugElement('div', 'ocl-mem');
+            var frames = debugElement('div', 'ocl-mem-frames');
+            var objects = debugElement('div', 'ocl-mem-objects');
+            frames.appendChild(debugElement('h3', '', '프레임 (변수)'));
+            objects.appendChild(debugElement('h3', '', '객체'));
+
+            (Array.isArray(memory.frames) ? memory.frames : []).forEach(function (frame, index) {
+                if (index === 1 && memory.hiddenFrames) {
+                    frames.appendChild(debugElement('p', 'ocl-mem-note', '앞선 함수 호출 ' + memory.hiddenFrames + '개는 생략했습니다.'));
+                }
+                var box = debugElement('div', 'ocl-mem-frame' + (index === memory.frames.length - 1 && index > 0 ? ' is-current' : ''));
+                box.appendChild(debugElement('div', 'ocl-mem-title', frame.title + (frame.line ? ' · ' + frame.line + '줄' : '')));
+                var vars = Array.isArray(frame.vars) ? frame.vars : [];
+                if (!vars.length) {
+                    box.appendChild(debugElement('p', 'ocl-debug-empty', '아직 변수가 없습니다.'));
+                } else {
+                    box.appendChild(memoryRows(vars, function (item) {
+                        var key = index + ':' + frame.title + ':' + item.k;
+                        return before !== null && before.vars[key] !== now.vars[key];
+                    }));
+                }
+                if (frame.more) { box.appendChild(debugElement('p', 'ocl-mem-note', '외 ' + frame.more + '개')); }
+                frames.appendChild(box);
+            });
+
+            var list = Array.isArray(memory.objects) ? memory.objects : [];
+            if (!list.length) { objects.appendChild(debugElement('p', 'ocl-debug-empty', '리스트·딕셔너리·객체가 아직 없습니다.')); }
+            list.forEach(function (object) {
+                var changed = before !== null && before.objects[object.id] !== now.objects[object.id];
+                var box = debugElement('div', 'ocl-mem-obj' + (changed ? ' is-changed' : ''));
+                box.setAttribute('data-mem-id', String(object.id));
+                var title = debugElement('div', 'ocl-mem-title');
+                title.appendChild(debugElement('span', 'ocl-mem-type', String(object.type)));
+                title.appendChild(debugElement('span', 'ocl-mem-label', '#' + object.id));
+                box.appendChild(title);
+                var items = Array.isArray(object.items) ? object.items : [];
+                if (object.shape === 'seq' || object.shape === 'set') {
+                    var strip = debugElement('div', 'ocl-mem-seq');
+                    items.forEach(function (item, position) {
+                        var slot = debugElement('div', 'ocl-mem-slot');
+                        if (object.shape === 'seq') { slot.appendChild(debugElement('span', 'ocl-mem-index', String(position))); }
+                        slot.appendChild(memoryValue(item));
+                        strip.appendChild(slot);
+                    });
+                    if (!items.length) { strip.appendChild(debugElement('span', 'ocl-debug-empty', '비어 있음')); }
+                    box.appendChild(strip);
+                } else if (object.shape === 'dict' || object.shape === 'object') {
+                    if (items.length) { box.appendChild(memoryRows(items, null)); }
+                    else { box.appendChild(debugElement('p', 'ocl-debug-empty', object.shape === 'dict' ? '비어 있음' : '속성 없음')); }
+                } else {
+                    box.appendChild(debugElement('p', 'ocl-debug-empty', '내용을 표시할 수 없습니다.'));
+                }
+                if (object.more) { box.appendChild(debugElement('p', 'ocl-mem-note', '… 외 ' + object.more + '개')); }
+                objects.appendChild(box);
+            });
+            if (memory.cut) { objects.appendChild(debugElement('p', 'ocl-mem-note', '객체가 많아 처음 40개만 그렸습니다.')); }
+
+            var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.setAttribute('class', 'ocl-mem-arrows');
+            svg.setAttribute('aria-hidden', 'true');
+            svg.setAttribute('focusable', 'false');
+            wrap.appendChild(svg);
+            wrap.appendChild(frames);
+            wrap.appendChild(objects);
+            return wrap;
+        }
+
+        // Draws each reference arrow from the pointer to its object's box:
+        // into the left edge when the object lies to the right, otherwise
+        // around the right side (stacked layout, object-to-object links).
+        function drawMemoryArrows(wrap) {
+            if (!wrap.isConnected) { return; }
+            var svg = wrap.querySelector('.ocl-mem-arrows');
+            var NS = 'http://www.w3.org/2000/svg';
+            // The layer is sized by CSS (100% of the picture, overflow visible);
+            // measuring scrollWidth here would keep a width from a wider screen.
+            while (svg.firstChild) { svg.removeChild(svg.firstChild); }
+            var id = 'ocl-mem-head-' + (++memoryArrowIds);
+            var defs = document.createElementNS(NS, 'defs');
+            var marker = document.createElementNS(NS, 'marker');
+            marker.setAttribute('id', id);
+            marker.setAttribute('class', 'ocl-mem-head');
+            marker.setAttribute('viewBox', '0 0 10 10');
+            marker.setAttribute('refX', '9');
+            marker.setAttribute('refY', '5');
+            marker.setAttribute('markerWidth', '7');
+            marker.setAttribute('markerHeight', '7');
+            marker.setAttribute('orient', 'auto-start-reverse');
+            var head = document.createElementNS(NS, 'path');
+            head.setAttribute('d', 'M0,0 L10,5 L0,10 z');
+            marker.appendChild(head);
+            defs.appendChild(marker);
+            svg.appendChild(defs);
+            var base = wrap.getBoundingClientRect();
+            wrap.querySelectorAll('.ocl-mem-ptr').forEach(function (pointer) {
+                var target = wrap.querySelector('.ocl-mem-obj[data-mem-id="' + pointer.getAttribute('data-ref') + '"]');
+                if (!target) { return; }
+                var from = pointer.getBoundingClientRect();
+                var to = target.getBoundingClientRect();
+                var sx = from.right - base.left + 3;
+                var sy = from.top + from.height / 2 - base.top;
+                var left = to.left - base.left;
+                var right = to.right - base.left;
+                var ty = to.top - base.top + 14;
+                var d;
+                if (left >= sx + 16) {
+                    var dx = Math.max(24, (left - sx) / 2);
+                    d = 'M' + sx + ',' + sy + ' C' + (sx + dx) + ',' + sy + ' ' + (left - dx) + ',' + ty + ' ' + (left - 1) + ',' + ty;
+                } else {
+                    var ox = Math.max(sx, right) + 32;
+                    d = 'M' + sx + ',' + sy + ' C' + ox + ',' + sy + ' ' + ox + ',' + ty + ' ' + (right + 1) + ',' + ty;
+                }
+                var path = document.createElementNS(NS, 'path');
+                path.setAttribute('d', d);
+                path.setAttribute('class', 'ocl-mem-arrow');
+                path.setAttribute('marker-end', 'url(#' + id + ')');
+                svg.appendChild(path);
+            });
+        }
+
+        // While viewing an earlier step, show what had been printed by then.
+        function stepOutput(session, snapshot) {
+            var total = session.outChars;
+            var upto = typeof snapshot.outChars === 'number' ? snapshot.outChars : total;
+            if (upto >= total) { return null; }
+            var text = (session.cell.outputs || []).filter(function (item) { return item.type === 'stream'; })
+                .map(function (item) { return item.text; }).join('').slice(0, upto);
+            var lines = text.replace(/\n$/, '').split('\n');
+            var section = debugElement('div', 'ocl-debug-printed');
+            section.appendChild(debugElement('h3', '', '이 단계까지의 출력'));
+            section.appendChild(debugElement('pre', '', text ? (lines.length > 12 ? '…\n' : '') + lines.slice(-12).join('\n') : '(아직 출력 없음)'));
+            return section;
         }
 
         // Locals are compared only with the same function at the same depth,
@@ -784,6 +1128,7 @@
             var resume = session.resume;
             session.resume = null;
             session.running = true;
+            session.recording = action === 'record';
             session.view = session.history.length - 1;
             renderDebug(session);
             resume({ action: action, breakpoints: cellBreakpoints(session.cellId) });
@@ -796,6 +1141,7 @@
             if (session.closed) { return; }
             session.live = false;
             session.running = false;
+            session.recording = false;
             session.resume = null;
             if (!session.history.length) { closeDebugSession(session); return; }
             session.buttons.forEach(function (button) { button.hidden = true; });
@@ -817,6 +1163,9 @@
         function closeDebugSession(session) {
             if (session.closed) { return; }
             session.closed = true;
+            if (session.renderTimer !== null) { window.clearTimeout(session.renderTimer); session.renderTimer = null; }
+            if (session.observer) { session.observer.disconnect(); session.observer = null; }
+            session.memory = null;
             session.panel.remove();
             setDebugView(session.cellId, false, null);
             if (activeDebug === session) { activeDebug = null; }
@@ -889,9 +1238,9 @@
         }
 
         function downloadNotebook() {
-            var blob = new Blob([JSON.stringify({formatVersion: 2, cells: cells, revision: serverRevision}, null, 2)], {type: 'application/json'});
+            var blob = new Blob([JSON.stringify({formatVersion: formatVersion, cells: cells, revision: serverRevision}, null, 2)], {type: 'application/json'});
             var url = URL.createObjectURL(blob);
-            var link = document.createElement('a'); link.href = url; link.download = 'oj-code-lab-notebook.json'; link.click();
+            var link = document.createElement('a'); link.href = url; link.download = projectMode ? 'oj-code-lab-project.json' : 'oj-code-lab-notebook.json'; link.click();
             window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
         }
 
@@ -906,27 +1255,34 @@
             if (window.confirm('서버의 최신 노트북으로 바꿀까요? ' + message)) { window.location.reload(); }
         }
 
+        // Resolves true once the server stored this version, false otherwise.
         function save() {
-            if (saveConflict) { setStatus("저장 충돌이 있습니다. 현재 내용을 다운로드한 뒤 최신 노트북을 불러와 주세요."); return; }
+            if (saveConflict) { setStatus("저장 충돌이 있습니다. 현재 내용을 다운로드한 뒤 최신 노트북을 불러와 주세요."); return Promise.resolve(false); }
             if (!notebookLoaded) {
                 setStatus('노트북을 불러오지 못해 저장을 중지했습니다. 새로고침 후 다시 시도해 주세요.');
-                return;
+                return Promise.resolve(false);
             }
             if (saving) {
-                return;
+                return Promise.resolve(false);
             }
             saving = true;
             var savedRevision = editRevision;
             setStatus('저장 중…');
 
             var payload = cells.map(function (c) {
-                return { id: c.id, type: c.type, code: c.code, outputs: c.outputs };
+                var item = { id: c.id, type: c.type, code: c.code, outputs: c.outputs };
+                if (projectMode) { item.role = c.role || 'work'; item.locked = c.locked === true; }
+                return item;
             });
+            var body = { formatVersion: formatVersion, cells: payload, revision: serverRevision };
+            if (root.oclLabExtras && typeof root.oclLabExtras.payload === 'function') {
+                Object.assign(body, root.oclLabExtras.payload());
+            }
 
-            apiFetch('/notebook', {
+            return apiFetch(notebookPath, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ formatVersion: 2, cells: payload, revision: serverRevision }),
+                body: JSON.stringify(body),
             })
                 .then(function (response) {
                     // Parse the body even on failure — the server's WP_Error
@@ -954,14 +1310,42 @@
                             if (!dirty && !saving) { setStatus(''); }
                         }, 2000);
                     }
+                    emit('ocl:saved', { revision: serverRevision, updatedAt: data.updatedAt });
+                    return true;
                 })
                 .catch(function (error) {
                     setStatus((error && error.message) || '저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
+                    return false;
                 })
                 .finally(function () {
                     saving = false;
                 });
         }
+
+        // Saves until the server holds the current edits, then resolves the
+        // stored revision. Used before a project submission.
+        function flush() {
+            return new Promise(function (resolve, reject) {
+                function attempt() {
+                    if (saving) { window.setTimeout(attempt, 150); return; }
+                    if (saveConflict) { reject(new Error('저장 충돌이 있습니다. 현재 내용을 다운로드한 뒤 최신 내용을 불러와 주세요.')); return; }
+                    if (!dirty && serverRevision > 0) { resolve(serverRevision); return; }
+                    save().then(function (ok) {
+                        if (!ok) { reject(new Error(statusEl.textContent || '저장하지 못했습니다.')); return; }
+                        attempt();
+                    });
+                }
+                attempt();
+            });
+        }
+
+        root.oclLab = {
+            flush: flush,
+            markDirty: markDirty,
+            isDirty: function () { return dirty; },
+            revision: function () { return serverRevision; },
+            setStatus: setStatus,
+        };
 
         // ---- Datasets ("데이터 가져오기") -----------------------------------
 
@@ -1151,6 +1535,17 @@
         // ---- Wiring -----------------------------------------------------
 
         root.querySelector('[data-action="run-all"]').addEventListener('click', runAll);
+        var fileMenu=root.querySelector('.ocl-workbar-menu');
+        var widthButton=root.querySelector('[data-action="notebook-width"]');
+        if(widthButton)widthButton.addEventListener('click',function(){
+            var wide=widthButton.getAttribute('aria-pressed')!=='true';
+            widthButton.setAttribute('aria-pressed',String(wide));
+            // Use the host's wide (not immersive) layout without navigating or restarting the worker.
+            if(wide)widthButton.setAttribute('data-ojp-layout','wide');else widthButton.removeAttribute('data-ojp-layout');
+        });
+        if(fileMenu)fileMenu.addEventListener('keydown',function(e){
+            if(e.key==='Escape' && fileMenu.open){e.preventDefault();fileMenu.open=false;fileMenu.querySelector('summary').focus();}
+        });
         root.querySelector('[data-action="add-cell"]').addEventListener('click', function () { addCell(''); });
         root.querySelector('[data-action="add-text-cell"]').addEventListener('click', function () { focusCell(addCell('', undefined, 'text').id); });
         root.querySelector('[data-action="restart"]').addEventListener('click', restart);
@@ -1190,24 +1585,59 @@
 
         var initialControls = root.querySelectorAll('button, input');
         initialControls.forEach(function (control) { control.disabled = true; });
+
+        // 도움말 (1.5.1): explanations open on demand instead of permanent notices.
+        // Usable even while the notebook loads or after a load failure.
+        Array.prototype.forEach.call(root.querySelectorAll('[data-help-open]'), function (button) {
+            var dialog = root.querySelector('[data-help]');
+            if (!dialog || typeof dialog.showModal !== 'function') { button.hidden = true; return; }
+            var closeButton = dialog.querySelector('[data-help-close]');
+            button.disabled = false;
+            if (closeButton) {
+                closeButton.disabled = false;
+                closeButton.addEventListener('click', function () { dialog.close(); });
+            }
+            dialog.addEventListener('click', function (event) { if (event.target === dialog) { dialog.close(); } });
+            dialog.addEventListener('close', function () { button.focus({ preventScroll: true }); });
+            button.addEventListener('click', function () {
+                if (!dialog.open) { dialog.showModal(); }
+                (closeButton || dialog).focus({ preventScroll: true });
+            });
+        });
         setStatus('노트북을 불러오는 중…');
-        apiJson('/notebook')
+        apiJson(notebookPath)
+            .then(function(data){
+                if(!projectMode||!data.participationRequired)return data;
+                return new Promise(function(resolve,reject){
+                    var begin=document.createElement('button');begin.type='button';begin.className='ojp-button ojp-button--primary';begin.textContent='평가 시작 · 이어하기';
+                    statusEl.textContent='평가 참여 설정을 확인하고 시작하세요. 저장한 내용은 보존됩니다.';statusEl.appendChild(begin);
+                    begin.addEventListener('click',async function(){begin.disabled=true;
+                        var options;try{options=!data.participationStarted&&window.OJP&&window.OJP.participation?await window.OJP.participation.preflight(data.participationScope):{};}catch(error){setStatus(error.message);begin.disabled=false;statusEl.appendChild(begin);return;}
+                        apiJson(notebookPath+'/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({participation:options})})
+                            .then(async function(){if(window.OJP&&window.OJP.participation)await window.OJP.participation.refreshCurrent();return apiJson(notebookPath);})
+                            .then(resolve).catch(function(error){setStatus(error.message);begin.disabled=false;statusEl.appendChild(begin);});
+                    });
+                });
+            })
             .then(function (data) {
-                if (!data || data.formatVersion !== 2 || !Array.isArray(data.cells) || !Number.isSafeInteger(data.revision) || data.revision < 0) {
+                if (!data || data.formatVersion !== formatVersion || !Array.isArray(data.cells) || !Number.isSafeInteger(data.revision) || data.revision < 0) {
                     throw new Error('노트북 응답 형식이 올바르지 않습니다.');
                 }
                 var loaded = data.cells.map(function (c) {
                     if (!c || (c.type !== undefined && c.type !== 'code' && c.type !== 'text') || typeof c.code !== 'string' || !Array.isArray(c.outputs)) {
                         throw new Error('지원하지 않는 셀 형식입니다. 새로고침해 주세요.');
                     }
-                    return { id: c.id || uid(), type: c.type || 'code', code: c.code, outputs: c.type === 'text' ? [] : c.outputs };
+                    var item = { id: c.id || uid(), type: c.type || 'code', code: c.code, outputs: c.type === 'text' ? [] : c.outputs };
+                    if (projectMode) { item.role = c.role || 'work'; item.locked = c.locked === true; }
+                    return item;
                 });
-                cells = loaded.length ? loaded : [newCell('print("Hello, OJ Code Lab!")\n')];
+                cells = loaded.length ? loaded : [newCell(projectMode ? '' : 'print("Hello, OJ Code Lab!")\n')];
                 renderAll();
                 serverRevision = data.revision;
                 notebookLoaded = true;
                 initialControls.forEach(function (control) { control.disabled = false; });
                 setStatus('');
+                emit('ocl:loaded', data);
             })
             .catch(function (error) {
                 setStatus((error.message || '노트북을 불러오지 못했습니다.') + ' 기존 노트북 보호를 위해 저장을 중지했습니다. 새로고침해 주세요.');

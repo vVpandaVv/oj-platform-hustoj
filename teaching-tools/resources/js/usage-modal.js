@@ -18,15 +18,17 @@ window.HttUsageModal = (function () {
             return;
         }
 
-        overlay = document.createElement('div');
-        overlay.className = 'ojp-sheet-scrim htt-usage-scrim';
+        overlay = document.createElement('dialog');
+        overlay.className = 'ojp-dialog htt-usage-dialog htt-usage-scrim';
+        overlay.setAttribute('aria-labelledby', 'htt-usage-title');
+        overlay.addEventListener('cancel', function (event) {
+            event.preventDefault();
+            hide();
+        });
         overlay.hidden = true;
 
         var sheet = document.createElement('div');
-        sheet.className = 'ojp-sheet htt-usage-sheet';
-        sheet.setAttribute('role', 'dialog');
-        sheet.setAttribute('aria-modal', 'true');
-        sheet.setAttribute('aria-labelledby', 'htt-usage-title');
+        sheet.className = 'htt-usage-sheet';
 
         titleEl = document.createElement('h2');
         titleEl.id = 'htt-usage-title';
@@ -35,7 +37,7 @@ window.HttUsageModal = (function () {
         bodyEl.className = 'htt-usage-body';
 
         var actions = document.createElement('div');
-        actions.className = 'ojp-sheet__actions';
+        actions.className = 'ojp-workspace__footer';
 
         closeButton = document.createElement('button');
         closeButton.type = 'button';
@@ -68,16 +70,18 @@ window.HttUsageModal = (function () {
         bodyEl.innerHTML = html;
         bodyEl.scrollTop = 0;
         overlay.hidden = false;
-        closeButton.focus();
+        if (!overlay.open) overlay.showModal();
+        closeButton.focus({ preventScroll: true });
     }
 
     function hide() {
         if (!overlay || overlay.hidden) {
             return;
         }
+        overlay.close();
         overlay.hidden = true;
         if (lastFocus && typeof lastFocus.focus === 'function') {
-            lastFocus.focus();
+            lastFocus.focus({ preventScroll: true });
         }
         lastFocus = null;
     }

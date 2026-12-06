@@ -36,11 +36,13 @@ try {
         const content = element.querySelector(textSelector);
         const textStyle = getComputedStyle(content);
         const rect = element.getBoundingClientRect();
+        let surface = element;
+        while (surface?.parentElement && getComputedStyle(surface).backgroundColor === 'rgba(0, 0, 0, 0)') surface = surface.parentElement;
         const linear = (value) => { const v = value / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
         const channels = textStyle.color.match(/[\d.]+/g).slice(0, 3).map(Number).map(linear);
         const luminance = channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
         return {
-          background: style.backgroundColor,
+          background: getComputedStyle(surface).backgroundColor,
           shadow: style.boxShadow,
           fontStyle: textStyle.fontStyle,
           contrast: 1.05 / (luminance + 0.05),

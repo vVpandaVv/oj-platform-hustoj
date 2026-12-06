@@ -68,7 +68,7 @@ final class Scores_Controller {
             $current = $context_revision === null ? array() : Context_Resolver::list_all_learner_ids($user_id, (string) $activity['context_type'], (string) $activity['context_id'], $context_revision);
         } catch (\Throwable $error) { $current = array(); }
         if (! in_array($target_user_id, $current, true)) {
-            return new WP_Error('focus_tracker_context_denied', __('해당 학급/모둠의 결과를 열람할 권한이 없습니다.', 'focus-tracker'), array('status' => 403));
+            return new WP_Error('focus_tracker_context_denied', __('이 활동 대상의 결과를 열람할 권한이 없습니다.', 'focus-tracker'), array('status' => 403));
         }
 
         return true;
@@ -86,7 +86,7 @@ final class Scores_Controller {
         $context_revision = Context_Resolver::authorize($user_id, (string) $activity['context_type'], (string) $activity['context_id'], Context_Resolver::OPERATION_REPORT);
 
         if (null === $context_revision) {
-            return new WP_Error('focus_tracker_context_denied', __('해당 학급/모둠의 결과를 열람할 권한이 없습니다.', 'focus-tracker'), array('status' => 403));
+            return new WP_Error('focus_tracker_context_denied', __('이 활동 대상의 결과를 열람할 권한이 없습니다.', 'focus-tracker'), array('status' => 403));
         }
 
         $learner_ids = Context_Resolver::list_all_learner_ids($user_id, (string) $activity['context_type'], (string) $activity['context_id'], $context_revision);
@@ -150,6 +150,11 @@ final class Scores_Controller {
             return new WP_Error('focus_tracker_not_found', __('활동을 찾을 수 없습니다.', 'focus-tracker'), array('status' => 404));
         }
 
+        return rest_ensure_response(self::observation($activity, $target_user_id));
+    }
+
+    /** Caller holds the learner privacy lock and has authorized the activity. */
+    public static function observation(array $activity, int $target_user_id): array {
         $source = Activity_Score_Service::score_and_inputs_for_learner($activity, $target_user_id);
         $metrics = $source['metrics'];
         $now = $source['nowMs'];
@@ -168,7 +173,7 @@ final class Scores_Controller {
             $page_timeline = Score_Calculator::page_timeline_for_participations($inputs, $start, $end, $now);
         }
 
-        return rest_ensure_response(array(
+        return array(
             'windowStartsAtMs' => $start,
             'windowEndsAtMs' => $end,
             'spans' => $timeline['intervals'],
@@ -182,7 +187,7 @@ final class Scores_Controller {
             'finalized' => $metrics['finalized'],
             'hasDeliveryGaps' => $metrics['has_delivery_gaps'],
             'hasObservationGaps' => $metrics['has_observation_gaps'],
-        ));
+        );
     }
 
     /** @param array<string, mixed> $metrics */

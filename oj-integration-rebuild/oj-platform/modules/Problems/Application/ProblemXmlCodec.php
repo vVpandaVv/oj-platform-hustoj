@@ -220,19 +220,37 @@ final class ProblemXmlCodec
             $metadata['entry_mode'],
             $metadata['completion_schema'],
             $this->testFiles($item),
-            $metadata['ordering_schema']
+            $metadata['ordering_schema'],
+            $this->categoryPath($item)
         );
     }
 
-    /**
-     * @return array{
-     *     difficulty:?DifficultyScore,
-     *     topics:list<string>,
-     *     entry_mode:CodeEntryMode,
-     *     completion_schema:?string,
-     *     ordering_schema:?string
-     * }
-     */
+    /** @return list<\CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemCategory> */
+    private function categoryPath(DOMElement $item): array
+    {
+        $metadata = $this->child($item, 'oj_metadata');
+        if ($metadata === null) { return []; }
+        $path = [];
+        foreach ($this->children($metadata, 'category') as $node) {
+            if (count($path) >= 2) {
+                throw new DomainException('문제 XML 카테고리는 2단계까지만 가져올 수 있습니다.');
+            }
+            $start = $this->rawPositiveInt(trim($node->getAttribute('start')));
+            $parent = trim($node->getAttribute('parent_start'));
+            $parentStart = $parent === '' ? null : $this->rawPositiveInt($parent);
+            if ($start === null || ($parent !== '' && $parentStart === null)) {
+                throw new DomainException('XML 카테고리 시작 번호가 올바르지 않습니다.');
+            }
+            $path[] = new \CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemCategory(
+                $start, trim($node->getAttribute('label')), $parentStart,
+                $node->hasAttribute('starts')
+                    ? \CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemCategory::parseStarts($node->getAttribute('starts')) : []
+            );
+        }
+        return $path;
+    }
+
+    /** @return array{difficulty:?DifficultyScore,topics:list<string>,entry_mode:CodeEntryMode,completion_schema:?string,ordering_schema:?string} */
     private function metadata(DOMElement $item): array
     {
         $node = $this->child($item, 'oj_metadata');
@@ -394,6 +412,18 @@ final class ProblemXmlCodec
             foreach ($item->topicKeys() as $topicKey) {
                 $writer->startElement('topic');
                 $writer->writeAttribute('key', $topicKey);
+                $writer->endElement();
+            }
+            foreach ($item->categoryPath() as $category) {
+                $writer->startElement('category');
+                $writer->writeAttribute('start', (string) $category->start());
+                $writer->writeAttribute('label', $category->label());
+                if (count($category->starts()) > 1) {
+                    $writer->writeAttribute('starts', implode(',', $category->starts()));
+                }
+                if ($category->parentStart() !== null) {
+                    $writer->writeAttribute('parent_start', (string) $category->parentStart());
+                }
                 $writer->endElement();
             }
             if ($item->completionSchema() !== null) {

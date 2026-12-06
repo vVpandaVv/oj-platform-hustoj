@@ -1,0 +1,955 @@
+{
+    "plugin":  "oj-physical-computing",
+    "version":  "1.2.0-rc.1",
+    "builder":  "_release-kit generic",
+    "archive":  "oj-physical-computing-1.2.0-rc.1.zip",
+    "sha256":  "7c71d69c01875942eae747ca9fadc90e89006888aa54a58b89e29fa04b83e170",
+    "fileCount":  189,
+    "files":  [
+                  {
+                      "path":  "oj-physical-computing/CHANGELOG.md",
+                      "bytes":  24027,
+                      "sha256":  "0c61a8c348c48450429e9568b779eaecb9ff87bc6ac5baca2a92d40f1eea10f2"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/ACCEPTANCE-CHECKLIST.md",
+                      "bytes":  5489,
+                      "sha256":  "b7f1908f0b61412e84c31365cd342d11b79115cfb80f5f6e9a0288f10da6143a"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/ACCEPTANCE-REPORT-TEMPLATE.md",
+                      "bytes":  3284,
+                      "sha256":  "e78ef12ed317cbea86fcc34c003ec6e075f6c0f1a58d6b0a60f47f271b8c7543"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/curriculum-verification-arduino-uno.json",
+                      "bytes":  23957,
+                      "sha256":  "6a79b011c6b5c881385cf43100f0d1a4d76f1d036df27b3145c5670582645b2e"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/curriculum-verification-microbit.json",
+                      "bytes":  3537,
+                      "sha256":  "0923df476777af70b76ee1e7c07825f9ae935b60d2436b84caec05eaa68a0864"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/FEATURE-FREEZE.md",
+                      "bytes":  9996,
+                      "sha256":  "458efcddc81fbeef67218e1a20c11ab08a1baa674dfdbd3c18a99ff0364266b3"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.0.0-rc.1.json",
+                      "bytes":  15422,
+                      "sha256":  "5606ca0a3578c774999a2d6ec7ea237b4bb4b827a82375e50f2bd4afb7f42abb"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.0.0-rc.10.json",
+                      "bytes":  16143,
+                      "sha256":  "69d7fde11c1f971a22233e16b1f86b8363daf05fabc5e890ab54cae1da6302a5"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.0.0-rc.11.json",
+                      "bytes":  16143,
+                      "sha256":  "88f4697fdd379e5c4b3e62f834d71037950e4ca43f4e483ec70156e168da44d3"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.0.0-rc.12.json",
+                      "bytes":  16431,
+                      "sha256":  "b74805bcbc3a5004cb868f3b74622c8a5d7662c23040517569b62fddf91b1645"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.0.0-rc.13.json",
+                      "bytes":  17867,
+                      "sha256":  "af5e568d80c43d92d84a5677bd0c5426e3d299a429f56cc2bec6c80a22e233dc"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.0.0-rc.14.json",
+                      "bytes":  18012,
+                      "sha256":  "6a298b44ae5ffcb3e949fa368b8c8cd5cb1294ddf44096dfdffc1fd0ee0ba105"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.0.0-rc.15.json",
+                      "bytes":  18288,
+                      "sha256":  "964f9b022cc394fa5e2537308f0cf97e2a61192a54306ac9b055dfa191b47c57"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.0.0-rc.16.json",
+                      "bytes":  18704,
+                      "sha256":  "cfb95408c210e9ef0cadd3918462bc72eefb8e77e307ec92b37efc47c00e785b"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.0.0-rc.17.json",
+                      "bytes":  19386,
+                      "sha256":  "b3b21acdec24839220174cec253ce2b5715473bb2273ffa4ab15db0b9dfadfdf"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.0.0-rc.18.json",
+                      "bytes":  18852,
+                      "sha256":  "b92ab5c6f534acbfd049faccf8f58dd74b660936641953db1d0459e7a551e3e2"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.0.0-rc.19.json",
+                      "bytes":  19144,
+                      "sha256":  "460889fd9fb3f60071e0da8d59fff6cf130f98b8d2a194686c701b43b14a47b5"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.0.0-rc.2.json",
+                      "bytes":  15422,
+                      "sha256":  "4d3ffdd4d7d33a754bbb2df6c558b8a64d2f09c88bca2144ab7f1e638db741a0"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.0.0-rc.20.json",
+                      "bytes":  19704,
+                      "sha256":  "ec4ccaa93e589aa46a5638c4a9996f8ffc61baa615e79596e14a3d722124dc2f"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.0.0-rc.21.json",
+                      "bytes":  19704,
+                      "sha256":  "0aef0c66d11dc26fa69607e1c67157b0252c283d71e009572857ffa7ad256d07"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.0.0-rc.22.json",
+                      "bytes":  20798,
+                      "sha256":  "249a4a6061df660aaa4bd1001030b2317ae78b76bcd69bb7049f7c9c6e3acda6"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.0.0-rc.23.json",
+                      "bytes":  20798,
+                      "sha256":  "35d68922dfdd471acd76945480e32aad5c406fb7eb8cef9f940ccd2eb780f533"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.0.0-rc.24.json",
+                      "bytes":  20798,
+                      "sha256":  "223a8a2f5b26d9a443b857a7c750dbbd496c95498515c16a0269d3996c364283"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.0.0-rc.25.json",
+                      "bytes":  21089,
+                      "sha256":  "8fb585845ac4ab205a941964baedd0a6f8feea5ff21d101a953265a41b85d8f4"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.0.0-rc.26.json",
+                      "bytes":  21388,
+                      "sha256":  "0b4ff77196b44717e5cbe584388f4ea104a4728aa0d5162ba61250c62a950cac"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.0.0-rc.27.json",
+                      "bytes":  21618,
+                      "sha256":  "b1a66971e772add7adf4336b4f75b9ab1b221a1759c5acdf98484472ef2ffc43"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.0.0-rc.28.json",
+                      "bytes":  22595,
+                      "sha256":  "5ba31b063461a6ff3ec395a5ad3d3b70021eaa5b18834f058882ab6ba7207408"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.0.0-rc.3.json",
+                      "bytes":  15894,
+                      "sha256":  "42323170cc4ebb9c0959b5b0041787a7f0f01fb0fb56442d8b3f439061e2ef7a"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.0.0-rc.4.json",
+                      "bytes":  15593,
+                      "sha256":  "4d02ad69b588a21627a480b866275ed8b32aec9ae4fe1876ba82c945f7fc442b"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.0.0-rc.5.json",
+                      "bytes":  16138,
+                      "sha256":  "b227a85b716967acfc990ba0476e26c4c5bf6a2a9c626fe4976e67b94091038f"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.0.0-rc.6.json",
+                      "bytes":  16138,
+                      "sha256":  "87fcd1c8851f6ec99581f62f256eab0116b8dd0202ae2ec2854ee4ecbea79e5b"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.0.0-rc.7.json",
+                      "bytes":  16138,
+                      "sha256":  "6aeb44eca59a4c6f7d7d41f6c3d05feb4c21d4cb323149d68e20a5add6722aca"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.0.0-rc.8.json",
+                      "bytes":  16142,
+                      "sha256":  "233963886dc0560a75f198b97dccfe64abc5a854fccb3c78feabc30e9ff573e8"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.0.0-rc.9.json",
+                      "bytes":  16142,
+                      "sha256":  "bfa7c11ccadd2bb6805f0cae48580caa57edbb1e1a124399d010bacd89d5c670"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.1.0-rc.1.json",
+                      "bytes":  22494,
+                      "sha256":  "5a6f11a9290dd352db022632c7fbad6c401e01a4458b28793f9044d569a67712"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.1.0-rc.2.json",
+                      "bytes":  24547,
+                      "sha256":  "ca8ca3605598f70ae94c931f40a8d30ac24255886c6af950a15c61419b324c05"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/feature-freeze-1.2.0-rc.1.json",
+                      "bytes":  30895,
+                      "sha256":  "fb285905a989037e6e4c6ac2890c4a4d108fae3f07decef0b91c4238ce0df9ec"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/HUSTOJ-COEXISTENCE.md",
+                      "bytes":  1417,
+                      "sha256":  "e502960465f0ebd26fc89225b36c1870f33c625450357f65f8f927c0ff244ce3"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/INSTALLER.md",
+                      "bytes":  13887,
+                      "sha256":  "3bad3139d6f5fd87932e4989b0fddefca2ebd1fa17c7587d1231ea769dc3e376"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/PHYSICAL-COMPUTING.md",
+                      "bytes":  12086,
+                      "sha256":  "2560dd5842f96b5bc5de5778898d3ce0205a5530476d4d04dc6558cc12d3cde6"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/PHYSICAL-DB-CHECK.sql",
+                      "bytes":  2302,
+                      "sha256":  "83e4a2ec45916654d33109f35471f3f778007fb67a6d5ac923e53cc505a2878e"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/PHYSICAL-DEPENDENCIES.txt",
+                      "bytes":  1341,
+                      "sha256":  "5bf327e38273b0ff68cd217f555cc7b83cc1b44192f262b2ce64c0b22f28a510"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/SIGNAL-ANALYSIS.md",
+                      "bytes":  7770,
+                      "sha256":  "acce581a5c6a2319888e4bf6d602cfd7867e8b404c6979dc6a929306acdb70f1"
+                  },
+                  {
+                      "path":  "oj-physical-computing/docs/VALIDATION.md",
+                      "bytes":  1688,
+                      "sha256":  "b779e2bdce528ebf4e3161acd69f96ef233181a24a1c28bd29f32edc2e94d2b2"
+                  },
+                  {
+                      "path":  "oj-physical-computing/LICENSE.txt",
+                      "bytes":  35149,
+                      "sha256":  "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+                  },
+                  {
+                      "path":  "oj-physical-computing/oj-physical-computing.php",
+                      "bytes":  918,
+                      "sha256":  "b7e22f9da4b0e5cf4f4b8c55c8f73e2837217f24a7956b3ac786ec53bb5566eb"
+                  },
+                  {
+                      "path":  "oj-physical-computing/plugin-package.php",
+                      "bytes":  334,
+                      "sha256":  "8e1068f908e2e45a3c2b3f5372c042b3353860a08baedd463ee66f3f3ff8087b"
+                  },
+                  {
+                      "path":  "oj-physical-computing/README.md",
+                      "bytes":  6429,
+                      "sha256":  "146d627df5f4263938101e271f459bcbbaf9a3d4dcca1579aa3304a9095c97df"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/css/physical.css",
+                      "bytes":  10858,
+                      "sha256":  "425ecffdc7af775632d7376ac11fc11d09a1df629e0b65de25e41882032bdb71"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/css/physical-computing.css",
+                      "bytes":  39217,
+                      "sha256":  "21ada2faedbb8006c0db8040e65c7ef3f56abb032d917a9077f0c12578fe5ddb"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/curriculum/catalog.json",
+                      "bytes":  780854,
+                      "sha256":  "e5c0f79617df2e1ffe7682ef0e98a7ee996a92cb5e3c35c6a77dc30f2767a8f9"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/js/assessment-results.js",
+                      "bytes":  55509,
+                      "sha256":  "b7c64e5493a92bafac0dcbbda94cff21c561a6a865fc09afe970c516894b0185"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/js/curriculum.js",
+                      "bytes":  6362,
+                      "sha256":  "fd09f2263d925bce2c3afa9bfac45142db9b1c757b7d28f27649c2ca79facdc4"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/js/deployment-report.js",
+                      "bytes":  10740,
+                      "sha256":  "609d486e2cef24c32df1facb20c3717b1d96935619742374c0fc2951d9b94d85"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/js/design-review.js",
+                      "bytes":  2652,
+                      "sha256":  "e51fe820474565e14444ebf4d4acf8b78f5aeb03fa55a7626b259b98b8043162"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/js/i2c-registers.js",
+                      "bytes":  3030,
+                      "sha256":  "ccc6b5085e829a45839afa8a6876cf1911c0f1bea526876771de4a21ee299cd0"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/js/live-session.js",
+                      "bytes":  4184,
+                      "sha256":  "496df16246e4761b09fbd5377ac0dc8d6d7c7475b3898cc7a9927567301b9074"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/js/physical-assessment.bundle.js",
+                      "bytes":  197495,
+                      "sha256":  "51c3a01da140c04f942fbeb1d7e17e92664f392f935b0ec40f26cd9191cf132b"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/js/physical-assessment.js",
+                      "bytes":  72745,
+                      "sha256":  "20fc88df1cf5b6bc58168f7399fb7767487e0cc04efd8edfe1728ab3a42f01ef"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/js/physical-boards.js",
+                      "bytes":  3639,
+                      "sha256":  "623e833e1ad9fea4fca9dabc15399ea051a7f22a360d5e7e71bbfa900c579459"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/js/physical-computing.js",
+                      "bytes":  344301,
+                      "sha256":  "280e8607677761bbf65cdb61bac8fc06f3085a3b924519b7a59ad7fad8e9f618"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/js/physical-hub.js",
+                      "bytes":  11879,
+                      "sha256":  "0881647125dc9327eb08d6eb2fbb55371e4c3255f1cce4dfa216fd6c91a591bc"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/js/physical-lab.js",
+                      "bytes":  13024,
+                      "sha256":  "3ebb377834c1be28e562320207280bb74dbd4432f789c2d16cce923f4cad59c4"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/js/physical-settings.js",
+                      "bytes":  5499,
+                      "sha256":  "47acaffe53aa34bb9b2d5dc6b20e23eedd9f83f287d0a2133aef2d8d6235d801"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/js/physical-tools.bundle.js",
+                      "bytes":  31666,
+                      "sha256":  "6995aca3199c1a60f3cd4bec3d4666d7722b05f7f1261d5fbc50a98fa3ac4383"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/js/pupil-records.js",
+                      "bytes":  8856,
+                      "sha256":  "67ec8dfd3be735dadfefd3c1758776d7530f5b1339c58d7c3b68c7e197f43771"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/js/signal-lab.js",
+                      "bytes":  23821,
+                      "sha256":  "0a1676fb739895983ee5a320b7bc301cc9941d499ec9cb4fa58ecad5ecaca58f"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/js/uno-upload.js",
+                      "bytes":  3036,
+                      "sha256":  "953fe4f4e1f195166c99fc5b7ee332b2ef0451bba1088b69b33f5dc4b2c226f0"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/simulator/AVR8JS_LICENSE.txt",
+                      "bytes":  1082,
+                      "sha256":  "71d092fa8944eb36ce929756f620ee5bf31f119d5f78a6941dc04d48f504177b"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/simulator/avr-host.html",
+                      "bytes":  388,
+                      "sha256":  "2bd6795ceb90c74e26368d212591766732e96bbbfab33c044ebb4fc2408a151a"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/simulator/avr-host.js",
+                      "bytes":  57252,
+                      "sha256":  "0d880dc1dd22fae22721fde943c16c5ac91e04ee012cb68abaa068a051f55808"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/simulator/host.html",
+                      "bytes":  483,
+                      "sha256":  "9ee086692315ef83cfbff9b290b8efa3b290c4cafcf4536ec6e7465cc7e46790"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/simulator/host.js",
+                      "bytes":  665835,
+                      "sha256":  "e09d4c506dbf7c7fdc77a0c1498139c1c9d12523d3a48f93bd23797f318757f4"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/simulator/THIRD_PARTY_NOTICES.txt",
+                      "bytes":  2285,
+                      "sha256":  "8ac95cc76ba126fbf70132069f844491f437e5c53a29164b6642c46cc8885eb9"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/tools/avr-worker.js",
+                      "bytes":  1076,
+                      "sha256":  "fe8b24c4b2efce68cf559b1ef10c8aa827786af17093f53740d681267e82a715"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/tools/build.mjs",
+                      "bytes":  1600,
+                      "sha256":  "2503ff7165e87b36fad457c1cdf7662a227b799dfb2e399dbccf3b635bc91275"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/tools/build-avr.mjs",
+                      "bytes":  1579,
+                      "sha256":  "2da77433d35c91b00e36fd7b3114b94f5585648ec960fb2be4c77e0a6743065a"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/tools/build-curriculum.mjs",
+                      "bytes":  2205,
+                      "sha256":  "16fb3f8a1f36c48aeb8314a5f6df870c7a13bde31fd3097201d13f239340320c"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/tools/build-live.mjs",
+                      "bytes":  2890,
+                      "sha256":  "0860133496fe7debd69a8f3a533724363927d128a8f839a98c8bf17af1f1d74f"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/tools/build-physical.mjs",
+                      "bytes":  983,
+                      "sha256":  "dea7b3fd7fd959f1f51b82ec2368d407bc90cf6c9f857a23f03dc9977d4e6a46"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/tools/live-host-template.js",
+                      "bytes":  1485,
+                      "sha256":  "9f3bbeb533186b31f7b80aa43f75cfe6bad8cc66d7cf3af642eecf68fcf1b906"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/tools/live-worker-template.js",
+                      "bytes":  3838,
+                      "sha256":  "76a63043d650ba3557dd580da396d6a26e564737480875b19a5ef00ee5f22050"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/tools/package.json",
+                      "bytes":  358,
+                      "sha256":  "1b544f9303dabf6cf8276ec619679dbc8ce9ab47da14323523b3b0c769f4cb8c"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/tools/package-lock.json",
+                      "bytes":  26651,
+                      "sha256":  "03d158a9c0a41d633da0b52600ad72f24961d9bec2c2257a6e7cf4a69b1fcadf"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/tools/usb-entry.js",
+                      "bytes":  761,
+                      "sha256":  "f87c0841c0af9350a889bc251480a82c083e26a3e3e4a5aa6bf77718f4077888"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/vendor/microbit-usb.js",
+                      "bytes":  54248,
+                      "sha256":  "74fff5a21241f15506eabf11e00dbc8ad34c1701844538a40358bebaf385d023"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/vendor/README.md",
+                      "bytes":  1291,
+                      "sha256":  "a04c87d14a53e29515d0119b9c56f307ceed44e9edf928add3d84f3ddedd6901"
+                  },
+                  {
+                      "path":  "oj-physical-computing/resources/vendor/THIRD_PARTY_NOTICES.txt",
+                      "bytes":  4128,
+                      "sha256":  "86633ad2b92c56e07c4887c1b75bcfb3cb1640c1b03ecc5f88839eb2055a50b3"
+                  },
+                  {
+                      "path":  "oj-physical-computing/runner/.dockerignore",
+                      "bytes":  40,
+                      "sha256":  "45e6cf63d058d299c3ccb2f6bff356ba3c2e3402e90cde1857cffdbd824a1c7d"
+                  },
+                  {
+                      "path":  "oj-physical-computing/runner/arduino-cli.yaml",
+                      "bytes":  167,
+                      "sha256":  "efce50a693e79c27e7b4ad3b38b46ddff9263785913122623dd5b98d3a40fcbf"
+                  },
+                  {
+                      "path":  "oj-physical-computing/runner/Dockerfile",
+                      "bytes":  1815,
+                      "sha256":  "d99f51d6980e8571dd650ac37daecda366584e8a76e580818122414e709af887"
+                  },
+                  {
+                      "path":  "oj-physical-computing/runner/install.sh",
+                      "bytes":  36366,
+                      "sha256":  "169babef2c723d271308029244a2ce65ce663d552697168b649cea07965db541"
+                  },
+                  {
+                      "path":  "oj-physical-computing/runner/install-tools/configure-wordpress.php",
+                      "bytes":  3676,
+                      "sha256":  "78fa0985d5cfe50f20708e10089780ed6149f3c9cd196b881a26398c32e211f3"
+                  },
+                  {
+                      "path":  "oj-physical-computing/runner/install-tools/runner-check.mjs",
+                      "bytes":  5642,
+                      "sha256":  "ba499debab39eb9f9cd6f7c46c4b793d2c8b50d3b498529dec2fdcf226d3ab83"
+                  },
+                  {
+                      "path":  "oj-physical-computing/runner/install-tools/WordPressConfigurator.php",
+                      "bytes":  8121,
+                      "sha256":  "76180fcca7b63a0c4006cde5c07cae3a32afa7bab04f501bb031844df397c74c"
+                  },
+                  {
+                      "path":  "oj-physical-computing/runner/package.json",
+                      "bytes":  490,
+                      "sha256":  "a1c3f8deb006a0b2cb50fb9df3949306afb16517b87df167acb89b452cc2034d"
+                  },
+                  {
+                      "path":  "oj-physical-computing/runner/package-lock.json",
+                      "bytes":  324322,
+                      "sha256":  "58c75da39e2b85f192bf2d3de9febcae006a22ecc7e336c34a7bfd3e14a165bd"
+                  },
+                  {
+                      "path":  "oj-physical-computing/runner/README.md",
+                      "bytes":  20735,
+                      "sha256":  "dc3850ccdf37f2c727f773153299fc30ebd0c36910cf37bc2252fc837f613d01"
+                  },
+                  {
+                      "path":  "oj-physical-computing/runner/src/arduino/compiler.mjs",
+                      "bytes":  3015,
+                      "sha256":  "728c6005a674c1a3c9186d59b64b9298f430951024d63d3597392f3328c19714"
+                  },
+                  {
+                      "path":  "oj-physical-computing/runner/src/arduino/runtime.mjs",
+                      "bytes":  10376,
+                      "sha256":  "927f9a8ee892ee7fabd5717ab478709b410a36c63e88bb5ae961d14cd95d8359"
+                  },
+                  {
+                      "path":  "oj-physical-computing/runner/src/arduino/sd-card.mjs",
+                      "bytes":  2375,
+                      "sha256":  "c6ba72bb260156a177dd989b3161a861c6d670392f7ef91e1b5944d844c82f22"
+                  },
+                  {
+                      "path":  "oj-physical-computing/runner/src/arduino/simulate.mjs",
+                      "bytes":  1283,
+                      "sha256":  "a4e85a0754e80777981d403465838998e9f83209cf9ec491047b53a6834254e5"
+                  },
+                  {
+                      "path":  "oj-physical-computing/runner/src/assertions.mjs",
+                      "bytes":  5201,
+                      "sha256":  "acd02cb837d01bc19f0461e1b891ccebc71b51b23242ad7696e0ba7e2330ff7c"
+                  },
+                  {
+                      "path":  "oj-physical-computing/runner/src/compiler.mjs",
+                      "bytes":  4096,
+                      "sha256":  "d90bab49631b3dddd71da2e3335a66da3570caf63b1dc67c591f51b92e822ed5"
+                  },
+                  {
+                      "path":  "oj-physical-computing/runner/src/grade.mjs",
+                      "bytes":  3781,
+                      "sha256":  "60bc5d3b68309731527b9c6f277b57dd0a0df737658c910a9343a311b05951bf"
+                  },
+                  {
+                      "path":  "oj-physical-computing/runner/src/i2c-registers.cjs",
+                      "bytes":  2982,
+                      "sha256":  "99be241ba1af23267f780a4cba04f759390ff40cdf315aeaa69d6ba7b23e1843"
+                  },
+                  {
+                      "path":  "oj-physical-computing/runner/src/job.mjs",
+                      "bytes":  779,
+                      "sha256":  "2cb65e11e07a334f07eb5b1c14339beb714f5ffb1d1893bc9248697d1e39f44a"
+                  },
+                  {
+                      "path":  "oj-physical-computing/runner/src/lab.mjs",
+                      "bytes":  2280,
+                      "sha256":  "5c197250c9aa820a998e61a353306cc1e087309516d0a1058da7098ed0754742"
+                  },
+                  {
+                      "path":  "oj-physical-computing/runner/src/launcher.mjs",
+                      "bytes":  4556,
+                      "sha256":  "292f6272fc606628293c3a4c77cd5bfdc04fffb50ec7883d7121fa6d0d799a06"
+                  },
+                  {
+                      "path":  "oj-physical-computing/runner/src/live-compile.mjs",
+                      "bytes":  1036,
+                      "sha256":  "71dce35b6b71056bb02fa6483b2a94633962e485744d1feb10550900c9deb913"
+                  },
+                  {
+                      "path":  "oj-physical-computing/runner/src/microbit-lab.mjs",
+                      "bytes":  4133,
+                      "sha256":  "8b89a4db341f084af7dffd253fd74693566f78461b8cc7e7a58715372f88c89f"
+                  },
+                  {
+                      "path":  "oj-physical-computing/runner/src/peripherals.mjs",
+                      "bytes":  3158,
+                      "sha256":  "efbafcdd52a7e5f6715aafa8d7a0442580def697d064bb780dfaadcd876007c7"
+                  },
+                  {
+                      "path":  "oj-physical-computing/runner/src/server.mjs",
+                      "bytes":  7043,
+                      "sha256":  "8263f854f93d1fb5df5602fa7db95a955fcbaaa7b82e4532ed614fa0b33e7c49"
+                  },
+                  {
+                      "path":  "oj-physical-computing/runner/src/simulator.mjs",
+                      "bytes":  9683,
+                      "sha256":  "9ce1027de802794241a8541dc1f80ea4232fe2228b3393fffe526f66872b5517"
+                  },
+                  {
+                      "path":  "oj-physical-computing/runner/src/validation.mjs",
+                      "bytes":  15712,
+                      "sha256":  "25a7aabbfd0738a5b044cb020bdb44349f2d97c83d313ec76b8150b7fc39c212"
+                  },
+                  {
+                      "path":  "oj-physical-computing/runner/src/version.mjs",
+                      "bytes":  420,
+                      "sha256":  "eeb4f6140d950b9b91794cdbfbaa11ef694f0101e8020ccaa37704c82677969c"
+                  },
+                  {
+                      "path":  "oj-physical-computing/scripts/acceptance/AcceptanceSupport.php",
+                      "bytes":  9655,
+                      "sha256":  "b648550589d2174783d697996e9cd3cbdbc2f4dc2d6845b2fba9a73f3ba54df8"
+                  },
+                  {
+                      "path":  "oj-physical-computing/scripts/acceptance/config.example.json",
+                      "bytes":  1066,
+                      "sha256":  "81d9ffd10ee75f9f4cc615c465491b2c6fb0c822973871bdbd08a93d01c4f8bc"
+                  },
+                  {
+                      "path":  "oj-physical-computing/scripts/acceptance/host_check.py",
+                      "bytes":  22038,
+                      "sha256":  "acbdd6784ae1e2509b88040bf5a86adfb3cecb51acb2bec57a36c7e137113937"
+                  },
+                  {
+                      "path":  "oj-physical-computing/scripts/acceptance/host-check.sh",
+                      "bytes":  616,
+                      "sha256":  "85b8224bc0e7dcaf312147c6e48dbe207ca09816bdc30d4d88925094a9412d84"
+                  },
+                  {
+                      "path":  "oj-physical-computing/scripts/acceptance/install-cycle.py",
+                      "bytes":  13328,
+                      "sha256":  "2d8a0d4e95f5f271cb4f75c2b6bee3718d3176d32b2585a3e1e6e116d25b4b0e"
+                  },
+                  {
+                      "path":  "oj-physical-computing/scripts/acceptance/install-cycle.sh",
+                      "bytes":  244,
+                      "sha256":  "5fb4f60bb515c2e4f7f7d64c61aaf34cd2b79c053e37e3a2d96e0c404a2f69cf"
+                  },
+                  {
+                      "path":  "oj-physical-computing/scripts/acceptance/rest-check.mjs",
+                      "bytes":  42277,
+                      "sha256":  "b167e47f711d5a3bd21021818962a57ef8e3ed38a09356388f09742592895790"
+                  },
+                  {
+                      "path":  "oj-physical-computing/scripts/acceptance/WordPressDbProbe.php",
+                      "bytes":  20743,
+                      "sha256":  "fab3b9116ce37cd05a46a6ea37f074e61ea8232f966db08a8bf558a198c946c8"
+                  },
+                  {
+                      "path":  "oj-physical-computing/scripts/acceptance/WordPressNoncePreparer.php",
+                      "bytes":  2994,
+                      "sha256":  "ab2a90e5034b001f859fec1d00de6aad8654d384fe3fa8ff522cf6cb17bfefff"
+                  },
+                  {
+                      "path":  "oj-physical-computing/scripts/acceptance/wp-db-check.php",
+                      "bytes":  5108,
+                      "sha256":  "a5f23ac6d3016aee8af73cb2a5e7765e47c3cc4346e5aec6ed383a86deeca247"
+                  },
+                  {
+                      "path":  "oj-physical-computing/scripts/acceptance/wp-nonce.php",
+                      "bytes":  4803,
+                      "sha256":  "d81dc6ac957f59b9be233750dca15743b21b1890540f47fa7e374e09547be5ec"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Addon/ChatContextProvider.php",
+                      "bytes":  3789,
+                      "sha256":  "422f1960a3cff40b9db80c12b9e019ae1f7e6216d08218b3916c759650239721"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Addon/LearningWorkspace.php",
+                      "bytes":  7838,
+                      "sha256":  "f3014b8da7cb743ad3278bb4fb6a74fec5f88e437ecf84acff0950320833ff09"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Addon/NativeLearningProvider.php",
+                      "bytes":  6401,
+                      "sha256":  "77540736c0933b43690fe87b39036b7a924989eeb9fef032cdf45f888aab3b04"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Addon/PageHandler.php",
+                      "bytes":  7429,
+                      "sha256":  "5a9c3cd980c8a70716b9637f56c8e42f8483925000c11733cbb2361269a65f31"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Addon/Registration.php",
+                      "bytes":  11380,
+                      "sha256":  "2bd3120d5c348264709c6e3eb373c57e8e8fecbdf81987635a7acd979d6a7c62"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Addon/RestController.php",
+                      "bytes":  23155,
+                      "sha256":  "e28561eeffe3e6ca84888116a4813f1f0204875a3364260a0c89913fb27c5cba"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Addon/SetupPage.php",
+                      "bytes":  1314,
+                      "sha256":  "0a899f3b7ed88bffdada5e0b81987f3ab1e90fb59b85aa1efa4e71bc7ddca238"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Addon/SetupRest.php",
+                      "bytes":  1670,
+                      "sha256":  "c10db52f69f234a44554232dff467c70aa97780703f879831e246df2ade9c7ea"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Application/Access.php",
+                      "bytes":  984,
+                      "sha256":  "0bcd8088156dd914f796b2e072a6ef39e46284d168cc3e8bd7549454b6249996"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Application/LessonAccess.php",
+                      "bytes":  564,
+                      "sha256":  "eab41d965e84e1eb0de350d1d9048ea8ab001cbb7f8d124ebed43a5d8775e2c6"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Application/LessonRepository.php",
+                      "bytes":  1104,
+                      "sha256":  "31013c3a0d245a6899c4920684acf5ae27dfc916399e7194c9c06919df9fa684"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Application/LessonService.php",
+                      "bytes":  16479,
+                      "sha256":  "86fced7a87f0091296744bfdd6e87736cf0bf13430f6007674de9c30953cebf9"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Application/LiveCompiler.php",
+                      "bytes":  153,
+                      "sha256":  "6035b4c006fa480dbc101fc0c2da8c8cbc1d2db3007df23fee26d4238033fb27"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Application/PracticeService.php",
+                      "bytes":  24273,
+                      "sha256":  "902faed671777b9a36608a9742e42cd6d978cc616d62f52e4442792b4ff64c7c"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Application/Repository.php",
+                      "bytes":  1284,
+                      "sha256":  "7eadf241f220dbb2c18849657e415b1d65a739212a3977701c056f6499ddfab3"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Application/Runner.php",
+                      "bytes":  197,
+                      "sha256":  "b5d1c1fe67a95a7400bf794114d6855f671486666de2379d58893126a6fcd3be"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Assessment/AiSource.php",
+                      "bytes":  4672,
+                      "sha256":  "0756961b47e63015694f3b2e2137a0c5d3ce664b7bb90916d571573f9c87aa85"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Assessment/AssessmentShare.php",
+                      "bytes":  4343,
+                      "sha256":  "e55ce490d215f3c50b865ecaaee6902f722ff118ace2abc185df0ff477af432f"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Assessment/DeploymentReport.php",
+                      "bytes":  5831,
+                      "sha256":  "f46aabb0ae4fd2b9adceddd29c555ca342c3b3cf6e98da721dc8fceba6f41a88"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Assessment/DesignReview.php",
+                      "bytes":  5057,
+                      "sha256":  "8f5c8ef72f9e7f13db525ed5205dfd241f32fc7b6a1e1782716cb4668c49dd34"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Assessment/Module.php",
+                      "bytes":  7028,
+                      "sha256":  "bf905d1e9611cd90e0f7eef95d18743d629605ab9e86ce7770befe186440765b"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Assessment/Page.php",
+                      "bytes":  2900,
+                      "sha256":  "88b9f45ab4c03b10047a90b0b3267cbfc41202b803d53dae635617f0305f6a0f"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Assessment/Participation.php",
+                      "bytes":  14515,
+                      "sha256":  "157550dc1f440b4c687225e51409e3331aab1c722b2cb7b724b1fe57bd4503a3"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Assessment/Privacy.php",
+                      "bytes":  5179,
+                      "sha256":  "3d68d81b660065b11b52be6d6b062739775bad1ab3a5936a2956da7b36bfa52e"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Assessment/PupilRecords.php",
+                      "bytes":  12391,
+                      "sha256":  "9a66c6caea61acf4b969356e9e2ccaa189f8aafb1c43ac588af27cc0bac861e3"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Assessment/Rest.php",
+                      "bytes":  13023,
+                      "sha256":  "f276293dbdd068d1a87765bdf3c7015d99ffe925e3a6801a462af68af490211c"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Assessment/Schema.php",
+                      "bytes":  6539,
+                      "sha256":  "3732367c14d2f00078a72d24cbf2f08668fe916bd6c36d2933d0b9041ddbb11d"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Assessment/Service.php",
+                      "bytes":  35786,
+                      "sha256":  "3133e66c4371a400e1d4b1614856b9bf1a094f59d2c237847b919194705681ae"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Assessment/Store.php",
+                      "bytes":  23268,
+                      "sha256":  "ba816c18cd296ae567eb8bd47bcb185c89b277213aeac81fd8ff04030ec922f1"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Assessment/WorkflowSource.php",
+                      "bytes":  13521,
+                      "sha256":  "ba4446aeca6f5b05d55c49eaeb39131eeb0055d5bfcba188f14a87c32b9f7135"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Core/Autoloader.php",
+                      "bytes":  511,
+                      "sha256":  "5d5009060071676f7c71c75873e09d7136c93b6691106f9c5804e211dc797fb4"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Core/Plugin.php",
+                      "bytes":  5570,
+                      "sha256":  "dc93997a9b6ddd7f176d267e6c9e8f6b0775d5eb0be6ab3d31c7b23e1255d066"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Domain/ArduinoProject.php",
+                      "bytes":  1145,
+                      "sha256":  "48d60a951db6d57a97373a42df207f937e9c4f9f6555b5c69a5323b490c4e879"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Domain/BoardProfile.php",
+                      "bytes":  2507,
+                      "sha256":  "bef4c1792d3186851b5bc49c01939cab5f7543822912569173b216d718965268"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Domain/ExerciseSchema.php",
+                      "bytes":  14741,
+                      "sha256":  "2c1cf37c62d65c34af7ab425e1c0a28b75b7cfa30a3b85343b0e2bfc0ad55a0b"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Domain/I2cSchema.php",
+                      "bytes":  8378,
+                      "sha256":  "0f58421c2b2a4631c07e6684cf5c64a51ea0b5118a1efe1b1a2a11208a6e3906"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Domain/LabSchema.php",
+                      "bytes":  4108,
+                      "sha256":  "9694e517680e8e74e83fd1b5c80f8b31612c73bd2d2788534654e826c7a56672"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Domain/OutputSequenceSchema.php",
+                      "bytes":  7694,
+                      "sha256":  "1a990a474a099b8b415f8780ad43c739044bf94cba0070f7fa8adcfd4fed6761"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Domain/ProjectSchema.php",
+                      "bytes":  9878,
+                      "sha256":  "83d40323a4a30279c422e3d89cd6370b2d737ecb53b95e2bfef2bdcfbdfc70b8"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Domain/PublicationReview.php",
+                      "bytes":  5481,
+                      "sha256":  "238c68d25252c271e95633e646435c24315b3b23e537fd58638f9544fe5b5f87"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Domain/ResultVisibility.php",
+                      "bytes":  2021,
+                      "sha256":  "6f9bf6943da189daffe8a898736c40aac6d68d5772da6af87b1001d0b3117987"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Domain/RunnerResultSchema.php",
+                      "bytes":  12930,
+                      "sha256":  "679af22dfd78cad3f24488b2e066368b55168755ac290d3b0caca0ed7bdce238"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Domain/SchemaValue.php",
+                      "bytes":  2336,
+                      "sha256":  "bd9d17152e162b50658d48cbce2e1b5a1faa2a213344403da5e6f4b3d578f2f3"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Domain/SignalSchema.php",
+                      "bytes":  576,
+                      "sha256":  "25e3fa4aa336106e077da6e2976b7aacc2a84b293614d98fc5598a6e4ebc52bb"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Samples/Catalog.php",
+                      "bytes":  3869,
+                      "sha256":  "ee670c3d6162b2caa04172fd97433a6ead845bec5d13ece69ba14b5dbc3087fe"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Storage/Installer.php",
+                      "bytes":  13758,
+                      "sha256":  "571595f77c12a306daf98b74137f090d21537dc16968866540e0d354c8fca644"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Storage/WpdbLessonRepository.php",
+                      "bytes":  18371,
+                      "sha256":  "45dfbf5c1a4355038f8c412869940ea251e6ff3b6ec97e0354d29056e1e69be0"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Storage/WpdbRepository.php",
+                      "bytes":  28189,
+                      "sha256":  "32ed68f41d3c9cf7b39ec2cf697c19cde81db8efa93410e84fcfafd3ac7c0a58"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Support/ClassAudienceAccess.php",
+                      "bytes":  5063,
+                      "sha256":  "039ec393c6c06f987ab6919e53f59edb01fa6aacf0d94b399953b9f5db334e2f"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Support/ClassLessonAccess.php",
+                      "bytes":  7134,
+                      "sha256":  "3f3fd7876d0424f03f97ffe86c2615421014f53e96b572fbcedb40087162ab4d"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Support/ConsoleSettings.php",
+                      "bytes":  3262,
+                      "sha256":  "ab2bfbe0c3949d4a065224adcf2447dc2b5cfb792fb1a6fd4384685ec30f25ad"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Support/Diagnostics.php",
+                      "bytes":  3550,
+                      "sha256":  "0467501512a656f873262e3d371bcc22b429efccd6a0f2b61b33bd2b4ad5f674"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Support/ExerciseSharing.php",
+                      "bytes":  11670,
+                      "sha256":  "1ef53df2a5cc1dd4f8528f07a0a2c4c0aaed5bbb19fb3a89eacbb775c3ee444f"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Support/GroupAudienceAccess.php",
+                      "bytes":  5087,
+                      "sha256":  "8bc2be50c43b44f16aac42a6fa2d5e56a5b5ffa99ddde493ce1c4667bcc7a0b0"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Support/HttpRunner.php",
+                      "bytes":  9272,
+                      "sha256":  "4809b544431e5c194babb50f72d39df6c52b96700552e4ae8d7cbf47c5b7acb4"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Support/LearnerCapabilities.php",
+                      "bytes":  677,
+                      "sha256":  "56080598e61d823a6c22a24c5529c56d7be91dd10ea0f747fb70e53043b632d7"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Support/OperationError.php",
+                      "bytes":  988,
+                      "sha256":  "48ce07f90446d40a5ea79625b64f47a252a615966296d52b50b6fbe202a3bce6"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Support/PlatformAccess.php",
+                      "bytes":  3630,
+                      "sha256":  "68f04b251c640adadf07fc6f3bc2288962105717a5c0b3abeebd9ca685093aa6"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Support/Privacy.php",
+                      "bytes":  13547,
+                      "sha256":  "e8f1bddd3bd867b4304cf34ade0a082bc49ece1e6541854bb9bb7ad0ee14e62b"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Support/RequestContext.php",
+                      "bytes":  993,
+                      "sha256":  "65e723540370111bc16b80e4a3ad869401a14664fd16485cada077d4a86de3af"
+                  },
+                  {
+                      "path":  "oj-physical-computing/src/Support/Settings.php",
+                      "bytes":  17184,
+                      "sha256":  "be8dbd0d2f77c73b4f2af5a0d6fa409fb6e65969d7ce4fc7a57cff3ae7d811d7"
+                  },
+                  {
+                      "path":  "oj-physical-computing/uninstall.php",
+                      "bytes":  1396,
+                      "sha256":  "73f544fd1f2d2b05b77249f6f6f11a887b2943ef0e822b17dae5a58174f27fd9"
+                  }
+              ]
+}

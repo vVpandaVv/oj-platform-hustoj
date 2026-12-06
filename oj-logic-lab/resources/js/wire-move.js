@@ -1,5 +1,5 @@
-import { GRID } from './model.js?v=1.0.2';
-import { routeCircuit } from './router.js?v=1.0.2';
+import { GRID } from './model.js?v=1.0.4';
+import { routeCircuit } from './router.js?v=1.0.4';
 
 // Store the orthogonal interior spine, leaving both pin stubs attached to
 // their devices. Every branch using a shared physical segment moves with it.

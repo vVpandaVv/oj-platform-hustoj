@@ -393,6 +393,10 @@ final class LearningAccessClasses implements ClassRepository
                 || in_array($userId, $this->instructors[$class->id()] ?? [], true)
         ));
     }
+    public function hasVisibleProblem(int $classId): bool
+    {
+        return (bool) array_filter($this->problemItems[$classId] ?? [], static fn ($problem) => $problem->isVisible());
+    }
     public function problems(int $classId): array
     {
         return $this->problemItems[$classId] ?? [];

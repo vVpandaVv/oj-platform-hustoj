@@ -37,6 +37,9 @@ final class ClassAccountErasureParticipant implements AccountErasureParticipant
         string $anonymousUserLogin
     ): void {
         unset($currentUserLogin, $anonymousUserLogin);
+        $this->database->delete('class_assessment_history', ['user_id'=>$userId], ['%d']);
+        $this->database->update('class_assessment_history', ['actor_id'=>0], ['actor_id'=>$userId], ['%d'], ['%d']);
+        $this->database->delete('class_assessment_results', ['user_id' => $userId], ['%d']);
         $this->database->delete('class_instructors', ['user_id' => $userId], ['%d']);
         $this->database->delete('class_enrollments', ['user_id' => $userId], ['%d']);
     }
@@ -48,8 +51,10 @@ final class ClassAccountErasureParticipant implements AccountErasureParticipant
         return (int) $this->database->value(
             'SELECT (SELECT COUNT(*) FROM `classes` WHERE `owner_user_id` = %d AND `deleted_at` IS NULL)'
             . ' + (SELECT COUNT(*) FROM `class_instructors` WHERE `user_id` = %d)'
-            . ' + (SELECT COUNT(*) FROM `class_enrollments` WHERE `user_id` = %d)',
-            [$userId, $userId, $userId]
+            . ' + (SELECT COUNT(*) FROM `class_enrollments` WHERE `user_id` = %d)'
+            . ' + (SELECT COUNT(*) FROM `class_assessment_results` WHERE `user_id` = %d)'
+            . ' + (SELECT COUNT(*) FROM `class_assessment_history` WHERE `user_id` = %d OR `actor_id` = %d)',
+            [$userId, $userId, $userId, $userId, $userId, $userId]
         ) === 0;
     }
 }

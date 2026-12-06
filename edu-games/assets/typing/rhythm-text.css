@@ -1,0 +1,451 @@
+.code-typing-block[data-typing-rhythm] {
+	--eg-ink: var(--ojp-color-ink, CanvasText);
+	--eg-muted: var(--ojp-color-muted, GrayText);
+	--eg-line: var(--ojp-color-line, ButtonBorder);
+	--eg-surface: var(--ojp-color-surface, Canvas);
+	--eg-fill: var(--ojp-color-subtle, ButtonFace);
+	--eg-accent: var(--ojp-color-primary, LinkText);
+	--eg-accent-hover: var(--ojp-color-primary-hover, LinkText);
+	--eg-on-accent: var(--ojp-color-on-accent, HighlightText);
+	color-scheme: inherit;
+}
+
+.et-r-text-options {
+	display: contents;
+}
+
+.et-rhythm .et-r-settings[hidden],
+.et-r-runsetup[hidden] {
+	display: none;
+}
+
+.et-r-settings {
+	row-gap: 10px;
+	column-gap: 10px;
+}
+
+.et-r-settings label {
+	display: grid;
+	gap: 4px;
+	white-space: nowrap;
+	flex: 0 0 auto;
+	font: 500 12px / 1.4 system-ui;
+	color: var(--dim);
+}
+
+.et-r-settings select {
+	width: auto;
+	max-width: 210px;
+}
+
+.et-r-stage .et-r-settings {
+	padding: 12px 0;
+	border-bottom: 1px solid var(--grid);
+	align-items: end;
+}
+
+.et-r-stage .et-r-settings select {
+	min-height: 36px;
+	padding: 6px 28px 6px 10px;
+	border: 1px solid var(--grid);
+	border-radius: 6px;
+	color: var(--type);
+	background-color: var(--pad);
+	font: 550 14px / 1.4 system-ui;
+	color-scheme: inherit;
+}
+
+.et-r-stage .et-r-settings select:focus-visible {
+	outline-color: var(--mint);
+}
+
+.et-r-stage .et-r-settings option {
+	color: var(--type);
+	background: var(--pad);
+}
+
+.et-r-stage footer {
+	margin-top: 12px;
+	border-top: 1px solid var(--grid);
+	padding-top: 12px;
+	font: 500 13px / 1.5 system-ui;
+}
+
+.et-r-stage .et-r-best {
+	color: var(--dim);
+}
+
+.et-r-stage [data-r="play"] {
+	background: var(--mint);
+	color: var(--stage);
+	border-color: var(--mint);
+}
+
+.et-r-stage footer button:focus-visible {
+	outline-color: var(--gold);
+}
+
+.et-r-finish[hidden],
+.et-r-stage footer[hidden],
+.et-rhythm[data-state="done"] :is(.et-r-console,.et-r-cue) {
+	display: none;
+}
+
+.et-r-finish {
+	display: grid;
+	justify-items: center;
+	gap: 12px;
+	padding: 20px 0 8px;
+	text-align: center;
+	font: 500 14px / 1.5 system-ui;
+	outline: none;
+}
+
+.et-r-finish :is(p,h4,dl,dd) {
+	margin: 0;
+}
+
+.et-r-finish-title {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	color: var(--mint);
+}
+
+.et-r-finish-title h4 {
+	font-size: 24px;
+	line-height: 1.3;
+}
+
+.et-r-finish-title svg {
+	width: 26px;
+	height: 26px;
+	fill: none;
+	stroke: currentcolor;
+	stroke-width: 3;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.et-r-finish-award {
+	color: var(--gold);
+	font-weight: 650;
+}
+
+.et-r-finish-score {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 0 6px;
+	align-items: baseline;
+	color: var(--type);
+}
+
+.et-r-finish-score > span:first-child {
+	grid-column: 1 / -1;
+	color: var(--dim);
+	font-size: 12px;
+}
+
+.et-r-finish-score strong {
+	font-size: 48px;
+	line-height: 1.2;
+	font-variant-numeric: tabular-nums;
+}
+
+.et-r-finish-record {
+	color: var(--dim);
+}
+
+.et-r-finish[data-record="true"] .et-r-finish-record {
+	color: var(--gold);
+}
+
+.et-r-finish-metrics {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 24px;
+}
+
+.et-r-finish-metrics dt {
+	font-size: 12px;
+	color: var(--dim);
+}
+
+.et-r-finish-metrics dd {
+	font-size: 22px;
+	font-weight: 650;
+}
+
+.et-r-finish-tally {
+	display: grid;
+	grid-template-columns: repeat(5, minmax(0, 1fr));
+	gap: 12px;
+	width: min(100%, 480px);
+	padding-block: 12px;
+	border-block: 1px solid var(--grid);
+	font-variant-numeric: tabular-nums;
+}
+
+.et-r-finish-tally dt {
+	font-size: 11px;
+	font-weight: 700;
+}
+
+.et-r-finish-tally dd {
+	font-size: 20px;
+	font-weight: 650;
+}
+
+.et-r-finish-status {
+	font-size: 13px;
+	color: var(--dim);
+	overflow-wrap: anywhere;
+}
+
+.et-r-finish-status[data-tone="saved"] {
+	color: var(--mint);
+}
+
+.et-r-finish-status[data-tone="error"] {
+	color: var(--pink);
+}
+
+.et-r-finish-actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 8px;
+}
+
+.et-r-finish-actions button {
+	min-height: 44px;
+	min-width: 100px;
+	color: var(--type);
+	background: var(--pad);
+	border-color: var(--grid);
+}
+
+.et-r-actions [data-r="expand"] svg {
+	width: 18px;
+	height: 18px;
+	fill: none;
+	stroke: currentcolor;
+	stroke-width: 2;
+}
+
+.code-typing-block.eg-focused .et-rhythm {
+	max-width: none;
+}
+
+.code-typing-block.eg-focused {
+	width: 100%;
+	max-width: 1440px;
+}
+
+.code-typing-block.eg-focused .et-rhythm > header {
+	padding-block: 0 10px;
+}
+
+.code-typing-block.eg-focused .et-rhythm > header :is(h3,[data-r="back"],[data-r="expand"]) {
+	display: none;
+}
+
+.code-typing-block.eg-focused .et-r-actions {
+	margin-inline-start: auto;
+}
+
+.code-typing-block.eg-focused .et-r-deck {
+	height: var(--keybeat-deck-height, 40dvh);
+}
+
+.et-r-runsetup {
+	padding: 10px 0 6px;
+	font: 550 13px / 1.4 system-ui;
+	color: var(--dim);
+}
+
+.et-r-text[hidden] {
+	display: none;
+}
+
+.et-r-text {
+	margin-top: 8px;
+	padding: 8px 0;
+	border-block: 1px solid var(--grid);
+}
+
+.et-r-text-heading,
+.et-r-text-target {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.et-r-text-heading {
+	color: var(--dim);
+	font: 500 12px / 1.4 system-ui;
+}
+
+.et-r-text-heading b {
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+.et-r-text-heading button {
+	padding: 2px 6px;
+	font-size: 12px;
+	color: var(--dim);
+	background: var(--pad);
+	border-color: var(--grid);
+}
+
+.et-r-text-heading b {
+	margin-inline-start: auto;
+}
+
+.et-r-text-target {
+	margin: 3px 0 7px;
+}
+
+.et-r-text-target strong {
+	font: 750 26px / 1.35 system-ui;
+	overflow-wrap: anywhere;
+	min-width: 0;
+	color: var(--type);
+}
+
+.et-r-text-target small {
+	font: 500 12px / 1.4 system-ui;
+	color: var(--dim);
+	max-width: 45%;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.et-r-text-units {
+	display: flex;
+	gap: 6px;
+	flex-wrap: wrap;
+}
+
+.et-r-text-units span {
+	display: grid;
+	place-items: center;
+	min-width: 27px;
+	min-height: 29px;
+	padding-inline: 3px;
+	box-sizing: border-box;
+	border-bottom: 2px solid transparent;
+	font: 650 18px / 1.4 system-ui;
+	color: var(--dim);
+}
+
+.et-r-text [data-state="hit"] {
+	color: var(--mint);
+}
+
+.et-r-text [data-state="miss"] {
+	color: var(--pink);
+	text-decoration: underline wavy;
+}
+
+.et-r-text [data-state="next"] {
+	color: var(--gold);
+	border-bottom-color: var(--gold);
+}
+
+.et-rhythm:not([data-practice="keys"]) .et-r-deck {
+	height: clamp(170px, 28vh, 270px);
+}
+
+.et-r-board[data-row="text"] .et-r-guide kbd {
+	min-width: 0;
+	overflow: hidden;
+}
+
+.et-r-board[data-row="text"] .et-r-guide kbd b {
+	font: 700 22px / 1.4 system-ui;
+}
+
+.et-r-board[data-row="text"] .et-r-guide kbd[data-idle="true"] b {
+	font-size: 16px;
+	line-height: 1.1;
+	white-space: pre-line;
+}
+
+.et-r-board[data-row="text"] .et-r-guide kbd {
+	padding-inline: 2px;
+	text-align: center;
+	min-height: 68px;
+}
+
+.et-r-board[data-row="text"] .et-r-guide kbd small {
+	font-size: 10px;
+	white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+
+	.et-r-finish {
+		gap: 12px;
+		padding-top: 20px;
+	}
+
+	.et-r-finish-score strong {
+		font-size: 40px;
+	}
+
+	.et-r-finish-tally {
+		gap: 6px;
+	}
+
+	.et-r-finish-tally dt {
+		font-size: 10px;
+	}
+
+	.et-rhythm:not([data-practice="keys"]) .et-r-deck {
+		height: clamp(150px, 22dvh, 190px);
+	}
+
+	.et-r-text-target strong {
+		font-size: 22px;
+	}
+
+	.et-r-text-options [data-r="passage"] {
+		max-width: 170px;
+	}
+
+	.et-r-board[data-row="text"] .et-r-guide kbd b {
+		font-size: 20px;
+	}
+
+	.et-r-board[data-row="text"] .et-r-guide kbd[data-idle="true"] b {
+		font-size: 14px;
+		line-height: 1.1;
+	}
+
+	.et-r-stage .et-r-settings label {
+		flex: 1 1 calc(50% - 4px);
+		min-width: 0;
+	}
+
+	.et-r-stage .et-r-settings select {
+		width: 100%;
+		max-width: none;
+		min-height: 44px;
+	}
+
+	.et-r-stage .et-r-settings {
+		gap: 8px;
+	}
+
+	.et-r-board[data-row="text"] .et-r-guide kbd small {
+		font-size: 9px;
+	}
+
+	.et-r-text-units {
+		gap: 2px;
+	}
+}

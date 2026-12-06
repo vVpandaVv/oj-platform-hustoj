@@ -6,7 +6,7 @@ return [
     [
         'name' => 'classes',
         'owner_module' => 'classes',
-        'schema_version' => '2',
+        'schema_version' => '5',
         'columns' => [
             ['name' => 'id', 'type' => 'BIGINT UNSIGNED', 'auto_increment' => true],
             ['name' => 'name', 'type' => 'VARCHAR(200)'],
@@ -21,6 +21,12 @@ return [
             ['name' => 'password_hash', 'type' => 'VARCHAR(255)', 'nullable' => true, 'default' => null],
             ['name' => 'blockly_profile_key', 'type' => 'VARCHAR(50)', 'nullable' => true, 'default' => null],
             ['name' => 'owner_user_id', 'type' => 'BIGINT UNSIGNED'],
+            ['name' => 'assessment_revision', 'type' => 'INT UNSIGNED', 'default' => 0],
+            ['name' => 'assessment_config', 'type' => 'LONGTEXT', 'nullable' => true, 'default' => null],
+            // D-013: NULL is the default school.
+            ['name' => 'school_id', 'type' => 'BIGINT UNSIGNED', 'nullable' => true, 'default' => null],
+            ['name' => 'workspace_sections', 'type' => 'LONGTEXT', 'nullable' => true, 'default' => null],
+            ['name' => 'workspace_revision', 'type' => 'INT UNSIGNED', 'default' => 0],
             ['name' => 'created_at', 'type' => 'DATETIME', 'default_expression' => 'CURRENT_TIMESTAMP'],
             ['name' => 'updated_at', 'type' => 'DATETIME', 'default_expression' => 'CURRENT_TIMESTAMP'],
             ['name' => 'deleted_at', 'type' => 'DATETIME', 'nullable' => true, 'default' => null],
@@ -31,6 +37,7 @@ return [
             ['name' => 'uq_classes_slug', 'columns' => ['slug'], 'unique' => true],
             ['name' => 'ix_classes_owner_state', 'columns' => ['owner_user_id', 'enabled', 'deleted_at']],
             ['name' => 'ix_classes_schedule', 'columns' => ['starts_at', 'ends_at']],
+            ['name' => 'ix_classes_school', 'columns' => ['school_id', 'enabled', 'deleted_at']],
         ],
     ],
     [
@@ -122,6 +129,51 @@ return [
             ['name' => 'uq_class_problem_links', 'columns' => ['class_id', 'problem_id'], 'unique' => true],
             ['name' => 'ix_class_problem_links_order', 'columns' => ['class_id', 'is_visible', 'sort_order']],
             ['name' => 'ix_class_problem_links_problem', 'columns' => ['problem_id']],
+        ],
+    ],
+    [
+        'name' => 'class_assessment_results',
+        'owner_module' => 'classes',
+        'schema_version' => '3',
+        'columns' => [
+            ['name' => 'id', 'type' => 'BIGINT UNSIGNED', 'auto_increment' => true],
+            ['name' => 'class_id', 'type' => 'BIGINT UNSIGNED'],
+            ['name' => 'user_id', 'type' => 'BIGINT UNSIGNED'],
+            ['name' => 'assessment_revision', 'type' => 'INT UNSIGNED'],
+            ['name' => 'eligible_from', 'type' => 'DATETIME', 'nullable' => true, 'default' => null],
+            ['name' => 'confirmed', 'type' => 'LONGTEXT', 'nullable' => true, 'default' => null],
+            ['name' => 'published', 'type' => 'LONGTEXT', 'nullable' => true, 'default' => null],
+            ['name' => 'revision', 'type' => 'INT UNSIGNED', 'default' => 0],
+            // D-016: teacher feedback draft and its approval (JSON). NULL keeps older rows score-only.
+            ['name' => 'feedback', 'type' => 'LONGTEXT', 'nullable' => true, 'default' => null],
+            ['name' => 'teacher_grade', 'type' => 'LONGTEXT', 'nullable' => true, 'default' => null],
+        ],
+        'indexes' => [
+            ['name' => null, 'columns' => ['id'], 'unique' => true, 'primary' => true],
+            ['name' => 'uq_class_assessment_user', 'columns' => ['class_id','user_id'], 'unique' => true],
+            ['name' => 'ix_class_assessment_user', 'columns' => ['user_id']],
+        ],
+    ],
+    [
+        'name' => 'class_assessment_history',
+        'owner_module' => 'classes',
+        'schema_version' => '1',
+        'columns' => [
+            ['name'=>'id','type'=>'BIGINT UNSIGNED','auto_increment'=>true],
+            ['name'=>'class_id','type'=>'BIGINT UNSIGNED'],
+            ['name'=>'assessment_revision','type'=>'INT UNSIGNED'],
+            ['name'=>'user_id','type'=>'BIGINT UNSIGNED','default'=>0],
+            ['name'=>'actor_id','type'=>'BIGINT UNSIGNED','default'=>0],
+            ['name'=>'event','type'=>'VARCHAR(20)'],
+            ['name'=>'reason','type'=>'TEXT'],
+            ['name'=>'payload','type'=>'LONGTEXT'],
+            ['name'=>'created_at','type'=>'DATETIME'],
+        ],
+        'indexes' => [
+            ['name'=>null,'columns'=>['id'],'unique'=>true,'primary'=>true],
+            ['name'=>'ix_class_assessment_history','columns'=>['class_id','assessment_revision','event']],
+            ['name'=>'ix_class_assessment_audit_user','columns'=>['class_id','user_id','id']],
+            ['name'=>'ix_class_assessment_audit_actor','columns'=>['actor_id']],
         ],
     ],
 ];

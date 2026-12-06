@@ -387,6 +387,7 @@ export const contentApi = {
     options: {
       lessonConflictPolicy?: ContentImportLessonConflictPolicy;
       lessonConflictPolicyBySourceId?: ContentImportLessonConflictPolicyMap;
+      updateContainerTitles?: boolean;
     } = {},
   ): Promise<PackageImportResult> {
     return request<PackageImportResult>("/packages/import", {
@@ -400,10 +401,12 @@ export const contentApi = {
     options: {
       lessonConflictPolicy?: ContentImportLessonConflictPolicy;
       lessonConflictPolicyBySourceId?: ContentImportLessonConflictPolicyMap;
+      updateContainerTitles?: boolean;
     } = {},
   ): Promise<PackageImportResult> {
     const body = new FormData();
     body.append("package", file);
+    body.append("updateContainerTitles", String(options.updateContainerTitles ?? false));
     if (options.lessonConflictPolicy) {
       body.append("lessonConflictPolicy", options.lessonConflictPolicy);
     }

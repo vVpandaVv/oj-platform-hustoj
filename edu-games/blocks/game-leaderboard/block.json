@@ -8,9 +8,7 @@
   "icon": "chart-bar",
   "description": "Shows overall and per-game rankings.",
   "textdomain": "edu-games",
-  "style": "file:./style.css",
   "render": "file:./render.php",
-  "viewScriptModule": "file:./view.js",
   "supports": {
     "html": false
   }

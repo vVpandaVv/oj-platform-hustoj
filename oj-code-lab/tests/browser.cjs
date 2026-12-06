@@ -19,6 +19,13 @@ const url = 'http://127.0.0.1:33369/oj-addons/oj-code-lab/lab';
     await page.locator('.ocl-btn-run').first().click();
     await page.waitForFunction(s => document.querySelector('.ocl-output').textContent.includes(s), expected, {timeout:90000});
   }
+  async function menuAction(p, action) {
+    const control = p.locator('[data-action="'+action+'"]');
+    if (!await control.isVisible()) await p.locator('.ocl-workbar-menu > summary').click();
+    await control.click();
+    const menu = p.locator('.ocl-workbar-menu');
+    if (await menu.getAttribute('open') !== null) await menu.locator(':scope > summary').click();
+  }
   async function save(p) {
     const expected=await p.locator('.ocl-code').evaluateAll(nodes=>nodes.map(node=>node.value));
     for(let attempt=0;attempt<3;attempt++) {
@@ -55,14 +62,23 @@ const url = 'http://127.0.0.1:33369/oj-addons/oj-code-lab/lab';
     // Only the remote dataset response is a fixture: the Worker, package import,
     // Python module lookup and read_csv below execute in the actual WASM runtime.
     await page.route('**/datasets/recommended',route=>route.fulfill({json:[{id:987,label:'module-name regression',source:'upload'}]}));
-    await page.route('**/datasets/recommended/987/import',route=>route.fulfill({json:{fileName:'pandas.py',content:'__import__("builtins").print("DATA_FILE_EXECUTED")\n'}}));
-    await page.locator('[data-action="toggle-datasets"]').click();
+    await page.route('**/datasets/recommended/987/import',route=>route.fulfill({json:{fileName:'pandas.py',content:'value = 0\n__import__("builtins").print("DATA_" + "FILE_EXECUTED")\n'}}));
+    await menuAction(page, 'toggle-datasets');
     await page.locator('[data-field="recommended-list"] button').first().click();
     await page.waitForFunction(() => [...document.querySelectorAll('.ocl-code')].some(e=>e.value.includes('/home/pyodide/ocl-datasets/pandas.py')),null,{timeout:90000});
+    // Import now runs its preview immediately. Wait for that real read before
+    // requesting another run: interrupting a run intentionally resets worker files.
+    await page.waitForFunction(() => {
+      const cell = [...document.querySelectorAll('.ocl-cell')].at(-1);
+      return cell.querySelector('.ocl-output-error') || cell.querySelector('.ocl-output').textContent.includes('value = 0');
+    }, null, {timeout:120000});
+    assert.equal(await page.locator('.ocl-output-error').count(), 0);
+    await page.waitForFunction(() => document.querySelectorAll('.ocl-output-running').length === 0);
     const importedCode=await page.locator('.ocl-code').last().inputValue();
     await page.locator('.ocl-code').last().fill(importedCode+'\nprint("SAFE_DATA_IMPORT", pd.__file__, df.shape)');
     await page.locator('.ocl-btn-run').last().click();
     await page.waitForFunction(() => [...document.querySelectorAll('.ocl-output')].some(e=>e.textContent.includes('SAFE_DATA_IMPORT')),null,{timeout:120000});
+    assert.match(await page.locator('.ocl-output').last().textContent(), /SAFE_DATA_IMPORT[^\n]*pandas[\/\\]__init__\.py/);
     assert(!((await page.locator('[data-field="cells"]').textContent()).includes('DATA_FILE_EXECUTED')));
     assert.equal(await page.locator('.ocl-output-error').count(),0); await pass('pandas.py dataset cannot replace pandas during automatic import');
     await page.locator('.ocl-cell-toolbar .ocl-btn-danger').last().click();
@@ -75,7 +91,7 @@ const url = 'http://127.0.0.1:33369/oj-addons/oj-code-lab/lab';
     await page.waitForFunction(() => document.querySelector('.ocl-output img') || document.querySelector('.ocl-output-error'), null, {timeout:120000});
     assert.equal(await page.locator('.ocl-output-error').count(),0,await page.locator('.ocl-output').first().textContent());
     await page.locator('.ocl-output img').waitFor({timeout:5000}); await pass('matplotlib plot renders through actual WASM');
-    await page.locator('[data-action="restart"]').click();
+    await menuAction(page, 'restart');
     await run('print("재시작 성공")', '재시작 성공'); await pass('runtime restart creates a working interpreter');
     await page.locator('.ocl-code').first().fill('sequence = [1]');
     await page.locator('[data-action="add-cell"]').click(); await page.locator('.ocl-code').nth(1).fill('sequence.append(2)\nprint(sequence)');
@@ -88,9 +104,9 @@ const url = 'http://127.0.0.1:33369/oj-addons/oj-code-lab/lab';
     assert.equal(await second.locator('.ocl-code').first().inputValue(),'sequence = [1]'); await pass('saved notebook reloads in another tab');
     await page.locator('.ocl-code').first().fill('print("current tab")'); assert.equal((await save(page)).status(),200);
     await second.locator('.ocl-code').first().fill('print("stale tab")'); assert.equal((await save(second)).status(),409); await pass('two real tabs reject stale save with HTTP 409');
-    const downloadPromise = second.waitForEvent('download'); await second.locator('[data-action="download"]').click();
+    const downloadPromise = second.waitForEvent('download'); await menuAction(second, 'download');
     const download = await downloadPromise; assert.equal(download.suggestedFilename(),'oj-code-lab-notebook.json'); await pass('conflicted notebook can be downloaded');
-    await Promise.all([second.waitForEvent('domcontentloaded'),second.locator('[data-action="reload"]').click()]);
+    await Promise.all([second.waitForEvent('domcontentloaded'),menuAction(second, 'reload')]);
     await second.locator('.ocl-code').first().waitFor();
     assert.equal(await second.locator('.ocl-code').first().inputValue(),'print("current tab")'); await pass('conflict recovery reloads latest server contents');
     assert.deepEqual(errors,[]); await pass('no uncaught page errors');

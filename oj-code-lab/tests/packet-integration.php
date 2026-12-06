@@ -46,7 +46,7 @@ function packet_request(string $method, array $params = array()): WP_REST_Respon
 $packetBytes = (int) $wpdb->get_var('SELECT @@SESSION.max_allowed_packet');
 packet_check($packetBytes === 16777216, 'actual DB session is limited to 16 MiB');
 oj_code_lab_activate();
-packet_check(Installer::tables_exist() && get_option('oj_code_lab_db_version') === '2' && ! get_option('oj_code_lab_install_error'), 'fresh activation and bundled sample storage succeed at 16 MiB');
+packet_check(Installer::tables_exist() && get_option('oj_code_lab_db_version') === Installer::SCHEMA_VERSION && ! get_option('oj_code_lab_install_error'), 'fresh activation and bundled sample storage succeed at 16 MiB');
 $limit = Database_Packet::payload_limit(Books::MAX_PAYLOAD_BYTES);
 packet_check($limit === 8355840 && Dataset_Limits::max_bytes() === $limit, 'effective notebook and dataset limits include 2x escaping and 64 KiB overhead');
 $student = wp_insert_user(array('user_login' => 'packet_learner', 'user_pass' => wp_generate_password(), 'user_email' => 'packet_learner@example.invalid', 'role' => 'subscriber'));

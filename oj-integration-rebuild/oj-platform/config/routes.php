@@ -3,6 +3,13 @@
 declare(strict_types=1);
 
 $paths = [
+    'console.assessments.manual.index'=>'/oj-console/assessments/manual',
+    'console.assessments.manual.edit'=>'/oj-console/assessments/manual/{assessment_id}',
+    'console.assessments.reports.index'=>'/oj-console/assessments/reports',
+    'console.assessments.reports.show'=>'/oj-console/assessments/reports/{report_id}',
+    'assessment_reports.student'=>'/assessments/reports/{report_id}',
+    'console.assessment_workflow.workbench'=>'/oj-console/assessments/workbench',
+    'assessment_workflow.result'=>'/assessments/result',
     'home' => '/',
     'learning_spaces.index' => '/learning-spaces',
     'auth.login' => '/login',
@@ -69,14 +76,21 @@ $paths = [
     'console.users.detail' => '/oj-console/users/{user_id}',
     'console.users.edit' => '/oj-console/users/{user_id}/edit',
     'console.users.roles' => '/oj-console/users/{user_id}/roles',
+    'console.users.permissions' => '/oj-console/users/{user_id}/permissions',
     'console.users.login_history' => '/oj-console/users/{user_id}/login-history',
     'console.users.bulk_import' => '/oj-console/users/bulk-import',
     'console.users.deleted' => '/oj-console/users/deleted',
     'console.roles.index' => '/oj-console/roles',
+    'console.roles.edit' => '/oj-console/roles/edit',
+    'console.roles.migrate' => '/oj-console/roles/migrate',
+    'console.users.schools' => '/oj-console/schools',
+    'console.users.school' => '/oj-console/schools/{school_id}',
+    'console.users.changes' => '/oj-console/changes',
     'console.agreements.index' => '/oj-console/agreements',
     'console.users.registration' => '/oj-console/users/registration',
     'console.problems.index' => '/oj-console/problems',
     'console.problems.topics' => '/oj-console/problems/topics',
+    'console.problems.categories' => '/oj-console/problems/categories',
     'console.problems.new' => '/oj-console/problems/new',
     'console.problems.edit' => '/oj-console/problems/{problem_id}/edit',
     'console.problems.delete' => '/oj-console/problems/{problem_id}/delete',
@@ -85,6 +99,7 @@ $paths = [
     'console.problems.change_id' => '/oj-console/problems/change-id',
     'console.problems.xml' => '/oj-console/problems/xml',
     'console.quizzes.index' => '/oj-console/quizzes',
+    'console.quizzes.xml' => '/oj-console/quizzes/xml',
     'console.quizzes.new' => '/oj-console/quizzes/new',
     'console.quizzes.edit' => '/oj-console/quizzes/{problem_id}/edit',
     'console.quizzes.statistics' => '/oj-console/quizzes/{problem_id}/statistics',
@@ -135,6 +150,7 @@ $paths = [
     'console.groups.bulk_members' => '/oj-console/groups/{group_id}/bulk-members',
     'console.groups.delete' => '/oj-console/groups/{group_id}/delete',
     'console.groups.submissions' => '/oj-console/groups/{group_id}/submissions',
+    'console.groups.gradebook' => '/oj-console/groups/{group_id}/gradebook',
     'console.groups.ranking' => '/oj-console/groups/{group_id}/ranking',
     'console.groups.deleted' => '/oj-console/groups/deleted',
     'console.groups.deleted_submissions' => '/oj-console/groups/deleted/{group_id}/submissions',
@@ -193,6 +209,7 @@ $responseRoutes = [
 ];
 
 $ownerFor = static function (string $name): string {
+    if (str_starts_with($name,'console.assessments.') || $name==='assessment_reports.student') { return 'groups'; }
     if (in_array($name, ['home', 'learning_spaces.index'], true)) {
         return 'public_ui';
     }

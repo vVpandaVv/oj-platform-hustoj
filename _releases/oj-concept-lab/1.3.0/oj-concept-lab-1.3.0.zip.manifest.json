@@ -1,0 +1,155 @@
+{
+    "plugin":  "oj-concept-lab",
+    "version":  "1.3.0",
+    "builder":  "_release-kit generic",
+    "archive":  "oj-concept-lab-1.3.0.zip",
+    "sha256":  "518491b70f29d2692cd0d031dbd5e391093230b48b96fa16b0ea11c1c677b28e",
+    "fileCount":  29,
+    "files":  [
+                  {
+                      "path":  "oj-concept-lab/CHANGELOG.md",
+                      "bytes":  1327,
+                      "sha256":  "d0ed54490ab14397c6eede511b96027a5791d87c03b2b104a504f646ebff367a"
+                  },
+                  {
+                      "path":  "oj-concept-lab/CONCEPTS.md",
+                      "bytes":  5638,
+                      "sha256":  "bf07cdc8520260080d158ad1be75389de24a8f00791eb4ae75c037faa1627453"
+                  },
+                  {
+                      "path":  "oj-concept-lab/oj-concept-lab.php",
+                      "bytes":  738,
+                      "sha256":  "8199007e87dec10458b172488dd2c8ad71406b433feffe44abf2927995a92604"
+                  },
+                  {
+                      "path":  "oj-concept-lab/plugin-package.php",
+                      "bytes":  255,
+                      "sha256":  "b3af88324818fca69ab7e31d6ae43bf961552d9c570b08191c5b78f2e45ba111"
+                  },
+                  {
+                      "path":  "oj-concept-lab/README.md",
+                      "bytes":  6072,
+                      "sha256":  "0fd0bce2368026c92ef957b28e1f7a08fea456c9df2bfb135373324a6dbdaa7c"
+                  },
+                  {
+                      "path":  "oj-concept-lab/resources/css/lab.css",
+                      "bytes":  17525,
+                      "sha256":  "c49807509a74a1efb65d6d490c10183a651041cde6c32cd7f0e20576dc71d717"
+                  },
+                  {
+                      "path":  "oj-concept-lab/resources/data/examples.json",
+                      "bytes":  211989,
+                      "sha256":  "9c4af6faf4878148763b5681f70f41e3a433f60f3791870470115eb628a067df"
+                  },
+                  {
+                      "path":  "oj-concept-lab/resources/hub/icons.svg",
+                      "bytes":  3095,
+                      "sha256":  "8a2b7c819e85c67debed05ad947280ad1055aeeed11635069949906e2f2fd57c"
+                  },
+                  {
+                      "path":  "oj-concept-lab/resources/hub/LICENSE.txt",
+                      "bytes":  3208,
+                      "sha256":  "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57"
+                  },
+                  {
+                      "path":  "oj-concept-lab/resources/icons.svg",
+                      "bytes":  6675,
+                      "sha256":  "cb769c4608ac1dedce8511bd05160d5be8b911a8722de6412c7905d1f244f226"
+                  },
+                  {
+                      "path":  "oj-concept-lab/resources/icons-LICENSE.txt",
+                      "bytes":  752,
+                      "sha256":  "ee209531f4aac74806dbbbd6866400e55b31161551ede7f4b6a85e0aaf090c0a"
+                  },
+                  {
+                      "path":  "oj-concept-lab/resources/js/concepts.js",
+                      "bytes":  7487,
+                      "sha256":  "4566e612bbdc60b2be464e7d558c7a6786e4119f97331477c7522136e11449bd"
+                  },
+                  {
+                      "path":  "oj-concept-lab/resources/js/lab.js",
+                      "bytes":  67314,
+                      "sha256":  "6e63487327cf1d16c780c69d64dd309939e6b3550294b54a37f105f7cf92f207"
+                  },
+                  {
+                      "path":  "oj-concept-lab/resources/vendor/chartjs/chart.umd.min.js",
+                      "bytes":  208522,
+                      "sha256":  "48444a82d4edcb5bec0f1965faacdde18d9c17db3063d042abada2f705c9f54a"
+                  },
+                  {
+                      "path":  "oj-concept-lab/resources/vendor/chartjs/color-LICENSE.md",
+                      "bytes":  1085,
+                      "sha256":  "2859c50313bad2ba77b081410c477beaf92b60ca13a77a248d89859a6dd6ac81"
+                  },
+                  {
+                      "path":  "oj-concept-lab/resources/vendor/chartjs/LICENSE.md",
+                      "bytes":  1093,
+                      "sha256":  "41a84aa2caba645f966a18d9c2056b73e6d3a81d80bc0046bc0011a2634d4cce"
+                  },
+                  {
+                      "path":  "oj-concept-lab/src/Activities/Catalog.php",
+                      "bytes":  9750,
+                      "sha256":  "75ab1af373b1b95ec82c5bf97ff68dccd69b9c3b2e806bd26146829c4549ca61"
+                  },
+                  {
+                      "path":  "oj-concept-lab/src/Addon/PageHandler.php",
+                      "bytes":  2085,
+                      "sha256":  "0cfd9e64aaa8fb0abdfc48773240e610b89d8703f8014b0685ae66c4ae8f3a1d"
+                  },
+                  {
+                      "path":  "oj-concept-lab/src/Addon/ParticipationResources.php",
+                      "bytes":  8562,
+                      "sha256":  "ef70238138278ccd9be5274527fb95aa7decf720f60c7a7ffd7bfb4cbb4ba42f"
+                  },
+                  {
+                      "path":  "oj-concept-lab/src/Addon/PracticeTemplates.php",
+                      "bytes":  3882,
+                      "sha256":  "2f1634a2f41448995755df67f3ae4108da1c01e513001491da4e3d5bb49874ce"
+                  },
+                  {
+                      "path":  "oj-concept-lab/src/Addon/Registration.php",
+                      "bytes":  6141,
+                      "sha256":  "23af351a9dc54894cd2b2ed6ae744ca6e1e361f66a4d4d59f27c05e6ff996549"
+                  },
+                  {
+                      "path":  "oj-concept-lab/src/Addon/Schools.php",
+                      "bytes":  949,
+                      "sha256":  "e63e18177370076ed6cb13d208e0f489d9f6154faa1549833eb93f76fb8d51a8"
+                  },
+                  {
+                      "path":  "oj-concept-lab/src/Addon/WorkspaceProvider.php",
+                      "bytes":  1843,
+                      "sha256":  "d1d23b1f791a265cb492cd18012d90b3b6db0174c209d31171a874f8b7e642af"
+                  },
+                  {
+                      "path":  "oj-concept-lab/src/Core/Autoloader.php",
+                      "bytes":  483,
+                      "sha256":  "179b3da0c3a01a051fea81b34e3dcf2783a970e1148f533ec1b7bb3ddd5b4d68"
+                  },
+                  {
+                      "path":  "oj-concept-lab/src/Core/Plugin.php",
+                      "bytes":  946,
+                      "sha256":  "9cd33e11b196458d581d37b3ebf2cd28bc9d629da83a1149d6b74a1ebec347c2"
+                  },
+                  {
+                      "path":  "oj-concept-lab/src/Frontend/Renderer.php",
+                      "bytes":  6619,
+                      "sha256":  "a77321e6c9b4cda4be458e660e5d45d0543edc9f2711e8f5d78918ec6c316bbe"
+                  },
+                  {
+                      "path":  "oj-concept-lab/src/Rest/Settings.php",
+                      "bytes":  2466,
+                      "sha256":  "b25c83c9b909cb09eb06667d433994caa3d76e8d020eadbda69defbcfd0dfd4e"
+                  },
+                  {
+                      "path":  "oj-concept-lab/THIRD-PARTY-NOTICES.md",
+                      "bytes":  1620,
+                      "sha256":  "4531ac773e8f7311dd935cb691f0d7681b4fc56e48390b8696971bb0deeb973c"
+                  },
+                  {
+                      "path":  "oj-concept-lab/uninstall.php",
+                      "bytes":  237,
+                      "sha256":  "ebaff818bd6143bb20e55f0bf99165670f28f9f9acb21e17112878d5383a1bb2"
+                  }
+              ]
+}

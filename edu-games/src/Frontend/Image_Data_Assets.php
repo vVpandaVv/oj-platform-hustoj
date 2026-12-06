@@ -12,14 +12,14 @@ final class Image_Data_Assets {
         wp_register_style(
             'edu-games-image-data',
             plugins_url('blocks/image-data/style.css', EDU_GAMES_FILE),
-            array(),
+            array('oj-platform-ui-system'),
             self::asset_version('blocks/image-data/style.css')
         );
 
         wp_register_script(
             'edu-games-image-data',
             plugins_url('blocks/image-data/view.js', EDU_GAMES_FILE),
-            array('edu-games-progress'),
+            array('oj-platform-ui', 'edu-games-progress'),
             self::asset_version('blocks/image-data/view.js'),
             true
         );
@@ -30,6 +30,7 @@ final class Image_Data_Assets {
             return;
         }
 
+        \EduGames\Blocks\Game_Shell_Renderer::platform_assets();
         wp_enqueue_style('edu-games-image-data');
         wp_enqueue_script('edu-games-image-data');
     }

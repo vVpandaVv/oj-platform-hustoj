@@ -21,7 +21,7 @@ use CodingPanda\OjPlatform\AddonApi\V1\AddonCodeExecutionRuntimeContextV1;
 use CodingPanda\OjPlatform\AddonApi\V1\AddonCodeExecutionGatewayV1;
 
 /** @internal */
-final class AddonRuntimeContext implements AddonEditorRuntimeContextV1, AddonIntegrationRuntimeContextV1, AddonLearningCheckRuntimeContextV1, AddonCodeOrderingRuntimeContextV1, AddonCodeCompletionRuntimeContextV1, AddonCodeExecutionRuntimeContextV1, \CodingPanda\OjPlatform\AddonApi\V1\AddonPracticeRuntimeContextV1, \CodingPanda\OjPlatform\AddonApi\V1\AddonSubmissionDraftRuntimeContextV1
+final class AddonRuntimeContext implements AddonEditorRuntimeContextV1, AddonIntegrationRuntimeContextV1, AddonLearningCheckRuntimeContextV1, AddonCodeOrderingRuntimeContextV1, AddonCodeCompletionRuntimeContextV1, AddonCodeExecutionRuntimeContextV1, \CodingPanda\OjPlatform\AddonApi\V1\AddonPracticeRuntimeContextV1, \CodingPanda\OjPlatform\AddonApi\V1\AddonSubmissionDraftRuntimeContextV1, \CodingPanda\OjPlatform\AddonApi\V1\AddonSchoolRuntimeContextV1, \CodingPanda\OjPlatform\AddonApi\V1\AddonAssessmentWorkflowRuntimeContextV1, \CodingPanda\OjPlatform\AddonApi\V1\AddonParticipationRuntimeContextV1
 {
     public function __construct(
         private readonly string $addonId,
@@ -39,8 +39,16 @@ final class AddonRuntimeContext implements AddonEditorRuntimeContextV1, AddonInt
         private readonly ?AddonCodeCompletionGatewayV1 $codeCompletionGateway = null,
         private readonly ?AddonCodeExecutionGatewayV1 $codeExecutionGateway = null,
         private readonly ?\CodingPanda\OjPlatform\AddonApi\V1\AddonPracticeGatewayV1 $practiceGateway = null,
-        private readonly ?\CodingPanda\OjPlatform\AddonApi\V1\AddonSubmissionDraftGatewayV1 $submissionDraftGateway = null
+        private readonly ?\CodingPanda\OjPlatform\AddonApi\V1\AddonSubmissionDraftGatewayV1 $submissionDraftGateway = null,
+        private readonly ?\CodingPanda\OjPlatform\AddonApi\V1\AddonSchoolGatewayV1 $schoolGateway = null,
+        private readonly ?\CodingPanda\OjPlatform\AddonApi\V1\AddonAssessmentWorkflowGatewayV1 $assessmentWorkflowGateway = null,
+        private readonly ?\CodingPanda\OjPlatform\AddonApi\V1\AddonParticipationGatewayV1 $participationGateway = null
     ) {
+    }
+
+    public function schools(): \CodingPanda\OjPlatform\AddonApi\V1\AddonSchoolGatewayV1
+    {
+        return $this->schoolGateway ?? new UnavailableAddonSchoolGateway($this->addonId, $this->correlations);
     }
 
     public function editor(): AddonEditorGatewayV1
@@ -110,6 +118,14 @@ final class AddonRuntimeContext implements AddonEditorRuntimeContextV1, AddonInt
     {
         return $this->submissionDraftGateway ?? new UnavailableAddonSubmissionDraftGateway($this->addonId, $this->correlations);
     }
+
+    public function assessmentWorkflow(): \CodingPanda\OjPlatform\AddonApi\V1\AddonAssessmentWorkflowGatewayV1
+    {
+        return $this->assessmentWorkflowGateway ?? new AddonAssessmentWorkflowGateway($this->addonId);
+    }
+
+    public function participation(): \CodingPanda\OjPlatform\AddonApi\V1\AddonParticipationGatewayV1
+    { return $this->participationGateway ?? new AddonParticipationGateway($this->addonId); }
 
     public function aiTasks(): AddonAiTaskGatewayV1
     {

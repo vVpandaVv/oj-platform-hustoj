@@ -14,9 +14,14 @@ use WP_REST_Server;
 
 /**
  * Read-only bridge from the seating (and future roster-driven) tools to the
- * platform's own class/group roster, via the Addon API context gateway
+ * platform's own group roster, via the Addon API context gateway
  * handed to Runtime_Bridge at boot. Never used for anything but listing —
- * writes to class membership stay the platform's job.
+ * writes to group membership stay the platform's job.
+ *
+ * A 수업 (platform class) is a bundle of problems, not a cohort of students,
+ * so new rosters, sessions and auto-join targets use groups (그룹) only.
+ * Sessions created earlier against a class keep refreshing their roster
+ * through students_for_context()/latest_context() unchanged.
  */
 final class Roster_Controller {
     private const MAX_ROSTER_PAGES = 20;
@@ -67,29 +72,34 @@ final class Roster_Controller {
             return self::runtime_unavailable_error();
         }
 
-        $query = new AddonTeachingContextQueryV1(get_current_user_id(), array('class', 'group'));
+        $query = new AddonTeachingContextQueryV1(get_current_user_id(), array('group'));
         $page = $contexts->listTeachingContexts($query);
 
         if (! $page->isSuccessful()) {
-            return self::problem_error('teaching_tools_context_list_failed', $page->problem(), __('학급 목록을 불러오지 못했습니다.', 'teaching-tools'));
+            return self::problem_error('teaching_tools_context_list_failed', $page->problem(), __('그룹 목록을 불러오지 못했습니다.', 'teaching-tools'));
         }
 
-        $items = array_map(
-            static function ($summary): array {
-                return array(
-                    'type' => $summary->type(),
-                    'id' => $summary->id(),
-                    'label' => $summary->label(),
-                    'revision' => $summary->revision(),
-                );
-            },
-            $page->items()
-        );
+        $items = array();
+        foreach ($page->items() as $summary) {
+            if ('group' !== $summary->type()) {
+                continue;
+            }
+            $items[] = array(
+                'type' => $summary->type(),
+                'id' => $summary->id(),
+                'label' => $summary->label(),
+                'revision' => $summary->revision(),
+            );
+        }
 
         return rest_ensure_response(array('items' => $items));
     }
 
     public static function get_roster(WP_REST_Request $request) {
+        $required = self::require_group((string) $request['type']);
+        if (is_wp_error($required)) {
+            return $required;
+        }
         $students = self::students_for_context(
             (string) $request['type'],
             (string) $request['id'],
@@ -103,6 +113,23 @@ final class Roster_Controller {
         return rest_ensure_response(array('students' => $students));
     }
 
+    /**
+     * New rosters, sessions and auto-join targets accept groups only. Older
+     * class-targeted sessions are never revalidated through this check.
+     *
+     * @return true|WP_Error
+     */
+    public static function require_group(string $type) {
+        if ('group' === $type) {
+            return true;
+        }
+        return new WP_Error(
+            'teaching_tools_group_required',
+            __('명단은 그룹에서만 불러올 수 있습니다. 그룹을 선택해 주세요. 수업은 문제 묶음이라 대상으로 쓰지 않습니다.', 'teaching-tools'),
+            array('status' => 400)
+        );
+    }
+
     /** @return array{type:string,id:string,label:string,revision:string}|WP_Error */
     public static function latest_context(string $type, string $id, int $user_id) {
         $contexts = Runtime_Bridge::contexts();
@@ -113,7 +140,7 @@ final class Roster_Controller {
         for ($page_index = 0; $page_index < 20; $page_index++) {
             $page = $contexts->listTeachingContexts(new AddonTeachingContextQueryV1($user_id, array($type), '', $cursor, 100));
             if (! $page->isSuccessful()) {
-                return self::problem_error('teaching_tools_context_list_failed', $page->problem(), __('학급 목록을 불러오지 못했습니다.', 'teaching-tools'));
+                return self::problem_error('teaching_tools_context_list_failed', $page->problem(), __('그룹 목록을 불러오지 못했습니다.', 'teaching-tools'));
             }
             foreach ($page->items() as $summary) {
                 if ($summary->type() === $type && $summary->id() === $id) {
@@ -131,7 +158,7 @@ final class Roster_Controller {
             }
         }
 
-        return new WP_Error('teaching_tools_context_not_found', __('학급 또는 그룹을 찾지 못했습니다.', 'teaching-tools'), array('status' => 404));
+        return new WP_Error('teaching_tools_context_not_found', __('연결된 그룹을 찾지 못했습니다.', 'teaching-tools'), array('status' => 404));
     }
 
     /**
@@ -152,7 +179,7 @@ final class Roster_Controller {
         ) {
             return new WP_Error(
                 'teaching_tools_invalid_context',
-                __('학급 또는 그룹을 다시 선택해 주세요.', 'teaching-tools'),
+                __('그룹을 다시 선택해 주세요.', 'teaching-tools'),
                 array('status' => 400)
             );
         }
@@ -160,7 +187,7 @@ final class Roster_Controller {
         if ('' === $revision) {
             return new WP_Error(
                 'teaching_tools_context_revision_required',
-                __('학급 정보가 오래되었습니다. 목록을 다시 불러와 주세요.', 'teaching-tools'),
+                __('그룹 정보가 오래되었습니다. 목록을 다시 불러와 주세요.', 'teaching-tools'),
                 array('status' => 400)
             );
         }
@@ -205,7 +232,7 @@ final class Roster_Controller {
         if ('' !== $cursor) {
             return new WP_Error(
                 'teaching_tools_roster_too_large',
-                __('학급 또는 그룹 인원이 너무 많아 한 번에 불러올 수 없습니다.', 'teaching-tools'),
+                __('그룹 인원이 너무 많아 한 번에 불러올 수 없습니다.', 'teaching-tools'),
                 array('status' => 413)
             );
         }
@@ -234,7 +261,7 @@ final class Roster_Controller {
     private static function runtime_unavailable_error(): WP_Error {
         return new WP_Error(
             'teaching_tools_runtime_unavailable',
-            __('학급 정보를 불러올 수 없습니다. 잠시 후 다시 시도해 주세요.', 'teaching-tools'),
+            __('그룹 정보를 불러올 수 없습니다. 잠시 후 다시 시도해 주세요.', 'teaching-tools'),
             array('status' => 503)
         );
     }

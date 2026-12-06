@@ -346,9 +346,9 @@ problemDetailAssert(
 );
 
 problemDetailAssert(
-    str_contains($html, 'ojp-problem-aside-submit')
-        && substr_count($html, 'href="/submit/1024"') === 2,
-    '문제 요약 사이드바에도 스크롤 없이 쓸 수 있는 제출하기 버튼이 있어야 합니다.'
+    ! str_contains($html, 'ojp-problem-aside-submit')
+        && substr_count($html, 'href="/submit/1024"') === 1,
+    '제출하기 진입을 한 곳에 두고 같은 목적의 강조 버튼을 중복하지 않습니다.'
 );
 problemDetailAssert(
     ! str_contains($html, 'ojp-problem-detail-grid--with-submission'),
@@ -367,8 +367,9 @@ problemDetailAssert(
     '제출 패널이 있으면 2열 구조가 넓어지고 패널 내용을 사이드바에 포함해야 합니다.'
 );
 problemDetailAssert(
-    strpos($panelHtml, 'ojp-problem-aside-submit') < strpos($panelHtml, 'ojp-inline-submission-marker'),
-    '제출 패널은 제출하기 버튼 아래, 사이드바 맨 위쪽에 와야 합니다.'
+    substr_count($panelHtml, '>제출하기</a>') === 1
+        && strpos($panelHtml, '<h2>코드 작성</h2>') < strpos($panelHtml, 'ojp-inline-submission-marker'),
+    '중복 제출 버튼을 만들지 않고 코드 작성 영역 맨 위에 실제 제출 패널을 둡니다.'
 );
 
 $visualOutput = getenv('OJ_PROBLEM_DETAIL_VISUAL_OUTPUT');

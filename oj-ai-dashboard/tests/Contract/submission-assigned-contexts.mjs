@@ -9,6 +9,7 @@ vm.runInNewContext(await readFile('resources/js/worksheet-workflow.js', 'utf8'),
   window, document, URL, URLSearchParams, location: { search: '', href: 'https://example.test/assessments' },
 });
 const { loadAssignedContexts } = window.OJAISubmissionEvaluationReviewWorkbench;
+const { loadAssignedParticipants } = window.OJAISubmissionEvaluationReviewWorkbench;
 const { allPages } = window.OJAIWorkflow;
 const contexts = Array.from({ length: 9 }, (_, i) => ({
   id: `${i === 7 ? 'class' : 'group'}:${i}`, type: i === 7 ? 'class' : 'group', revision: `revision-${i}`,
@@ -56,3 +57,26 @@ await assert.rejects(() => loadAssignedContexts(contexts, '', async () => { thro
 await assert.rejects(() => loadAssignedContexts(contexts, '', async () => ({ data: {} }), allPages), /목록/);
 await assert.rejects(() => loadAssignedContexts(contexts, '', async () => ({ data: { items: [] }, meta: { next_cursor: 'same' } }), allPages), /목록/);
 console.log('Assigned context contracts passed: worksheet scope, pagination, closed/legacy distribution, bounded reads, permissions, fail-closed errors.');
+
+const participantScopes = Array.from({ length: 6 }, (_, i) => ({context: contexts[i], assignment:{id:'a'+i,title:'배포 '+i}}));
+let participantReads = 0, inFlight = 0, maximumReads = 0;
+const participants = await loadAssignedParticipants(participantScopes, async path => {
+  participantReads++; inFlight++; maximumReads = Math.max(maximumReads,inFlight);
+  await new Promise(resolve=>setTimeout(resolve,2)); inFlight--;
+  const url = new URL(path,'https://example.test'), a=url.searchParams.get('assignment_id');
+  const scope = participantScopes.find(x=>x.assignment.id===a);
+  assert.equal(url.searchParams.get('context_id'),scope.context.id);
+  assert.equal(url.searchParams.get('context_revision'),scope.context.revision);
+  if(url.pathname.endsWith('-roster'))return {data:{items:[{id:'target-'+a,assigned:true,status:'not_started',learner:{user_id:1,display_name:'반복 학생'},submission:null},{id:'revoked-'+a,assigned:false,learner:{user_id:9,display_name:'해제'},submission:null}]}};
+  return {data:{items:[]},meta:{next_cursor:''}};
+},allPages);
+assert.equal(participants.length,6,'The same student remains one target per deployment, not one global student row.');
+assert.equal(participantReads,18,'Read three bounded list APIs per deployment, never private detail per student.');
+assert.ok(maximumReads<=4,'All list requests share a four-request concurrency limit.');
+participants.forEach((row,index)=>{assert.equal(row.scopeContext,participantScopes[index].context);assert.equal(row.scopeAssignment,participantScopes[index].assignment);assert.equal(row.assignment.id,'a'+index);assert.equal(row.learner.user_id,1);});
+await assert.rejects(()=>loadAssignedParticipants(participantScopes,async()=>{throw Object.assign(Error('changed or denied'),{status:403});},allPages),error=>error.status===403,'A partial permission/read failure never becomes an empty successful roster.');
+await assert.rejects(()=>loadAssignedParticipants(participantScopes,async()=>({data:{}}),allPages),/목록|명단/);
+let pagesRead=0;
+await assert.rejects(()=>allPages(async()=>({data:{items:[]},meta:{next_cursor:String(++pagesRead)}}),'/large?limit=100'),/범위/);
+assert.equal(pagesRead,50,'Cursor traversal has a finite bound and rejects partial traversal.');
+console.log('Participant entry contracts passed: all scopes, repeated students, immutable deployment identity, four concurrent list reads, fail-closed partial reads and bounded cursors.');

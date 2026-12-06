@@ -4,7 +4,7 @@ namespace EduGames\Rankings;
 
 final class Record_Moderation {
     public static function allowed(): bool {
-        return is_user_logged_in() && current_user_can('manage_options');
+        return is_user_logged_in() && \EduGames\Support\Capabilities::can_admin();
     }
 
     public static function fields(string $store, int $id, string $game): array {

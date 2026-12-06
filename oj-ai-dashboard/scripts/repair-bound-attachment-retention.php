@@ -2,6 +2,7 @@
 /** Explicit CLI maintenance; no web endpoint and no automatic execution. */
 declare(strict_types=1);
 
+use OJAI\Dashboard\Security\Addon_Capabilities;
 use OJAI\Dashboard\Storage\Infrastructure\Local_Private_File_Store;
 use OJAI\Dashboard\Submission\Student\Infrastructure\WordPress_Bound_Attachment_Retention_Repair;
 use OJAI\Dashboard\Submission\Teacher\Infrastructure\WordPress_Teacher_Attachment_Query;
@@ -47,7 +48,8 @@ try {
 		throw new RuntimeException( 'The supplied web root differs from the configured boundary.' );
 	}
 	if ( ! defined( 'OJ_AI_WEB_ROOT' ) ) { define( 'OJ_AI_WEB_ROOT', $web_root ); }
-	if ( ! user_can( (int) $options['actor'], 'manage_options' ) ) { throw new RuntimeException( 'An administrator maintenance actor is required.' ); }
+	$maintenance_capability = Addon_Capabilities::wordpress( Addon_Capabilities::MANAGE_MIGRATIONS );
+	if ( '' === $maintenance_capability || ! user_can( (int) $options['actor'], $maintenance_capability ) ) { throw new RuntimeException( 'A maintenance actor granted the add-on manage_migrations capability is required.' ); }
 	if ( ! class_exists( WordPress_Bound_Attachment_Retention_Repair::class ) ) {
 		throw new RuntimeException( 'Install the validated retention fix before running maintenance.' );
 	}

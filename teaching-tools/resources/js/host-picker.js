@@ -39,7 +39,7 @@
                     + '<li>명단을 불러오거나 입력한 뒤 인원수를 정하고 "뽑기 시작"을 누르세요.</li>'
                     + '<li>"이미 뽑힌 학생 제외"를 켜면 모두 뽑힐 때까지 중복 없이 뽑습니다.</li>'
                     + '<li>동시 참여 모드에서는 학생 화면에도 결과가 표시되고, 뽑힌 학생 화면엔 "당신이 뽑혔습니다"가 나타납니다.</li>'
-                    + '<li>명단이 비거나 권한 오류가 뜨면 사용자 권한 화면에서 "교실 도구 진행" 권한 배정과, 이 계정이 학급/그룹의 담당 교사로 등록돼 있는지 확인하세요.</li>'
+                    + '<li>명단이 비거나 권한 오류가 뜨면 사용자 권한 화면에서 "교실 도구 진행" 권한 배정과, 이 계정이 그룹의 담당 교사로 등록돼 있는지 확인하세요.</li>'
                     + '</ul>');
             });
         }
@@ -94,10 +94,14 @@
                 contextSelect.innerHTML = '';
                 var empty = document.createElement('option');
                 empty.value = '';
-                empty.textContent = '학급/그룹 선택';
+                empty.textContent = '그룹 선택';
                 contextSelect.appendChild(empty);
 
-                (data.items || []).forEach(function (item) {
+                var items = (data.items || []).filter(function (item) { return item.type === 'group'; });
+                if (!items.length) {
+                    showMessages([{ type: 'info', text: '불러올 그룹이 없습니다. 콘솔의 그룹 관리에서 그룹과 학생 명단을 먼저 준비하거나 명단을 직접 입력하세요.' }]);
+                }
+                items.forEach(function (item) {
                     var option = document.createElement('option');
                     option.value = JSON.stringify({ type: item.type, id: item.id, revision: item.revision });
                     option.textContent = item.label;
@@ -110,7 +114,7 @@
 
         function loadRoster() {
             if (!contextSelect.value) {
-                showMessages([{ type: 'warning', text: '학급/그룹을 선택하세요.' }]);
+                showMessages([{ type: 'warning', text: '그룹을 선택하세요.' }]);
                 return;
             }
             var selected = JSON.parse(contextSelect.value);

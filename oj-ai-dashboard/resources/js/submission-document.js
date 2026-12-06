@@ -6,7 +6,7 @@
   const icon = (root, name) => {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-    svg.setAttribute('class', 'oj-ai-icon'); svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('class', 'ojp-icon oj-ai-icon'); svg.setAttribute('aria-hidden', 'true');
     use.setAttribute('href', `${root.dataset.iconSprite || ''}#${name}`); svg.append(use); return svg;
   };
   async function request(root, path, options = {}) {
@@ -23,7 +23,7 @@
     button.type = 'button'; button.className = 'oj-ai-document-button ojp-button'; button.prepend(icon(root, 'eye'));
     button.disabled = !idPattern.test(revisionId || '') || !context;
     button.addEventListener('click', async () => {
-      const dialog = element('dialog'); dialog.className = 'oj-ai-document'; dialog.setAttribute('aria-label', '문제·답안 전체 보기');
+      const dialog = element('dialog'); dialog.className = 'ojp-dialog oj-ai-document'; dialog.setAttribute('aria-label', '문제·답안 전체 보기');
       const header = element('header'); const title = element('h2', '문제·답안 전체 보기');
       const close = element('button'); close.type = 'button'; close.className = 'ojp-button ojp-button--plain';
       close.title = '닫기'; close.setAttribute('aria-label', '닫기'); close.append(icon(root, 'x'));

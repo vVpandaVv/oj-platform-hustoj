@@ -1,0 +1,25 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__.'/bootstrap.php';require_once __DIR__.'/lib/SqliteWpdb.php';
+$db=new SqliteWpdb();$store=new \OjPhysicalComputing\Assessment\Store($db);
+$insert=$db->pdo->prepare("INSERT INTO wp_oj_physical_computing_pc_records(kind,owner_id,teacher_id,parent_id,class_id,revision,state,board,title,score,token,source_hash,data_json,created_at,updated_at) VALUES (?,?,?,?,?,1,'submitted','arduino-uno','과제',95,?,'hash',?,'2026-01-01','2026-01-01')");
+$db->pdo->beginTransaction();for($i=1;$i<=5000;$i++)$insert->execute([$i%4===0?'deployment':'submission',$i%2?20:21,10,11,$i%5+7,'token-'.$i,str_repeat('S',4096)]);$db->pdo->commit();
+$db->queries=[];$a=$store->list('submission',['parent_id'=>11]);verify(count($a['items'])===20&&count($db->queries)===1,'5000-record teacher history reads one 20-row summary page');
+verify(!preg_match('/data_json|project_json|result_json|COUNT\(\*\)|OFFSET/i',$db->queries[0]),'Interactive history never reads large JSON, totals or offset');
+$b=$store->list('submission',['parent_id'=>11],$a['nextBeforeId']);verify(!array_intersect(array_column($a['items'],'id'),array_column($b['items'],'id'))&&$b['items'][0]['id']<$a['nextBeforeId'],'Keyset pages have no duplicates and move strictly before the last key');
+$student=$store->list('submission',['parent_id'=>11,'owner_id'=>20],0,50);verify(count($student['items'])===50&&array_unique(array_column($student['items'],'owner_id'))===[20],'Personal index limits results to the selected student');
+$sql=end($db->queries);$plan=$db->pdo->query('EXPLAIN QUERY PLAN '.$sql)->fetchAll(PDO::FETCH_ASSOC);verify(str_contains(json_encode($plan),'pc_personal'),'SQLite actually selects the personal cursor index; MySQL acceptance is separate');
+$db->queries=[];$classes=$store->list('deployment',['class_id'=>[7,8]],0,20);$sql=$db->queries[0];verify(count($db->queries)===1&&substr_count($sql,'LIMIT 21')===3&&str_contains($sql,'UNION ALL'),'Multiple lesson histories are merged from bounded covering key pages in one SQL query');
+verify(count($classes['items'])===20&&!array_diff(array_unique(array_column($classes['items'],'class_id')),[7,8]),'Merged results stay inside currently authorized classes');
+$next=$store->list('deployment',['class_id'=>[7,8]],$classes['nextBeforeId'],20);verify(!array_intersect(array_column($classes['items'],'id'),array_column($next['items'],'id')),'Merged class keysets do not repeat boundary records');
+throws(fn()=>$store->list('submission',['parent_id'=>11],0,51),InvalidArgumentException::class,'Maximum interactive page size is 50');
+throws(fn()=>$store->list('deployment',['class_id'=>[7,7]]),InvalidArgumentException::class,'Duplicate scope projections are refused');
+$db->pdo->exec("UPDATE wp_oj_physical_computing_pc_records SET group_id=class_id-2,class_id=0 WHERE kind='deployment' AND id%8=0");
+$db->queries=[];$mixed=$store->list('deployment',['scope'=>['group_id'=>[5,6],'class_id'=>[7,8]]],0,20);$sql=$db->queries[0];
+verify(count($db->queries)===1&&substr_count($sql,'LIMIT 21')===5&&str_contains($sql,'group_id=5')&&str_contains($sql,'class_id=8'),'Group deployments and old class-targeted deployments merge from bounded key pages in one SQL query');
+verify(count($mixed['items'])===20&&!array_filter($mixed['items'],fn($r)=>!in_array($r['group_id'],[5,6],true)&&!in_array($r['class_id'],[7,8],true))&&array_filter($mixed['items'],fn($r)=>$r['group_id']>0)&&array_filter($mixed['items'],fn($r)=>$r['class_id']>0),'Merged learner page contains only the learner groups and old classes, including both kinds');
+$plan=$db->pdo->query("EXPLAIN QUERY PLAN SELECT id FROM wp_oj_physical_computing_pc_records WHERE kind='deployment' AND group_id=5 ORDER BY id DESC LIMIT 21")->fetchAll(PDO::FETCH_ASSOC);verify(str_contains(json_encode($plan),'pc_group'),'SQLite selects the group cursor index; MySQL acceptance is separate');
+$mixedNext=$store->list('deployment',['scope'=>['group_id'=>[5,6],'class_id'=>[7,8]]],$mixed['nextBeforeId'],20);verify(!array_intersect(array_column($mixed['items'],'id'),array_column($mixedNext['items'],'id')),'Merged group/class keysets do not repeat boundary records');
+verify($store->list('deployment',['scope'=>['group_id'=>[],'class_id'=>[]]])['items']===[],'No group or class scope returns no deployments');
+throws(fn()=>$store->list('deployment',['scope'=>['group_id'=>[5]],'teacher_id'=>10]),InvalidArgumentException::class,'Scope filter cannot be combined with other filters');
+echo '[physical-storage-performance] '.$testChecks." checks passed (5000 real SQLite rows; not MySQL load acceptance).\n";

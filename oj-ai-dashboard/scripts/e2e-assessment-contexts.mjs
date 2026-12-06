@@ -89,7 +89,7 @@ async function finish(page, errors) {
 try {
   for (const [name, viewport] of [['desktop', { width: 1440, height: 1000 }], ['mobile', { width: 390, height: 844 }]]) {
     const { page, errors } = await pageFor({ viewport });
-    assert.deepEqual(await labels(page), ['그룹(반) 선택', '10반', '15반']);
+    assert.deepEqual(await labels(page), ['그룹 선택', '10반', '15반']);
     assert.equal(await contextControl(page).locator('option:checked').textContent(), '10반');
     assert.match(await page.locator('[data-role="submission-summary"]').textContent(), /10반/);
     assert.equal((await page.evaluate(() => window.__contextReads)).filter(path => path.startsWith('/assignments?') && path.includes('group%3A10')).length, 1, 'Reuse initial assignments.');
@@ -104,7 +104,7 @@ try {
     await page.screenshot({ path: fileURLToPath(new URL(`assessment-contexts-${name}.png`, artifacts)) });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
     await page.locator('[data-context-type]').selectOption('class');
-    assert.deepEqual(await labels(page), ['수업 선택', '이전 수업 배포']);
+    assert.deepEqual(await labels(page), ['이전 수업 대상 선택', '이전 수업 배포'], 'Older class distributions stay reachable as legacy targets.');
     await contextControl(page).selectOption({ label: '이전 수업 배포' });
     await page.waitForFunction(() => document.querySelector('[data-role="submission-summary"]').textContent.includes('이전 수업 배포'));
     assert.equal(await page.locator('[data-review-role="content"]').isVisible(), true);
@@ -119,32 +119,32 @@ try {
   }
   {
     const { page, errors } = await pageFor({ mode: 'single', context: '' });
-    assert.deepEqual(await labels(page), ['그룹(반) 선택', '10반']);
+    assert.deepEqual(await labels(page), ['그룹 선택', '10반']);
     assert.equal(await contextControl(page).locator('option:checked').textContent(), '10반');
     await finish(page, errors);
   }
   {
     const { page, errors } = await pageFor({ scoped: false });
-    assert.deepEqual(await labels(page), ['그룹(반) 선택', '10반', '11반', '15반']);
+    assert.deepEqual(await labels(page), ['그룹 선택', '10반', '11반', '15반']);
     await finish(page, errors);
   }
   for (const mode of ['empty', 'error']) {
     const { page, errors } = await pageFor({ mode });
-    assert.deepEqual(await labels(page), ['선택할 그룹(반) 없음']);
+    assert.deepEqual(await labels(page), ['선택할 그룹 없음']);
     assert.match(await page.locator('[data-review-role="notice"]').textContent(), mode === 'empty' ? /배포된 대상이 없습니다/ : /배포 조회 실패/);
     assert.equal(await page.locator('[data-review-field="assignment"]').isDisabled(), true);
     await refresh(page, 'normal');
-    assert.deepEqual(await labels(page), ['그룹(반) 선택', '10반', '15반']);
+    assert.deepEqual(await labels(page), ['그룹 선택', '10반', '15반']);
     assert.equal(await contextControl(page).locator('option:checked').textContent(), '10반');
     await refresh(page, 'removed');
-    assert.deepEqual(await labels(page), ['그룹(반) 선택', '15반']);
+    assert.deepEqual(await labels(page), ['그룹 선택', '15반']);
     assert.equal(await contextControl(page).inputValue(), '', 'A removed selected group must not silently switch to another group.');
     assert.equal(await page.locator('[data-review-role="content"]').isHidden(), true);
     await finish(page, errors);
   }
   for (const stage of ['report', 'release']) {
     const { page, errors } = await pageFor({ stage });
-    assert.deepEqual(await labels(page), ['그룹(반) 선택', '10반', '11반', '12반', '13반', '15반']);
+    assert.deepEqual(await labels(page), ['그룹 선택', '10반', '11반', '12반', '13반', '15반']);
     assert.equal((await page.evaluate(() => window.__contextReads)).filter(path => path.startsWith('/assignments?')).length, 1, 'Other work stages keep their existing query scope.');
     await finish(page, errors);
   }

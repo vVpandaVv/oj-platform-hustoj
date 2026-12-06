@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace FocusTracker\Admin;
 
 use FocusTracker\Support\Capabilities;
+use FocusTracker\Support\School_Defaults;
 use FocusTracker\Support\Settings;
 
 /**
@@ -13,8 +14,8 @@ use FocusTracker\Support\Settings;
  *
  * The form itself lives in the OJ console (Addon\Console_Settings_Page_Handler,
  * /oj-console/addons/focus-tracker/settings); there is no wp-admin screen any
- * more. Saving goes through admin-post.php with a nonce and is allowed for
- * site administrators and for users holding the addon's settings capability
+ * more. Saving goes through admin-post.php with a nonce and is allowed only
+ * for users holding the addon's operator settings capability
  * (Capabilities::can_manage_settings()).
  */
 final class Settings_Page {
@@ -50,7 +51,7 @@ final class Settings_Page {
     public static function handle_save(): void {
         if (! Capabilities::can_manage_settings()) {
             wp_die(
-                esc_html__('집중도 평가 설정을 바꿀 권한이 없습니다.', 'focus-tracker'),
+                esc_html__('집중도 관찰 설정을 바꿀 권한이 없습니다.', 'focus-tracker'),
                 esc_html__('권한 없음', 'focus-tracker'),
                 array('response' => 403)
             );
@@ -97,6 +98,13 @@ final class Settings_Page {
 
         if (empty($patterns)) {
             $patterns = Settings::defaults()['tracked_url_patterns'];
+        }
+
+        if (School_Defaults::available()) {
+            // D-013: the teaching defaults moved to 기본값 (school default and
+            // teacher versions); this form saves only the site policy.
+            Settings::update(array_merge($retention, array('tracked_url_patterns' => $patterns)));
+            return null;
         }
 
         Settings::update(array_merge($retention, array(

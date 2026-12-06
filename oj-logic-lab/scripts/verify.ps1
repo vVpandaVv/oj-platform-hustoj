@@ -20,6 +20,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Mode checks failed.' }
 if ($LASTEXITCODE -ne 0) { throw 'Feature checks failed.' }
 & $Node (Join-Path $logicRoot 'tests/drag.mjs')
 if ($LASTEXITCODE -ne 0) { throw 'Live drag checks failed.' }
+& $Node (Join-Path $logicRoot 'tests/workspace.mjs')
+if ($LASTEXITCODE -ne 0) { throw 'Workspace checks failed.' }
 & $Node (Join-Path $logicRoot 'tests/wire-move.mjs')
 if ($LASTEXITCODE -ne 0) { throw 'Manual wire checks failed.' }
 & $Node (Join-Path $logicRoot 'tests/wire-points.mjs')

@@ -1,9 +1,12 @@
 <!doctype html>
 <html lang="ko">
 <head>
+  <link rel="stylesheet" href="../../../oj-integration-rebuild/oj-platform/resources/ui/css/oj-ui-system.css">
+  <script defer src="../../../oj-integration-rebuild/oj-platform/resources/ui/js/oj-ui.js"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI 평가 설정</title>
+  <link rel="stylesheet" href="../../resources/css/admin-shell.css">
   <link rel="stylesheet" href="../../resources/css/assessment-configuration-settings.css">
   <link rel="stylesheet" href="../../resources/css/curriculum-catalog-settings.css">
   <link rel="stylesheet" href="../../resources/css/external-ai-consent-settings.css">
@@ -15,7 +18,7 @@
   </style>
   <style data-fixture-icon-style>.oj-ai-icon{width:18px;height:18px;display:inline-block;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}</style>
 </head>
-<body>
+<body class="ojp-app">
   <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
     <symbol id="refresh-cw" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-15.5-6.2L3 8M3 3v5h5M3 12a9 9 0 0 0 15.5 6.2L21 16M16 16h5v5"/></symbol>
     <symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
@@ -38,74 +41,74 @@
     data-catalog-manual-source-kind="manual">
     <header class="oj-ai-settings__header">
       <div><h1>설정</h1><p>평가 기준과 AI 연결을 관리합니다.</p></div>
-      <button type="button" class="oj-ai-settings__refresh" data-config-action="refresh" aria-label="새로고침" title="새로고침"><svg class="oj-ai-icon" aria-hidden="true" focusable="false"><use href="#refresh-cw"></use></svg></button>
+      <button type="button" class="ojp-button oj-ai-settings__refresh" data-config-action="refresh" aria-label="새로고침" title="새로고침"><svg class="oj-ai-icon" aria-hidden="true" focusable="false"><use href="#refresh-cw"></use></svg></button>
     </header>
     <nav class="oj-ai-settings__tabs" role="tablist" aria-label="설정 영역">
-      <button type="button" role="tab" data-settings-tab="policy" aria-selected="true">평가 정책</button>
-      <button type="button" role="tab" data-settings-tab="rubric" aria-selected="false">평가 기준</button>
-      <button type="button" role="tab" data-settings-tab="curriculum" aria-selected="false">성취기준</button>
-      <button type="button" role="tab" data-settings-tab="review-rule" aria-selected="false">검토·승인</button>
-      <button type="button" role="tab" data-settings-tab="connection" aria-selected="false">AI 연결</button>
-      <button type="button" role="tab" data-settings-tab="system" aria-selected="false">시스템 상태</button>
+      <button class="ojp-button" type="button" role="tab" data-settings-tab="policy" aria-selected="true">평가 정책</button>
+      <button class="ojp-button" type="button" role="tab" data-settings-tab="rubric" aria-selected="false">평가 기준</button>
+      <button class="ojp-button" type="button" role="tab" data-settings-tab="curriculum" aria-selected="false">성취기준</button>
+      <button class="ojp-button" type="button" role="tab" data-settings-tab="review-rule" aria-selected="false">검토·승인</button>
+      <button class="ojp-button" type="button" role="tab" data-settings-tab="connection" aria-selected="false">AI 연결</button>
+      <button class="ojp-button" type="button" role="tab" data-settings-tab="system" aria-selected="false">시스템 상태</button>
     </nav>
     <div class="oj-ai-settings__subject" data-config-role="subject-switch" aria-label="평가 종류">
-      <button type="button" data-config-subject="worksheet_quality" aria-pressed="true">활동지 자체 평가</button>
-      <button type="button" data-config-subject="student_submission" aria-pressed="false">학생 제출 평가</button>
+      <button class="ojp-button" type="button" data-config-subject="worksheet_quality" aria-pressed="true">활동지 자체 평가</button>
+      <button class="ojp-button" type="button" data-config-subject="student_submission" aria-pressed="false">학생 제출 평가</button>
     </div>
     <section id="oj-ai-assessment-configuration-app">
       <p class="oj-ai-config__notice" data-config-role="notice" role="status">평가 설정을 불러오는 중입니다.</p>
       <section class="oj-ai-config__panel" data-settings-panel="policy" role="tabpanel">
         <header class="oj-ai-config__panel-header"><div><h2>평가 정책</h2><p data-config-role="subject-label">활동지 자체 평가</p></div><span class="oj-ai-config__summary" data-config-role="policy-summary">확인 중</span></header>
         <p class="oj-ai-config__resource-error" data-config-role="policy-error" role="alert" hidden></p>
-        <div class="oj-ai-config__form"><label class="oj-ai-config__toggle"><input type="checkbox" data-config-field="policy-enabled" checked><span>평가 사용</span></label><div class="oj-ai-config__actions"><span></span><button type="button" class="oj-ai-config__button oj-ai-config__button--primary" data-config-action="save-policy">새 초안 저장</button></div></div>
+        <div class="oj-ai-config__form"><label class="oj-ai-config__toggle"><input class="ojp-input" type="checkbox" data-config-field="policy-enabled" checked><span>평가 사용</span></label><div class="oj-ai-config__actions"><span></span><button type="button" class="ojp-button oj-ai-config__button oj-ai-config__button--primary" data-config-action="save-policy">새 초안 저장</button></div></div>
         <section class="oj-ai-config__history"><h3>변경 이력</h3><div class="oj-ai-config__history-list" data-config-role="policy-revisions"></div></section>
       </section>
       <section class="oj-ai-config__panel" data-settings-panel="rubric" role="tabpanel" hidden>
         <header class="oj-ai-config__panel-header"><div><h2>평가 기준</h2><p data-config-role="subject-label">활동지 자체 평가</p></div><span class="oj-ai-config__summary" data-config-role="rubric-summary">확인 중</span></header>
         <p class="oj-ai-config__resource-error" data-config-role="rubric-error" role="alert" hidden></p>
-        <div class="oj-ai-config__form"><div class="oj-ai-config__editor" data-config-role="rubric-editor"></div><div class="oj-ai-config__actions"><span></span><button type="button" class="oj-ai-config__button oj-ai-config__button--primary" data-config-action="save-rubric">새 초안 저장</button></div></div>
+        <div class="oj-ai-config__form"><div class="oj-ai-config__editor" data-config-role="rubric-editor"></div><div class="oj-ai-config__actions"><span></span><button type="button" class="ojp-button oj-ai-config__button oj-ai-config__button--primary" data-config-action="save-rubric">새 초안 저장</button></div></div>
         <section class="oj-ai-config__history"><h3>변경 이력</h3><div class="oj-ai-config__history-list" data-config-role="rubric-revisions"></div></section>
       </section>
       <section class="oj-ai-config__panel" data-settings-panel="review-rule" role="tabpanel" hidden>
         <header class="oj-ai-config__panel-header"><div><h2>검토·승인 기준</h2><p data-config-role="subject-label">활동지 자체 평가</p></div><span class="oj-ai-config__summary" data-config-role="review-rule-summary">확인 중</span></header>
         <p class="oj-ai-config__resource-error" data-config-role="review-rule-error" role="alert" hidden></p>
-        <div class="oj-ai-config__form"><label class="oj-ai-config__fixed-rule"><input type="checkbox" checked disabled data-config-fixed><span>사람 검토 필수</span></label><label class="oj-ai-config__fixed-rule"><input type="checkbox" checked disabled data-config-fixed><span>명시적 공개 필수</span></label><label class="oj-ai-config__field oj-ai-config__threshold"><span>우선 검토 기준</span><input type="number" min="0" max="1" step="0.05" value="0.8" data-config-field="confidence-threshold"></label><div class="oj-ai-config__actions"><span></span><button type="button" class="oj-ai-config__button oj-ai-config__button--primary" data-config-action="save-review-rule">새 초안 저장</button></div></div>
+        <div class="oj-ai-config__form"><label class="oj-ai-config__fixed-rule"><input class="ojp-input" type="checkbox" checked disabled data-config-fixed><span>사람 검토 필수</span></label><label class="oj-ai-config__fixed-rule"><input class="ojp-input" type="checkbox" checked disabled data-config-fixed><span>명시적 공개 필수</span></label><label class="oj-ai-config__field oj-ai-config__threshold"><span>우선 검토 기준</span><input class="ojp-input" type="number" min="0" max="1" step="0.05" value="0.8" data-config-field="confidence-threshold"></label><div class="oj-ai-config__actions"><span></span><button type="button" class="ojp-button oj-ai-config__button oj-ai-config__button--primary" data-config-action="save-review-rule">새 초안 저장</button></div></div>
         <section class="oj-ai-config__history"><h3>변경 이력</h3><div class="oj-ai-config__history-list" data-config-role="review-rule-revisions"></div></section>
       </section>
     </section>
     <section class="oj-ai-catalog" data-settings-panel="curriculum" role="tabpanel" hidden>
-      <header class="oj-ai-catalog__header"><div><h2>성취기준</h2><p>교육과정별 성취기준을 관리합니다.</p></div><button type="button" class="oj-ai-catalog__primary" data-catalog-action="curriculum-new"><svg class="oj-ai-icon" aria-hidden="true"><use href="#plus"></use></svg><span>교육과정 추가</span></button></header>
+      <header class="oj-ai-catalog__header"><div><h2>성취기준</h2><p>교육과정별 성취기준을 관리합니다.</p></div><button type="button" class="ojp-button oj-ai-catalog__primary" data-catalog-action="curriculum-new"><svg class="oj-ai-icon" aria-hidden="true"><use href="#plus"></use></svg><span>교육과정 추가</span></button></header>
       <p class="oj-ai-catalog__notice" data-catalog-role="notice" role="status">불러오는 중</p>
-      <div class="oj-ai-catalog__curriculum-bar"><label><span>교육과정</span><select data-catalog-field="curriculum"></select></label><button type="button" class="oj-ai-catalog__icon-button" data-catalog-action="curriculum-edit" aria-label="교육과정 수정" title="교육과정 수정"><svg class="oj-ai-icon" aria-hidden="true"><use href="#edit"></use></svg></button></div>
-      <div class="oj-ai-catalog__standard-tools"><label><span class="screen-reader-text">성취기준 검색</span><span class="oj-ai-catalog__search-icon"><svg class="oj-ai-icon" aria-hidden="true"><use href="#search"></use></svg></span><input type="search" data-catalog-field="search" placeholder="코드 또는 내용 검색" autocomplete="off"></label><button type="button" class="oj-ai-catalog__primary" data-catalog-action="standard-new"><svg class="oj-ai-icon" aria-hidden="true"><use href="#plus"></use></svg><span>성취기준 추가</span></button></div>
+      <div class="oj-ai-catalog__curriculum-bar"><label><span>교육과정</span><select class="ojp-select" data-catalog-field="curriculum"></select></label><button type="button" class="ojp-button oj-ai-catalog__icon-button" data-catalog-action="curriculum-edit" aria-label="교육과정 수정" title="교육과정 수정"><svg class="oj-ai-icon" aria-hidden="true"><use href="#edit"></use></svg></button></div>
+      <div class="oj-ai-catalog__standard-tools"><label><span class="screen-reader-text">성취기준 검색</span><span class="oj-ai-catalog__search-icon"><svg class="oj-ai-icon" aria-hidden="true"><use href="#search"></use></svg></span><input class="ojp-input" type="search" data-catalog-field="search" placeholder="코드 또는 내용 검색" autocomplete="off"></label><button type="button" class="ojp-button oj-ai-catalog__primary" data-catalog-action="standard-new"><svg class="oj-ai-icon" aria-hidden="true"><use href="#plus"></use></svg><span>성취기준 추가</span></button></div>
       <div class="oj-ai-catalog__list" data-catalog-role="standards" aria-live="polite"></div>
-      <dialog class="oj-ai-catalog__dialog" data-catalog-dialog="curriculum" aria-labelledby="fixture-curriculum-title"><form data-catalog-form="curriculum"><header><h2 id="fixture-curriculum-title" data-catalog-role="curriculum-dialog-title">교육과정 추가</h2><button type="button" class="oj-ai-catalog__icon-button" data-catalog-action="dialog-close" aria-label="닫기" title="닫기"><svg class="oj-ai-icon" aria-hidden="true"><use href="#x"></use></svg></button></header><input type="hidden" data-catalog-field="curriculum-id"><input type="hidden" data-catalog-field="curriculum-lock"><label><span>이름</span><input type="text" maxlength="255" required data-catalog-field="curriculum-title" autocomplete="off"></label><div class="oj-ai-catalog__field-row"><label><span>교육과정 코드</span><input type="text" maxlength="191" required data-catalog-field="curriculum-source-key" autocomplete="off"></label><label><span>버전</span><input type="text" maxlength="64" required data-catalog-field="curriculum-source-version" autocomplete="off"></label></div><label><span>언어</span><input type="text" maxlength="16" required data-catalog-field="curriculum-locale" autocomplete="off"></label><p data-catalog-role="curriculum-error" role="alert"></p><footer><button type="button" data-catalog-action="dialog-close">취소</button><button type="submit" class="oj-ai-catalog__primary"><svg class="oj-ai-icon" aria-hidden="true"><use href="#save"></use></svg><span>저장</span></button></footer></form></dialog>
-      <dialog class="oj-ai-catalog__dialog" data-catalog-dialog="standard" aria-labelledby="fixture-standard-title"><form data-catalog-form="standard"><header><h2 id="fixture-standard-title" data-catalog-role="standard-dialog-title">성취기준 추가</h2><button type="button" class="oj-ai-catalog__icon-button" data-catalog-action="dialog-close" aria-label="닫기" title="닫기"><svg class="oj-ai-icon" aria-hidden="true"><use href="#x"></use></svg></button></header><input type="hidden" data-catalog-field="standard-id"><input type="hidden" data-catalog-field="standard-lock"><div class="oj-ai-catalog__field-row"><label><span>코드</span><input type="text" maxlength="100" required data-catalog-field="standard-code" autocomplete="off"></label><label><span>학년·범위</span><input type="text" maxlength="100" data-catalog-field="standard-grade" autocomplete="off"></label></div><label><span>성취기준</span><input type="text" maxlength="255" required data-catalog-field="standard-title" autocomplete="off"></label><label><span>설명</span><textarea rows="5" maxlength="10000" data-catalog-field="standard-description"></textarea></label><p data-catalog-role="standard-error" role="alert"></p><footer><button type="button" data-catalog-action="dialog-close">취소</button><button type="submit" class="oj-ai-catalog__primary"><svg class="oj-ai-icon" aria-hidden="true"><use href="#save"></use></svg><span>저장</span></button></footer></form></dialog>
+      <dialog class="ojp-dialog oj-ai-catalog__dialog" data-catalog-dialog="curriculum" aria-labelledby="fixture-curriculum-title"><form data-catalog-form="curriculum"><header><h2 id="fixture-curriculum-title" data-catalog-role="curriculum-dialog-title">교육과정 추가</h2><button type="button" class="ojp-button oj-ai-catalog__icon-button" data-catalog-action="dialog-close" aria-label="닫기" title="닫기"><svg class="oj-ai-icon" aria-hidden="true"><use href="#x"></use></svg></button></header><input class="ojp-input" type="hidden" data-catalog-field="curriculum-id"><input class="ojp-input" type="hidden" data-catalog-field="curriculum-lock"><label><span>이름</span><input class="ojp-input" type="text" maxlength="255" required data-catalog-field="curriculum-title" autocomplete="off"></label><div class="oj-ai-catalog__field-row"><label><span>교육과정 코드</span><input class="ojp-input" type="text" maxlength="191" required data-catalog-field="curriculum-source-key" autocomplete="off"></label><label><span>버전</span><input class="ojp-input" type="text" maxlength="64" required data-catalog-field="curriculum-source-version" autocomplete="off"></label></div><label><span>언어</span><input class="ojp-input" type="text" maxlength="16" required data-catalog-field="curriculum-locale" autocomplete="off"></label><p data-catalog-role="curriculum-error" role="alert"></p><footer><button class="ojp-button" type="button" data-catalog-action="dialog-close">취소</button><button type="submit" class="ojp-button oj-ai-catalog__primary"><svg class="oj-ai-icon" aria-hidden="true"><use href="#save"></use></svg><span>저장</span></button></footer></form></dialog>
+      <dialog class="ojp-dialog oj-ai-catalog__dialog" data-catalog-dialog="standard" aria-labelledby="fixture-standard-title"><form data-catalog-form="standard"><header><h2 id="fixture-standard-title" data-catalog-role="standard-dialog-title">성취기준 추가</h2><button type="button" class="ojp-button oj-ai-catalog__icon-button" data-catalog-action="dialog-close" aria-label="닫기" title="닫기"><svg class="oj-ai-icon" aria-hidden="true"><use href="#x"></use></svg></button></header><input class="ojp-input" type="hidden" data-catalog-field="standard-id"><input class="ojp-input" type="hidden" data-catalog-field="standard-lock"><div class="oj-ai-catalog__field-row"><label><span>코드</span><input class="ojp-input" type="text" maxlength="100" required data-catalog-field="standard-code" autocomplete="off"></label><label><span>학년·범위</span><input class="ojp-input" type="text" maxlength="100" data-catalog-field="standard-grade" autocomplete="off"></label></div><label><span>성취기준</span><input class="ojp-input" type="text" maxlength="255" required data-catalog-field="standard-title" autocomplete="off"></label><label><span>설명</span><textarea class="ojp-textarea" rows="5" maxlength="10000" data-catalog-field="standard-description"></textarea></label><p data-catalog-role="standard-error" role="alert"></p><footer><button class="ojp-button" type="button" data-catalog-action="dialog-close">취소</button><button type="submit" class="ojp-button oj-ai-catalog__primary"><svg class="oj-ai-icon" aria-hidden="true"><use href="#save"></use></svg><span>저장</span></button></footer></form></dialog>
     </section>
     <section data-settings-panel="connection" role="tabpanel" hidden>
       <div class="oj-ai-consent-settings-shell">
         <div class="oj-ai-consent-settings__scope" role="tablist" aria-label="AI 처리 대상">
-          <button type="button" role="tab" data-consent-tab="worksheet" aria-selected="true" aria-controls="oj-ai-external-consent-app">활동지 평가</button>
-          <button type="button" role="tab" data-consent-tab="submission" aria-selected="false" aria-controls="oj-ai-submission-external-consent-app">학생 제출 평가</button>
+          <button class="ojp-button" type="button" role="tab" data-consent-tab="worksheet" aria-selected="true" aria-controls="oj-ai-external-consent-app">활동지 평가</button>
+          <button class="ojp-button" type="button" role="tab" data-consent-tab="submission" aria-selected="false" aria-controls="oj-ai-submission-external-consent-app">학생 제출 평가</button>
         </div>
         <section id="oj-ai-external-consent-app" class="oj-ai-consent-settings" data-consent-root data-consent-panel="worksheet" data-status-path="/settings/external-ai-consent" data-response-key="external_ai_consent" data-rest-root="https://example.test/wp-json/oj-ai/v1" data-rest-nonce="nonce-cfg" data-locale="ko-KR">
-          <header class="oj-ai-consent-settings__header"><div><h1>활동지 평가</h1><p>활동지 자체 평가에 사용할 외부 AI를 관리합니다.</p></div><button type="button" class="oj-ai-consent-settings__icon" data-action="refresh" aria-label="새로고침" title="새로고침"><svg class="oj-ai-icon" aria-hidden="true" focusable="false"><use href="#refresh-cw"></use></svg></button></header>
+          <header class="oj-ai-consent-settings__header"><div><h1>활동지 평가</h1><p>활동지 자체 평가에 사용할 외부 AI를 관리합니다.</p></div><button type="button" class="ojp-button oj-ai-consent-settings__icon" data-action="refresh" aria-label="새로고침" title="새로고침"><svg class="oj-ai-icon" aria-hidden="true" focusable="false"><use href="#refresh-cw"></use></svg></button></header>
           <p class="oj-ai-consent-settings__notice" data-role="notice" role="status">상태를 불러오는 중입니다.</p>
           <div class="oj-ai-consent-settings__content" data-role="content" hidden>
             <section class="oj-ai-consent-settings__status" aria-labelledby="worksheet-status-title"><div><span class="oj-ai-consent-settings__badge" data-role="status-badge">확인 중</span><h2 id="worksheet-status-title" data-role="status-title">AI 처리 승인</h2><p data-role="status-message"></p></div><dl><div><dt>승인 일시</dt><dd data-role="approved-at">-</dd></div><div><dt>승인자</dt><dd data-role="approved-by">-</dd></div></dl></section>
             <section class="oj-ai-consent-settings__section" aria-labelledby="worksheet-destination-title"><h2 id="worksheet-destination-title">연결 대상</h2><dl class="oj-ai-consent-settings__destination"><div><dt>제공자</dt><dd data-role="provider">-</dd></div><div><dt>모델</dt><dd data-role="model">-</dd></div><div><dt>연결 상태</dt><dd data-role="routing-state">확인 중</dd></div></dl></section>
             <section class="oj-ai-consent-settings__section" aria-labelledby="worksheet-data-title"><h2 id="worksheet-data-title">전송 항목</h2><ul data-role="categories"><li>활동지 내용</li><li>활동지의 텍스트 자료</li><li>평가 기준</li></ul></section>
-            <section class="oj-ai-consent-settings__actions" aria-labelledby="worksheet-action-title"><h2 id="worksheet-action-title">처리 승인</h2><label><input type="checkbox" data-field="acknowledgement"><span>위 항목이 표시된 외부 AI로 전송되는 것에 동의합니다.</span></label><div><button type="button" class="oj-ai-consent-settings__primary" data-action="approve" disabled>승인</button><button type="button" class="oj-ai-consent-settings__danger" data-action="revoke" disabled>승인 철회</button></div></section>
+            <section class="oj-ai-consent-settings__actions" aria-labelledby="worksheet-action-title"><h2 id="worksheet-action-title">처리 승인</h2><label><input class="ojp-input" type="checkbox" data-field="acknowledgement"><span>위 항목이 표시된 외부 AI로 전송되는 것에 동의합니다.</span></label><div><button type="button" class="ojp-button oj-ai-consent-settings__primary" data-action="approve" disabled>승인</button><button type="button" class="ojp-button oj-ai-consent-settings__danger" data-action="revoke" disabled>승인 철회</button></div></section>
           </div>
         </section>
         <section id="oj-ai-submission-external-consent-app" class="oj-ai-consent-settings" data-consent-root data-consent-panel="submission" data-status-path="/settings/submission-external-ai-consent" data-response-key="submission_external_ai_consent" data-rest-root="https://example.test/wp-json/oj-ai/v1" data-rest-nonce="nonce-cfg" data-locale="ko-KR" hidden>
-          <header class="oj-ai-consent-settings__header"><div><h1>학생 제출 평가</h1><p>학생 제출 평가에 사용할 외부 AI를 관리합니다.</p></div><button type="button" class="oj-ai-consent-settings__icon" data-action="refresh" aria-label="새로고침" title="새로고침"><svg class="oj-ai-icon" aria-hidden="true" focusable="false"><use href="#refresh-cw"></use></svg></button></header>
+          <header class="oj-ai-consent-settings__header"><div><h1>학생 제출 평가</h1><p>학생 제출 평가에 사용할 외부 AI를 관리합니다.</p></div><button type="button" class="ojp-button oj-ai-consent-settings__icon" data-action="refresh" aria-label="새로고침" title="새로고침"><svg class="oj-ai-icon" aria-hidden="true" focusable="false"><use href="#refresh-cw"></use></svg></button></header>
           <p class="oj-ai-consent-settings__notice" data-role="notice" role="status">상태를 불러오는 중입니다.</p>
           <div class="oj-ai-consent-settings__content" data-role="content" hidden>
             <section class="oj-ai-consent-settings__status" aria-labelledby="submission-status-title"><div><span class="oj-ai-consent-settings__badge" data-role="status-badge">확인 중</span><h2 id="submission-status-title" data-role="status-title">AI 처리 승인</h2><p data-role="status-message"></p></div><dl><div><dt>승인 일시</dt><dd data-role="approved-at">-</dd></div><div><dt>승인자</dt><dd data-role="approved-by">-</dd></div></dl></section>
             <section class="oj-ai-consent-settings__section" aria-labelledby="submission-destination-title"><h2 id="submission-destination-title">연결 대상</h2><dl class="oj-ai-consent-settings__destination"><div><dt>제공자</dt><dd data-role="provider">-</dd></div><div><dt>모델</dt><dd data-role="model">-</dd></div><div><dt>연결 상태</dt><dd data-role="routing-state">확인 중</dd></div></dl></section>
             <section class="oj-ai-consent-settings__section" aria-labelledby="submission-data-title"><h2 id="submission-data-title">전송 항목</h2><ul data-role="categories"><li>학생이 입력한 답변</li><li>제출한 자료의 텍스트</li><li>평가 정책과 루브릭</li><li>활동지 채점 내용</li></ul></section>
-            <section class="oj-ai-consent-settings__actions" aria-labelledby="submission-action-title"><h2 id="submission-action-title">처리 승인</h2><label><input type="checkbox" data-field="acknowledgement"><span>위 항목이 표시된 외부 AI로 전송되는 것에 동의합니다.</span></label><div><button type="button" class="oj-ai-consent-settings__primary" data-action="approve" disabled>승인</button><button type="button" class="oj-ai-consent-settings__danger" data-action="revoke" disabled>승인 철회</button></div></section>
+            <section class="oj-ai-consent-settings__actions" aria-labelledby="submission-action-title"><h2 id="submission-action-title">처리 승인</h2><label><input class="ojp-input" type="checkbox" data-field="acknowledgement"><span>위 항목이 표시된 외부 AI로 전송되는 것에 동의합니다.</span></label><div><button type="button" class="ojp-button oj-ai-consent-settings__primary" data-action="approve" disabled>승인</button><button type="button" class="ojp-button oj-ai-consent-settings__danger" data-action="revoke" disabled>승인 철회</button></div></section>
           </div>
         </section>
       </div>
@@ -113,17 +116,17 @@
     <section data-settings-panel="system" role="tabpanel" hidden>
       <section id="oj-ai-operations-diagnostics" class="oj-ai-diagnostics" data-rest-root="https://example.test/wp-json/oj-ai/v1" data-rest-nonce="nonce-cfg" data-locale="ko-KR" data-platform-operations-url="https://example.test/oj-console/system-status" data-platform-ai-url="https://example.test/oj-console/settings/ai-routing" data-storage-detail-url="https://example.test/oj-console/addons/oj-ai-dashboard/settings/storage-detail">
         <header class="oj-ai-diagnostics__header"><div><h2>시스템 상태</h2><p data-diagnostics-role="checked-at">확인 중</p></div>
-          <div class="oj-ai-diagnostics__heading-actions"><span class="oj-ai-diagnostics__badge" data-diagnostics-role="summary" data-status="attention">확인 중</span><button type="button" class="oj-ai-diagnostics__refresh" data-diagnostics-action="refresh" aria-label="다시 확인" title="다시 확인"><svg class="oj-ai-icon" aria-hidden="true" focusable="false"><use href="#refresh-cw"></use></svg></button></div>
+          <div class="oj-ai-diagnostics__heading-actions"><span class="oj-ai-diagnostics__badge" data-diagnostics-role="summary" data-status="attention">확인 중</span><button type="button" class="ojp-button oj-ai-diagnostics__refresh" data-diagnostics-action="refresh" aria-label="다시 확인" title="다시 확인"><svg class="oj-ai-icon" aria-hidden="true" focusable="false"><use href="#refresh-cw"></use></svg></button></div>
         </header>
         <p class="oj-ai-diagnostics__notice" data-diagnostics-role="notice" role="status">상태를 확인하는 중입니다.</p>
         <div class="oj-ai-diagnostics__list" data-diagnostics-role="list" role="list" aria-live="polite" aria-busy="true" hidden></div>
         <section class="oj-ai-diagnostics__repair" data-diagnostics-role="repair" hidden>
           <header><h3>데이터 구조 복구</h3><p>최근 백업을 확인한 뒤 복구를 실행합니다.</p></header>
           <div class="oj-ai-diagnostics__repair-form">
-            <label><span>백업 확인 메모</span><input type="text" maxlength="200" autocomplete="off" data-diagnostics-field="backup-reference"></label>
-            <label><span>백업 확인 시각</span><input type="datetime-local" data-diagnostics-field="backup-verified-at"></label>
-            <label class="oj-ai-diagnostics__repair-check"><input type="checkbox" data-diagnostics-field="forward-only"><span>앞으로만 복구</span></label>
-            <button type="button" data-diagnostics-action="repair" disabled>복구</button>
+            <label><span>백업 확인 메모</span><input class="ojp-input" type="text" maxlength="200" autocomplete="off" data-diagnostics-field="backup-reference"></label>
+            <label><span>백업 확인 시각</span><input class="ojp-input" type="datetime-local" data-diagnostics-field="backup-verified-at"></label>
+            <label class="oj-ai-diagnostics__repair-check"><input class="ojp-input" type="checkbox" data-diagnostics-field="forward-only"><span>앞으로만 복구</span></label>
+            <button class="ojp-button" type="button" data-diagnostics-action="repair" disabled>복구</button>
           </div><p data-diagnostics-role="repair-status" role="status"></p>
         </section>
       </section>

@@ -1,13 +1,16 @@
-import {ipv6, cidr6, contains6, linkLocal, addresses6, isLinkLocal, multicastMAC, solicitedNode} from './ipv6-address.js?ver=1.4.0-rc.4';
+import {receiveAuto6,filter6} from './address-services.js?ver=2.0.0-rc.5';
+import {ipv6, cidr6, contains6, linkLocal, addresses6, isLinkLocal, multicastMAC, solicitedNode} from './ipv6-address.js?ver=2.0.0-rc.5';
+import {capacityEnabled, capacityDrop, learnNeighbor} from './capacity.js?ver=2.0.0-rc.5';
 
 const need = (ok, message = 'IPv6 지원 문법을 확인하세요.') => { if (!ok) throw new Error(message); };
 const port = (n, name) => { const f = n.interfaces.find(f => f.name === name && f.kind === 'ethernet'); need(f, 'Ethernet 포트가 필요합니다.'); return f; };
 const mutate = (e, n, fn) => { const p = e.export(); fn(p.nodes.find(x => x.id === n.id)); e.configure(p); return ''; };
-export function routes6(e, n) {
+export function rawRoutes6(e, n) {
     const available = n.interfaces.filter(f => f.up && f.ipv6?.length && e.portUp(n, f));
     const connected = available.flatMap(f => [...new Set([...f.ipv6.map(a => cidr6(a).dest), 'fe80::/64'])].map(dest => ({dest, via: '', dev: f.name, metric: 0, connected: true})));
     return [...connected, ...(n.routes6 || [])].filter(r => available.some(f => f.name === r.dev));
 }
+export function routes6(e,n) { return capacityEnabled(n)?e.fib(n).v6:rawRoutes6(e,n); }
 function route6(e, n, dst, dev = '') { return routes6(e, n).filter(r => (!dev || r.dev === dev) && contains6(r.dest, dst)).sort((a, b) => cidr6(b.dest).bits - cidr6(a.dest).bits || a.metric - b.metric)[0]; }
 export function command6(e, n, t) {
     if (t[0] === 'sysctl' && t.some(s => s.startsWith('net.ipv6.'))) {
@@ -69,13 +72,16 @@ export function send6(e, n, p, generated = false) {
     p = {...p, family: 6};
     if (generated && (p.dst === '::1' || n.interfaces.some(f => f.up && addresses6(f).includes(p.dst)))) { e.local(n, {name: 'lo'}, {...p, src: p.src || p.dst}); return; }
     const r = route6(e, n, p.dst, generated ? p.dev || '' : ''), f = n.interfaces.find(f => f.name === r?.dev);
+    if(!r&&capacityEnabled(n)&&rawRoutes6(e,n).some(r=>contains6(r.dest,p.dst))){capacityDrop(e,n,'routes',p,'IPv6 전달 경로가 FIB 한도로 설치되지 않았습니다.');return;}
     if (!r || !f) { e.log(n, 'drop', p, 'IPv6 목적지 경로가 없습니다.'); return; }
     p.src ||= isLinkLocal(p.dst) ? linkLocal(f) : f.ipv6.map(a => cidr6(a).address).find(a => !isLinkLocal(a));
     if (!p.src) { e.log(n, 'drop', p, '출발 IPv6 주소가 없습니다.', f.name); return; }
     delete p.dev;
+    if(!filter6(e,n,generated?'output':'forward',p))return;
+    if(capacityEnabled(n)&&e.connectionState(n,p)===null)return;
     if (p.size > f.mtu) {
         e.log(n, 'drop', p, `IPv6 Packet Too Big: MTU ${f.mtu}`, f.name);
-        if (generated) { const j = e.jobs.get(p.job); if (j) j.errors.push(`local: Message too long, MTU ${f.mtu}`); }
+        if (generated) { const j = e.jobs.get(p.job); if(j){j.errors.push(`local: Message too long, MTU ${f.mtu}`);if(j.type==='bulk'||j.options?.pmtu)e.local(n,{name:'lo'},e.packet('ICMPv6',p.src,p.src,{family:6,icmp:'error',reason:`Packet Too Big (MTU ${f.mtu})`,quoted:{job:p.job,dst:p.dst}}));} }
         else error6(e, n, p, `Packet Too Big (MTU ${f.mtu})`);
         return;
     }
@@ -94,11 +100,11 @@ export function retryND(e, {node, port: name, ip, attempt}) {
     if (!pending) return;
     if (attempt >= 3 || !f?.up || !f.ipv6?.length) { rt.ndWaiting.delete(key); for (const p of pending.packets) e.log(n, 'drop', p, `IPv6 NS 응답 없음: ${ip}`, name); return; }
     const dst = solicitedNode(ip), p = e.packet('ICMPv6', linkLocal(f), dst, {nd: 'NS', target: ip, ttl: 255, family: 6, size: 72});
-    e.sendFrame(n, f, {type: 'IPv6', srcMAC: f.mac, dstMAC: multicastMAC(dst), tag: null, packet: p});
+    if(filter6(e,n,'output',p))e.sendFrame(n,f,{type:'IPv6',srcMAC:f.mac,dstMAC:multicastMAC(dst),tag:null,packet:p});
     e.schedule(800, 'ndRetry', {node, port: name, ip, attempt: attempt + 1});
 }
 function learn(e, n, f, ip, mac) {
-    const rt = e.rt(n), key = `${f.name}/${ip}`; rt.nd.set(key, {ip, mac, port: f.name, until: e.now + 30000});
+    const rt = e.rt(n), key = `${f.name}/${ip}`; if(!learnNeighbor(e,n,rt.nd,key,{ip,mac,port:f.name,until:e.now+30000}))return;
     const pending = rt.ndWaiting.get(key); if (!pending) return;
     rt.ndWaiting.delete(key); for (const p of pending.packets) e.sendFrame(n, f, {type: 'IPv6', srcMAC: f.mac, dstMAC: mac, tag: null, packet: p});
 }
@@ -107,9 +113,9 @@ function error6(e, n, p, reason) {
     send6(e, n, e.packet('ICMPv6', '', p.src, {family: 6, icmp: 'error', reason, size: 96, quoted: {job: p.job, probe: p.probe}}), true);
 }
 export function receive6(e, n, f, frame) {
-    const p = frame.packet; if (!p || !f.ipv6?.length) return;
+    const p = frame.packet;if(!p)return;if(receiveAuto6(e,n,f,frame))return;if(!f.ipv6?.length)return;
     if (p.nd) {
-        if (p.ttl !== 255) return;
+        if (p.ttl !== 255||!filter6(e,n,'input',p)) return;
         if (p.nd === 'NS' && addresses6(f).includes(p.target)) {
             learn(e, n, f, p.src, frame.srcMAC);
             e.log(n, 'neighbor', p, `NS 수신: ${p.target}, NA 응답`, f.name);
@@ -117,7 +123,7 @@ export function receive6(e, n, f, frame) {
         } else if (p.nd === 'NA' && addresses6(f).includes(p.dst)) { learn(e, n, f, p.target, frame.srcMAC); e.log(n, 'neighbor', p, `NA 수신: ${p.target}`, f.name); }
         return;
     }
-    if (n.interfaces.some(i => i.up && addresses6(i).includes(p.dst))) { e.local(n, f, p); return; }
+    if (n.interfaces.some(i => i.up && addresses6(i).includes(p.dst))) { if(!filter6(e,n,'input',p))return; if(!capacityEnabled(n)||e.connectionState(n,p)!==null)e.local(n, f, p); return; }
     if (!n.forwarding6) { e.log(n, 'drop', p, 'IPv6 forwarding이 꺼져 있습니다.', f.name); return; }
     if (isLinkLocal(p.src) || isLinkLocal(p.dst)) { e.log(n, 'drop', p, '링크 로컬 주소는 라우팅하지 않습니다.', f.name); return; }
     if (p.ttl <= 1) { e.log(n, 'drop', p, 'IPv6 Hop Limit 만료', f.name); error6(e, n, p, 'time-exceeded'); return; }

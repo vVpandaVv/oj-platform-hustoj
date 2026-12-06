@@ -72,6 +72,13 @@ $provider = new class implements AddonNativeLearningProviderV1 {
         if ($this->mode === 'throw') { throw new RuntimeException('SECRET SQL CREDENTIAL'); }
         $link = new AddonNativeLearningLinkV1($this->mode === 'foreign_route' ? 'addon.other.page' : 'addon.native_test.page', '풀기', [], ['exerciseId' => '40', 'q' => 'a&b']);
         if ($this->mode === 'empty') { return new AddonNativeLearningPageV1([], null, [$link]); }
+        if ($this->mode === 'console_links') {
+            $console = new AddonNativeLearningLinkV1('addon.native_test.teacher', '교사 전용 원본');
+            return new AddonNativeLearningPageV1([
+                new AddonNativeLearningItemV1('native_test:public', '공개 자료', '자료', $link, [$console]),
+                new AddonNativeLearningItemV1('native_test:private', '교사 행', '자료', $console)
+            ], null, [$console]);
+        }
         $row = new AddonNativeLearningItemV1(($this->mode === 'foreign_id' ? 'other' : 'native_test') . ':exercise:40', '센서 & LED', '마이크로비트', $link, [], '읽기 전용 · 보관됨');
         if ($this->mode === 'too_many') { $rows=[]; for ($i=1; $i<=21; ++$i) { $rows[] = new AddonNativeLearningItemV1('native_test:exercise:' . $i, '문제', '유형', $link); } return new AddonNativeLearningPageV1($rows); }
         return new AddonNativeLearningPageV1([$row], $this->mode === 'bad_cursor' ? $query->beforeId() : ($query->beforeId() === 0 ? 40 : null));
@@ -88,6 +95,13 @@ $catalog = new AcceptedAddonCatalog();
 $catalog->commitAndFreeze([new AddonCatalogEntry('native-test', $manifest([$definition]), 'accepted', '')]);
 $native = new NativeLearningCatalog($catalog, $accounts, $permissions, $urls, $flags);
 $request = new HttpRequest('GET', '/problems', ['actorUserId' => 999, 'type' => $definition->key(), 'evil' => 'SECRET']);
+$emptyCatalog = new AcceptedAddonCatalog();
+$emptyCatalog->commitAndFreeze([]);
+$coreOnly = new NativeLearningCatalog($emptyCatalog, $accounts, $permissions, $urls, new class implements FeatureFlags {
+    public function isEnabled(string $featureKey): bool { throw new LogicException('Unregistered feature: '.$featureKey); }
+});
+$assert(!$coreOnly->hasProviders() && $coreOnly->showsProgramming($request) && $coreOnly->problems($request) === '',
+    '애드온이 없는 설치는 미등록 기능을 조회하지 않고 코어 프로그래밍 목록만 사용해야 합니다.');
 $html = $native->problems($request);
 $assert(str_contains($html, '센서 &amp; LED') && !str_contains($html, '센서 & LED'), '제목을 HTML escape해야 합니다.');
 $assert(str_contains($html, 'exerciseId=40&amp;q=a%26b'), '등록 route만 사용하고 query를 안전하게 인코딩해야 합니다.');
@@ -105,6 +119,11 @@ $assert(count($provider->queries) === $before, '프로그래밍 유형에서 외
 $native->classAssignments(new HttpRequest('GET', '/classes/42'), 42, false);
 $query = end($provider->queries);
 $assert($query->contextId() === 42 && $query->surface() === 'class.student', '수업 목록은 한 수업 범위로 제공자를 한 번 조회해야 합니다.');
+$provider->mode = 'console_links';
+$publicClass = $native->classAssignments(new HttpRequest('GET', '/classes/42'), 42, false);
+$assert(str_contains($publicClass, '공개 자료') && !str_contains($publicClass, '교사 전용 원본') && !str_contains($publicClass, '교사 행'),
+    '콘솔 권한을 가진 사용자도 공개 수업에서 교사 행·보조 링크·페이지 작업을 받지 않아야 합니다.');
+$provider->mode = 'normal';
 $before = count($provider->queries);
 $native->classAssignments(new HttpRequest('GET', '/classes/42'), 42, true);
 $assert(count($provider->queries) === $before + 1 && end($provider->queries)->surface() === 'class.teacher', '교사 수업 목록에서도 행별 추가 조회를 하지 않아야 합니다.');

@@ -75,10 +75,14 @@ final class AiFeedbackComposition
         SubmissionsBundle $submissions,
         LearningHistoryEligibility $historyEligibility,
         Clock $clock,
-        ?FeedbackResearchPolicy $research = null
+        ?FeedbackResearchPolicy $research = null,
+        ?\CodingPanda\OjPlatform\Modules\AI\Contract\LearningChatPageContextProvider $chatPages = null,
+        ?\Closure $chatClassAccess = null
     ): AiFeedbackBundle {
         $levelRepository = new WordPressLearnerLevelRepository($database);
-        $accountErasure = new AiFeedbackAccountErasureParticipant($database);
+        $conversationStore = new \CodingPanda\OjPlatform\Modules\AI\Infrastructure\Filesystem\PrivateLearningAssistanceStore($privateDataRoots);
+        $assistanceSettings = new \CodingPanda\OjPlatform\Modules\AI\Application\LearningAssistanceSettingsService($settings);
+        $accountErasure = new AiFeedbackAccountErasureParticipant($database, $conversationStore);
         $accountShell->accountErasureParticipants()->register($accountErasure);
         $feedbackRepository = new WordPressSubmissionFeedbackRepository(
             $database
@@ -97,6 +101,24 @@ final class AiFeedbackComposition
         $feedbackSettings = new AiFeedbackSettingsService($settings);
         $inputs = new FeedbackInputFactory();
         $outputs = new FeedbackOutputValidator();
+        $tickets = new \CodingPanda\OjPlatform\Modules\AI\Infrastructure\WordPress\WordPressChatScreenTicket();
+        $screens = new \CodingPanda\OjPlatform\Modules\AI\Application\LearningChatScreens(
+            $assistanceSettings, $problems->learningProblems(), $chatClassAccess ?? static fn(): bool => false,
+            static fn(int $user): array => $accountShell->homeNotices()->current($user,5),
+            static fn(int $user): bool => $submissions->performanceModePolicy()->restrictsOwnSubmissionDetails($user));
+        $contexts = new \CodingPanda\OjPlatform\Modules\AI\Application\LearningChatContextFactory(
+            $problems->learningProblems(), $submissions->aiFeedbackSubmissions(), $submissions->projections(), $levelRepository, $chatPages, $screens);
+        $chat = new \CodingPanda\OjPlatform\Modules\AI\Application\LearningChatService(
+            $assistanceSettings, $conversationStore, $contexts,
+            $ai, $outputs, $jobs, $jobQuery, $jobControl, $accountShell->users()
+        );
+        $jobHandlers->register(new \CodingPanda\OjPlatform\Modules\AI\Application\LearningChatJobHandler($chat));
+        $widget = new \CodingPanda\OjPlatform\Modules\AI\Presentation\LearningAssistanceWidget(
+            $assistanceSettings, $accountShell->actionUrls(), $accountShell->actionSecurity(),
+            new \CodingPanda\OjPlatform\Ui\View\HtmlDocumentRenderer($accountShell->uiAssets()), $tickets
+        );
+        $accountShell->publicShell()->attachLearningAssistance($widget);
+        $accountShell->consoleShell()->attachLearningAssistance($widget);
         $reuse = new SubmissionFeedbackReusePolicy();
         $feedback = new SubmissionFeedbackJobService(
             $submissions->aiFeedbackSubmissions(),
@@ -162,7 +184,9 @@ final class AiFeedbackComposition
                 $ai,
                 $accountShell->actionUrls(),
                 $accountShell->actionSecurity(),
-                $html
+                $html,
+                $assistanceSettings,
+                new \CodingPanda\OjPlatform\Modules\AI\Presentation\Console\ChatScreenPreview($contexts, $accountShell->users(), $permissions)
             )
         );
         $routes->register(
@@ -203,6 +227,10 @@ final class AiFeedbackComposition
         );
 
         $actions = $accountShell->actionHandlers();
+        $actions->register('oj_learning_assistance', new \CodingPanda\OjPlatform\Modules\AI\Presentation\Action\LearningAssistanceActionHandler(
+            $chat, $accountShell->actionGuard(), $errors, screens: $tickets));
+        $actions->register('oj_save_learning_assistance_settings', new \CodingPanda\OjPlatform\Modules\AI\Presentation\Action\SaveLearningAssistanceSettingsActionHandler(
+            $assistanceSettings, $accountShell->actionGuard(), $accountShell->actionResponder(), $errors));
         $actions->register(
             \CodingPanda\OjPlatform\Modules\AI\Presentation\Action\FeedbackValidationActionHandler::ACTION,
             new \CodingPanda\OjPlatform\Modules\AI\Presentation\Action\FeedbackValidationActionHandler($validation, $accountShell->actionGuard(), $errors)
@@ -276,6 +304,8 @@ final class AiFeedbackComposition
                 SubmissionAiFeedbackJobHandler::class => $jobHandler,
                 AiFeedbackJobAccessRule::class => $jobAccess,
                 AiHtml::class => $html,
+                \CodingPanda\OjPlatform\Modules\AI\Contract\LearningAssistanceStore::class => $conversationStore,
+                \CodingPanda\OjPlatform\Modules\AI\Application\LearningChatService::class => $chat,
             ]
         );
     }

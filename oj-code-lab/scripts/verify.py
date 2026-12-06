@@ -60,14 +60,20 @@ def verify(php=None, node=None):
     archive_output=run([php,str(ROOT/'tests/dataset-archive.php')])
     formats_output=run([php,str(ROOT/'tests/dataset-formats.php')])
     php_output=run([php,str(ROOT/'tests/regression.php')])
+    menu_output=run([php,str(ROOT/'tests/console-menu.php')])
+    sharing_output=run([php,str(ROOT/'tests/school-sharing.php')])
+    # Project flows run their SQL on an in-memory SQLite stand-in for MySQL.
+    sqlite=[] if 'pdo_sqlite' in run([php,'-m']).split() else ['-d','extension_dir='+str(Path(php).parent/'ext'),'-d','extension=pdo_sqlite']
+    projects_output=run([php]+sqlite+[str(ROOT/'tests/projects.php')])
     preflight_output=run([php,str(ROOT/'tests/operations-preflight.test.php')])
     debugger_output=run([sys.executable,'-I',str(ROOT/'tests/debugger-harness.py')])
+    samples_output=run([sys.executable,'-I',str(ROOT/'tests/sample-verification.py'),php])
     js_output=run([node,'--test',str(ROOT/'tests/lab.test.cjs'),str(ROOT/'tests/runtime.test.cjs'),str(ROOT/'tests/dashboard.test.cjs'),str(ROOT/'tests/cell-editor.test.cjs'),str(ROOT/'tests/datasets-admin.test.cjs'),str(ROOT/'tests/markdown.test.cjs'),str(ROOT/'tests/text-cell.test.cjs')])
     return {'version':version,'php_runtime':run([php,'-r','echo PHP_VERSION;']),
             'node_runtime':run([node,'--version']),'utf8_files':len(text_files),
             'php_lint_files':len(php_files),'js_syntax_files':len(js_files),
-            'dataset_files':len(inventory),'package_regression':package_output,'dataset_read_regression':dataset_read_output,'kaggle_pagination':kaggle_output,'dataset_archive':archive_output,'dataset_formats':formats_output,'php_regression':php_output,'js_regression':js_output,'operations_preflight':preflight_output,'debugger_harness':debugger_output,
-            'scope':'Local unit doubles only; no real WordPress, DB, browser or Kaggle acceptance.'}
+            'dataset_files':len(inventory),'package_regression':package_output,'dataset_read_regression':dataset_read_output,'kaggle_pagination':kaggle_output,'dataset_archive':archive_output,'dataset_formats':formats_output,'php_regression':php_output,'console_menu':menu_output,'school_sharing':sharing_output,'project_flows':projects_output,'js_regression':js_output,'operations_preflight':preflight_output,'debugger_harness':debugger_output,'sample_verification':samples_output,
+            'scope':'Local unit doubles only (project SQL on SQLite); no real WordPress, MySQL, browser or Kaggle acceptance.'}
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser();parser.add_argument('--php');parser.add_argument('--node');parser.add_argument('--report',type=Path)

@@ -9,6 +9,7 @@ $errors = [];
 $requiredFiles = [
     'resources/ui/css/oj-ui-system.css',
     'resources/ui/js/oj-ui.js',
+    'resources/features/assessment-report/class-assessment.css',
     'resources/features/mathjax/js/loader.js',
     'resources/features/mathjax/vendor/tex-chtml.js',
     'resources/features/mathjax/vendor/ui/safe.js',
@@ -73,8 +74,8 @@ if (
 }
 
 $confirmedDesignContracts = [
-    '--ojp-color-primary: #087d78;' => '확정 시안의 청록색 주요 색상이 다릅니다.',
-    '--ojp-content-width: 1220px;' => '확정 시안의 작업 영역 너비가 다릅니다.',
+    '--ojp-color-primary: #5650d8;' => '클린 워크스페이스 기본 강조색이 기준서와 다릅니다.',
+    '--ojp-content-width: 1440px;' => '클린 워크스페이스 목록 작업 영역 너비가 다릅니다.',
     '--ojp-header-height: 64px;' => '확정 시안의 데스크톱 헤더 높이가 다릅니다.',
     '.ojp-brand__mark' => '확정 시안의 OJ 브랜드 표식 규칙이 없습니다.',
     '.ojp-account-button' => '확정 시안의 원형 계정 버튼 규칙이 없습니다.',
@@ -231,15 +232,41 @@ foreach ($classRoots as $root) {
     }
 }
 
+// Runtime-created dialogs, forms and report appendices need the same coverage as SSR markup.
+$runtimeUi = (string) file_get_contents($pluginRoot . '/resources/ui/js/oj-ui-runtime.js');
+preg_match_all('/\.className\s*=\s*([\'"])([^\'"\r\n]+)\1/', $runtimeUi, $runtimeClasses);
+foreach($runtimeClasses[2] as $classValue){
+    foreach(preg_split('/\s+/',trim($classValue))?:[] as $className){
+        if(preg_match('/^ojp-[a-z0-9_-]+$/i',$className)===1){$usedUiClasses[$className]=true;}
+    }
+}
+if(preg_match('/\.ojp-report-sheet__student-text\s*\{[^}]*white-space:\s*pre-wrap;/s',$css)!==1){
+    $errors[]='인쇄한 학생 제출물의 줄바꿈과 공백을 보존해야 합니다.';
+}
+
+$classAssessmentCss = (string) file_get_contents($pluginRoot . '/resources/features/assessment-report/class-assessment.css');
+$classAssessmentAssets = (string) file_get_contents($pluginRoot . '/modules/Classes/Infrastructure/WordPress/ClassAssessmentAssets.php');
+$classReportHandler = (string) file_get_contents($pluginRoot . '/modules/Classes/Presentation/Console/ClassReportPageHandler.php');
+$classAssessmentView = (string) file_get_contents($pluginRoot . '/modules/Classes/Presentation/ClassAssessmentView.php');
+if (!str_contains($classAssessmentAssets, "plugins_url('resources/features/assessment-report/class-assessment.css'")
+    || !str_contains($classReportHandler, 'ClassAssessmentAssets::style()')
+    || !str_contains($classAssessmentView, '<link rel="stylesheet" href="')) {
+    $errors[] = '수업 평가 전용 CSS가 실제 보고서 화면에 연결되어야 합니다.';
+}
 foreach (array_keys($usedUiClasses) as $className) {
+    // Only this registered feature's classes may resolve outside the shared system stylesheet.
+    $classCss = $css;
+    if (str_starts_with($className,'ojp-class-assessment') || str_starts_with($className,'ojp-native-grade')) { $classCss .= "\n".$classAssessmentCss; }
+    if (str_starts_with($className,'ojp-af')) { $classCss .= "\n".file_get_contents($pluginRoot.'/resources/features/assessment-workflow/workspace.css'); }
+    if (str_starts_with($className,'ojp-ga')) { $classCss .= "\n".file_get_contents($pluginRoot.'/resources/features/group-assessment/workspace.css'); }
     if (str_ends_with($className, '-')) {
-        if (preg_match('/\.' . preg_quote($className, '/') . '[a-z0-9_-]+/i', $css) !== 1) {
+        if (preg_match('/\.' . preg_quote($className, '/') . '[a-z0-9_-]+/i', $classCss) !== 1) {
             $errors[] = sprintf('동적 UI 클래스 계열에 공통 CSS가 없습니다: %s', $className);
         }
         continue;
     }
 
-    if (! str_contains($css, '.' . $className)) {
+    if (! str_contains($classCss, '.' . $className)) {
         $errors[] = sprintf('화면에서 사용하는 공통 CSS 클래스가 없습니다: %s', $className);
     }
 }

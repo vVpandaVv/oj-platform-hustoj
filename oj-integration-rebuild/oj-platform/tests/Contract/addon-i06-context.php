@@ -157,10 +157,13 @@ final class I06UserGateway implements WordPressUserGateway
 {
     /** @var array<int, true> */
     public array $existing = [];
+    /** @var array<int, UserIdentity> */
+    public array $identities = [];
 
     public function currentUser(): ?UserIdentity { return null; }
     public function findById(int $userId): ?UserIdentity
     {
+        if (isset($this->identities[$userId])) { return $this->identities[$userId]; }
         return isset($this->existing[$userId])
             ? new UserIdentity(
                 $userId,
@@ -332,8 +335,8 @@ $learningFirst = $gateway->listLearningContexts(new AddonLearningContextQueryV1(
     1
 ));
 i06ContextAssert($learningFirst->isSuccessful(), '학생 학습 Context 첫 page가 성공해야 합니다.');
-i06ContextSame(['class:42'], array_map(static fn ($item): string => $item->id(), $learningFirst->items()), '첫 학습 Context가 다릅니다.');
-i06ContextSame('class:42', $learningFirst->nextCursor(), '학습 Context cursor가 다릅니다.');
+i06ContextSame(['group:7'], array_map(static fn ($item): string => $item->id(), $learningFirst->items()), '첫 학습 Context는 그룹이어야 합니다.');
+i06ContextSame('group:7', $learningFirst->nextCursor(), '학습 Context cursor가 다릅니다.');
 
 $learningSecond = $gateway->listLearningContexts(new AddonLearningContextQueryV1(
     I06_LEARNER_A,
@@ -342,7 +345,7 @@ $learningSecond = $gateway->listLearningContexts(new AddonLearningContextQueryV1
     $learningFirst->nextCursor(),
     1
 ));
-i06ContextSame(['group:7'], array_map(static fn ($item): string => $item->id(), $learningSecond->items()), '두 번째 학습 Context가 다릅니다.');
+i06ContextSame(['class:42'], array_map(static fn ($item): string => $item->id(), $learningSecond->items()), '두 번째 학습 Context는 학급이어야 합니다.');
 i06ContextSame('', $learningSecond->nextCursor(), '마지막 학습 Context cursor는 비어야 합니다.');
 
 $unknownLearningCursor = $gateway->listLearningContexts(new AddonLearningContextQueryV1(
@@ -495,6 +498,47 @@ $groupRoster = $gateway->listAssignmentLearners(new AddonAssignmentRosterQueryV1
 ));
 i06ContextAssert($groupRoster->isSuccessful(), '그룹 배정 명단이 성공해야 합니다.');
 i06ContextSame([I06_LEARNER_A], array_map(static fn ($item): int => $item->learnerUserId(), $groupRoster->items()), '그룹 명단이 다릅니다.');
+
+// Profile display values must not prevent assigning work to an otherwise valid learner.
+foreach ([
+    [str_repeat('가', 140), str_repeat('가', 120)],
+    [str_repeat('가́', 92), str_repeat('가́', 60)],
+    ["학\n생\r이\t름\x00\x01\x7F", '학 생 이 름   '],
+    ['김학생 (1-1)', '김학생 (1-1)'],
+    ['', ''],
+    ["\xC3\x28", ''],
+] as [$storedName, $expectedName]) {
+    $identity = new UserIdentity(I06_LEARNER_A, 'fixture-learner', '', $storedName, [], $storedName);
+    $users->identities[I06_LEARNER_A] = $identity;
+    $namePage = $gateway->listAssignmentLearners(new AddonAssignmentRosterQueryV1(
+        I06_TEACHER, 'group', 'group:7', $groupContext->snapshot()->revision()
+    ));
+    i06ContextAssert($namePage->isSuccessful(), '긴 이름이나 표시용 제어문자로 학생 전체 명단이 실패하면 안 됩니다.');
+    i06ContextSame([I06_LEARNER_A], array_map(static fn ($item): int => $item->learnerUserId(), $namePage->items()), '표시용 이름을 다듬을 때 학생을 제외하면 안 됩니다.');
+    i06ContextSame($expectedName, $namePage->items()[0]->displayName(), '표시 이름의 UTF-8 문자 경계·단일행 처리가 다릅니다.');
+    i06ContextSame($expectedName, $namePage->items()[0]->managementName(), '관리용 이름도 같은 공개 계약 범위를 지켜야 합니다.');
+    i06ContextSame($storedName, $identity->displayName(), '저장된 사용자 이름은 변경하면 안 됩니다.');
+}
+$classes->learners[42] = [I06_LEARNER_A, I06_LEARNER_B];
+$longName = str_repeat('가́', 92);
+$users->identities[I06_LEARNER_A] = new UserIdentity(I06_LEARNER_A, 'fixture-learner', '', $longName, [], '관리 이름');
+$longFirst = $gateway->listAssignmentLearners(new AddonAssignmentRosterQueryV1(
+    I06_TEACHER, 'class', 'class:42', $contextRevision, null, '', 1
+));
+i06ContextSame(str_repeat('가́', 60), $longFirst->items()[0]->displayName(), '긴 표시 이름은 UTF-8을 보존하며 120자로 제한해야 합니다.');
+i06ContextSame('관리 이름', $longFirst->items()[0]->managementName(), '별도로 저장한 정상 관리용 이름은 유지해야 합니다.');
+$users->identities[I06_LEARNER_A] = new UserIdentity(I06_LEARNER_A, 'fixture-learner', '', $longName . '추가', [], '관리 이름');
+$longSecond = $gateway->listAssignmentLearners(new AddonAssignmentRosterQueryV1(
+    I06_TEACHER, 'class', 'class:42', $contextRevision, $longFirst->rosterRevision(), $longFirst->nextCursor(), 1
+));
+i06ContextAssert($longFirst->isSuccessful() && $longSecond->isSuccessful(), '화면에 전달하는 이름이 같으면 두 번째 명단 페이지도 성공해야 합니다.');
+i06ContextSame($longFirst->rosterRevision(), $longSecond->rosterRevision(), '정규화된 이름의 명단 revision이 일치해야 합니다.');
+$users->identities[I06_LEARNER_A] = new UserIdentity(I06_LEARNER_A, 'fixture-learner', '', '수정된 이름', [], '관리 이름');
+$nameChanged = $gateway->listAssignmentLearners(new AddonAssignmentRosterQueryV1(
+    I06_TEACHER, 'class', 'class:42', $contextRevision, $longFirst->rosterRevision(), $longFirst->nextCursor(), 1
+));
+i06ContextAssert(!$nameChanged->isSuccessful(), '실제로 전달하는 이름이 바뀌면 기존 페이지 상태를 계속 사용하면 안 됩니다.');
+$users->identities = [];
 
 $classes->throwOnRoster = true;
 $providerFailure = $gateway->listAssignmentLearners(new AddonAssignmentRosterQueryV1(

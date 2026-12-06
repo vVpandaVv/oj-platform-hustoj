@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="640" viewBox="0 0 1000 640">
+<rect width="1000" height="640" fill="white"/><style>text{font-family:'Malgun Gothic',Arial,sans-serif;font-size:31px;fill:#17232a}.t{font-size:36px;font-weight:700}.s{font-size:24px}.mono{font-family:Consolas,monospace;font-size:38px;letter-spacing:0}</style>
+<text x="42" y="55" class="t">비트 마스크는 선택한 자리만 남긴다</text>
+<text x="42" y="101" class="s">각 세로줄이 같은 비트 자리다. AND는 두 입력이 모두 1인 자리만 1이다.</text>
+<rect x="730" y="139" width="70" height="337" fill="#d8f0e9"/>
+<path d="M310 140V475 M380 140V475 M450 140V475 M520 140V475 M590 140V475 M660 140V475 M730 140V475 M800 140V475 M870 140V475 M310 202H870 M310 285H870 M310 368H870 M310 475H870" fill="none" stroke="#c6d4da" stroke-width="2"/>
+<text x="45" y="184" class="s">자리값</text><g text-anchor="middle" class="s"><text x="345" y="184">128</text><text x="415" y="184">64</text><text x="485" y="184">32</text><text x="555" y="184">16</text><text x="625" y="184">8</text><text x="695" y="184">4</text><text x="765" y="184">2</text><text x="835" y="184">1</text></g>
+<text x="45" y="258">status 0x03</text><text x="45" y="342">mask 0x02</text><text x="45" y="432">AND 결과</text>
+<g text-anchor="middle" class="mono"><text x="345" y="258">0</text><text x="415" y="258">0</text><text x="485" y="258">0</text><text x="555" y="258">0</text><text x="625" y="258">0</text><text x="695" y="258">0</text><text x="765" y="258">1</text><text x="835" y="258">1</text>
+<text x="345" y="342">0</text><text x="415" y="342">0</text><text x="485" y="342">0</text><text x="555" y="342">0</text><text x="625" y="342">0</text><text x="695" y="342">0</text><text x="765" y="342">1</text><text x="835" y="342">0</text>
+<text x="345" y="432">0</text><text x="415" y="432">0</text><text x="485" y="432">0</text><text x="555" y="432">0</text><text x="625" y="432">0</text><text x="695" y="432">0</text><text x="765" y="432">1</text><text x="835" y="432">0</text></g>
+<text x="45" y="540">00000010 = 0x02 → 결과가 0이 아니므로 선택 비트가 켜져 있다.</text>
+<text x="45" y="592" class="s">대조: 0x01 AND 0x02 = 0. 다른 비트가 켜져 있어도 선택 비트는 꺼져 있다.</text>
+</svg>

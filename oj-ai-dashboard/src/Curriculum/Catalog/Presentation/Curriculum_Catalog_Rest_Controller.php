@@ -14,6 +14,7 @@ use LogicException;
 use OJAI\Dashboard\Curriculum\Catalog\Application\Curriculum_Catalog_Failure;
 use OJAI\Dashboard\Curriculum\Catalog\Application\Manage_Curriculum_Catalog;
 use OJAI\Dashboard\Curriculum\Catalog\Domain\Curriculum_Catalog_Profile;
+use OJAI\Dashboard\Platform\Site_Change_Log;
 use OJAI\Dashboard\Rest\Correlation_Id_Factory;
 use OJAI\Dashboard\Rest\Rest_Envelope_Factory;
 use OJAI\Dashboard\Rest\Rest_Permission_Handoff;
@@ -256,6 +257,7 @@ final class Curriculum_Catalog_Rest_Controller {
 		} catch ( Throwable ) {
 			return $this->problem( 503, $correlation_id );
 		}
+		Site_Change_Log::record_curriculum( 'curriculum', $grant->metadata()->actor_user_id(), $result );
 		return $this->command_success( $result, 'curriculum', $correlation_id );
 	}
 
@@ -293,6 +295,7 @@ final class Curriculum_Catalog_Rest_Controller {
 		} catch ( Throwable ) {
 			return $this->problem( 503, $correlation_id );
 		}
+		Site_Change_Log::record_curriculum( 'standard', $grant->metadata()->actor_user_id(), $result );
 		return $this->command_success( $result, 'achievement_standard', $correlation_id );
 	}
 

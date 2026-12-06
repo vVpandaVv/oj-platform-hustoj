@@ -28,6 +28,10 @@ spl_autoload_register(static function (string $class): void {
     $prefix = 'LearningMaterials\\';
     if (str_starts_with($class, $prefix)) {
         $path = LEARNING_MATERIALS_PATH . 'src/' . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
+        if (($_GET['design'] ?? '') === 'before' && str_starts_with($class, 'LearningMaterials\\Addon\\')) {
+            $before = dirname(__DIR__, 2) . '/_notes/verification/clean-workspace-rebuild-20261204/learning/before-source/learning-materials/src/' . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
+            if (is_file($before)) $path = $before;
+        }
         if (file_exists($path)) require_once $path;
     }
 });
@@ -43,6 +47,7 @@ function esc_html_e(string $text, string $domain = ''): void { echo esc_html($te
 function esc_attr_e(string $text, string $domain = ''): void { echo esc_attr($text); }
 function selected(mixed $value, mixed $expected): void { if ($value === $expected) echo 'selected'; }
 function checked(mixed $value): void { if ($value) echo 'checked'; }
+function wp_json_encode(mixed $value): string { return (string) json_encode($value, JSON_UNESCAPED_UNICODE); }
 function wp_create_nonce(string $action): string { return 'fixture-nonce'; }
 function wp_nonce_field(string $action): void { echo '<input type="hidden" name="_wpnonce" value="fixture-nonce">'; }
 function wp_timezone(): DateTimeZone { return new DateTimeZone('Asia/Seoul'); }
@@ -51,6 +56,7 @@ function status_header(int $code): void { http_response_code($code); }
 function is_user_logged_in(): bool { return true; }
 function current_user_can(string $key): bool { return $GLOBALS['role'] === 'admin' || $key === 'learning_materials_view'; }
 function get_current_user_id(): int { return 1; }
+function user_can(int $actor, string $key): bool { return $actor === 1 && current_user_can($key); }
 function wp_salt(string $scheme): string { return 'fixture-test-salt'; }
 function check_ajax_referer(string $action, string $name, bool $die): bool { return ($_POST[$name] ?? '') === 'fixture-nonce'; }
 function wp_send_json_success(array $data): never { header('Content-Type: application/json'); echo json_encode(array('success' => true, 'data' => $data)); exit; }
@@ -62,11 +68,14 @@ function wp_parse_url(string $url, int $component): mixed { return parse_url($ur
 $wpdb = new class {
     public string $prefix = 'wp_';
     public array $rows = array();
-    public function prepare(string $sql, int $id): string { return str_replace('%d', (string) $id, $sql); }
+    public function prepare(string $sql, mixed ...$args): string { return vsprintf(str_replace('%s', "'%s'", $sql), $args); }
     public function get_row(string $sql, string $format): ?array { preg_match('/id = (\d+)/', $sql, $match); return $this->rows[(int) ($match[1] ?? 0)] ?? null; }
     public function get_results(string $sql, string $format): array {
         if (str_contains($sql, 'learning_material_groups')) return array(array('material_id' => 2, 'group_id' => 'secret'));
-        return array_values($this->rows);
+        $rows = array_values($this->rows);
+        if (preg_match('/WHERE id IN \(([0-9,]+)\)/', $sql, $ids)) { $wanted = array_map('intval', explode(',', $ids[1])); $rows = array_values(array_filter($rows, static fn ($row) => in_array($row['id'], $wanted, true))); }
+        usort($rows, static fn ($a, $b) => ($b['is_pinned'] <=> $a['is_pinned']) ?: ($b['id'] <=> $a['id']));
+        return $rows;
     }
     public function get_col(string $sql): array { return str_contains($sql, 'material_id = 2 ') ? array('secret') : array(); }
 };
@@ -79,10 +88,19 @@ for ($id = 1; $id <= 24; $id++) {
         'publish_from' => $id === 5 ? '2099-01-01 00:00:00' : null, 'publish_until' => $id === 6 ? '2000-01-01 00:00:00' : null);
 }
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
-if (preg_match('~^/assets/(public.css|console.css|catalog.css|preview.js)$~', $path, $match)) {
+if (preg_match('~^/assets/(workspace.css|console.css|public.css|catalog.css|preview.js|edit-form.js)$~', $path, $match)) {
     $folder = str_ends_with($match[1], '.js') ? 'js' : 'css';
     header('Content-Type: ' . ($folder === 'js' ? 'application/javascript' : 'text/css'));
-    readfile(LEARNING_MATERIALS_PATH . 'resources/' . $folder . '/' . $match[1]); exit;
+    $assetPath = LEARNING_MATERIALS_PATH . 'resources/' . $folder . '/' . $match[1];
+    if (($_GET['design'] ?? '') === 'before' && $folder === 'css') $assetPath = dirname(__DIR__, 2) . '/_notes/verification/clean-workspace-rebuild-20261204/learning/before-source/learning-materials/resources/css/' . $match[1];
+    readfile($assetPath); exit;
+}
+if (preg_match('~^/fonts/pretendard/(PretendardVariable\.subset\.[0-9]+\.woff2)$~', $path, $font)) { header('Content-Type: font/woff2'); readfile(dirname(__DIR__, 2) . '/oj-integration-rebuild/oj-platform/resources/ui/fonts/pretendard/' . $font[1]); exit; }
+if ($path === '/platform.css' || $path === '/platform.js') {
+    $asset = $path === '/platform.css' ? 'css/oj-ui-system.css' : 'js/oj-ui.js';
+    header('Content-Type: ' . ($path === '/platform.css' ? 'text/css' : 'application/javascript'));
+    if ($path === '/platform.css' && ($_GET['design'] ?? '') === 'before') readfile(dirname(__DIR__, 2) . '/_notes/verification/clean-workspace-rebuild-20261204/learning/before-assets/core-2.16.3.css');
+    else readfile(dirname(__DIR__, 2) . '/oj-integration-rebuild/oj-platform/resources/ui/' . $asset); exit;
 }
 if ($path === '/wp-admin/admin-post.php') {
     $action = $_REQUEST['action'] ?? '';
@@ -106,8 +124,10 @@ $response = $handler->handle($request);
 http_response_code($response->status);
 header('Content-Type: text/html; charset=utf-8');
 echo '<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . esc_html($response->title) . '</title>';
-echo '<style>body{font-family:system-ui,sans-serif;margin:24px;background:#f7f8fa;color:#222}label{display:block}input,select,textarea{box-sizing:border-box;width:100%;padding:10px;border:1px solid #bbb;border-radius:8px}input[type=checkbox]{width:auto}button,a.ojp-button{padding:9px 14px;border:1px solid #aaa;border-radius:8px;background:white;color:inherit;text-decoration:none;display:inline-block;cursor:pointer}.ojp-field{margin-bottom:12px}.ojp-field-help{font-size:13px;color:#555}.ojp-heading-actions,.ojp-page-header{display:flex;gap:12px;align-items:center;justify-content:space-between}.ojp-status-badge{font-size:12px;padding:3px 7px;border-radius:6px;background:#e8eef0}.ojp-table-wrap{overflow:auto}.ojp-table{width:100%;border-collapse:collapse}.ojp-table td,.ojp-table th{padding:12px;border-bottom:1px solid #ddd;text-align:left}.ojp-visually-hidden{position:absolute;clip:rect(0,0,0,0)}fieldset{border:1px solid #ccc;border-radius:8px;margin-bottom:16px}.ojp-empty-state{padding:24px}</style>';
-echo '<link rel="stylesheet" href="/assets/catalog.css"><link rel="stylesheet" href="/assets/' . ($console ? 'console.css' : 'public.css') . '">';
+$beforeDesign = ($_GET['design'] ?? '') === 'before';
+echo '<link rel="stylesheet" href="/platform.css' . ($beforeDesign ? '?design=before' : '') . '">';
+foreach ($beforeDesign ? [($console ? 'console.css' : 'public.css'), 'catalog.css'] : ['workspace.css'] as $css) echo '<link rel="stylesheet" href="/assets/' . $css . ($beforeDesign ? '?design=before' : '') . '">';
+echo '<script defer src="/platform.js"></script></head><body class="ojp-app"><main class="ojp-shell">';
 if (($_GET['test_width'] ?? '') === '342') echo '<style>body{width:342px}</style>';
-echo $response->body . '<script src="/assets/preview.js"></script></html>';
+echo $response->body . '<script src="/assets/' . ($console ? 'edit-form.js' : 'preview.js') . '"></script></main></body></html>';
 }

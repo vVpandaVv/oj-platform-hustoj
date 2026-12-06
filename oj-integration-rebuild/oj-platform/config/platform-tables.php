@@ -4,6 +4,20 @@ declare(strict_types=1);
 
 $groups = [
     'settings' => ['ai_usage_logs', 'addon_ai_requests'],
+    'assessment_workflow' => ['assessment_workflow_records','assessment_workflow_history','assessment_workflow_commands'],
+    'assessment_participation' => [
+        'assessment_participation_policies',
+        'assessment_participation_leases',
+        'assessment_participation_locks',
+        'assessment_participation_events',
+        'assessment_participation_collectors',
+        'assessment_participation_handoffs',
+        'assessment_participation_commands',
+        'assessment_participation_audit',
+        'assessment_participation_native_deployments',
+        'assessment_participation_native_runs',
+        'assessment_participation_quiz_access_grants',
+    ],
     'auth' => [
         'user_profiles',
         'user_preferences',
@@ -13,6 +27,14 @@ $groups = [
         'user_agreement_log',
         'user_login_log',
         'deleted_users',
+        'schools',
+        'school_members',
+        'change_log',
+        'admin_notifications',
+        'school_defaults',
+        'teacher_variants',
+        'content_shares',
+        'content_editors',
     ],
     'submissions' => [
         'submission_contexts',
@@ -23,6 +45,10 @@ $groups = [
         'learning_groups',
         'group_managers',
         'group_memberships',
+        'group_assessment_manual',
+        'group_assessment_marks',
+        'group_assessment_reports',
+        'group_assessment_events',
     ],
     'classes' => [
         'classes',
@@ -30,6 +56,8 @@ $groups = [
         'class_enrollments',
         'class_group_links',
         'class_problem_links',
+        'class_assessment_results',
+        'class_assessment_history',
     ],
     'contests' => [
         'contest_settings',
@@ -74,6 +102,8 @@ $groups = [
 
 $waves = [
     'settings' => 10,
+    'assessment_workflow' => 11,
+    'assessment_participation' => 12,
     'jobs' => 0,
     'auth' => 1,
     'problems' => 2,

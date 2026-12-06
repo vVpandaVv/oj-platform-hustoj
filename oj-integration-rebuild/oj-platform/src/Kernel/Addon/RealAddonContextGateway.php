@@ -99,11 +99,7 @@ final class RealAddonContextGateway implements
                 }
                 // 'site'/'user' have no backing mechanism yet — contribute nothing.
             }
-            usort(
-                $entries,
-                static fn (array $left, array $right): int =>
-                    [$left[0], $left[1]] <=> [$right[0], $right[1]]
-            );
+            usort($entries, self::compareContextEntries(...));
 
             $start = 0;
             if ($query->cursor() !== '') {
@@ -173,11 +169,7 @@ final class RealAddonContextGateway implements
                     }
                 }
             }
-            usort(
-                $entries,
-                static fn (array $left, array $right): int =>
-                    [$left[0], $left[1]] <=> [$right[0], $right[1]]
-            );
+            usort($entries, self::compareContextEntries(...));
 
             $start = $this->contextCursorStart($entries, $query->cursor());
             if ($start === null) {
@@ -489,14 +481,17 @@ final class RealAddonContextGateway implements
         }
 
         $candidateMap = array_fill_keys($candidateUserIds, true);
-        $learnerIdentities = [];
+        $learnerNames = [];
         foreach ($this->users->findMany($candidateUserIds) as $identity) {
             $userId = $identity->userId();
             if (isset($candidateMap[$userId])) {
-                $learnerIdentities[$userId] = $identity;
+                $learnerNames[$userId] = [
+                    'display_name' => self::rosterName($identity->displayName()),
+                    'management_name' => self::rosterName($identity->nickname()),
+                ];
             }
         }
-        $learnerUserIds = array_keys($learnerIdentities);
+        $learnerUserIds = array_keys($learnerNames);
         sort($learnerUserIds, SORT_NUMERIC);
         $rosterRevisionSource = json_encode([
             'contract' => 'roster-v2',
@@ -506,8 +501,8 @@ final class RealAddonContextGateway implements
             'learners' => array_map(
                 static fn (int $userId): array => [
                     'id' => $userId,
-                    'display_name' => $learnerIdentities[$userId]->displayName(),
-                    'management_name' => $learnerIdentities[$userId]->nickname(),
+                    'display_name' => $learnerNames[$userId]['display_name'],
+                    'management_name' => $learnerNames[$userId]['management_name'],
                 ],
                 $learnerUserIds
             ),
@@ -548,8 +543,8 @@ final class RealAddonContextGateway implements
                         (string) $contextId,
                         (string) $userId,
                     ])),
-                    $learnerIdentities[$userId]->displayName(),
-                    $learnerIdentities[$userId]->nickname()
+                    $learnerNames[$userId]['display_name'],
+                    $learnerNames[$userId]['management_name']
                 ),
             $slice
         );
@@ -732,6 +727,15 @@ final class RealAddonContextGateway implements
         return $enabled ? 'active' : 'inactive';
     }
 
+    /** Bound presentation fields to the public DTO while preserving the learner's identity and stored profile. */
+    private static function rosterName(string $raw): string
+    {
+        $singleLine = preg_replace('/[\x00-\x1F\x7F]/', ' ', $raw) ?? '';
+        // The DTO counts Unicode code points, including combining marks. PCRE keeps
+        // this boundary valid even when the optional mbstring extension is absent.
+        return preg_match('/\A.{0,120}/us', $singleLine, $matches) === 1 ? $matches[0] : '';
+    }
+
     private function safeLabel(string $raw, string $fallback): string
     {
         $stripped = preg_replace('/[\x00-\x1F\x7F]/', ' ', strip_tags($raw)) ?? '';
@@ -740,6 +744,29 @@ final class RealAddonContextGateway implements
         $label = trim($label);
 
         return $label !== '' ? $label : $fallback;
+    }
+
+    /**
+     * Groups (student cohorts) come first, then classes (lesson problem bundles,
+     * kept only so records that targeted them earlier keep working); stable by id
+     * within each type.
+     *
+     * @param array<int, mixed> $left
+     * @param array<int, mixed> $right
+     */
+    private static function compareContextEntries(array $left, array $right): int
+    {
+        return [self::contextTypeRank((string) $left[0]), $left[0], $left[1]]
+            <=> [self::contextTypeRank((string) $right[0]), $right[0], $right[1]];
+    }
+
+    private static function contextTypeRank(string $type): int
+    {
+        return match ($type) {
+            'group' => 0,
+            'class' => 1,
+            default => 2,
+        };
     }
 
     private static function containsCi(string $haystack, string $needle): bool

@@ -37,6 +37,16 @@ final class WpdbRepository implements Repository
         return $data;
     }
 
+    /** Bounded source authorization: never fetch student answers for publication lookup. */
+    public function activitiesByIds(array $ids): array {
+        $ids=array_values(array_unique(array_filter(array_map('intval',$ids),static fn(int $id):bool=>$id>0)));
+        if(!$ids||count($ids)>100)throw new DomainException('활동 조회 범위를 확인하세요.');
+        $marks=implode(',',array_fill(0,count($ids),'%d'));
+        $rows=$this->db->get_results($this->db->prepare('SELECT * FROM `'.$this->table('activities').'` WHERE id IN ('.$marks.')',...$ids),ARRAY_A);
+        if(!is_array($rows))throw new RuntimeException('활동 목록을 읽지 못했습니다.');
+        return array_map(fn(array $row):array=>$this->activity($row),$rows);
+    }
+
     public function findActivity(int $id): ?array
     {
         $row = $this->db->get_row($this->db->prepare('SELECT * FROM `' . $this->table('activities') . '` WHERE id=%d', $id), ARRAY_A);
@@ -57,6 +67,14 @@ final class WpdbRepository implements Repository
             + $this->decode((string) $row['data_json']);
     }
 
+    /** Native first event and attempt are committed together; no answer field is changed by this receipt. */
+    public function participationReservation(int $activity,int $student,int $attempt): ?string
+    {
+        $row=$this->db->get_row($this->db->prepare('SELECT e.payload_json FROM `'.$this->table('events').'` e INNER JOIN `'.$this->table('attempts').'` a ON a.id=e.attempt_id WHERE a.activity_id=%d AND a.user_id=%d AND a.id=%d ORDER BY e.id LIMIT 1',$activity,$student,$attempt),ARRAY_A);
+        if($this->db->last_error!=='')throw new RuntimeException('참여 시작 원장을 읽지 못했습니다.');$data=$row?$this->decode($row['payload_json']):null;return is_string($data['participationReservationId']??null)?$data['participationReservationId']:null;
+    }
+    public function hasAttempts(int $activity): bool
+    {return $this->db->get_var($this->db->prepare('SELECT id FROM `'.$this->table('attempts').'` WHERE activity_id=%d LIMIT 1',$activity))!==null;}
     public function findAttempt(int $activityId, int $userId): ?array
     {
         $row = $this->db->get_row($this->db->prepare('SELECT * FROM `' . $this->table('attempts')
@@ -157,6 +175,7 @@ final class WpdbRepository implements Repository
         try {
             if ($this->extended) {
                 // Same queue lock as admission/accounting, so erasure cannot lose another teacher's usage.
+                $this->must($this->db->query($this->db->prepare('DELETE FROM ' . $this->table('reports') . ' WHERE teacher_id=%d OR members LIKE %s', $userId, '%,' . $userId . ',%')));
                 $raw = $this->db->get_var($this->db->prepare('SELECT data_json FROM `' . $this->table('generation_control') . '` WHERE scope_key=%s FOR UPDATE', 'queue'));
                 if (is_string($raw)) {
                     $control = $this->decode($raw); unset($control['teachers'][(string) $userId]);
@@ -196,6 +215,9 @@ final class WpdbRepository implements Repository
         if ($this->extended) {
             $practices = $this->db->query($this->db->prepare('DELETE FROM `' . $this->table('practices') . '` WHERE updated_at < %s', $cutoff));
             $this->must($practices);
+            $removed = $this->db->query($this->db->prepare('DELETE FROM ' . $this->table('reports') . ' WHERE saved_at < %s', $cutoff));
+            $this->must($removed);
+            $practices += $removed;
         }
         return (int) $events + (int) $attempts + (int) $generations + (int) $practices;
     }

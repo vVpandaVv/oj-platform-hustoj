@@ -1,6 +1,6 @@
-import { compileProject } from './compile.js?v=1.0.2';
-import { BeginnerEngine } from './modes.js?v=1.0.2';
-import { spec, pinWidth, key, isSequential, signal, formatSignal } from './model.js?v=1.0.2';
+import { compileProject } from './compile.js?v=1.0.4';
+import { BeginnerEngine } from './modes.js?v=1.0.4';
+import { spec, pinWidth, key, isSequential, isFF, signal, formatSignal } from './model.js?v=1.0.4';
 
 export function feedbackNodes(project) {
     const graph = new Map(project.nodes.map(n => [n.id, []])), sequential = new Set(project.nodes.filter(n => isSequential(n.type)).map(n => n.id));
@@ -39,6 +39,22 @@ export function diagnose(project, engine, routing = null) {
     return [...new Map(result.map(issue => [issue.id, issue])).values()];
 }
 
+function checkStateTableClocks(project, states) {
+    if (!states.some(n => isFF(n.type))) return;
+    const nodes = new Map(project.nodes.map(n => [n.id, n]));
+    const fanout = new Map(project.nodes.map(n => [n.id, []]));
+    for (const { from, to } of project.wires) {
+        const source = nodes.get(from.node), target = nodes.get(to.node);
+        if (isFF(target.type) && to.pin !== 'CLK') continue;
+        if (pinWidth(source, from.pin, true) === pinWidth(target, to.pin, false)) fanout.get(source.id).push(target.id);
+    }
+    // Component boundary buffers and logic on a clock path survive flattening.
+    const clocked = new Set(project.nodes.filter(n => n.type === 'CLOCK').map(n => n.id));
+    for (const id of clocked) for (const next of fanout.get(id)) clocked.add(next);
+    const missing = states.find(n => isFF(n.type) && !clocked.has(n.id));
+    if (missing) throw new Error(`${missing.label}의 CLK까지 이어지는 클록 장치가 필요합니다. 스위치로 클록을 조작한다면 사본에서 클록 장치로 바꿔 상태표를 확인하세요.`);
+}
+
 export function truthTable(source) {
     const project = structuredClone(source); project.stimuli = [];
     const compiled = compileProject(project).project;
@@ -47,7 +63,7 @@ export function truthTable(source) {
     const states = compiled.nodes.filter(n => isSequential(n.type));
     const inputBits = inputs.reduce((a, n) => a + pinWidth(n, 'Q', true), 0), stateBits = states.reduce((a, n) => a + pinWidth(n, 'Q', true), 0);
     if (inputBits + stateBits > 8) throw new Error('자동 표는 입력 비트 + 상태 비트 합계 8개(최대 256행)까지 지원합니다. 회로를 부품으로 나눠 검사하세요.');
-    if (states.some(n => n.type.endsWith('FF') || n.type === 'WREG') && !compiled.nodes.some(n => n.type === 'CLOCK')) throw new Error('상태 전이표에는 클록 장치를 연결하세요. CLK를 직접 스위치로 조작하는 회로는 클록 장치로 바꾼 사본에서 검사하세요.');
+    checkStateTableClocks(compiled, states);
     let outputs = project.nodes.filter(n => ['LED', 'PROBE', 'BUS_OUT'].includes(n.type)).map(n => ({ node: n.id, pin: 'A', output: false, label: n.label }));
     if (!outputs.length) outputs = project.nodes.flatMap(n => spec(n).outputs.filter(p => !project.wires.some(w => w.from.node === n.id && w.from.pin === p)).map(p => ({ node: n.id, pin: p, output: true, label: `${n.label}.${p}` })));
     if (!outputs.length) throw new Error('관찰할 LED·프로브·버스 출력 또는 연결되지 않은 출력 핀이 필요합니다.');

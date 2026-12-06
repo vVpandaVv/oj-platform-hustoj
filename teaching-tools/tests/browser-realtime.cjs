@@ -406,7 +406,7 @@ async function draw(page, y, finish = true) {
         await student.screenshot({ path: path.join(output, 'student-left-mobile.png') });
         const joinsBeforeOtherPage = manualJoins;
         await student.goto(origin + '/other');
-        await student.waitForSelector('.htt-assigned-activities a');
+        await student.waitForSelector('.htt-assigned-activities button');
         await new Promise((resolve) => setTimeout(resolve, 500));
         assert.equal(manualJoins, joinsBeforeOtherPage, 'Other OJ pages must not automatically rejoin a lesson the student left');
         assert.equal(new URL(student.url()).pathname, '/other');

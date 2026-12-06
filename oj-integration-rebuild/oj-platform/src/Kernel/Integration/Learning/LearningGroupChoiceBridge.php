@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace CodingPanda\OjPlatform\Kernel\Integration\Learning;
 
+use CodingPanda\OjPlatform\Modules\Groups\Contract\GroupSchoolLookup;
 use CodingPanda\OjPlatform\Modules\Settings\Contract\FeatureFlags;
 use CodingPanda\OjPlatform\Shared\Selection\ChoiceProvider;
 use CodingPanda\OjPlatform\Shared\Selection\GroupMembershipProvider;
 
 final class LearningGroupChoiceBridge implements
     ChoiceProvider,
-    GroupMembershipProvider
+    GroupMembershipProvider,
+    GroupSchoolLookup
 {
     private ?ChoiceProvider $provider = null;
 
@@ -48,6 +50,12 @@ final class LearningGroupChoiceBridge implements
         return $this->provider->activeGroupIdsForUser($userId);
     }
 
+    public function learnerDatesThroughGroupLinks(array $linkedAt): array
+    {
+        return $this->isAvailable() && method_exists($this->provider, 'learnerDatesThroughGroupLinks')
+            ? $this->provider->learnerDatesThroughGroupLinks($linkedAt) : [];
+    }
+
     public function activeUserIdsForGroups(array $groupIds): array
     {
         if (
@@ -58,5 +66,12 @@ final class LearningGroupChoiceBridge implements
         }
 
         return $this->provider->activeUserIdsForGroups($groupIds);
+    }
+
+    public function schoolKeyOfGroup(int $groupId): ?int
+    {
+        return $this->isAvailable() && $this->provider instanceof GroupSchoolLookup
+            ? $this->provider->schoolKeyOfGroup($groupId)
+            : null;
     }
 }

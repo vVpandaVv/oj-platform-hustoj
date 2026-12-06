@@ -1,6 +1,6 @@
 # 화면·JavaScript·REST API
 
-기준: **OJ Platform 2.5.9 / Addon API 1.9.0**, WordPress 6.6 이상, PHP 8.3 이상. 등록과 Runtime 사용법은 [PHP API](php-api.md), 실행 가능한 전체 코드는 [시작 예제](examples/oj-addon-starter/)를 참고합니다.
+기준: **OJ Platform 2.18.0 / Addon API 1.17.0**, WordPress 6.6 이상, PHP 8.3 이상. 공개 PHP 타입 127개의 형식은 [API 목록](api-reference.json), 등록과 Runtime 사용법은 [PHP API](php-api.md), 실행 가능한 기본 코드는 [시작 예제](examples/oj-addon-starter/)를 참고합니다.
 
 ## 1. 화면을 플랫폼 셸에 연결하기
 
@@ -27,7 +27,9 @@ return AddonPageResponseV1::page(
 );
 ```
 
-`layout`의 기본값은 `standard`, 다크 모드 지원 기본값은 `false`입니다. `wide`는 콘텐츠 폭을 넓히고 `immersive`는 사이드바를 접습니다. 화면 처리 실패를 표현할 때는 `AddonPageResponseV1::unavailable($message, $code)`를 반환하면 503 화면이 표시됩니다. 반환 HTML은 애드온이 직접 escaping합니다.
+`layout`의 기본값은 `standard`, 다크 모드 지원 기본값은 `false`입니다. `wide`는 콘텐츠 폭을 넓히고 `immersive`는 사이드바를 아이콘 막대로 접습니다. 화면 처리 실패를 표현할 때는 `AddonPageResponseV1::unavailable($message, $code)`를 반환하면 503 화면이 표시됩니다. 반환 HTML은 애드온이 직접 escaping합니다.
+
+API 1.13부터 메뉴는 선언한 그룹에 표시됩니다. 1.13 이상만 지원하는 애드온은 콘솔 메뉴 하나와 `consoleLocalNav()`로 하위 화면을 구성합니다. 로컬 내비는 `ojp-page-header` 아래에 표시하며, 항목 내부 탭에 `data-ojp-item-nav`를 지정하면 중복 내비를 생략합니다. [메뉴 계약](../oj-integration-rebuild/oj-platform/docs/addon-api-1.13.md)과 [공통 UI 키트](../oj-integration-rebuild/oj-platform/docs/addon-ui-kit.md)에 배치·권한 규칙이 있습니다.
 
 원문: [페이지 요청](../oj-integration-rebuild/oj-platform/src/AddonApi/V1/AddonPageRequestV1.php), [페이지 응답](../oj-integration-rebuild/oj-platform/src/AddonApi/V1/AddonPageResponseV1.php), [로컬 내비 정의](../oj-integration-rebuild/oj-platform/src/AddonApi/V1/AddonConsoleLocalNavItemV1.php).
 
@@ -200,7 +202,7 @@ if (accepted) {
 | 배경 | `--ojp-color-surface`, `--ojp-color-elevated`, `--ojp-color-subtle` |
 | 강조·테두리 | `--ojp-color-primary`, `--ojp-color-accent-bg`, `--ojp-color-line` |
 | 상태 | `--ojp-color-success`, `--ojp-color-warning`, `--ojp-color-danger`, `--ojp-color-info` |
-| 간격 | `--ojp-space-1`~`--ojp-space-8`: 4, 8, 12, 16, 24, 32, 40, 56px |
+| 간격 | `--ojp-space-1`~`--ojp-space-8`: 4, 8, 12, 16, 20, 24, 32, 40px |
 | 모서리 | `--ojp-radius-xs`, `--ojp-radius-sm`, `--ojp-radius-md`, `--ojp-radius-lg`, `--ojp-radius-xl`, `--ojp-radius-pill` |
 | 글꼴 | `--ojp-font-sans`, `--ojp-font-mono` |
 
@@ -331,3 +333,11 @@ if (element) {
 페이지 bundle과 site asset 양쪽에서 같은 파일을 사용할 때는 초기화를 중복 실행하지 않도록 표시를 둡니다. config provider가 사용자별 필요 여부를 판단하고, 실제 데이터 endpoint는 매번 현재 권한을 다시 검사합니다.
 
 원문: [site asset 정의](../oj-integration-rebuild/oj-platform/src/AddonApi/V1/AddonSiteAssetDefinitionV1.php), [config provider](../oj-integration-rebuild/oj-platform/src/AddonApi/V1/AddonSiteAssetConfigProviderV1.php), [통합 builder](../oj-integration-rebuild/oj-platform/src/AddonApi/V1/AddonIntegrationManifestBuilderV1.php).
+
+## 7. 학습 채팅·공통 평가·참여 화면 연결
+
+현재 화면 자료는 API 1.10의 채팅 제공자로 등록하고, 학생이 선택한 작업영역은 API 1.11의 `AddonChatSnapshotProviderV1`로 제공합니다. 브라우저가 보낸 식별자·필드는 서버에서 현재 페이지·사용자·원본 자료 권한과 대조합니다. [PHP 확장 안내](php-api.md#10-api-110117-확장-찾기)에서 연결할 인터페이스를 확인할 수 있습니다.
+
+평가 화면은 API 1.16의 gateway가 제공한 `assets()`의 공통 자산을 불러오고 `OJP.assessmentWorkflow.mount(host, config)`로 연결할 수 있습니다. `config.transport`는 자신의 REST 인증·nonce·원본 권한 검사를 거쳐 gateway를 호출합니다. 보고서 PDF는 `OJP.assessmentWorkflow.exportReport()`로 현재 조회 권한과 저장판을 재확인해 생성합니다. 인자·동의·공개 범위는 [평가 계약](../oj-integration-rebuild/oj-platform/docs/addon-api-1.16.md), 학생 전환은 [클라이언트 Context 계약](../oj-integration-rebuild/oj-platform/docs/assessment-workflow-client-context.md)을 따릅니다.
+
+API 1.17의 참여 화면 자산은 `participation()->assets()`에서 받습니다. 응시 시작·재개·종료와 자료 이동 요청은 서버의 원본 인가를 거칩니다. [참여 계약](../oj-integration-rebuild/oj-platform/docs/addon-api-1.17.md)의 gateway와 원본 콜백 형식으로 연결합니다.

@@ -33,7 +33,7 @@ final class PilotService implements SubmissionResearchRecorder, RecommendationPo
         return $this->store->transaction(function () use ($actor,$id,$revision,$protocol): int {
             if ($id === 0) {
                 $id = $this->store->create(['title'=>$protocol['title'],'owner_id'=>$actor,'status'=>'draft','revision'=>1,
-                    'data'=>['protocol'=>$protocol,'lesson'=>0,'phase'=>'draft','phase_started_at'=>$this->now()], 'created_at'=>$this->now(),'updated_at'=>$this->now()]);
+                    'data'=>Participation::mark(['protocol'=>$protocol,'lesson'=>0,'phase'=>'draft','phase_started_at'=>$this->now()]), 'created_at'=>$this->now(),'updated_at'=>$this->now()]);
                 $this->event($id,0,'created','pilot.created',['actor'=>$actor]);
             } else {
                 $s = $this->locked($actor,$id,$revision);
@@ -114,6 +114,7 @@ final class PilotService implements SubmissionResearchRecorder, RecommendationPo
 
     public function transition(int $actor,int $id,int $revision,string $next,string $reason=''):void
     {
+        Participation::current()?->freeze($actor,$this->management->managed($actor,$id),$next);
         $this->store->transaction(function ()use($actor,$id,$revision,$next,$reason):void {
             $s=$this->locked($actor,$id,$revision);$old=$s['status'];
             $allowed=['baseline'=>['pretest'],'pretest'=>['allocation_ready'],'allocated'=>['practice'],'practice'=>['between_lessons'],
@@ -192,7 +193,8 @@ final class PilotService implements SubmissionResearchRecorder, RecommendationPo
 
     public function timer(int $actor,int $id,int $revision,int $problemId,string $action):void
     {
-        $this->store->transaction(function()use($actor,$id,$revision,$problemId,$action):void {
+        $prepared=$action==='start'?Participation::current()?->prepare($actor):null;
+        $this->store->transaction(function()use($actor,$id,$revision,$problemId,$action,$prepared):void {
             [$s,$person]=$this->studentLocked($actor,$id,$revision);
             if(!in_array($problemId,$this->problemIds($s),true)||!in_array($action,['start','pause'],true)) {throw new DomainException('현재 활동의 문제를 선택해 주세요.');}
             if($this->assessmentFinished($s,$person)) {throw new DomainException('이미 평가를 마쳤습니다.');}
@@ -202,8 +204,9 @@ final class PilotService implements SubmissionResearchRecorder, RecommendationPo
             if($action==='pause' && ($session===null||$session['running_at']===null)) {return;}
             if($action==='start') {$this->pauseRunning($s,$person);}
             $this->event($id,$person['id'],'timer:'.bin2hex(random_bytes(12)),'pilot.timer',
-                ['activity'=>$this->activityKey($s),'problem_id'=>$problemId,'session_id'=>$session['id']??bin2hex(random_bytes(16)),'action'=>$action]);
+                ['activity'=>$this->activityKey($s),'problem_id'=>$problemId,'session_id'=>$session['id']??bin2hex(random_bytes(16)),'action'=>$action]+($prepared&&($prepared['managed']??false)?['participationReservation'=>$prepared['reservationId']]:[]));
         });
+        Participation::current()?->bind($actor,$prepared);
     }
 
     private function pauseRunning(array $s,array $person):void
@@ -216,6 +219,7 @@ final class PilotService implements SubmissionResearchRecorder, RecommendationPo
 
     public function bindSubmission(int $actor,int $problemId,int $submissionId):void
     {
+        Participation::current()?->requireStarted($actor);
         $ctx=$this->learner($actor);if($ctx===null){return;}$s=$ctx['study'];
         if(!in_array($s['status'],array_merge(P::ACTIVE,['paused']),true)){return;}
         $this->store->transaction(function()use($actor,$s,$problemId,$submissionId):void {
@@ -245,12 +249,14 @@ final class PilotService implements SubmissionResearchRecorder, RecommendationPo
 
     public function finish(int $actor,int $id,int $revision):void
     {
+        Participation::current()?->requireStarted($actor);
         $this->store->transaction(function()use($actor,$id,$revision):void {
             [$s,$p]=$this->studentLocked($actor,$id,$revision);
             if(!in_array($s['status'],['pretest','posttest'],true)){throw new DomainException('평가 중에만 최종 제출할 수 있습니다.');}
             $this->pauseRunning($s,$p);
             $this->event($id,$p['id'],'finished:'.$p['id'].':'.$s['status'],'pilot.finished',['phase'=>$s['status']]);
         });
+        Participation::current()?->bind($actor);
     }
 
     public function survey(int $actor,int $id,int $revision,array $answers):void

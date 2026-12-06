@@ -29,6 +29,7 @@ function is_user_logged_in(): bool { return get_current_user_id() > 0; }
 function current_user_can($capability): bool { return $GLOBALS['fixture_can_participate']; }
 function get_option($key, $default = false) { return $default; }
 function apply_filters($key, $value) { return $value; }
+function do_action($hook): void { $GLOBALS['fixture_actions'][] = $hook; }
 function wp_unslash($value) { return stripslashes((string) $value); }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
 function home_url($path = ''): string { return rtrim($GLOBALS['fixture_home'], '/') . '/' . ltrim($path, '/'); }
@@ -36,10 +37,12 @@ function get_query_var($key, $default = null) { return $GLOBALS['fixture_route_v
 function rest_url($path): string { return 'https://fixture.test/wp-json/' . $path; }
 function wp_timezone(): DateTimeZone { return new DateTimeZone('Asia/Seoul'); }
 function esc_url_raw($url): string { return $url; }
+function esc_url($url): string { return htmlspecialchars((string)$url, ENT_QUOTES, 'UTF-8'); }
 function wp_create_nonce($action): string { return 'fixture-nonce'; }
 function wp_salt($scheme = 'auth'): string { return 'platform-integration-explicit-test-salt-' . $scheme; }
 function __($text, $domain = ''): string { return $text; }
 function esc_attr($text): string { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
+function esc_html($text): string { return esc_attr($text); }
 function esc_attr_e($text, $domain = ''): void { echo esc_attr($text); }
 function esc_html_e($text, $domain = ''): void { echo esc_attr($text); }
 function wp_json_encode($data): string { return json_encode($data, JSON_THROW_ON_ERROR); }
@@ -109,7 +112,7 @@ $_GET = array();
 $_SERVER['REQUEST_URI'] = '/problems/123';
 $manifest = platform_fixture_manifest();
 platform_check(count($manifest->siteAssets()) === 1, 'Manifest must register the platform document extension.');
-platform_check($manifest->requiresAddonApi() === '^1.4', 'Unsupported Addon APIs must be rejected explicitly.');
+platform_check($manifest->requiresAddonApi() === '^1.16', 'Unsupported Addon APIs must be rejected explicitly.');
 $core = new class implements \CodingPanda\OjPlatform\Kernel\Addon\CoreContributionSnapshotProvider {
     public function snapshot(): \CodingPanda\OjPlatform\Kernel\Addon\CoreContributionSnapshot {
         return new \CodingPanda\OjPlatform\Kernel\Addon\CoreContributionSnapshot(array(), array(), array(), array('classes'), array('classes'), array(), array(), array());
@@ -120,10 +123,17 @@ $ledger = new class implements \CodingPanda\OjPlatform\Kernel\Addon\AddonNamespa
     public function bind(string $namespace, string $addonId): void {}
 };
 $candidate = \CodingPanda\OjPlatform\Kernel\Addon\AddonCandidate::manifest('focus-tracker', $manifest);
-$validated = (new \CodingPanda\OjPlatform\Kernel\Addon\AddonManifestValidator('2.3.22', '1.4.0', $core, $ledger))->validate(array($candidate));
+$validated = (new \CodingPanda\OjPlatform\Kernel\Addon\AddonManifestValidator('2.17.1', '1.16.0', $core, $ledger))->validate(array($candidate));
 platform_check($validated[0]->isAccepted(), 'The actual current platform manifest validator must accept all tracking contributions.');
-$older = (new \CodingPanda\OjPlatform\Kernel\Addon\AddonManifestValidator('2.3.22', '1.3.0', $core, $ledger))->validate(array($candidate));
+$older = (new \CodingPanda\OjPlatform\Kernel\Addon\AddonManifestValidator('2.17.1', '1.15.99', $core, $ledger))->validate(array($candidate));
 platform_check($older[0]->status() === 'incompatible', 'The actual platform validator rejects runtimes without site assets.');
+$old_platform = (new \CodingPanda\OjPlatform\Kernel\Addon\AddonManifestValidator('2.15.99', '1.16.0', $core, $ledger))->validate(array($candidate));
+platform_check($old_platform[0]->status() === 'incompatible', 'The actual platform validator rejects an older core even with the current API.');
+$previous_design = (new \CodingPanda\OjPlatform\Kernel\Addon\AddonManifestValidator('2.16.99', '1.16.0', $core, $ledger))->validate(array($candidate));
+platform_check($previous_design[0]->status() === 'incompatible', 'The new workspace requires the declared 2.17 components.');
+
+$before_bridge = (new \CodingPanda\OjPlatform\Kernel\Addon\AddonManifestValidator('2.17.0', '1.16.0', $core, $ledger))->validate(array($candidate));
+platform_check($before_bridge[0]->status() === 'incompatible', 'Public surfaces require the declared 2.17.1 bridge.');
 
 foreach (array('code', 'completion', 'blockly') as $mode) {
     $html = platform_fixture_document($mode);

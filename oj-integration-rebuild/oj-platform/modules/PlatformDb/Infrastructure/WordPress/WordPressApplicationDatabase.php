@@ -7,8 +7,21 @@ namespace CodingPanda\OjPlatform\Modules\PlatformDb\Infrastructure\WordPress;
 use CodingPanda\OjPlatform\Modules\PlatformDb\Contract\ApplicationDatabase;
 use RuntimeException;
 
-final class WordPressApplicationDatabase implements ApplicationDatabase
+final class WordPressApplicationDatabase implements ApplicationDatabase, \CodingPanda\OjPlatform\Modules\PlatformDb\Contract\DatabaseReadStatus
 {
+    private int $assessmentImportDepth = 0;
+
+    /** The package endpoint owns the outer WordPress transaction. */
+    public function withinAssessmentImport(callable $operation): mixed
+    {
+        ++$this->assessmentImportDepth;
+        try {
+            return $operation();
+        } finally {
+            --$this->assessmentImportDepth;
+        }
+    }
+
     public function __construct(private readonly object $database)
     {
     }
@@ -114,16 +127,24 @@ final class WordPressApplicationDatabase implements ApplicationDatabase
 
     public function beginTransaction(): void
     {
+        if ($this->assessmentImportDepth > 0) { return; }
         $this->execute('START TRANSACTION');
+    }
+
+    public function assertReadSucceeded():void
+    {
+        if (!empty($this->database->last_error)) { throw new RuntimeException('플랫폼 정책 저장소를 읽지 못했습니다.'); }
     }
 
     public function commit(): void
     {
+        if ($this->assessmentImportDepth > 0) { return; }
         $this->execute('COMMIT');
     }
 
     public function rollBack(): void
     {
+        if ($this->assessmentImportDepth > 0) { return; }
         $this->execute('ROLLBACK');
     }
 

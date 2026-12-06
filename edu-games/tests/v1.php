@@ -67,8 +67,6 @@ check(Rankings::page('binary-conversion',2,20,range(1,30))['pagination']['total'
 check(Rankings::page('binary-conversion',1,20,[])['pagination']['total']===0,'empty scope');
 $wpdb->insert('wp_edu_games_teams',array('id'=>1,'name'=>'Class A'));
 for($id=1;$id<=60;$id++)$wpdb->insert('wp_edu_games_team_members',array('team_id'=>1,'user_id'=>$id));
-$p=EduGames\Groups\Group_Ranking_Service::page('binary-conversion');
-check($p['standings'][0]['memberCount']===60&&$p['standings'][0]['averageScore']===149.5,'team average uses all scoring members');
 $version=EduGames\Boards\Catalog::version('outlier-detection');
 $wpdb->insert('wp_edu_games_learning_runs',array('user_id'=>7,'game_slug'=>'outlier-detection','content_version'=>EduGames\Boards\Catalog::VERSION,'mode'=>'strategy','level'=>'old-board','score'=>1000));
 for($id=1;$id<=30;$id++)$wpdb->insert('wp_edu_games_learning_runs',array('user_id'=>$id,'game_slug'=>'outlier-detection','content_version'=>$version,'mode'=>'strategy','level'=>'1','score'=>$id<=19?1000:900));
@@ -125,7 +123,12 @@ $wpdb->fail=false;
 
 // Use the installed public Addon API contracts, not platform database tables.
 spl_autoload_register(static function($class){$prefix='CodingPanda\\OjPlatform\\';if(str_starts_with($class,$prefix)){ $file=dirname(EDU_GAMES_PATH).'/oj-integration-rebuild/oj-platform/src/'.str_replace('\\','/',substr($class,strlen($prefix))).'.php';if(is_file($file))require $file; }});
-$gateway=new class implements Api\AddonAssignmentRosterGatewayV1 {
+$gateway=new class implements Api\AddonAssignmentRosterGatewayV1,Api\AddonLearningContextGatewayV1 {
+    public function listLearningContexts(Api\AddonLearningContextQueryV1 $query): Api\AddonContextPageV1 {
+        $groups=[new Api\AddonContextSummaryV1('group','group:2','Archived','inactive','r2')];
+        if($query->actorUserId()<=60) $groups[]=new Api\AddonContextSummaryV1('group','group:1','Active','active','r1');
+        return new Api\AddonContextPageV1(true,$groups,'',null);
+    }
     public function listTeachingContexts(Api\AddonTeachingContextQueryV1 $query): Api\AddonContextPageV1 {
         return new Api\AddonContextPageV1(true,[new Api\AddonContextSummaryV1('class','1','Class A','active','r1')],'',null);
     }
@@ -143,6 +146,14 @@ $runtime=new class($gateway) implements Api\AddonRuntimeContextV1 {
     public function aiTasks(): Api\AddonAiTaskGatewayV1{throw new LogicException('unused');}
 };
 (new ReflectionProperty(EduGames\Addon\AiModelLab\Runtime_Bridge::class,'runtime'))->setValue(null,$runtime);
+$p=EduGames\Groups\Group_Ranking_Service::page('binary-conversion','arcade','');
+check(count($p['standings'])===1&&$p['standings'][0]['memberCount']===60&&$p['standings'][0]['averageScore']===149.5,'Active platform memberships only; ignore retired groups and repeated attempts');
+$table=EduGames\Typing\Repository::table('runs');$wpdb->db->exec("CREATE TABLE {$table} (user_id INTEGER, effective_cpm REAL, evaluation_id INTEGER, status TEXT, qualified INTEGER, version TEXT, challenge TEXT)");
+$level=EduGames\Typing\Service::samples()[0]['id'];
+$run=['user_id'=>7,'evaluation_id'=>0,'status'=>'finished','qualified'=>1,'version'=>EduGames\Typing\Rules::VERSION,'challenge'=>$level,'effective_cpm'=>110];
+foreach([[],['effective_cpm'=>90],['user_id'=>8,'effective_cpm'=>130],['evaluation_id'=>1,'effective_cpm'=>750],['qualified'=>0,'effective_cpm'=>350],['challenge'=>$level.':space-enter','effective_cpm'=>250]] as $delta) $wpdb->insert($table,array_replace($run,$delta));
+$p=EduGames\Groups\Group_Ranking_Service::page('code-typing','typing-v5',$level);
+check($p['standings'][0]['memberCount']===2 && $p['standings'][0]['averageScore']===120.0,'Group CPM excludes evaluations, unqualified runs, other line endings and repeat scores');
 check(count(Roster::contexts()['items'])===1,'teaching contexts');
 check(Roster::learners('class','1','r1')===[7],'trusted roster');
 check(is_wp_error(Roster::learners('class','2','r1')),'foreign class denied');

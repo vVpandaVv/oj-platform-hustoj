@@ -1,11 +1,8 @@
-.lmt-public .lmt-filters,
-.lmt-console .lmt-filters {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-    gap: var(--ojp-space-3, 12px);
-    align-items: end;
-    margin-bottom: var(--ojp-space-4, 16px);
-}
+.lmt-workbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-height:48px; }
+.lmt-workbar h1 { margin:0; font-size:1.125rem; overflow-wrap:anywhere; }
+.lmt-workbar .lmt-filters { display:flex; flex-wrap:wrap; align-items:center; gap:4px; max-width:100%; }
+.lmt-workbar .lmt-filter-panel { width:min(24rem,calc(100% - 24px)); max-height:80dvh; overflow:auto; box-sizing:border-box; background:var(--ojp-color-surface,Canvas); color:var(--ojp-color-text,CanvasText); padding:16px; border:1px solid var(--ojp-color-border,currentColor); }
+.lmt-workbar .lmt-filter-panel .ojp-field { margin-bottom:8px; }
 .lmt-public .lmt-filter-actions,
 .lmt-console .lmt-filter-actions,
 .lmt-public .lmt-pagination,

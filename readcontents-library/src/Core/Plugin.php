@@ -38,12 +38,14 @@ final class Plugin
 
         // This build is deployed purely as the oj-platform "readcontents-library"
         // C-28 addon (see contents-editor.php's plugin header) -- it must not also
-        // stand up ContentsEditor's own standalone WP-admin menu, CPT, REST
-        // namespace, or shortcodes (AdminServiceProvider/PublicServiceProvider/
-        // ContentPostType/RestServiceProvider). Those created a second, disconnected
-        // "Contents Editor" content tree with no relation to the real oj-platform-
-        // integrated one. They remain in src/ for a standalone reuse of this
-        // codebase elsewhere, just not wired up here.
+        // stand up ContentsEditor's own standalone CPT, REST namespace, or
+        // shortcodes (PublicServiceProvider/ContentPostType/RestServiceProvider).
+        // Those created a second, disconnected "Contents Editor" content tree with
+        // no relation to the real oj-platform-integrated one. They remain in src/
+        // for a standalone reuse of this codebase elsewhere, just not wired up
+        // here. The standalone wp-admin menu (AdminServiceProvider) was removed
+        // in 3.4.0 (D-011: no wp-admin screens; the editor is the OJ console
+        // 수업 도구 › 읽기자료 page).
         //
         // The actual addon registration (oj_platform_register_addons, the ported
         // RestServiceProvider, LegacyContentMigrator) lives at top-level in

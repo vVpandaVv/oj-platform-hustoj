@@ -8,6 +8,8 @@
 
 ```powershell
 & 'D:/php/php.exe' readcontents-library/tests/archive.php
+& 'D:/php/php.exe' readcontents-library/tests/school-sharing.php
+& 'D:/php/php.exe' readcontents-library/tests/catalog-load.php
 node readcontents-library/tests/preview.mjs
 ```
 
@@ -64,6 +66,10 @@ node readcontents-library/tests/workspace-resize-ui.mjs
 기본 너비, 마우스 드래그·취소·최소/최대 범위, 방향키·Shift·Home·End와 두 번 클릭, 새로고침·레슨·라이브러리 이동 후 설정 유지, 컨테이너 및 창 축소 후 복원, 본문·스크롤 위치 보존을 확인한다. 1024px 화면의 너비 제한과 390/320px 화면의 기존 모바일 목차도 검사한다. 설치된 Chrome 또는 Playwright Chromium을 사용하며 `PLAYWRIGHT_PATH`, `PLAYWRIGHT_CHROMIUM_EXECUTABLE`로 경로를 지정할 수 있다. 결과와 화면은 `_notes/tmp/readcontents-resize-2026-10-25`에 생성한다.
 
 ## 학생 레슨 목차·본문 배치 검사
+
+교재 간 주소 충돌 회귀 검사는 `D:/php/php.exe -d extension=zip -d memory_limit=1G readcontents-library/tests/lesson-routing.php --report`로 실행합니다. 기존 파이썬 72편·데이터 분석 48편·새 파이썬 72편의 실제 배포 manifest를 메모리 WordPress 저장소에 가져와 등록 순서를 바꿔 검사합니다. 목차·옆 목차·형제 레슨의 ID 연결, 중복 옛 주소의 선택 화면, 잘못된 ID·비공개 상위 항목 거부, 본문 원문 보존과 일반 본문 링크의 공개 검사를 확인합니다. `--report`는 `_notes/verification/readcontents-routing-fix-2026-11-19/routing-check.json`을 생성합니다. 운영 DB와 배포 교재 파일은 바꾸지 않습니다.
+
+내부 브라우저 수동 검수용 서버는 `D:/php/php.exe -d extension=zip -S 127.0.0.1:8877 readcontents-library/tests/lesson-routing.php`입니다. `/school/oj-addons/readcontents-library/topic/python-beginner`, `topic/python-data-analysis`와 `chapter-01-lesson-01`에서 생성된 링크를 직접 선택합니다. 요청 처리기·플랫폼 CSS·JS는 실제 파일이며 인증과 저장은 메모리 대역입니다. 검수 뒤 이 로컬 서버만 종료합니다.
 
 연결판 심화 링크 검사는 `D:/php/php.exe readcontents-library/tests/optional-reading.php`로 실행한다. 애드온 레슨과 레거시 레슨·주제 숏코드가 반환한 HTML을 검사하며, WordPress 저장소와 사용자 권한은 메모리 대역을 사용한다. PHP ZIP 확장을 켜고 출시된 연결판 ZIP 경로를 인수로 추가하면 각 원본 문서에서 지정한 세 블록만 빠지는지도 검사한다.
 

@@ -29,13 +29,17 @@ final class Game_Play_Page_Handler implements AddonPageHandlerV1 {
     public function handle(AddonPageRequestV1 $request): AddonPageResponseV1 {
         if (\EduGames\Games\Experience_Separation::moved($this->game_id)) return Page_Response::themed('개념 체험',\EduGames\Games\Experience_Separation::notice($this->game_id));
         if (! Capabilities::can_preview_closed() && ! Game_Visibility::is_open($this->game_id)) {
-            return AddonPageResponseV1::unavailable(
-                __('이 게임은 현재 공개되지 않았습니다.', 'edu-games'),
-                'addon_access_denied'
-            );
+            return Page_Response::denied(__('이 게임은 현재 공개되지 않았습니다.', 'edu-games'));
         }
 
+        try { $shared=Game_Assessment_Share::host()?->pageState($request->query()); }
+        catch (\DomainException) { return Page_Response::denied('수업 화면에서 이 게임을 다시 열어 주세요.'); }
+        if ($shared && $shared['game'] !== $this->game_id) return AddonPageResponseV1::html('찾을 수 없음', esc_html('요청한 게임을 찾을 수 없습니다.'), 404);
         $body = (string) call_user_func($this->renderer, array(), false);
+        if(\EduGames\Games\Help_Catalog::get($this->game_id)){
+            $selection=\EduGames\Games\Help_Catalog::selection($this->game_id);
+            $body='<div data-ojp-chat-context="'.esc_attr(wp_json_encode($selection)).'">'.$body.'</div>';
+        }
 
         return Page_Response::themed($this->title, $body);
     }

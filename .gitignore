@@ -10,7 +10,6 @@
 # 다른 도구의 작업 폴더
 /.codex-work/
 /.claude/
-/_release-kit/.local-secrets/
 
 # 임시·검증 산출물 (AGENT.md 4항: 임시 파일은 _notes/tmp 아래에 두고 정리한다)
 _notes/tmp/
@@ -59,3 +58,4 @@ oj-code-lab/docs/history/*-release-gates.json
 **/_notes/**/*.pdf
 **/_notes/**/assets/media/
 **/_notes/**/*phpcs*.json
+_release-kit/.local-secrets/

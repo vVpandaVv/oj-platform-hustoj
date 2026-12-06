@@ -123,7 +123,7 @@
 
   function create(tag, className, text) {
     const element = document.createElement(tag);
-    if (className) element.className = className;
+    const primitive={button:'ojp-button',input:'ojp-input',select:'ojp-select',textarea:'ojp-textarea',dialog:'ojp-dialog'}[tag]; element.className=[primitive,className].filter(Boolean).join(' ');
     if (typeof text === 'string') element.textContent = text;
     return element;
   }
@@ -329,7 +329,7 @@
   }
 
   function storageDetailLink() {
-    const link = create('a', 'oj-ai-diagnostics__action', '파일 보관 상세 보기');
+    const link = create('a', 'oj-ai-diagnostics__action ojp-action-link', '파일 보관 상세 보기');
     link.href = root.dataset.storageDetailUrl;
     return link;
   }
@@ -434,7 +434,8 @@
   function render(value) {
     renderRepair(value.repair);
     clearRows();
-    checkOrder.forEach((key) => elements.list.append(row(key, value.checks[key])));
+    // Attention stays ahead of healthy connections; every native check/action remains available.
+    checkOrder.forEach(key => elements.list.append(row(key, value.checks[key])));
     elements.list.hidden = false;
     elements.summary.textContent = statusLabels[value.status];
     elements.summary.dataset.status = value.status;

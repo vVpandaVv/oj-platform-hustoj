@@ -126,9 +126,9 @@ final class Addon_Page_Handler implements AddonPageHandlerV1 {
 		);
 		$title    = htmlspecialchars( $this->title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' );
 		$code     = htmlspecialchars( $decision->code(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' );
-		$body     = '<section class="oj-ai-addon-page" data-oj-ai-code="' . $code . '">'
-			. '<header class="oj-ai-addon-page__header ojp-page-header"><div>' . $this->eyebrow() . '<h1>' . $title . '</h1></div></header>'
-			. '<p class="oj-ai-addon-page__status" role="alert">' . $messages[ $status ] . '</p>'
+		$body     = '<section class="ojp-workspace oj-ai-addon-page" data-ui-rebuild="20261204" data-design-system="clean-workspace-v2" data-oj-ai-code="' . $code . '">'
+			. '<header class="oj-ai-addon-page__header ojp-workspace__header"><div>' . $this->eyebrow() . '<h1>' . $title . '</h1></div></header>'
+			. '<p class="ojp-notice oj-ai-addon-page__status" role="alert">' . $messages[ $status ] . '</p>'
 			. '</section>';
 
 		return Addon_Page_Response::html( $this->title, $body, $status );

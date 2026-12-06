@@ -40,7 +40,7 @@ final class PageResponse
         return AddonPageResponseV1::html($title, $body);
     }
 
-    /** Editor workspace: the shell collapses its sidebar and uses the full width. */
+    /** Editor workspace: the shell folds its sidebar into the icon rail and uses the full width. */
     public static function immersive(string $title, string $body): AddonPageResponseV1
     {
         if (method_exists(AddonPageResponseV1::class, 'page')) {
@@ -63,13 +63,12 @@ final class PageResponse
         return $html . '</div></div>';
     }
 
-    /** Learner page header; the eyebrow names the real menu group. */
-    public static function header(string $title, string $description): string
+    public static function header(string $title, string $description, bool $returnToLibrary = false): string
     {
-        return '<header class="ojp-page-header"><div>'
-            . '<p class="ojp-eyebrow">학습 활동</p>'
+        return '<header class="ojp-workspace__header" data-ojp-workbar><div class="ojp-workspace__identity">'
+            . ($returnToLibrary ? '<a class="ojp-workbar-back" data-ojp-return href="' . esc_url(self::libraryUrl()) . '">읽기자료 목록</a>' : '')
             . '<h1>' . esc_html($title) . '</h1>'
-            . ('' !== $description ? '<p>' . esc_html($description) . '</p>' : '')
+            . ('' !== $description ? '<span>' . esc_html($description) . '</span>' : '')
             . '</div></header>';
     }
 

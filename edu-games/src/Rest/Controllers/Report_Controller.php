@@ -13,7 +13,9 @@ final class Report_Controller {
     public static function contexts(\WP_REST_Request $r) {
         $cursor=$r->get_param('cursor')??'';
         if(!is_string($cursor)||strlen($cursor)>512)return self::invalid();
-        try{$result=Roster::contexts($cursor);}catch(\InvalidArgumentException){return self::invalid();}
+        $type=$r->get_param('type');
+        if($type!==null&&$type!=='group')return self::invalid();
+        try{$result=Roster::contexts($cursor,$type==='group');}catch(\InvalidArgumentException){return self::invalid();}
         return is_wp_error($result)?$result:rest_ensure_response($result);
     }
     public static function students(\WP_REST_Request $r) {

@@ -28,6 +28,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib/Docs.ps1')
 . (Join-Path $PSScriptRoot 'lib/UiLint.ps1')
 . (Join-Path $PSScriptRoot 'lib/Content.ps1')
+. (Join-Path $PSScriptRoot 'lib/Latest.ps1')
 
 # Allow comma-separated ids from release.cmd (-Plugin a,b arrives as one string).
 $Plugin = @($Plugin | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
@@ -43,53 +44,6 @@ function Get-Tools {
         Python = (Find-Tool 'python' $Python 'PYTHON_BINARY' @())
         Node   = (Find-Tool 'node' $Node 'NODE_BINARY' @())
     }
-}
-
-function Sync-Latest {
-    $contentPlan = Get-ContentPlan $registry $allInfos
-    $latest = $registry.latestRoot
-    Assert-UnderRoot $latest $registry.releasesRoot
-    Write-ContentSnapshot $registry $contentPlan
-    $packagesDir = Join-Path $latest 'packages'
-    Assert-ContentDirectory $packagesDir $latest
-    if (Test-Path -LiteralPath $packagesDir) { Remove-Item -LiteralPath $packagesDir -Recurse -Force }
-    [IO.Directory]::CreateDirectory($packagesDir) | Out-Null
-    $serverDir = Join-Path $latest 'server'
-    Assert-ContentDirectory $serverDir $latest
-    if (Test-Path -LiteralPath $serverDir) { Remove-Item -LiteralPath $serverDir -Recurse -Force }
-    $set = @()
-    $sums = @()
-    foreach ($info in $allInfos) {
-        $files = @(); $hashes = @(); $signatureFiles = @(); $signatureHashes = @(); $status = 'ready'
-        foreach ($name in $info.Packages) {
-            $zip = Join-Path $info.OutDir $name
-            if (-not (Test-Path -LiteralPath $zip)) { $status = 'missing'; continue }
-            Copy-Item -LiteralPath $zip -Destination $packagesDir
-            $hash = Get-Sha256 $zip
-            Write-Utf8 (Join-Path $packagesDir "$name.sha256") "$hash  $name`n"
-            $files += $name; $hashes += $hash; $sums += "$hash  $name"
-            $signature = "$zip.sig.json"
-            if (Test-Path -LiteralPath $signature) {
-                $signatureName = "$name.sig.json"
-                Copy-Item -LiteralPath $signature -Destination $packagesDir
-                $signatureHash = Get-Sha256 $signature
-                $signatureFiles += $signatureName; $signatureHashes += $signatureHash; $sums += "$signatureHash  $signatureName"
-            } elseif (Get-Prop $info.Plugin 'signatureRequired' $false) { throw "Release signature missing: $signature" }
-        }
-        $contents = @()
-        $contentHashes = @()
-        foreach ($file in @($contentPlan.Files | Where-Object { $_.PluginId -eq $info.Id })) {
-            $sums += "$($file.Sha256)  content/$($file.Target)"
-            $contents += $file.Target
-            $contentHashes += $file.Sha256
-        }
-        $set += [ordered]@{ id = $info.Id; name = $info.Name; version = $info.Version; status = $status; files = $files; sha256 = $hashes; signatureFiles = $signatureFiles; signatureSha256 = $signatureHashes; contentFiles = $contents; contentSha256 = $contentHashes; requiresWp = $info.RequiresWp; requiresPhp = $info.RequiresPhp; platformRequires = $info.PlatformRequires }
-        if ($status -ne 'ready') { Write-Warning "$($info.Id) $($info.Version) is not packaged yet; latest set is incomplete." }
-    }
-    Write-Utf8 (Join-Path $latest 'SHA256SUMS.txt') (($sums -join "`n") + "`n")
-    Write-Utf8 (Join-Path $latest 'release-set.json') ([ordered]@{ generatedAt = (Get-Date).ToString('s'); plugins = $set } | ConvertTo-Json -Depth 5)
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'templates/latest-README.md') -Destination (Join-Path $latest 'README.md') -Force
-    Write-Host "[latest] $packagesDir"
 }
 
 function Sync-ContentLatest {
@@ -179,6 +133,7 @@ function Invoke-Check {
     $setPath = Join-Path $registry.latestRoot 'release-set.json'
     if (Test-Path -LiteralPath $setPath) {
         $set = Read-Utf8 $setPath | ConvertFrom-Json
+        if ((Get-Prop $set 'contentStatus' 'ready') -ne 'ready') { $errors += 'Latest content was preserved after an error; run release.cmd content or latest after restoring the missing source.' }
         foreach ($entry in $set.plugins) {
             $info = @($allInfos | Where-Object { $_.Id -eq $entry.id })[0]
             if ($info -and $entry.version -ne $info.Version) { $warnings += "$($entry.id): latest set has $($entry.version) but source is $($info.Version); run 'release.cmd package'" }

@@ -70,6 +70,7 @@
     }
 
     function updateGate(next) {
+        if (next.reason === 'logging_out') { pagePresent = false; clearTimeout(retryTimer); }
         if (next.active && pagePresent) {
             sessionAllowedUntil = Math.min(Number(next.activeUntilMs) || Infinity, Number(next.validUntilMs) || Infinity);
             sessionContext = { context_type: next.contextType || 'general', context_id: next.contextId === undefined ? null : next.contextId };
@@ -466,20 +467,26 @@
         } catch (error) {
             // Show the notice even when storage is disabled.
         }
-        var banner = document.createElement('div');
+        var banner = document.createElement('aside');
+        banner.className = 'ojp-app ftk-privacy-notice';
         banner.setAttribute('data-ftk-notice', '');
-        banner.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:9999;'
-            + 'background:var(--ojp-color-ink, #1d1d1f);color:var(--ojp-color-surface, #ffffff);font-size:12px;padding:6px 12px;'
-            + 'display:flex;align-items:center;justify-content:space-between;gap:12px;';
+        banner.setAttribute('role', 'note');
+        banner.setAttribute('aria-label', '학습 활동 기록 안내');
         var text = document.createElement('span');
         text.textContent = config.noticeText;
         var dismiss = document.createElement('button');
         dismiss.type = 'button';
         dismiss.textContent = '×';
+        dismiss.className = 'ojp-icon-button ojp-button--plain';
         dismiss.setAttribute('aria-label', '안내 닫기');
-        dismiss.style.cssText = 'background:none;border:none;color:inherit;cursor:pointer;font-size:14px;line-height:1;';
+        var container = document.querySelector('main') || document.body;
         dismiss.addEventListener('click', function () {
+            var restore = document.activeElement === dismiss
+                ? Array.prototype.find.call(container.querySelectorAll('a[href],button,input,select,textarea,[tabindex="0"]'), function (element) {
+                    return !banner.contains(element) && !element.disabled && !element.closest('[hidden]');
+                }) : null;
             banner.remove();
+            if (restore) { restore.focus({ preventScroll: true }); }
             try {
                 window.localStorage.setItem('ftk-notice-dismissed', '1');
             } catch (error) {
@@ -488,7 +495,7 @@
         });
         banner.appendChild(text);
         banner.appendChild(dismiss);
-        document.body.appendChild(banner);
+        container.insertBefore(banner, container.firstChild);
     }
 
     function bindDom() {

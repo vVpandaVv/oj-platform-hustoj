@@ -27,13 +27,15 @@ final class ClassConsoleRouteAccessRule implements ConsoleRouteAccessRule
     {
         $name = $route->route()->key();
         if ($name === 'console.learning.index') {
-            return $this->classes->managedBy($userId) !== [];
+            return $this->classes->managesWholeSchool($userId)
+                || $this->classes->managedBy($userId) !== [];
         }
         if ($name === 'console.classes.new') {
             return false;
         }
         if (in_array($name, ['console.classes.index', 'console.classes.deleted'], true)) {
-            return $this->classes->managedBy($userId) !== [];
+            return $this->classes->managesWholeSchool($userId)
+                || $this->classes->managedBy($userId) !== [];
         }
         $classId = (int) ($route->parameters()['class_id'] ?? 0);
         try {

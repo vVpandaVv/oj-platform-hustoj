@@ -359,5 +359,71 @@ $invalid = $common_reply;
 unset( $invalid['criteria'][0]['score'] );
 common_ai_rejects( static fn() => Common_Assessment_Profile::output( $invalid, $valid ) );
 
+// Optional fixed rubric levels (oj_ai_assessment_evidence.levels.v1).
+ml_ai_assert( in_array( Common_Assessment_Profile::LEVELS, $api->contracts(), true ), 'Gateway advertises optional rubric levels.' );
+$plain_input = Common_Assessment_Profile::input( $valid );
+ml_ai_assert( ! isset( $plain_input['output_contract'] ) && ! isset( $plain_input['rubric'][0]['levels'] ), 'Inputs without levels stay unchanged, keeping earlier digests valid.' );
+$leveled                        = $common_source->data;
+$leveled['rubric'][1]['levels'] = array(
+	array(
+		'id'          => 'full',
+		'label'       => '충분함',
+		'description' => '구체적 방안이 둘 이상임.',
+		'score'       => 5,
+	),
+	array(
+		'id'          => 'partial',
+		'label'       => '부분적',
+		'description' => '방안이 하나임.',
+		'score'       => 2.5,
+	),
+	array(
+		'id'          => 'none',
+		'label'       => '없음',
+		'description' => '방안이 없음.',
+		'score'       => 0,
+	),
+);
+$leveled_valid                  = Common_Assessment_Profile::snapshot( $leveled, $id );
+$leveled_input                  = Common_Assessment_Profile::request_input( $leveled_valid );
+ml_ai_assert( array( 'full', 'partial', 'none' ) === array_column( $leveled_input['rubric'][1]['levels'], 'id' ) && ! isset( $leveled_input['rubric'][0]['levels'] ), 'Levels reach the model only for the criterion that has them.' );
+$schema_items = $leveled_input['output_contract']['json_schema']['properties']['criteria']['items']['anyOf'];
+ml_ai_assert( array( 5.0, 2.5, 0.0 ) === $schema_items[1]['properties']['score']['anyOf'][0]['enum'] && in_array( 'levelId', $schema_items[1]['required'], true ) && ! isset( $schema_items[0]['properties']['levelId'] ), 'Structured output limits a leveled criterion to its level scores and IDs.' );
+ml_ai_assert( Common_Assessment_Profile::CONTRACT === $leveled_input['output_contract']['json_schema']['properties']['schema']['enum'][0], 'Output schema names the common contract.' );
+ml_ai_assert( Common_Assessment_Profile::digest( $leveled_valid ) !== Common_Assessment_Profile::digest( $valid ), 'Adding levels changes the request digest.' );
+$leveled_reply                           = $common_reply;
+$leveled_reply['criteria'][0]['score']   = 2.5;
+$leveled_reply['criteria'][0]['levelId'] = 'partial';
+$leveled_out                             = Common_Assessment_Profile::output( $leveled_reply, $leveled_valid );
+ml_ai_assert( 'partial' === $leveled_out['criteria'][1]['levelId'] && 2.5 === $leveled_out['criteria'][1]['score'] && ! array_key_exists( 'levelId', $leveled_out['criteria'][0] ), 'A matching level pair is kept with its level ID.' );
+$leveled_reply['criteria'][0]['score']   = 3;
+$leveled_reply['criteria'][0]['levelId'] = null;
+$off_grid                                = Common_Assessment_Profile::output( $leveled_reply, $leveled_valid );
+ml_ai_assert( null === $off_grid['criteria'][1]['score'] && 'rubric_level_mismatch' === $off_grid['criteria'][1]['reviewCode'] && $off_grid['needs_review'] && 8.5 === $off_grid['criteria'][0]['score'], 'An off-grid score is never rounded; sibling criteria survive for review.' );
+$leveled_reply['criteria'][0]['score']   = 5;
+$leveled_reply['criteria'][0]['levelId'] = 'none';
+ml_ai_assert( null === Common_Assessment_Profile::output( $leveled_reply, $leveled_valid )['criteria'][1]['levelId'], 'A level ID that disagrees with its score is rejected.' );
+foreach ( array(
+	array( 1, 'score', 5 ),
+	array( 0, 'score', 4 ),
+	array( 0, 'id', 'bad id' ),
+	array( 1, 'id', 'full' ),
+	array( 2, 'description', '' ),
+) as [ $level, $field, $bad ] ) {
+	$invalid = $leveled;
+	$invalid['rubric'][1]['levels'][ $level ][ $field ] = $bad;
+	common_ai_rejects( static fn() => Common_Assessment_Profile::snapshot( $invalid, $id ) );
+}
+$invalid                        = $leveled;
+$invalid['rubric'][1]['levels'] = array( $leveled['rubric'][1]['levels'][0] );
+common_ai_rejects( static fn() => Common_Assessment_Profile::snapshot( $invalid, $id ) );
+$common_source->data                    = $leveled;
+$common_reply['criteria'][0]['score']   = 5;
+$common_reply['criteria'][0]['levelId'] = 'full';
+$api->enqueue( $key, $id, 7, $consent );
+$api->run_once();
+$leveled_ready = $api->get( $key, $id, 7 )['result'];
+ml_ai_assert( 'ready' === $leveled_ready['state'] && 'full' === $leveled_ready['criteria'][1]['levelId'] && isset( $received['output_contract'] ), 'The gateway sends the level schema and returns the chosen level.' );
+
 restore_error_handler();
 echo "Common assessment API passed: source registration/isolation, consent, private projection, queue reuse, authorization/revision/routing drift, bounded contracts, score integrity and legacy compatibility.\n";

@@ -1,6 +1,6 @@
-import {contains} from './model.js?ver=1.4.0-rc.4';
-import {aclMatch} from './cli-common.js?ver=1.4.0-rc.4';
-import {windowsFirewall} from './windows-traffic.js?ver=1.4.0-rc.4';
+import {contains} from './model.js?ver=2.0.0-rc.5';
+import {aclMatch} from './cli-common.js?ver=2.0.0-rc.5';
+import {windowsFirewall} from './windows-traffic.js?ver=2.0.0-rc.5';
 export const flowKey = p => `${p.protocol}/${p.src}/${p.sport || 0}/${p.dst}/${p.dport || 0}`;
 const backKey = p => flowKey({...p, src: p.dst, dst: p.src, sport: p.dport, dport: p.sport});
 export function iosACL(e, n, direction, port, p) {

@@ -19,7 +19,6 @@
 
         var messagesEl = root.querySelector('[data-field="messages"]');
         var contextSelect = root.querySelector('[data-field="context"]');
-        var createForm = root.querySelector('[data-field="create-form"]');
         var activityListEl = root.querySelector('[data-field="activity-list"]');
         var scoresPanel = root.querySelector('[data-field="scores-panel"]');
         var scoresTitle = root.querySelector('[data-field="scores-title"]');
@@ -29,13 +28,21 @@
         var timelineChart = root.querySelector('[data-field="timeline-chart"]');
         var closeTimelineButton = root.querySelector('[data-action="close-timeline"]');
         var activityFilter = root.querySelector('[data-field="activity-context-filter"]');
+        var contextHelp = root.querySelector('[data-field="context-help"]') || document.createElement('p');
         var editPanel = root.querySelector('[data-field="edit-panel"]');
         var editForm = root.querySelector('[data-field="edit-form"]');
         var editingActivity = null;
         var activityRequest = 0;
         var scoreRequest = 0;
         var timelineRequest = 0;
+        var timelineOpener = null;
+        var detailRow = null;
+        var receiptsPanel = root.querySelector('[data-field="receipts-panel"]');
+        var receiptsBody = root.querySelector('[data-field="receipts-body"]');
         var scheduleRows = [];
+        var createTargets = root.querySelector('[data-target-pages="create"]');
+        var editTargets = root.querySelector('[data-target-pages="edit"]');
+        if (createTargets) createTargets.innerHTML = window.FocusObservation.picker();
         var pendingDeletes = Object.create(null);
         var boundaryTimer = null;
         var clockStart = Number(config.serverNowMs) || Date.now();
@@ -84,7 +91,8 @@
             }).then(function (response) {
                 return response.json().then(function (data) {
                     if (!response.ok) {
-                        throw new Error((data && data.message) || '요청을 처리하지 못했습니다.');
+                        var error = new Error((data && data.message) || '요청을 처리하지 못했습니다.');
+                        error.status = response.status; throw error;
                     }
                     return data;
                 });
@@ -134,23 +142,40 @@
         }
 
         function loadContexts() {
-            return request('/contexts').then(function (contexts) {
+            // New schedules target groups only. The schedule filter also lists
+            // classes so older class-targeted schedules stay reachable.
+            var groups = request('/contexts');
+            var filterContexts = request('/contexts?scope=filter').catch(function () { return null; });
+            return Promise.all([groups, filterContexts]).then(function (results) {
+                var contexts = results[0].filter(function (context) { return context.type === 'group'; });
+                var all = results[1] || contexts;
                 contextSelect.innerHTML = '';
-                activityFilter.innerHTML = '<option value="">모든 학급/그룹</option>';
+                contextHelp.textContent = '';
+                contextHelp.hidden = true;
+                activityFilter.innerHTML = '<option value="">모든 대상</option>';
+                all.slice().sort(function (a, b) {
+                    return (a.type === 'group' ? 0 : 1) - (b.type === 'group' ? 0 : 1);
+                }).forEach(function (context) {
+                    var filterOption = document.createElement('option');
+                    filterOption.value = context.type + ':' + context.id;
+                    filterOption.textContent = context.label + (context.type === 'group' ? ' (그룹)' : ' (이전 수업 대상)');
+                    activityFilter.appendChild(filterOption);
+                });
                 if (0 === contexts.length) {
-                    contextSelect.innerHTML = '<option value="">해당하는 학급/그룹이 없습니다</option>';
+                    contextSelect.innerHTML = '<option value="">배정할 그룹이 없습니다</option>';
+                    contextHelp.textContent = '활동을 배정할 그룹이 없습니다. 콘솔의 그룹 관리에서 그룹과 학생 명단을 먼저 준비해 주세요. 기존 활동은 목록에서 관리할 수 있습니다.';
+                    contextHelp.hidden = false;
                     return;
                 }
                 var placeholder = document.createElement('option');
                 placeholder.value = '';
-                placeholder.textContent = '학급/그룹 선택';
+                placeholder.textContent = '그룹 선택';
                 contextSelect.appendChild(placeholder);
                 contexts.forEach(function (context) {
                     var option = document.createElement('option');
-                    option.value = context.type + ':' + context.id;
-                    option.textContent = context.label + ' (' + (context.type === 'class' ? '학급' : '그룹') + ')';
+                    option.value = 'group:' + context.id;
+                    option.textContent = context.label;
                     contextSelect.appendChild(option);
-                    activityFilter.appendChild(option.cloneNode(true));
                 });
             }).catch(function (error) {
                 contextSelect.innerHTML = '<option value="">불러오기 실패</option>';
@@ -196,12 +221,13 @@
         }
 
         function contextLabel(activity) {
-            return (activity.contextLabel || activity.contextId) + ' (' + (activity.contextType === 'group' ? '그룹' : '학급') + ')';
+            return (activity.contextLabel || activity.contextId) + (activity.contextType === 'group' ? ' (그룹)' : ' (이전 수업 대상)');
         }
 
         function hideReports() {
-            scoreRequest += 1; timelineRequest += 1;
-            scoresPanel.hidden = true; timelinePanel.hidden = true;
+            scoreRequest += 1; closeDetail(false);
+            scoresPanel.hidden = true; receiptsPanel.hidden = true;
+            receiptsBody.replaceChildren(); scoresBody.replaceChildren();
             var statistics = root.querySelector('#ftk-teacher-statistics');
             if (statistics) { statistics.hidden = true; }
         }
@@ -214,8 +240,12 @@
             editForm.querySelector('[data-field="edit-starts-at"]').value = localValue(activity.startsAt);
             editForm.querySelector('[data-field="edit-ends-at"]').value = localValue(activity.endsAt);
             editForm.querySelector('[data-field="edit-problem-ids"]').value = (activity.problemIds || []).join(', ');
+            editForm.querySelector('[data-field="edit-name"]').disabled = !!activity.designVersion;
+            editForm.querySelector('[data-field="edit-problem-ids"]').disabled = !!activity.designVersion;
+            if (editTargets) editTargets.innerHTML = window.FocusObservation.picker((activity.targetPages || []).map(function (t) { return t.path; }), !!activity.designVersion || Date.parse(activity.startsAt) <= Date.now());
             ['focus', 'selfreg', 'activity'].forEach(function (key, index) {
                 editForm.querySelector('[data-field="edit-weight-' + key + '"]').value = activity[['weightFocus', 'weightSelfreg', 'weightActivity'][index]];
+                editForm.querySelector('[data-field="edit-weight-' + key + '"]').disabled = !!activity.designVersion;
             });
             editForm.querySelector('[data-field="edit-starts-at"]').focus();
         }
@@ -225,7 +255,7 @@
             var confirmation = document.createElement('tr');
             confirmation.setAttribute('data-field', 'end-confirmation');
             var cell = document.createElement('td');
-            cell.colSpan = 3;
+            cell.colSpan = 4;
             var notice = document.createElement('div');
             notice.className = 'ojp-notice ojp-notice--warning ftk-end-confirmation';
             notice.setAttribute('role', 'status');
@@ -266,7 +296,7 @@
             activityListEl.querySelectorAll('[data-field="delete-confirmation"]').forEach(function (item) { item.remove(); });
             var confirmation = document.createElement('tr');
             confirmation.setAttribute('data-field', 'delete-confirmation');
-            var cell = document.createElement('td'); cell.colSpan = 3;
+            var cell = document.createElement('td'); cell.colSpan = 4;
             var notice = document.createElement('div');
             notice.className = 'ojp-notice ojp-notice--warning ftk-delete-confirmation';
             notice.setAttribute('role', 'group');
@@ -347,8 +377,11 @@
             focusWithoutScroll(cancel);
         }
 
-        function loadActivities() {
+        function loadActivities(changingScope) {
             var requestId = ++activityRequest;
+            if (changingScope === true) {
+                activityListEl.textContent = '불러오는 중…';
+            }
             var value = activityFilter.value;
             var separator = value.indexOf(':');
             var query = value ? '?context_type=' + encodeURIComponent(value.slice(0, separator))
@@ -359,7 +392,7 @@
                 scheduleRows = [];
                 activityListEl.innerHTML = '';
                 if (0 === activities.length) {
-                    activityListEl.appendChild(emptyState('아직 만든 활동이 없습니다', '새 활동에서 대상과 기간을 정해 만들면 여기에 표시됩니다.'));
+                    activityListEl.appendChild(emptyState('배포한 관찰 활동이 없습니다', config.canManage ? '관찰 설계에서 범위를 정한 뒤 그룹에 배포하세요.' : '열람할 활동이 없습니다.'));
                     return;
                 }
 
@@ -367,6 +400,7 @@
                 wrap.className = 'ojp-table-wrap';
                 wrap.innerHTML = '<table class="ojp-table"><thead><tr>'
                     + '<th scope="col">활동</th>'
+                    + '<th scope="col">참여 기록</th>'
                     + '<th scope="col">상태</th>'
                     + '<th scope="col"><span class="ojp-visually-hidden">작업</span></th>'
                     + '</tr></thead><tbody></tbody></table>';
@@ -375,22 +409,28 @@
                 activities.forEach(function (activity) {
                     var tr = document.createElement('tr');
                     tr.setAttribute('data-activity-id', activity.id);
-                    tr.innerHTML = '<td><strong></strong><span class="ftk-activity-context"></span><span class="ftk-activity-window"></span></td>'
+                    tr.innerHTML = '<td><button type="button" class="ojp-button ojp-button--plain" data-action="view-overview"><strong></strong></button><span class="ftk-activity-context"></span><span class="ftk-activity-window"></span></td>'
+                        + '<td><button type="button" class="ojp-button ojp-button--plain" data-action="view-receipts"></button></td>'
                         + '<td><span class="ojp-status-badge"></span></td>'
                         + '<td class="ftk-row-actions"><div class="ftk-schedule-actions">'
                         + '<button type="button" class="ojp-button ojp-button--small" data-action="edit-activity">시간 수정</button>'
                         + '<button type="button" class="ojp-button ojp-button--small ojp-button--plain" data-action="end-activity">지금 종료</button>'
-                        + '<button type="button" class="ojp-button ojp-button--small ojp-button--plain" data-action="delete-activity">삭제</button>'
-                        + '<button type="button" class="ojp-button ojp-button--small" data-action="view-scores">결과 보기</button></div></td>';
+                        + '<button type="button" class="ojp-button ojp-button--small ojp-button--plain" data-action="delete-activity">삭제</button></div></td>';
 
                     tr.querySelector('strong').textContent = activity.name;
                     tr.querySelector('.ftk-activity-context').textContent = contextLabel(activity);
                     tr.querySelector('.ftk-activity-window').textContent = formatWindow(activity);
+                    if (activity.designVersion) tr.querySelector('.ftk-activity-window').append(' · 배포본 v'+activity.designVersion);
+                    if ((activity.targetPages || []).length) tr.querySelector('.ftk-activity-window').append(' · 목표: '+activity.targetPages.map(function(t){return t.path;}).join(', '));
                     var badge = tr.querySelector('.ojp-status-badge');
                     var status = activity.effectiveStatus || activity.status;
                     badge.className = 'ojp-status-badge ojp-status-badge--' + (STATUS_TONE[status] || 'neutral');
                     badge.textContent = STATUS_LABEL[status] || status;
                     var edit = tr.querySelector('[data-action="edit-activity"]');
+                    if (config.teacherJournal) {
+                        window.FocusJournal.button(edit.parentNode, '배포 보고서', request, activity, 0, 'report');
+                        window.FocusJournal.button(edit.parentNode, '세부 설정', request, activity, 0, 'settings');
+                    }
                     edit.disabled = activity.status === 'closed' || activity.canEditSchedule === false;
                     if (edit.disabled) { edit.title = '종료했거나 원시 기록 보관 기간이 끝난 활동입니다.'; }
                     edit.addEventListener('click', function () { editActivity(activity); });
@@ -403,9 +443,12 @@
                     remove.setAttribute('aria-label', activity.name + ' 삭제');
                     remove.addEventListener('click', function () { confirmDelete(activity, tr); });
 
-                    tr.querySelector('[data-action="view-scores"]').addEventListener('click', function () {
-                        showScores(activity);
-                    });
+                    tr.querySelector('[data-action="view-overview"]').addEventListener('click', function () { workspace.overview(activity); });
+                    var count = tr.querySelector('[data-action="view-receipts"]');
+                    count.disabled = !Number.isSafeInteger(activity.participantCount);
+                    count.textContent = count.disabled ? '확인 불가' : activity.participantCount+'명';
+                    count.setAttribute('aria-label', activity.name+' 참여 기록 '+count.textContent);
+                    count.addEventListener('click', function () { showReceipts(activity); });
 
                     tbody.appendChild(tr);
                 });
@@ -430,16 +473,18 @@
                 + (row.activityEligible === false && ['no_data', 'unavailable'].indexOf(row.dataStatus) === -1 ? ' · 입력·제출 미평가' : '');
         }
 
-        function showScores(activity) {
+        function showScores(activity, refreshing) {
+            workspace.roster(activity);
             var requestId = ++scoreRequest;
             timelineRequest += 1;
             timelinePanel.hidden = true;
             scoresPanel.hidden = false;
-            scoresTitle.textContent = activity.name + ' 결과';
+            scoresTitle.textContent = activity.name + ' · 관찰 현황';
+            scoresTitle.tabIndex = -1; if (!refreshing) focusWithoutScroll(scoresTitle);
             scoresBody.innerHTML = '';
             scoresBody.appendChild(tableMessageRow('불러오는 중…'));
 
-            request('/activities/' + activity.id + '/scores').then(function (data) {
+            return request('/activities/' + activity.id + '/scores').then(function (data) {
                 if (requestId !== scoreRequest) { return; }
                 scoresBody.innerHTML = '';
                 if (0 === data.rows.length) {
@@ -478,9 +523,10 @@
                         nameCell.appendChild(flag);
                     }
 
-                    tr.querySelector('[data-action="view-timeline"]').addEventListener('click', function () {
-                        showTimeline(activity, row.userId, row.displayName);
-                    });
+                    bindOriginal(tr.querySelector('[data-action="view-timeline"]'), activity, row);
+                    if (config.teacherJournal) {
+                        window.FocusJournal.button(tr.lastElementChild, '학생별 특기사항', request, activity, row.userId, 'note', row.displayName);
+                    }
                     tr.querySelector('[data-action="view-statistics"]').addEventListener('click', function () {
                         document.dispatchEvent(new CustomEvent('ftk:student-statistics', { detail: {
                             userId: row.userId, displayName: row.displayName,
@@ -499,10 +545,74 @@
             });
         }
 
+        function showReceipts(activity, refreshing) {
+            workspace.roster(activity,true);
+            var requestId = ++scoreRequest;
+            receiptsPanel.hidden = false;
+            var title = receiptsPanel.querySelector('h2');
+            title.textContent = activity.name+' · 참여 기록'; if (!refreshing) focusWithoutScroll(title);
+            function message(text) {
+                var row = tableMessageRow(text); row.cells[0].colSpan = 3; receiptsBody.replaceChildren(row);
+            }
+            message('불러오는 중…');
+            return request('/activities/'+activity.id+'/receipts').then(function (data) {
+                if (requestId !== scoreRequest) return;
+                title.textContent = activity.name+' · 참여 기록 '+data.rows.length+'명';
+                if (!data.rows.length) { message('이 활동 범위에 보관된 참여 기록이 없습니다.'); return; }
+                receiptsBody.replaceChildren();
+                data.rows.forEach(function (learner) {
+                    var row = receiptsBody.insertRow();
+                    var name = document.createElement('th'); name.scope = 'row'; name.textContent = learner.displayName; row.append(name);
+                    var evidence = row.insertCell();
+                    evidence.append('참여 기록 있음 · 세션 '+learner.sessionCount+'건');
+                    var detail = document.createElement('small'); detail.className = 'ftk-receipt-time';
+                    if (Number.isSafeInteger(learner.lastSessionRecordMs)) {
+                        var date = new Date(learner.lastSessionRecordMs), time = document.createElement('time');
+                        time.dateTime = date.toISOString();
+                        time.textContent = date.toLocaleString('ko-KR',{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+                        detail.append('최근 세션 기록: ',time);
+                    } else { detail.textContent = '기간 내 세션 기록 시각 미확인'; }
+                    evidence.append(detail);
+                    var button = document.createElement('button'); button.type = 'button'; button.className = 'ojp-button ojp-button--small';
+                    button.dataset.action = 'view-original'; button.textContent = '원본 보기'; row.insertCell().append(button);
+                    bindOriginal(button, activity, learner);
+                });
+            }).catch(function (error) { if (requestId === scoreRequest) message(error.message); });
+        }
+
+        function closeDetail(restoreFocus) {
+            ++timelineRequest;
+            timelinePanel.hidden = true;
+            timelineChart.replaceChildren(); timelineTitle.textContent = '';
+            if (detailRow) { root.appendChild(timelinePanel); detailRow.remove(); detailRow = null; }
+            if (timelineOpener) {
+                timelineOpener.setAttribute('aria-expanded', 'false');
+                if (restoreFocus) focusWithoutScroll(timelineOpener);
+                timelineOpener = null;
+            }
+        }
+
+        function bindOriginal(button, activity, learner) {
+            button.setAttribute('aria-expanded','false');
+            button.setAttribute('aria-controls','ftk-inline-record');
+            button.setAttribute('aria-label',learner.displayName+' 관찰 원본 보기');
+            button.addEventListener('click', function () {
+                if (timelineOpener === button) { closeDetail(true); return; }
+                closeDetail(false); timelineOpener = button; button.setAttribute('aria-expanded','true');
+                var owner = button.closest('tr'); detailRow = document.createElement('tr');
+                var cell = detailRow.insertCell(); cell.colSpan = owner.cells.length;
+                owner.after(detailRow); cell.appendChild(timelinePanel);
+                showTimeline(activity, learner.userId, learner.displayName);
+            });
+        }
+
         function showTimeline(activity, userId, displayName) {
             var requestId = ++timelineRequest;
+            var statistics = root.querySelector('#ftk-teacher-statistics');
+            if (statistics) statistics.hidden = true;
             timelinePanel.hidden = false;
             timelineTitle.textContent = activity.name + ' · ' + displayName;
+            timelineTitle.tabIndex = -1; focusWithoutScroll(timelineTitle);
             timelineChart.textContent = '불러오는 중…';
 
             request('/activities/' + activity.id + '/participants/' + userId + '/timeline').then(function (data) {
@@ -516,7 +626,20 @@
                 if (data.dataStatus === 'incomplete') {
                     timelineChart.appendChild(emptyState('기록 일부가 누락됐습니다', '관측된 구간만 표시합니다. 전체 집중 상태로 해석하지 마세요.'));
                 }
+                timelineChart.insertAdjacentHTML('beforeend', window.FocusObservation.view(data, activity.targetPages || []));
                 timelineChart.appendChild(renderTimelineSvg(data));
+                var download = document.createElement('button');
+                download.type = 'button'; download.className = 'ojp-button';
+                download.textContent = '학생 관찰 보고서 내려받기';
+                download.addEventListener('click', function () {
+                    var records = Array.from(timelineChart.querySelectorAll('[data-category-transitions] li,[data-page-visits] tbody tr')).map(function (r) {
+                        return r.cells ? Array.from(r.cells, function(c){return c.textContent;}).join(' · ') : r.textContent;
+                    });
+                    var text = [activity.name, displayName, formatWindow(activity), timelineChart.querySelector('.focus-readout').innerText, '관측 이력'].concat(records).join('\n');
+                    var url = URL.createObjectURL(new Blob([text], {type:'text/plain;charset=utf-8'}));
+                    var link = document.createElement('a'); link.href=url; link.download='관찰보고서-'+activity.id+'-'+userId+'.txt'; link.click(); setTimeout(function(){ URL.revokeObjectURL(url); },1000);
+                });
+                timelineChart.appendChild(download);
             }).catch(function (error) {
                 if (requestId !== timelineRequest) { return; }
                 timelineChart.textContent = '불러오지 못했습니다.';
@@ -647,42 +770,9 @@
             return wrapper;
         }
 
-        createForm.addEventListener('submit', function (event) {
-            event.preventDefault();
-
-            var contextValue = contextSelect.value;
-            if (!contextValue) {
-                showMessage('대상 학급/그룹을 선택해 주세요.', 'error');
-                return;
-            }
-            var contextParts = contextValue.split(':');
-
-            var payload;
-            try { payload = {
-                name: createForm.querySelector('[data-field="name"]').value.trim(),
-                context_type: contextParts[0],
-                context_id: contextParts.slice(1).join(':'),
-                starts_at: isoValue(createForm.querySelector('[data-field="starts-at"]').value),
-                ends_at: isoValue(createForm.querySelector('[data-field="ends-at"]').value),
-                problem_ids: problemIds(createForm.querySelector('[data-field="problem-ids"]').value),
-            }; } catch (error) { showMessage(error.message, 'error'); return; }
-
-            ['weight-focus', 'weight-selfreg', 'weight-activity'].forEach(function (field, index) {
-                var key = ['weight_focus', 'weight_selfreg', 'weight_activity'][index];
-                var value = createForm.querySelector('[data-field="' + field + '"]').value;
-                if ('' !== value) {
-                    payload[key] = parseFloat(value);
-                }
-            });
-
-            request('/activities', 'POST', payload).then(function () {
-                showMessage('활동을 만들었습니다.', 'success');
-                createForm.reset();
-                loadActivities();
-            }).catch(function (error) {
-                showMessage(error.message, 'error');
-            });
-        });
+        var workspace = window.FocusWorkspace.mount(root, {request:request, config:config, hideReports:hideReports,
+            showScores:showScores, showReceipts:showReceipts, loadActivities:loadActivities, notify:showMessage, parseProblems:problemIds, iso:isoValue,
+            windowLabel:formatWindow, contextLabel:contextLabel});
 
         editForm.addEventListener('submit', function (event) {
             event.preventDefault();
@@ -690,14 +780,17 @@
             var payload;
             try {
                 payload = {
-                    name: editForm.querySelector('[data-field="edit-name"]').value.trim(),
                     starts_at: isoValue(editForm.querySelector('[data-field="edit-starts-at"]').value),
                     ends_at: isoValue(editForm.querySelector('[data-field="edit-ends-at"]').value),
-                    problem_ids: problemIds(editForm.querySelector('[data-field="edit-problem-ids"]').value),
                 };
-                ['focus', 'selfreg', 'activity'].forEach(function (key) {
-                    payload['weight_' + key] = Number(editForm.querySelector('[data-field="edit-weight-' + key + '"]').value);
-                });
+                if (!editingActivity.designVersion) {
+                    payload.name = editForm.querySelector('[data-field="edit-name"]').value.trim();
+                    payload.problem_ids = problemIds(editForm.querySelector('[data-field="edit-problem-ids"]').value);
+                    ['focus', 'selfreg', 'activity'].forEach(function (key) {
+                        payload['weight_' + key] = Number(editForm.querySelector('[data-field="edit-weight-' + key + '"]').value);
+                    });
+                    if (editTargets && !editTargets.querySelector('fieldset').disabled) payload.target_pages = window.FocusObservation.read(editTargets);
+                }
             } catch (error) { showMessage(error.message, 'error'); return; }
             var save = editForm.querySelector('[data-action="save-activity"]');
             save.disabled = true;
@@ -711,16 +804,14 @@
         activityFilter.addEventListener('change', function () {
             editPanel.hidden = true; editingActivity = null;
             hideReports();
-            loadActivities();
+            loadActivities(true);
         });
         var zone = Intl.DateTimeFormat().resolvedOptions().timeZone || '브라우저 설정';
         root.querySelectorAll('[data-field="schedule-timezone"]').forEach(function (item) { item.textContent = '입력·표시 시각: ' + zone + ' (현재 브라우저의 시간대)'; });
 
-        closeTimelineButton.addEventListener('click', function () {
-            timelineRequest += 1;
-            timelinePanel.hidden = true;
-        });
+        closeTimelineButton.addEventListener('click', function () { closeDetail(true); });
+        timelinePanel.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDetail(true); });
 
-        loadContexts().then(loadActivities);
+        loadContexts().then(function () { if (!workspace.isScoped()) loadActivities(); });
     });
 })();

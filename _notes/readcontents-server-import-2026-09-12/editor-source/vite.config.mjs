@@ -3,6 +3,7 @@ import path from "node:path";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
+import editorStyleScope from "./build/editor-style-scope.mjs";
 
 function platePreviewAiFallback() {
   return {
@@ -20,6 +21,7 @@ function platePreviewAiFallback() {
 export default defineConfig({
   base: "./",
   plugins: [react(), tailwindcss(), platePreviewAiFallback()],
+  css: { postcss: { plugins: [editorStyleScope()] } },
   optimizeDeps: {
     exclude: [
       "@excalidraw/excalidraw",

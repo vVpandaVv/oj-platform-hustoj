@@ -1,0 +1,844 @@
+/* EDU 실제 화면 본체. 조건 / 게임판 / 기록을 재구성하며 각 엔진의 의미 색·그림·입력 스트림은 보존한다. */
+.edu-game:has(.eg-workspace),
+.edu-game.eg-workspace {
+	width: 100%;
+	max-width: none;
+	margin-inline: 0;
+}
+
+.eg-workspace {
+	min-width: 0;
+}
+
+.edu-game .eg-workspace {
+	width: 100%;
+	max-width: none;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	box-shadow: none;
+	background: transparent;
+}
+
+.eg-workspace [hidden] {
+	display: none;
+}
+
+.eg-workspace .ojp-workspace__header {
+	min-width: 0;
+	color: var(--ojp-color-ink);
+	background: transparent;
+	margin-bottom: 16px;
+}
+
+.eg-workspace .ojp-workspace__header h2 {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.eg-workspace .eg-game-layout {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 240px;
+	gap: 24px;
+	align-items: start;
+	min-width: 0;
+}
+
+.eg-workspace .eg-game-layout.has-rail {
+	grid-template-columns: 200px minmax(0, 1fr) 240px;
+}
+
+.eg-workspace .eg-game-layout.has-rail:not(:has(> .eg-game-measurements)) {
+	grid-template-columns: 220px minmax(0, 1fr);
+}
+
+.eg-workspace .eg-game-canvas {
+	min-width: 0;
+}
+
+.eg-workspace .eg-game-controls,
+.eg-workspace .eg-game-measurements {
+	min-width: 0;
+	box-sizing: border-box;
+	padding: 16px;
+	border: 1px solid var(--ojp-color-line);
+	border-radius: 8px;
+	background: var(--ojp-color-surface);
+	color: var(--ojp-color-ink);
+}
+
+.eg-workspace .eg-game-controls > h3,
+.eg-workspace .eg-game-measurements > h3 {
+	margin: 0 0 16px;
+}
+
+.eg-workspace .eg-game-controls :is(.oj-typing-controls, .oj-image-controls, .oj-code-controls, .oj-rain-modebar, .ep-toolbar) {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 16px;
+	min-width: 0;
+	width: 100%;
+	padding: 0;
+	margin: 0;
+	border: 0;
+	background: transparent;
+}
+
+.eg-workspace .eg-game-controls label {
+	display: grid;
+	gap: 8px;
+	min-width: 0;
+}
+
+.eg-workspace .eg-game-controls select {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 100%;
+}
+
+.eg-workspace .eg-game-controls .oj-typing-mode-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+.eg-workspace .eg-game-controls .oj-typing-mode-tabs button {
+	flex: 1 1 auto;
+}
+
+.eg-workspace .eg-game-measurements :is(.oj-typing-stats, .oj-image-stats, .oj-device-stats, .oj-rain-stats, .oj-code-stats, .oj-binary-sidebar, .ea-metrics, .bt-metrics) {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+	width: 100%;
+	padding: 0;
+	margin: 0;
+	border: 0;
+}
+
+.eg-workspace .eg-game-measurements :is(.oj-typing-stat, .oj-image-stat, .oj-device-stat, .oj-rain-stat, .oj-code-stat, .oj-binary-sidecard) {
+	min-width: 0;
+	padding: 12px 8px;
+	border: 1px solid var(--ojp-color-line);
+	border-radius: 4px;
+}
+
+.eg-workspace .eg-game-measurements strong {
+	max-width: 100%;
+	overflow-wrap: anywhere;
+}
+
+.eg-workspace .oj-binary-layout {
+	display: block;
+	margin: 0;
+}
+
+.eg-workspace .eg-game-canvas .oj-typing-keyboard-dock {
+	margin-block: 16px;
+}
+
+.edu-game[data-typing-evaluation-selected] .eg-game-controls {
+	display: none;
+}
+
+.edu-game[data-typing-evaluation-selected] .eg-game-layout.has-rail {
+	grid-template-columns: minmax(0, 1fr) 240px;
+}
+
+.eg-workspace .eg-team-discovery {
+	display: grid;
+	grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+	gap: 24px;
+	align-items: start;
+}
+
+.eg-workspace .eg-team-entry,
+.eg-workspace .eg-team-ready {
+	padding: 20px;
+	border: 1px solid var(--eg-line, var(--ojp-color-line));
+	border-radius: 8px;
+	background: var(--eg-surface, var(--ojp-color-surface));
+}
+
+.eg-workspace .eg-team-entry .bt-entry {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 24px;
+}
+
+.eg-workspace .eg-team-entry form {
+	min-width: 0;
+}
+
+.eg-workspace .eg-team-lobby,
+.eg-workspace .eg-team-match {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 260px;
+	gap: 24px;
+	align-items: start;
+}
+
+.eg-workspace .eg-team-lobby > section,
+.eg-workspace .eg-team-match > section {
+	min-width: 0;
+}
+
+.eg-workspace .eg-team-ready .bt-lobby-actions {
+	display: grid;
+	gap: 8px;
+}
+
+.eg-workspace .eg-team-rooms {
+	min-width: 0;
+}
+
+.eg-workspace .eg-typing-result-workspace {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 260px;
+	gap: 24px;
+}
+
+.eg-workspace .eg-score-boundary {
+	padding: 20px;
+	border: 1px solid var(--ojp-color-line);
+	border-radius: 8px;
+	background: var(--ojp-color-subtle);
+}
+
+.eg-workspace .eg-assessment-stage {
+	margin-block: 16px;
+	min-width: 0;
+}
+
+.eg-workspace .eg-typing-criteria-fields {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 16px;
+	max-width: 760px;
+	margin-inline: auto;
+	padding: 24px;
+	border: 1px solid var(--ojp-color-line);
+	border-radius: 8px;
+}
+
+.eg-workspace .eg-typing-criteria-fields > .ojp-field {
+	display: grid;
+	gap: 8px;
+	min-width: 0;
+}
+
+.eg-workspace .eg-typing-criteria-fields :is(input, select, textarea) {
+	width: 100%;
+	box-sizing: border-box;
+	max-width: 100%;
+}
+
+.eg-workspace .ete-report-layout {
+	display: grid;
+	grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+	gap: 24px;
+}
+
+.eg-workspace .ete-report-list,
+.eg-workspace .ete-report-panel {
+	min-width: 0;
+}
+
+.eg-workspace .eg-assigned-workspace {
+	margin-block: 16px 24px;
+}
+
+.eg-workspace .eg-hub-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+	gap: 16px;
+}
+
+.eg-workspace .eg-hub-card {
+	min-width: 0;
+	border-radius: 8px;
+}
+
+.eg-workspace .eg-console-body {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 24px;
+}
+
+.eg-workspace .eg-record-body {
+	display: grid;
+	grid-template-columns: 240px minmax(0, 1fr);
+	gap: 24px;
+}
+
+.eg-workspace .eg-record-query {
+	min-width: 0;
+	padding: 20px;
+	border: 1px solid var(--ojp-color-line);
+	border-radius: 8px;
+	background: var(--ojp-color-surface);
+}
+
+.eg-workspace .eg-record-query .ojp-filter-bar {
+	display: grid;
+	gap: 16px;
+}
+
+.eg-workspace .eg-record-results {
+	min-width: 0;
+}
+
+@media (max-width: 1200px) {
+
+	.eg-workspace .eg-game-layout.has-rail {
+		grid-template-columns: minmax(0, 1fr) 240px;
+	}
+
+	.eg-workspace .eg-game-layout.has-rail > .eg-game-controls {
+		grid-column: 1 / -1;
+	}
+
+	.eg-workspace .eg-game-controls :is(.oj-typing-controls, .oj-image-controls, .oj-code-controls, .ep-toolbar) {
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+	}
+}
+
+@media (max-width: 900px) {
+
+	.eg-workspace .eg-game-layout,
+	.eg-workspace .eg-game-layout.has-rail,
+	.eg-workspace .eg-game-layout.has-rail:not(:has(> .eg-game-measurements)),
+	.edu-game[data-typing-evaluation-selected] .eg-game-layout.has-rail,
+	.eg-workspace .eg-team-discovery,
+	.eg-workspace .eg-team-lobby,
+	.eg-workspace .eg-team-match,
+	.eg-workspace .eg-typing-result-workspace,
+	.eg-workspace .ete-report-layout,
+	.eg-workspace .eg-record-body {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.eg-workspace .eg-game-layout.has-rail > .eg-game-controls {
+		grid-column: auto;
+	}
+
+	.eg-workspace .eg-game-measurements :is(.oj-typing-stats, .oj-image-stats, .oj-device-stats, .oj-rain-stats, .oj-code-stats, .oj-binary-sidebar, .ea-metrics, .bt-metrics) {
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 90px), 1fr));
+	}
+
+	.eg-workspace .eg-team-entry {
+		order: 2;
+	}
+}
+
+@media (max-width: 480px) {
+
+	.eg-workspace .eg-game-controls,
+	.eg-workspace .eg-game-measurements {
+		padding: 12px;
+	}
+
+	.eg-workspace .eg-typing-criteria-fields {
+		padding: 16px;
+	}
+}
+
+/* Native management/report/rankings: new primary composition. */
+.edu-games-console.eg-admin-workspace,
+.eg-report-workspace {
+	min-width: 0;
+}
+
+.eg-admin-workspace .eg-governance-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+	gap: 24px;
+	align-items: start;
+}
+
+.eg-admin-workspace .eg-admin-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 760px) minmax(240px, 1fr);
+	gap: 24px;
+	align-items: start;
+}
+
+.eg-admin-workspace .eg-console-section {
+	margin: 0;
+	padding: 20px;
+	border: 1px solid var(--ojp-color-line);
+	border-radius: var(--ojp-radius);
+	background: var(--ojp-color-surface);
+}
+
+.eg-admin-workspace [data-eg-realtime-form] {
+	display: grid;
+	gap: 16px;
+}
+
+.eg-admin-workspace .eg-console-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.eg-admin-workspace textarea {
+	max-width: 100%;
+	width: 100%;
+}
+
+.eg-admin-workspace .eg-console-notice {
+	margin-top: 24px;
+}
+
+.eg-admin-workspace .eg-console-schools {
+	margin-bottom: 16px;
+}
+
+.eg-admin-workspace [data-field="games-table"],
+.eg-admin-workspace [data-field="team-list"] {
+	overflow: auto;
+}
+
+.eg-report-workspace .eg-report-layout {
+	display: grid;
+	grid-template-columns: 240px minmax(0, 1fr);
+	gap: 24px;
+	align-items: start;
+}
+
+.eg-report-workspace .eg-report-layout > .ojp-workspace__rail {
+	padding: 20px;
+	background: var(--ojp-color-surface);
+	border: 1px solid var(--ojp-color-line);
+	border-radius: var(--ojp-radius);
+}
+
+.eg-report-workspace .ojp-filter-bar {
+	display: grid;
+	gap: 16px;
+	margin: 0;
+}
+
+.eg-report-workspace .eg-report-field {
+	min-width: 0;
+}
+
+.eg-report-workspace .eg-report-layout > .ojp-workspace__canvas {
+	min-width: 0;
+	overflow: auto;
+}
+
+.eg-report-workspace [data-field="records"],
+.eg-report-workspace [data-field="report-table"] {
+	min-width: 0;
+}
+
+.eg-report-workspace table,
+.eg-admin-workspace table {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.eg-report-workspace th,
+.eg-report-workspace td,
+.eg-admin-workspace th,
+.eg-admin-workspace td {
+	padding: 12px;
+	text-align: start;
+	border-bottom: 1px solid var(--ojp-color-line);
+}
+
+.edu-rankings .eg-ranking-workspace {
+	display: grid;
+	grid-template-columns: 240px minmax(0, 1fr) 220px;
+	gap: 20px;
+	align-items: start;
+}
+
+.edu-rankings .er-sidebar {
+	position: static;
+	max-height: none;
+	width: auto;
+}
+
+.edu-rankings .er-main {
+	min-width: 0;
+}
+
+.edu-rankings .eg-ranking-summary {
+	padding: 20px;
+	border: 1px solid var(--ojp-color-line);
+	border-radius: var(--ojp-radius);
+	background: var(--ojp-color-surface);
+}
+
+.edu-rankings .eg-ranking-summary h2 {
+	font-size: var(--ojp-text-body);
+}
+
+.edu-rankings .eg-ranking-summary .er-metrics {
+	display: grid;
+	grid-template-columns: 1fr;
+	margin: 0;
+	gap: 16px;
+}
+
+.edu-rankings .er-team {
+	margin-top: 20px;
+	border-top: 1px solid var(--ojp-color-line);
+	padding-top: 16px;
+}
+
+@media (max-width: 1200px) {
+
+	.edu-rankings .eg-ranking-workspace {
+		grid-template-columns: 220px minmax(0, 1fr);
+	}
+
+	.edu-rankings .eg-ranking-summary {
+		grid-column: 2;
+	}
+
+	.edu-rankings .eg-ranking-summary .er-metrics {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+
+@media (max-width: 900px) {
+
+	.eg-admin-workspace .eg-governance-grid,
+	.eg-admin-workspace .eg-admin-grid,
+	.eg-report-workspace .eg-report-layout {
+		grid-template-columns: 1fr;
+	}
+
+	.eg-report-workspace .ojp-filter-bar {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.edu-rankings .eg-ranking-workspace {
+		grid-template-columns: 1fr;
+	}
+
+	.edu-rankings .er-sidebar {
+		display: block;
+	}
+
+	.edu-rankings .er-games {
+		max-height: 220px;
+		overflow: auto;
+	}
+
+	.edu-rankings .eg-ranking-summary {
+		grid-column: 1;
+		grid-row: 2;
+	}
+}
+
+@media (max-width: 480px) {
+
+	.eg-report-workspace .ojp-filter-bar,
+	.edu-rankings .eg-ranking-summary .er-metrics {
+		grid-template-columns: 1fr;
+	}
+}
+
+.edu-strategy .eg-task-game,
+.edu-warehouse .eg-task-game,
+.edu-learning-block .eg-task-game {
+	display: grid;
+	grid-template-columns: 200px minmax(0, 1fr) 240px;
+	gap: 20px;
+	align-items: start;
+}
+
+.eg-task-game > .ojp-workspace__rail,
+.eg-task-game > .ojp-workspace__inspector {
+	min-width: 0;
+	padding: 16px;
+	border: 1px solid var(--ojp-color-line);
+	background: var(--ojp-color-surface);
+	border-radius: var(--ojp-radius);
+}
+
+.eg-task-game .es-toolbar,
+.eg-task-game .ew-toolbar,
+.eg-task-game .edu-learn-toolbar {
+	display: grid;
+	gap: 12px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.eg-task-game label {
+	display: grid;
+	gap: 8px;
+}
+
+.eg-task-game select,
+.eg-task-game button {
+	max-width: 100%;
+	min-height: 44px;
+}
+
+.eg-task-game .ojp-workspace__canvas {
+	min-width: 0;
+}
+
+.eg-task-game .es-map,
+.eg-task-game .ew-map {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.eg-task-game .es-records,
+.eg-task-game .ew-records {
+	margin-top: 20px;
+}
+
+.eg-task-game h3 {
+	font-size: var(--ojp-text-body);
+	margin: 0 0 12px;
+}
+
+@media (max-width: 1200px) {
+
+	.edu-strategy .eg-task-game,
+	.edu-warehouse .eg-task-game,
+	.edu-learning-block .eg-task-game {
+		grid-template-columns: 180px minmax(0, 1fr);
+	}
+
+	.eg-task-game > .ojp-workspace__inspector {
+		grid-column: 1 / -1;
+	}
+}
+
+@media (max-width: 700px) {
+
+	.edu-strategy .eg-task-game,
+	.edu-warehouse .eg-task-game,
+	.edu-learning-block .eg-task-game {
+		grid-template-columns: 1fr;
+	}
+
+	.eg-task-game .es-toolbar,
+	.eg-task-game .ew-toolbar,
+	.eg-task-game .edu-learn-toolbar {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+.eg-workspace .eg-hub-card {
+	--hub-ink: var(--ojp-color-info);
+	--hub-tint: var(--ojp-color-info-bg);
+	display: grid;
+	grid-template-columns: 56px minmax(0, 1fr);
+	gap: 16px;
+	padding: 20px;
+	border: 1px solid var(--ojp-color-line);
+	background: var(--ojp-color-surface);
+	color: var(--ojp-color-ink);
+	text-decoration: none;
+}
+
+.eg-workspace .eg-hub-card[data-tone="mint"] {
+	--hub-ink: var(--ojp-color-primary);
+	--hub-tint: var(--ojp-color-accent-bg);
+}
+
+.eg-workspace .eg-hub-card[data-tone="amber"] {
+	--hub-ink: var(--ojp-color-warning);
+	--hub-tint: var(--ojp-color-warning-bg);
+}
+
+.eg-workspace .eg-hub-card[data-tone="rose"] {
+	--hub-ink: var(--ojp-color-danger);
+	--hub-tint: var(--ojp-color-danger-bg);
+}
+
+.eg-workspace .eg-hub-art {
+	display: grid;
+	place-items: center;
+	width: 56px;
+	height: 56px;
+	border-radius: var(--ojp-radius);
+	background: var(--hub-tint);
+	color: var(--hub-ink);
+}
+
+.eg-workspace .eg-hub-icon {
+	width: 24px;
+	height: 24px;
+	fill: none;
+	stroke: currentcolor;
+	stroke-width: 1.7;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.eg-workspace .eg-hub-card h3 {
+	margin: 0 0 8px;
+	font-size: var(--ojp-text-title3);
+}
+
+.eg-workspace .eg-hub-card p {
+	margin: 0;
+	color: var(--ojp-color-muted);
+	overflow-wrap: anywhere;
+}
+
+.eg-workspace .eg-hub-card-action {
+	grid-column: 2;
+	color: var(--hub-ink);
+}
+
+.eg-workspace .eg-hub-open {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.eg-workspace .eg-hub-card.is-closed {
+	background: var(--ojp-color-subtle);
+}
+
+.eg-workspace .eg-hub-state {
+	color: var(--ojp-color-muted);
+}
+
+.eg-workspace .eg-hub-links,
+.eg-workspace .eg-hub-teams {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.eg-workspace .eg-hub-links a {
+	display: inline-flex;
+	gap: 8px;
+	min-height: 40px;
+	align-items: center;
+}
+
+.eg-workspace .eg-hub-teams[popover]:not(:popover-open) {
+	display: none;
+}
+
+.eg-workspace .eg-hub-teams[popover]:popover-open {
+	position: fixed;
+	inset: 0;
+	margin: auto;
+	padding: 20px;
+	max-width: calc(100% - 32px);
+	background: var(--ojp-color-surface);
+	color: var(--ojp-color-ink);
+}
+
+/* 타이핑은 조건 / 실측 / 현재 입력을 한 작업면 안에 둔다. 실제 stream과 입력 노드는 이동만 한다. */
+.eg-workspace .eg-typing-workspace {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 12px;
+}
+
+.eg-workspace .eg-typing-options {
+	min-width: 0;
+	padding: 8px 0;
+	border-bottom: 1px solid var(--ojp-color-line);
+}
+
+.eg-workspace .eg-typing-options .oj-typing-controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: end;
+	gap: 8px 16px;
+	padding: 0;
+	margin: 0;
+	border: 0;
+	background: transparent;
+}
+
+.eg-workspace .eg-typing-options label {
+	display: grid;
+	gap: 4px;
+	min-width: 0;
+}
+
+.eg-workspace .eg-typing-options select {
+	max-width: 100%;
+}
+
+.eg-workspace .eg-typing-live-metrics .oj-typing-stats {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 8px;
+	padding: 12px 0;
+	margin: 0 0 8px;
+	border: 0;
+	background: transparent;
+}
+
+.eg-workspace .eg-typing-live-metrics .oj-typing-stat {
+	min-width: 0;
+	padding: 8px 12px;
+	border: 0;
+	border-inline-start: 1px solid var(--ojp-color-line);
+	border-radius: 0;
+	background: transparent;
+}
+
+.eg-workspace .eg-typing-live-metrics .oj-typing-stat:first-child {
+	border-inline-start: 0;
+}
+
+.eg-workspace .eg-typing-live-metrics .oj-typing-stat:nth-child(n+5) {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	padding-block: 0;
+}
+
+.eg-workspace .eg-typing-live-metrics .oj-typing-stat:nth-child(n+5) strong {
+	font-size: 16px;
+}
+
+.eg-workspace .eg-typing-live-metrics strong {
+	overflow-wrap: anywhere;
+}
+
+.edu-game[data-typing-evaluation-selected] .eg-typing-options {
+	display: none;
+}
+
+@media (max-width: 700px) {
+
+	.eg-workspace .eg-typing-live-metrics .oj-typing-stats {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.eg-workspace .eg-typing-options .oj-typing-controls {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.eg-workspace .eg-typing-options .oj-typing-sample-select {
+		grid-column: 1 / -1;
+	}
+
+	.eg-workspace .eg-typing-options select {
+		width: 100%;
+	}
+
+	.eg-workspace .eg-typing-live-metrics .oj-typing-stat:nth-child(odd) {
+		border-inline-start: 0;
+	}
+
+	.eg-workspace .eg-typing-live-metrics .oj-typing-stat {
+		padding: 4px 8px;
+	}
+}

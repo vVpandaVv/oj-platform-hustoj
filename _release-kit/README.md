@@ -2,7 +2,7 @@
 
 이 폴더는 아래 플러그인의 **설치 패키지 생성**과 **설치 안내서 생성**을 한 곳에서 처리하는 기준점입니다. 어떤 편집기, 어떤 PC, 어떤 AI 에이전트로 작업하든 패키징과 설치 문서는 이 킷으로만 만듭니다.
 
-대상: `oj-platform`, `edu-games`, `oj-concept-lab`, `learning-materials`, `oj-ai-dashboard`, `oj-code-lab`, `readcontents-library`, `teaching-tools`, `focus-tracker`, `oj-primm`, `oj-microbit`, `oj-research`, `oj-network-lab`, `oj-logic-lab`
+패키징 대상은 [제품 등록 목록](plugins.json)의 16종입니다: `oj-platform`, `edu-games`, `oj-concept-lab`, `learning-materials`, `oj-ai-dashboard`, `oj-code-lab`, `readcontents-library`, `teaching-tools`, `focus-tracker`, `oj-primm`, `oj-physical-computing`, `oj-research`, `oj-network-lab`, `oj-logic-lab`, `oj-essay-interview`, `oj-os-lab`. 플랫폼을 먼저 설치한 뒤 필요한 애드온을 설치합니다.
 
 ## 사용법
 
@@ -39,9 +39,13 @@ _releases/
 
 다른 사람에게 전달할 때는 `_releases/latest/` 폴더만 넘기면 됩니다.
 
+플러그인 설치 ZIP의 전달 경로는 항상 **`_releases/latest/packages/`**입니다. 버전별 원본은 `_releases/<플러그인>/<버전>/`에 그대로 보관합니다. 교재 원본 누락 등으로 콘텐츠 갱신이 실패해도 기존 콘텐츠와 체크섬을 검증해 보존하고, 플러그인 ZIP·버전·체크섬은 `latest`에 갱신합니다. 이 경우 `contentStatus`는 `preserved-after-error`이며 명령과 전체 검사는 계속 실패합니다. 콘텐츠를 갱신한 것으로 표시하거나 오류를 무시하지 않습니다. 누락 원본을 복구한 뒤 `release.cmd content` 또는 `latest`를 실행해야 전체 배포 상태가 정상으로 돌아옵니다. 기존 콘텐츠 자체가 손상되었으면 보존 경로도 거부합니다. 회귀 검사는 `powershell -NoProfile -ExecutionPolicy Bypass -File _release-kit/tests/latest.ps1`입니다.
+
 ## 콘텐츠 관리
 
 `readcontents-content/catalog.json`을 전체 콘텐츠 배포 목록으로 사용합니다. `plugins.json`의 `readcontents-library.contentCatalog`가 이 목록을 가리킵니다. 기존 `contentFiles` 배열도 다른 플러그인과의 호환성을 위해 지원합니다.
+
+현재 읽기자료 배포 목록에는 학생용 교재 14종만 등록합니다. 교재가 아닌 문제·평가 자료, 관리자 검토 기록과 기획 목록은 `readcontents-content/catalog-auxiliary.json`에 별도로 보존하며 자동 배포하지 않습니다. 따라서 `latest/content/`에는 교재 폴더 14개만 생성됩니다. 원본·이전 릴리스는 삭제하지 않으며, 폴더를 정리할 때는 `latest`를 직접 삭제하지 않고 등록 목록을 수정한 뒤 `release.cmd content`로 다시 생성합니다.
 
 원고는 목록의 `editingRoot`에서 직접 수정합니다. 해당 프로젝트의 빌드·검증이 끝난 뒤 `release.cmd content`와 `release.cmd check`를 실행합니다. 원고를 저장하는 것만으로 결과가 자동 갱신되지는 않습니다. **최종 확인 경로는 항상 `_releases/latest/content/`**이며 오래된 부별 ZIP, preview, 개정 전 백업을 새 배포 자료와 섞지 않습니다.
 
@@ -68,6 +72,8 @@ _releases/
 8. 커밋이나 배포 전에 `release.cmd check`가 통과해야 합니다.
 9. **애드온 UI 규칙 검사(D-010 P4)**: `release.cmd check`는 애드온 CSS·JS도 검사합니다(`lib/UiLint.ps1`).
    - 오류: 애드온 CSS의 전역 선택자(`:root`, `html`, `body`, `*`, 클래스 없는 `button`·`input`·`a` 등). 애드온 루트 클래스 아래로 범위를 좁혀야 합니다.
+   - 오류(D-011): 플랫폼 셸(`.ojp-console-sidebar`, `.ojp-console-layout`, `.ojp-console-main`)을 건드리는 애드온 CSS, 애드온 PHP의 wp-admin 화면 등록(`add_menu_page`, `add_submenu_page`, `add_options_page`). 설정은 콘솔 로컬 내비의 마지막 `설정` 구획에 둡니다.
+   - 오류(D-012): 애드온 PHP의 권한 자동 부여(`->add_cap(`, `add_role(`)와 WordPress 권한으로 기능을 여는 검사(`is_super_admin(`, `'manage_options'`, `'install_plugins'`, `'delete_plugins'`, `'upload_files'`). 애드온 권한은 콘솔 **역할과 권한 › 애드온 권한**에서 준 것만 유효하므로, 애드온은 자기가 선언한 권한만 검사합니다.
    - 경고: `var()` 밖의 hex 색(→ `--ojp-*` 토큰), `!important`, `OJP`를 쓰지 않는 `confirm()`/`alert()`.
    - 빌드된 번들과 게임 그림은 `plugins.json`의 `uiLintExclude`(플러그인 폴더 기준 glob)로 뺍니다.
 10. **PHP 확장**: 릴리스 스크립트가 쓰는 openssl·zip·gd·intl·sqlite가 php.ini에서 꺼져 있으면, 킷이 실행하는 동안만 `PHP_INI_SCAN_DIR`로 켭니다. 사용자의 php.ini는 고치지 않습니다.

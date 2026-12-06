@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="770" viewBox="0 0 1000 770">
+<rect width="1000" height="770" fill="white"/><style>text{font-family:'Malgun Gothic',Arial,sans-serif;font-size:29px;fill:#17232a}.t{font-size:36px;font-weight:700}.s{font-size:24px}.w{fill:none;stroke:#314650;stroke-width:4}</style>
+<text x="40" y="55" class="t">브리지: 두 중간점의 작은 전압 차이</text>
+<text x="40" y="98" class="s">제공된 네 저항 · 위 여자 전압 3V · 아래 기준 0V</text>
+<path d="M300 170H700 M500 140V170 M300 170V220 M280 220H320V300H280Z M300 300V360 M300 360V430 M280 430H320V510H280Z M300 510V570H700V510 M680 430H720V510H680Z M700 430V360 M700 360V300 M680 220H720V300H680Z M700 220V170 M500 570V600 M470 600H530 M480 612H520 M490 624H510" class="w"/>
+<circle cx="300" cy="360" r="8" fill="#007b9e"/><circle cx="700" cy="360" r="8" fill="#26775f"/>
+<text x="530" y="155">3V</text><text x="45" y="250">R1</text><text x="45" y="289">1010Ω</text><text x="45" y="460">R2</text><text x="45" y="499">1000Ω</text>
+<text x="770" y="250">R3 1000Ω</text><text x="770" y="460">R4 1000Ω</text>
+<path d="M300 360H455 M545 360H700" stroke="#314650" stroke-width="3" fill="none"/>
+<text x="335" y="340" class="s">VL</text><text x="614" y="340" class="s">VR</text><text x="477" y="371">−</text>
+<text x="365" y="412" class="s">VL − VR을 읽음</text>
+<text x="40" y="675">VL ≈ 1.492537V · VR = 1.500000V</text>
+<text x="40" y="721">VL − VR ≈ −7.463mV</text><text x="560" y="721" class="s">각 입력은 약 1.5V</text>
+<text x="40" y="757" class="s">음의 차이를 단일 전원 ADC에 바로 넣는 배선도가 아니다. 실물 증폭기는 별도 검증한다.</text>
+</svg>

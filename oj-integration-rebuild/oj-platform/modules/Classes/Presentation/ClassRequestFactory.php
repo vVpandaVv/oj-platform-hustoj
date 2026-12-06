@@ -45,8 +45,20 @@ final class ClassRequestFactory
             $this->ids($request, 'group_ids'),
             $problemIds,
             $this->problemConfigurations($request, $problemIds),
-            $request->bodyBool('approval_required')
+            $request->bodyBool('approval_required'),
+            self::schoolKey($request->bodyString('school_key'))
         );
+    }
+
+    private static function schoolKey(string $value): ?int
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return null;
+        }
+
+        // Anything that is not a school key is rejected by the service.
+        return preg_match('/^\d{1,18}$/', $value) === 1 ? (int) $value : -1;
     }
 
     /** @return list<int> */

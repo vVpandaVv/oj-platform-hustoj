@@ -53,7 +53,7 @@
         if (usageButton && window.HttUsageModal) {
             usageButton.addEventListener('click', function () {
                 window.HttUsageModal.show('자리배치 사용법', '<ul>'
-                    + '<li>학급/그룹 명단을 불러오거나 직접 입력한 뒤 배치를 실행하세요.</li>'
+                    + '<li>그룹 명단을 불러오거나 직접 입력한 뒤 배치를 실행하세요.</li>'
                     + '<li>제외할 자리는 미리보기 그리드를 클릭해 표시할 수 있습니다.</li>'
                     + '<li>"선택 조건"에는 이름, 관리용 이름 또는 #학생ID를 입력할 수 있습니다. 동명이인은 명단에 보이는 구분 이름이나 #학생ID를 사용하세요.</li>'
                     + '<li>앞자리 우선은 항상 1~2행입니다. 인원이 앞자리 좌석보다 많으면 조건을 조정해야 합니다.</li>'
@@ -63,8 +63,8 @@
                     + '<li>"짝 지어 앉히기"는 각 행에서 1·2번, 3·4번, 5·6번처럼 좌우로 붙은 실제 책상 자리에만 나란히 앉힙니다(앞뒤로는 붙이지 않음).</li>'
                     + '<li>배치 결과에서 자리 두 개를 순서대로 클릭하면 서로 자리를 바꿉니다.</li>'
                     + '<li>배치를 이름 붙여 저장하고 나중에 다시 불러올 수 있습니다. 결과 화면에서도 이름·관리용 이름·익명 번호 표시를 바꿀 수 있습니다.</li>'
-                    + '<li>명단을 학급에서 가져왔을 때만 "동시 참여" 모드로 학생이 자기 자리를 찾을 수 있습니다.</li>'
-                    + '<li>명단이 비거나 권한 오류가 뜨면 사용자 권한 화면에서 "교실 도구 진행" 권한 배정과, 이 계정이 학급/그룹의 담당 교사로 등록돼 있는지 확인하세요.</li>'
+                    + '<li>명단을 그룹에서 가져왔을 때만 "동시 참여" 모드로 학생이 자기 자리를 찾을 수 있습니다.</li>'
+                    + '<li>명단이 비거나 권한 오류가 뜨면 사용자 권한 화면에서 "교실 도구 진행" 권한 배정과, 이 계정이 그룹의 담당 교사로 등록돼 있는지 확인하세요.</li>'
                     + '</ul>');
             });
         }
@@ -165,10 +165,14 @@
                 contextSelect.innerHTML = '';
                 var empty = document.createElement('option');
                 empty.value = '';
-                empty.textContent = '학급/그룹 선택';
+                empty.textContent = '그룹 선택';
                 contextSelect.appendChild(empty);
 
-                (data.items || []).forEach(function (item) {
+                var items = (data.items || []).filter(function (item) { return item.type === 'group'; });
+                if (!items.length) {
+                    showMessages([{ type: 'info', text: '불러올 그룹이 없습니다. 콘솔의 그룹 관리에서 그룹과 학생 명단을 먼저 준비하거나 명단을 직접 입력하세요.' }]);
+                }
+                items.forEach(function (item) {
                     var option = document.createElement('option');
                     option.value = JSON.stringify({ type: item.type, id: item.id, revision: item.revision });
                     option.textContent = item.label;
@@ -181,7 +185,7 @@
 
         function loadRoster() {
             if (!contextSelect.value) {
-                showMessages([{ type: 'warning', text: '학급/그룹을 선택하세요.' }]);
+                showMessages([{ type: 'warning', text: '그룹을 선택하세요.' }]);
                 return;
             }
             var selected = JSON.parse(contextSelect.value);

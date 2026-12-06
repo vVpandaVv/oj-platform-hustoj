@@ -4,6 +4,8 @@
 
 ## 시작과 콘솔
 
+운영 학습의 직접 링크는 `/oj-addons/oj-network-lab/learn?course=ID`입니다. ID는 `ssh|access|backup|windows|monitoring|switching|qos|addressing|transport|wireless|ha|recovery` 중 하나이며 해당 초기 구성과 기존 단계 안내를 엽니다. 명령·비밀번호는 자동 실행하지 않습니다. 우선순위는 `exercise > course > scenario`이고, 중복 선택 매개변수나 알 수 없는 course는 거부합니다. 원격 로그인 중에는 기존 인증 프롬프트·대상·조회 전용 권한 검사를 그대로 적용합니다.
+
 PC·서버용 Windows CMD·PowerShell과 Windows 방화벽은 [WINDOWS-GUIDE.md](WINDOWS-GUIDE.md)를 확인합니다. Windows 프로필 안에서 셸을 전환하며 네트워크 상태를 공유합니다.
 
 - 예제 07 IOS 스위치, 08 IOS 라우터, 09 FortiOS 정책·NAT, 10 FortiOS IPsec을 엽니다. 해당 장비가 먼저 선택됩니다. 통신 확인은 터미널 장비를 PC-A로 바꿔 수행합니다.
@@ -15,6 +17,12 @@ PC·서버용 Windows CMD·PowerShell과 Windows 방화벽은 [WINDOWS-GUIDE.md]
 - Ctrl+L은 화면만 지우고 입력 중인 명령을 유지합니다. 입력 문자 일부를 선택한 Ctrl+C는 복사로 사용하며, 선택하지 않은 Ctrl+C는 중단입니다. Shift+Tab으로 입력 위치를 벗어날 수 있습니다. 이력에서 아래 화살표로 돌아오면 작성 중이던 명령을 복원합니다. 과거 출력을 보려고 위로 스크롤한 상태는 새 상태 갱신에도 유지하고, 새 입력을 시작하면 현재 프롬프트로 이동합니다.
 - 여러 줄 붙여넣기는 100줄, 한 줄 2048자까지 순서대로 실행합니다. 오류 줄에서 중지하며 앞선 유효 명령은 이미 적용된 상태입니다. 동기 조회의 출력 파이프를 지원하며 리다이렉션·셸 스크립트는 실행하지 않습니다.
 - Linux의 `grep` 등 분석 도구, IOS의 `include/exclude/begin/section`, FortiOS의 `grep`, 모든 관리 장비의 공통 `lab` 도구는 [TOOLS-GUIDE.md](TOOLS-GUIDE.md)를 확인합니다. `lab help`와 터미널의 **분석 도구**에서도 안내합니다. 장비의 실제 셸을 여는 기능은 아닙니다.
+
+## DNS 전송 진단
+
+공통 진단 문법은 `dig [+tcp] [-t A|AAAA|CNAME|MX|TXT] 이름 [@서버IP]`입니다. `@서버IP`를 이름 앞에 놓거나 이름 뒤에 유형을 쓰는 기존 문법도 지원합니다. 유형과 서버, `+tcp`는 각각 한 번만 지정하며 알 수 없는 옵션·추가 인수는 거부합니다. `+tcp`가 없으면 기존처럼 UDP를 사용합니다. HTTPS·DNS over TLS/HTTPS를 뜻하지 않습니다.
+
+주소 과정 n1에서 `dhclient eth0` 후 `dig +tcp web.ops @198.51.100.20`을 실행하면 `;; transport: TCP (교육 모델)`과 A 레코드가 나옵니다. `dig +tcp -t AAAA web.ops @2001:db8:20::20`은 IPv6 TCP를 사용합니다. TCP 53 차단 시 `DNS TCP 응답 시간 초과`, DNS 서비스 중지 시 `DNS Connection refused (TCP RST)`, 없는 이름은 `DNS NXDOMAIN`입니다. TCP와 UDP를 각각 확인하고 차단·서비스를 복구한 뒤 같은 명령으로 재검사합니다. 경로·방화벽·용량 한도는 기존 패킷 처리와 공유하며 실제 DNS 프로그램·전체 TCP 스트림을 실행하지 않습니다.
 
 ## IOS 모드와 저장
 
@@ -53,7 +61,7 @@ copy running-config startup-config
 
 가상 스위치는 물리 포트 6개가 기본이며 실제 Catalyst의 포트 재고·예약 VLAN·하드웨어를 재현하지 않습니다. 포트는 `Gi1/0/1` 형태입니다. access VLAN·native VLAN·태그·허용 목록이 전달에 반영됩니다. access VLAN 설정은 VLAN을 생성하며 trunk VLAN은 별도 생성합니다. 명시 목록은 최대 64개입니다. all에서 add/remove를 쓰려면 먼저 명시 목록을 지정합니다.
 
-SVI는 VLAN이 존재하고 연결된 활성 member 포트가 있어야 up이 됩니다. ip routing을 켜면 SVI 사이의 IPv4 라우팅을 제공합니다. 물리 스위치 포트의 IP는 먼저 no switchport가 필요합니다. DTP·VTP·STP·LACP·port-security는 미지원이며 L2 루프는 사건 한도로 중지합니다.
+SVI는 VLAN이 존재하고 연결된 활성 member 포트가 있어야 up이 됩니다. ip routing을 켜면 SVI 사이의 IPv4 라우팅을 제공합니다. 물리 스위치 포트의 IP는 먼저 no switchport가 필요합니다. DTP·VTP는 미지원입니다. RSTP·LACP·Port Security는 운영 설정의 교육 모델을 지원하며 자세한 범위는 OPERATIONS-GUIDE.md를 확인합니다. STP를 끈 L2 루프는 사건 한도로 중지합니다.
 
 ## IOS 라우터·ACL·NAT
 
@@ -104,7 +112,7 @@ edit 0은 새 번호를 배정합니다. set은 편집 사본을 바꾸고 next�
 
 객체 이름은 영문·숫자·공백·점·밑줄·하이픈의 지원 범위입니다. 주소 all, 서비스 ALL·PING·HTTP·HTTPS·DNS(UDP 53)·SSH는 매칭용 기본 객체입니다. 서비스 이름 HTTPS·SSH는 포트 조건이며 실제 TLS·SSH를 실행하지 않습니다. 참조 중 객체 삭제는 거부합니다. 테이블에서 `delete ID|이름`, 정책에서 `move ID before|after ID`를 제공합니다.
 
-정책 목록의 첫 일치를 적용하고 나머지는 implicit deny입니다. 허용 세션의 응답을 통과시키며 정책 NAT는 SNAT/PAT입니다. 정책 변경 시 해당 장비의 세션을 초기화해 새 정책으로 검사합니다. 실물의 session-dirty·ASIC offload·UTM까지 재현하지 않습니다. VIP/DNAT·central NAT·VDOM·HA·SSL VPN은 미지원입니다.
+정책 목록의 첫 일치를 적용하고 나머지는 implicit deny입니다. 허용 세션의 응답을 통과시키며 정책 NAT는 SNAT/PAT입니다. 정책 변경 시 해당 장비의 세션을 초기화해 새 정책으로 검사합니다. 실물의 session-dirty·ASIC offload·UTM까지 재현하지 않습니다. VIP/DNAT·central NAT·VDOM·FortiOS 전체 HA 명령·SSL VPN은 미지원입니다. 운영 설정의 공통 VRRP·세션/NAT 인계 모델은 OPERATIONS-GUIDE.md를 확인합니다.
 
 조회: `show [config 대상]`, `get system status`, `get router info routing-table all`, `diagnose sys session list|clear`, `execute log display`. 로그는 최근 합성 관측입니다. `execute ping IP`, `execute traceroute IP`도 제공합니다. 장비 자체의 ping 수신은 인터페이스의 allowaccess ping이 필요하며 통과 정책과 별도로 처리합니다.
 
@@ -150,7 +158,7 @@ ip link set dev eth1 mtu 1280
 
 포트당 IPv6 주소는 최대 8개입니다. IPv6가 설정된 포트의 링크 로컬 주소는 학습용 EUI-64 규칙으로 생성하며 실제 운영체제의 개인정보 보호 주소 생성 방식과는 다릅니다. 링크 로컬 목적지는 `fe80::주소%eth0`처럼 범위를 지정합니다. NS/NA를 프레임으로 전송하고 이웃 캐시는 30초 모델 수명 후 다시 확인합니다. DAD·RA·SLAAC는 자동 실행하지 않으므로 중복 검출을 보증하지 않습니다.
 
-Echo 전체 크기는 40+8+`-s` 바이트입니다. 라우터 출구 MTU 초과는 Packet Too Big으로 반환하고, 출발지 포트에서부터 너무 크면 로컬 오류가 됩니다. 자동 단편화·경로 MTU 캐시는 없으므로 크기를 직접 줄여 다시 시험합니다. IPv4와 IPv6 전달 스위치는 별개입니다. IPv6 방화벽·응용 서비스는 미지원입니다.
+Echo 전체 크기는 40+8+`-s` 바이트입니다. 라우터 출구 MTU 초과는 Packet Too Big으로 반환하고, 출발지 포트에서부터 너무 크면 로컬 오류가 됩니다. IPv6 라우터의 자동 단편화는 제공하지 않습니다. 운영 확장에는 PMTU 캐시와 TCP 세그먼트 크기 조정, IPv6 필터·TCP/HTTP·AAAA 조회가 있습니다. IPv4와 IPv6 전달 스위치는 별개입니다. 자세한 자동 주소·전송 모델은 OPERATIONS-GUIDE.md를 확인합니다.
 
 ## OSPFv2와 eBGP: IOS 라우터
 
@@ -195,3 +203,12 @@ copy running-config startup-config
 `no network NET mask MASK`, `no neighbor IP`, `no router bgp AS`를 지원합니다. 변화·철회는 가상 500ms 수렴 사건에서 반영되므로 자동 진행이 끝난 뒤 show와 ping을 비교합니다. C/S/O/B로 출처를 구분하고 같은 접두사는 연결 0·정적 1·eBGP 20·OSPF 110 순의 학습용 관리 거리로 선택합니다. 최장 접두사 일치가 거리보다 먼저입니다. 원본 프로젝트·시작 설정은 보존하며 학습 경로·캐시는 불러올 때 다시 계산합니다. 실제 타이머·LSA 패킷·TCP 179, OSPFv3·iBGP·MP-BGP·정책 route-map은 미지원입니다.
 
 공식 참고: [Cisco IOS XE CLI](https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9300/software/release/17-12/command_reference/b_1712_9300_cr/using_the_command_line_interface.html), [FortiOS CLI](https://docs.fortinet.com/document/fortigate/7.4.5/administration-guide/896276/cli-basics), [FortiOS 저장](https://docs.fortinet.com/document/fortigate/7.4.5/administration-guide/228450/using-configuration-save-mode), [FortiOS 정책](https://docs.fortinet.com/document/fortigate/7.4.5/administration-guide/656084/firewall-policy).
+
+
+## 장비 용량과 가상 부하
+
+장비별 부가 도구 `lab cat /state/capacity.json`, `lab cat /state/load-tests.json`으로 용량 점유·원인별 드롭·최근 실험을 조회합니다. `lab load 192.168.10.20 32 512 10000 4`는 시뮬레이터 안에서만 UDP 부하를 생성합니다. 실제 IOS/FortiOS 명령이 아니며 허브에서는 시작할 수 없습니다. Linux `conntrack -F`는 추적 세션·NAT 항목을 비우고 저장 설정은 바꾸지 않습니다. 신규 세션 토큰 예산은 유지합니다. 모델과 측정 한계는 CAPACITY-GUIDE.md를 확인하세요.
+
+## 운영 기능 확장
+
+원격 관리·SCP/SFTP·RSTP/LACP·QoS·DHCP/IPv6 자동 설정·HA·감시·PoE/무선·장애·스냅샷·실습 문제·PCAP의 새 명령과 실제 모델 한계는 [OPERATIONS-GUIDE.md](OPERATIONS-GUIDE.md)를 기준으로 합니다. AP·전화·카메라는 기반 장비의 운영/소비 역할이며 구성도에 자체 기호와 역할을 표시합니다.

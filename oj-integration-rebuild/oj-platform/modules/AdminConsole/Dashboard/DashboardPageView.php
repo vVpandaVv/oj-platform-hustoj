@@ -28,39 +28,29 @@ final class DashboardPageView
         $attentionCount = $this->attentionCount($grouped['jobs']);
         $shortcutCount = $this->countItems($grouped['shortcuts']);
         $alertCount = $this->countItems($grouped['alerts']);
-        $topAlert = $this->firstItem($grouped['alerts']);
-
-        $content = '<header class="ojp-page-header"><div><p class="ojp-eyebrow">'
+        $content = '<section class="ojp-workspace ojp-workspace--list ojp-dashboard-workspace" data-ojp-density="compact">'
+            . '<header class="ojp-workspace__header"><div class="ojp-workspace__identity"><p class="ojp-eyebrow">'
             . ($state->approvalOnly() ? '가입 승인 범위' : '운영')
-            . '</p><h1>대시보드</h1><p>내가 확인할 운영 업무와 최근 작업을 봅니다.</p></div>'
-            . '<span class="ojp-status-badge ojp-status-badge--info">'
-            . $this->escape($state->roleLabel()) . '</span></header>';
+            . '</p><h1>대시보드</h1><p>처리할 업무를 확인하고 담당 수업으로 이어 가세요.</p></div>'
+            . '<div class="ojp-workspace__actions"><span class="ojp-status-badge ojp-status-badge--info">'
+            . $this->escape($state->roleLabel()) . '</span></div></header>';
         if ($state->approvalOnly()) {
             $content .= '<div class="ojp-notice ojp-notice--info"><strong>'
                 . '가입 승인에 필요한 정보만 표시합니다.</strong><p>'
                 . '역할·비밀번호·제출·학습 기록은 승인 업무에서 제공하지 않습니다.</p></div>';
         }
-        if ($topAlert instanceof DashboardItem) {
-            $content .= '<a class="ojp-dashboard-alert ojp-dashboard-alert--'
-                . $this->escape($topAlert->tone()) . '" href="'
-                . $this->target($topAlert) . '">'
-                . $this->icons->render(IconName::Warning) . '<span><strong>'
-                . $this->escape($topAlert->title()) . '</strong><small>'
-                . $this->escape($topAlert->description()) . '</small></span><b>시스템 상태'
-                . $this->icons->render(IconName::ArrowRight) . '</b></a>';
-        }
-        $content .= '<div class="ojp-dashboard-metrics">'
-            . $this->metric('내 할 일', $taskCount, '현재 권한 범위')
+        $content .= '<div class="ojp-dashboard-metrics" aria-label="현재 업무 요약">'
+            . $this->metric('내 할 일', $taskCount, array_filter($grouped['tasks'],
+                static fn(DashboardBlock $block): bool => $block->key() === 'groups.assessment_today') ? '표시된 업무 기준' : '현재 권한 범위')
             . $this->metric('확인 필요 작업', $attentionCount, '실패·확인 필요')
-            . $this->metric('담당 바로가기', $shortcutCount, '학습 공간 포함')
             . $this->metric('운영 알림', $alertCount, '조회 권한 적용')
             . '</div><div class="ojp-dashboard-layout"><div>'
-            . $this->section('내 할 일', '원본 화면에서 처리할 항목만 표시합니다.', $grouped['tasks'])
+            . $this->section('내 할 일', '현재 권한으로 처리할 수 있는 업무입니다.', $grouped['tasks'])
             . $this->section('최근 작업', '현재 조회 권한이 있는 작업 최대 8건입니다.', $grouped['jobs'])
             . '</div><aside>'
-            . $this->section('담당 바로가기', '사용할 수 있는 관리 메뉴와 담당 공간입니다.', $grouped['shortcuts'])
+            . $this->section('담당 바로가기', '관리 메뉴와 담당 공간 '.$shortcutCount.'곳입니다.', $grouped['shortcuts'])
             . $this->section('운영 알림', '상세 진단은 시스템 상태에서 확인합니다.', $grouped['alerts'])
-            . '</aside></div>';
+            . '</aside></div></section>';
 
         return $content;
     }
@@ -74,6 +64,9 @@ final class DashboardPageView
             if ($block->failed()) {
                 $items .= $this->fallback($block);
                 continue;
+            }
+            if ($block->key() === 'groups.assessment_today') {
+                $items .= '<h3>'.$this->escape($block->title()).'</h3><p>'.$this->escape($block->description()).'</p>';
             }
             foreach ($block->items() as $item) {
                 $hasItems = true;
@@ -89,7 +82,7 @@ final class DashboardPageView
             $items = '<div class="ojp-dashboard-empty">현재 표시할 항목이 없습니다.</div>';
         }
 
-        return '<section class="ojp-dashboard-section"><div class="ojp-section-heading">'
+        return '<section class="ojp-dashboard-section"><div class="ojp-workspace__section-heading ojp-section-heading">'
             . '<div><h2>' . $this->escape($title) . '</h2><p>'
             . $this->escape($description) . '</p></div></div><div class="ojp-dashboard-block-list">'
             . $items . '</div></section>';
@@ -98,10 +91,10 @@ final class DashboardPageView
     private function task(DashboardItem $item): string
     {
         return '<a class="ojp-task-row" href="' . $this->target($item) . '">'
-            . '<span class="ojp-task-count">' . (int) ($item->count() ?? 0) . '</span>'
+            . ($item->count() !== null ? '<span class="ojp-task-count">' . $item->count() . '</span>' : '')
             . '<span class="ojp-task-main"><strong>' . $this->escape($item->title())
             . '</strong><small>' . $this->escape($item->description())
-            . '</small></span><b>확인' . $this->icons->render(IconName::ArrowRight)
+            . '</small></span><b>' . $this->escape($item->badge() ?: '확인') . $this->icons->render(IconName::ArrowRight)
             . '</b></a>';
     }
 
@@ -148,19 +141,22 @@ final class DashboardPageView
             . $this->icons->render(IconName::Refresh) . '다시 시도</a></div></div>';
     }
 
-    private function metric(string $label, int $value, string $description): string
+    private function metric(string $label, ?int $value, string $description): string
     {
         return '<div><span>' . $this->escape($label) . '</span><strong>'
-            . $value . '</strong><small>' . $this->escape($description) . '</small></div>';
+            . ($value === null ? '확인 필요' : (string) $value) . '</strong><small>' . $this->escape($description) . '</small></div>';
     }
 
     /** @param list<DashboardBlock> $blocks */
-    private function count(array $blocks): int
+    private function count(array $blocks): ?int
     {
+        if ($blocks === []) { return null; }
         $count = 0;
         foreach ($blocks as $block) {
+            if ($block->failed()) { return null; }
             foreach ($block->items() as $item) {
-                $count += $item->count() ?? 0;
+                if ($item->count() === null) { return null; }
+                $count += $item->count();
             }
         }
 

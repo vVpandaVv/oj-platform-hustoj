@@ -21,6 +21,11 @@ use Throwable;
 
 final class PublicMenuSettingsService
 {
+    // Retain the previously allowed custom root beside the dedicated categories.
+    private const MAX_ROOT_MENUS = 10;
+    // 2: D-011 moved 논술 문답 평가 to 수업; saved copies under 에듀플레이 follow once.
+    private const ACTIVITY_MENU_VERSION = 2;
+
     /**
      * @param DefinitionRegistry<RouteDefinition> $routes
      */
@@ -42,15 +47,15 @@ final class PublicMenuSettingsService
      * to the 수업 child, which is claimed first.)
      */
     private const RENAMED_DEFAULTS = [
-        'learning_support' => '학습지원',
-        'classes.index' => '수업',
+        'learning_support' => ['학습지원', '학습 활동'],
+        'classes.index' => ['수업'],
     ];
 
     public function snapshot(): SettingsSnapshot
     {
         return $this->settings->read(
             'public_menu',
-            ['items' => array_map(
+            ['activity_menu_version' => self::ACTIVITY_MENU_VERSION, 'items' => array_map(
                 static fn (PublicMenuEntry $entry): array => $entry->toArray(),
                 $this->defaults()
             )]
@@ -74,6 +79,11 @@ final class PublicMenuSettingsService
             $entry = PublicMenuEntry::fromArray($item);
             $stored[$entry->key()] = $entry;
         }
+        $migrateActivities = ($value['activity_menu_version'] ?? null) !== self::ACTIVITY_MENU_VERSION;
+        $legacyActivityRoot = $stored['learning_support'] ?? null;
+        if ($legacyActivityRoot?->level() !== 1) {
+            $legacyActivityRoot = null;
+        }
 
         $rootKeys = [];
         foreach ($this->defaults() as $canonical) {
@@ -86,14 +96,31 @@ final class PublicMenuSettingsService
         $state = ['routes' => [], 'roots' => 0, 'children' => []];
         foreach ($this->defaults() as $canonical) {
             $candidate = $stored[$canonical->key()] ?? $canonical;
+            if ($migrateActivities && $canonical->key() === 'practice'
+                && ! isset($stored['practice']) && $legacyActivityRoot !== null) {
+                $candidate = new PublicMenuEntry($canonical->key(), $canonical->label(), 1, null,
+                    $canonical->routeKey(), null, $legacyActivityRoot->scope(), $canonical->order(),
+                    $legacyActivityRoot->mobilePosition(), $legacyActivityRoot->enabled());
+            }
             unset($stored[$canonical->key()]);
-            if ($candidate !== $canonical && (self::RENAMED_DEFAULTS[$candidate->key()] ?? null) === $candidate->label()) {
+            $candidate = $this->migratePhysicalComputingMenu($candidate, $canonical);
+            if ($candidate !== $canonical
+                && in_array($candidate->label(), self::RENAMED_DEFAULTS[$candidate->key()] ?? [], true)
+                && ($candidate->key() !== 'learning_support' || $migrateActivities)) {
                 // A saved copy of the old default name is not an admin choice: follow the new name.
                 $candidate = $this->relabeled($candidate, $canonical->label());
             }
+            $physicalComputingMove = $canonical->level() === 2
+                && $canonical->parentKey() === 'physical_computing'
+                && str_starts_with($canonical->key(), 'addon.oj_physical_computing.')
+                && in_array($candidate->parentKey(), ['classes', 'problems'], true);
+            $activityMove = $migrateActivities && $canonical->level() === 2
+                && $this->addonMenus->legacyParent($canonical->key()) !== null
+                && $candidate->parentKey() === $this->addonMenus->legacyParent($canonical->key())
+                && $this->preservesActivityVisibility($legacyActivityRoot, $reconciled[$canonical->parentKey() ?? ''] ?? null);
             if (
                 $candidate->level() === 2
-                && ! isset($rootKeys[$candidate->parentKey() ?? ''])
+                && (! isset($rootKeys[$candidate->parentKey() ?? '']) || $physicalComputingMove || $activityMove)
             ) {
                 // The admin's own customization (enabled/order/label/...) survives;
                 // only the stale parent reference gets corrected to where the menu
@@ -123,6 +150,14 @@ final class PublicMenuSettingsService
         return $this->validate(array_values($reconciled));
     }
 
+    private function preservesActivityVisibility(?PublicMenuEntry $previousRoot, ?PublicMenuEntry $nextRoot): bool
+    {
+        // Reparenting must not expose a hidden or audience-restricted menu.
+        return $previousRoot === null || ($nextRoot !== null
+            && ($previousRoot->enabled() || ! $nextRoot->enabled())
+            && ($previousRoot->scope() === 'all' || $previousRoot->scope() === $nextRoot->scope()));
+    }
+
     /**
      * 저장된 메뉴 항목이 현재 기본 메뉴 구조와 여전히 맞는지 확인한다. 관리자가 기본
      * 메뉴 구조를 바꾸면, 예전에 저장된 값이 더 이상 유효하지 않은 상위 메뉴를
@@ -140,7 +175,7 @@ final class PublicMenuSettingsService
         array $state
     ): bool {
         if ($entry->level() === 1) {
-            if (! isset($rootKeys[$entry->key()]) && $state['roots'] >= 8) {
+            if (! isset($rootKeys[$entry->key()]) && $state['roots'] >= self::MAX_ROOT_MENUS) {
                 return false;
             }
         } else {
@@ -174,6 +209,31 @@ final class PublicMenuSettingsService
             $parent = $entry->parentKey() ?? '';
             $state['children'][$parent] = ($state['children'][$parent] ?? 0) + 1;
         }
+    }
+
+    private function migratePhysicalComputingMenu(PublicMenuEntry $entry, PublicMenuEntry $canonical): PublicMenuEntry
+    {
+        if (
+            $canonical->key() !== 'addon.oj_physical_computing.hub_public'
+            || $canonical->parentKey() !== 'physical_computing'
+            || $canonical->routeKey() !== 'addon.oj_physical_computing.learn'
+            || $entry->routeKey() !== 'addon.oj_physical_computing.my_assessments'
+        ) {
+            return $entry;
+        }
+
+        return new PublicMenuEntry(
+            $entry->key(),
+            in_array($entry->label(), ['피지컬 컴퓨팅', '피지컬컴퓨팅'], true) ? $canonical->label() : $entry->label(),
+            $entry->level(),
+            $entry->parentKey(),
+            $canonical->routeKey(),
+            null,
+            $entry->scope(),
+            $entry->order(),
+            $entry->mobilePosition(),
+            $entry->enabled()
+        );
     }
 
     /**
@@ -233,7 +293,7 @@ final class PublicMenuSettingsService
 
         return $this->settings->save(
             'public_menu',
-            ['items' => array_map(
+            ['activity_menu_version' => self::ACTIVITY_MENU_VERSION, 'items' => array_map(
                 static fn (PublicMenuEntry $entry): array => $entry->toArray(),
                 $entries
             )],
@@ -345,7 +405,9 @@ final class PublicMenuSettingsService
             ['problems', '문제', 1, null, 'first_accessible_child', 20, 'primary'],
             ['submissions', '제출', 1, null, 'submissions.index', 30, 'primary'],
             ['classes', '수업', 1, null, 'first_accessible_child', 40, 'primary'],
-            ['learning_support', '학습 활동', 1, null, 'first_accessible_child', 42, 'primary'],
+            ['learning_support', '에듀플레이', 1, null, 'first_accessible_child', 42, 'primary'],
+            ['practice', '실습', 1, null, 'first_accessible_child', 43, 'primary'],
+            ['physical_computing', '피지컬 컴퓨팅', 1, null, 'first_accessible_child', 44, 'primary'],
             ['community', '커뮤니티', 1, null, 'first_accessible_child', 50, 'more'],
             ['account', '내 정보', 1, null, 'first_accessible_child', 60, 'more'],
             ['problems.index', '문제 목록', 2, 'problems', 'problems.index', 10, 'primary'],
@@ -416,7 +478,7 @@ final class PublicMenuSettingsService
                 ++$externalCount;
             }
         }
-        if (count($roots) > 8 || $externalCount > 20) {
+        if (count($roots) > self::MAX_ROOT_MENUS || $externalCount > 20) {
             throw new DomainException('사용자 메뉴 수량 제한을 초과했습니다.');
         }
         if ($enabledRootCount < 1) {

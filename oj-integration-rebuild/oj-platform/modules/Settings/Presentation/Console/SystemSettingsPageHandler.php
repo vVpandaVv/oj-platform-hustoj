@@ -42,7 +42,7 @@ final class SystemSettingsPageHandler implements RouteHandler
             '운영 설정',
             '사용자 안내를 위한 점검 모드와 데이터 이전용 쓰기 동결을 구분합니다.'
         )
-            . '<div class="ojp-two-column"><section class="ojp-section"><h2>점검 모드</h2>'
+            . '<div class="ojp-form-stack"><section class="ojp-section"><h2>점검 모드</h2>'
             . '<form class="ojp-form-stack" method="post" action="'
             . OperationsHtml::escape($this->actionUrls->actionUrl()) . '">'
             . $this->security->hiddenFields('oj_save_system_settings')

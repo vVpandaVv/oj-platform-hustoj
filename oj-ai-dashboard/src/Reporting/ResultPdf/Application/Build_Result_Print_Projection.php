@@ -193,7 +193,16 @@ final class Build_Result_Print_Projection {
 	 * @throws \Throwable Propagates validation or dependency failures.
 	 */
 	private function assert_public_projection( array $projection, string $release_state, string $released_at_utc ): void {
-		$this->exact_keys( $projection, array( 'feedback', 'release', 'schema_id', 'schema_version', 'score', 'worksheet' ) );
+		$this->exact_keys( $projection, array_key_exists( 'special_note', $projection ) ? array( 'feedback', 'release', 'schema_id', 'schema_version', 'score', 'special_note', 'worksheet' ) : array( 'feedback', 'release', 'schema_id', 'schema_version', 'score', 'worksheet' ) );
+		if ( array_key_exists( 'special_note', $projection ) ) {
+			$note = $this->map( $projection['special_note'] );
+			$this->exact_keys( $note, array( 'text', 'visibility' ) );
+			$this->text( $note['text'] ?? null, 8000, false );
+			if ( 'shown' !== ( $note['visibility'] ?? null ) ) {
+				// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Propagates an exception object; presentation boundaries map stable errors and escape displayed text.
+				throw Result_Pdf_Failure::because( Result_Pdf_Failure::SOURCE_INVALID );
+			}
+		}
 		if ( Submission_Result_Projection::SCHEMA !== ( $projection['schema_id'] ?? null ) || Submission_Result_Projection::SCHEMA_VERSION !== ( $projection['schema_version'] ?? null ) ) {
 			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Propagates an exception object; presentation boundaries map stable errors and escape displayed text.
 			throw Result_Pdf_Failure::because( Result_Pdf_Failure::SOURCE_INVALID );

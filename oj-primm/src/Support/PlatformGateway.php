@@ -24,11 +24,11 @@ use OjPrimm\Application\SubmissionLookupAccess;
 
 final class PlatformGateway implements PlatformAccess, ExerciseAccess, ActorRevalidationAccess, RosterAccess, SubmissionDraftAccess, SubmissionLookupAccess
 {
-    public function __construct(private readonly \Closure $runtimeProvider) {}
+    public function __construct(private readonly \Closure $runtimeProvider, private readonly int $explicitActor = 0) {}
 
     public function actorId(): int
     {
-        $id = function_exists('get_current_user_id') ? (int) get_current_user_id() : 0;
+        $id = $this->explicitActor > 0 ? $this->explicitActor : (function_exists('get_current_user_id') ? (int) get_current_user_id() : 0);
         if ($id < 1) { throw new DomainException('로그인이 필요합니다.'); }
         return $id;
     }
@@ -38,7 +38,10 @@ final class PlatformGateway implements PlatformAccess, ExerciseAccess, ActorReva
         $this->actorId();
         $this->runtime();
         $key = $role === 'teach' ? 'oj_primm_teach' : 'oj_primm_learn';
-        if (! current_user_can(AddonCapabilityKeyV1::wordpress($key)) && ! current_user_can('manage_options')) {
+        $allowed=$this->explicitActor > 0
+            ? user_can($this->actorId(),AddonCapabilityKeyV1::wordpress($key)) || Settings::canOperate($this->actorId())
+            : current_user_can(AddonCapabilityKeyV1::wordpress($key)) || Settings::canOperate();
+        if (!$allowed) {
             throw new DomainException('이 PRIMM 기능을 사용할 권한이 없습니다.');
         }
     }
@@ -71,7 +74,8 @@ final class PlatformGateway implements PlatformAccess, ExerciseAccess, ActorReva
         wp_set_current_user($actor);
     }
 
-    public function contexts(bool $teaching): array
+    /** @param list<string> $types classes and groups by default (reading existing activities); ['group'] for new ones. */
+    public function contexts(bool $teaching, array $types = ['class', 'group']): array
     {
         $actor = $this->actorId();
         $gateway = $this->runtime()->contexts();
@@ -79,12 +83,13 @@ final class PlatformGateway implements PlatformAccess, ExerciseAccess, ActorReva
         $cursor = '';
         for ($page = 0; $page < 20; ++$page) {
             if ($teaching) {
-                $result = $gateway->listTeachingContexts(new AddonTeachingContextQueryV1($actor, ['class', 'group'], '', $cursor, 100));
+                $result = $gateway->listTeachingContexts(new AddonTeachingContextQueryV1($actor, $types, '', $cursor, 100));
             } elseif ($gateway instanceof AddonLearningContextGatewayV1) {
-                $result = $gateway->listLearningContexts(new AddonLearningContextQueryV1($actor, ['class', 'group'], '', $cursor, 100));
+                $result = $gateway->listLearningContexts(new AddonLearningContextQueryV1($actor, $types, '', $cursor, 100));
             } else { throw new DomainException('플랫폼의 학습 공간 조회를 사용할 수 없습니다.'); }
             if (! $result->isSuccessful()) { throw new DomainException('학습 공간을 확인하지 못했습니다.'); }
             foreach ($result->items() as $item) {
+                if (! in_array($item->type(), $types, true)) { continue; }
                 $items[] = ['type' => $item->type(), 'id' => $item->id(), 'label' => $item->label(), 'revision' => $item->revision()];
             }
             $cursor = $result->nextCursor();
@@ -100,7 +105,7 @@ final class PlatformGateway implements PlatformAccess, ExerciseAccess, ActorReva
         ));
         $snapshot = $decision->snapshot();
         if (! $decision->isAllowed() || $snapshot === null || $snapshot->lifecycleState() !== 'active') {
-            throw new DomainException('현재 수업·그룹의 권한과 소속을 확인해 주세요.');
+            throw new DomainException('현재 그룹(또는 이전 수업)의 권한과 소속을 확인해 주세요.');
         }
         return ['type' => $snapshot->type(), 'id' => $snapshot->id(), 'label' => $snapshot->label(), 'revision' => $snapshot->revision()];
     }
@@ -117,7 +122,7 @@ final class PlatformGateway implements PlatformAccess, ExerciseAccess, ActorReva
     {
         $this->assertRole('teach'); $context = $this->authorize($type, $id, 'report');
         $gateway = $this->runtime()->contexts();
-        if (! $gateway instanceof \CodingPanda\OjPlatform\AddonApi\V1\AddonAssignmentRosterGatewayV1) { throw new DomainException('플랫폼의 학급 명단 조회를 사용할 수 없습니다.'); }
+        if (! $gateway instanceof \CodingPanda\OjPlatform\AddonApi\V1\AddonAssignmentRosterGatewayV1) { throw new DomainException('플랫폼의 학생 명단 조회를 사용할 수 없습니다.'); }
         $cursor = ''; $revision = null; $items = [];
         do {
             $page = $gateway->listAssignmentLearners(new \CodingPanda\OjPlatform\AddonApi\V1\AddonAssignmentRosterQueryV1(

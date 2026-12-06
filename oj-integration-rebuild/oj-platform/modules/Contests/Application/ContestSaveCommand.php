@@ -6,6 +6,9 @@ namespace CodingPanda\OjPlatform\Modules\Contests\Application;
 
 final class ContestSaveCommand
 {
+    /** D-013: school id to store for a new contest, resolved by the service. */
+    private ?int $storedSchoolId = null;
+
     /**
      * @param list<int> $problemIds
      * @param array<int, float> $problemScores
@@ -34,8 +37,22 @@ final class ContestSaveCommand
         private readonly array $problemIds,
         private readonly array $problemScores,
         private readonly array $managerRoles,
-        private readonly bool $approvalRequired = false
+        private readonly bool $approvalRequired = false,
+        private readonly ?int $requestedSchoolKey = null
     ) {
+    }
+
+    /** School key chosen on the create form; null when the form had no school field. */
+    public function requestedSchoolKey(): ?int { return $this->requestedSchoolKey; }
+
+    public function storedSchoolId(): ?int { return $this->storedSchoolId; }
+
+    public function withStoredSchoolId(?int $schoolId): self
+    {
+        $copy = clone $this;
+        $copy->storedSchoolId = $schoolId;
+
+        return $copy;
     }
 
     public function contestId(): int { return $this->contestId; }

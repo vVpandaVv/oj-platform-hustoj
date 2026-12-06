@@ -8,6 +8,7 @@ use CodingPanda\OjPlatform\Modules\Permission\Contract\Authorization;
 use CodingPanda\OjPlatform\Modules\Submissions\Contract\SubmissionContextStore;
 use CodingPanda\OjPlatform\Modules\Submissions\Contract\SubmissionEventStore;
 use CodingPanda\OjPlatform\Modules\Submissions\Contract\SubmissionGateway;
+use CodingPanda\OjPlatform\Modules\Submissions\Contract\SubmissionSchoolScope;
 use CodingPanda\OjPlatform\Modules\Submissions\Domain\SubmissionId;
 use DomainException;
 
@@ -18,7 +19,8 @@ final class SubmissionOperationService
         private readonly SubmissionEventStore $events,
         private readonly SubmissionContextStore $contexts,
         private readonly SubmissionStaffScopeRegistry $staffScopes,
-        private readonly Authorization $permissions
+        private readonly Authorization $permissions,
+        private readonly ?SubmissionSchoolScope $schools = null
     ) {
     }
 
@@ -125,27 +127,37 @@ final class SubmissionOperationService
 
         $hasGlobalPermission = $this->permissions->isSuperAdmin($actorUserId)
             || $this->permissions->can($actorUserId, $globalCapability);
-        if ($hasGlobalPermission) {
+        if ($hasGlobalPermission && $this->schools === null) {
             return $submissionIds;
         }
-        if (! $allowStaffScope) {
+        if (! $hasGlobalPermission && ! $allowStaffScope) {
             throw new DomainException('제출 관리 권한이 없습니다.');
         }
 
         $contexts = $this->contexts->findMany($submissionIds);
+        $withContext = [];
         foreach ($submissionIds as $submissionId) {
             $summary = $summaries[$submissionId->value()];
             $context = $contexts[$submissionId->value()] ?? null;
-            if ($context !== null) {
-                $summary = $summary->withContext(
-                    $context->classId(),
-                    $context->groupId()
-                );
+            $withContext[$submissionId->value()] = $context === null
+                ? $summary
+                : $summary->withContext($context->classId(), $context->groupId());
+        }
+        // D-014 decision 2: the global capability reaches the actor's schools
+        // only; a submission of another school still passes through the class
+        // or contest staff assignment (rejudge) or is refused.
+        $outside = $hasGlobalPermission && $this->schools !== null
+            ? array_fill_keys($this->schools->outside($actorUserId, array_values($withContext)), true)
+            : null;
+        foreach ($submissionIds as $submissionId) {
+            $summary = $withContext[$submissionId->value()];
+            if ($outside !== null && ! isset($outside[$submissionId->value()])) {
+                continue;
             }
-            if (! $this->staffScopes->canView($actorUserId, $summary)) {
-                throw new DomainException(
-                    '선택한 제출 중 담당 범위를 벗어난 항목이 있습니다.'
-                );
+            if (! $allowStaffScope || ! $this->staffScopes->canView($actorUserId, $summary)) {
+                throw new DomainException($outside !== null
+                    ? '선택한 제출 중 자기 학교 밖의 제출이 있습니다. 학교 밖 제출은 사이트 운영자만 처리합니다.'
+                    : '선택한 제출 중 담당 범위를 벗어난 항목이 있습니다.');
             }
         }
 

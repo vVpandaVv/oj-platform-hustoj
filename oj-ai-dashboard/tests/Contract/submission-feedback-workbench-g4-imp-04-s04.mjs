@@ -137,6 +137,7 @@ for (const marker of [
   assert.ok(source.includes(marker), `Feedback workbench marker is missing: ${marker}`);
 }
 assert.ok(!source.includes('.innerHTML'), 'Feedback content must never be injected with innerHTML.');
+assert.ok(source.includes('template.content.ownerDocument.createRange()'), 'Report original parsing must stay in the inert template document.');
 assert.ok(!source.includes('insertAdjacentHTML'), 'Feedback content must never use insertAdjacentHTML.');
 
 for (const marker of [
@@ -145,8 +146,8 @@ for (const marker of [
   '.oj-ai-submission-review__feedback-actions',
   '.oj-ai-submission-review__feedback-approved',
   '.oj-ai-submission-review__feedback-history',
-  '@media (max-width: 760px)',
-  '@media (max-width: 500px)',
+  '@container worksheet-review (max-width: 1099px)',
+  '@container worksheet-review (max-width: 480px)',
 ]) {
   assert.ok(style.includes(marker), `Feedback responsive style marker is missing: ${marker}`);
 }

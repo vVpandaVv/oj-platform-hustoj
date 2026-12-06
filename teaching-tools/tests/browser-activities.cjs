@@ -5,8 +5,29 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { chromium } = require('playwright');
 
+// Chrome's headless window manager cannot resize a native fullscreen window.
+// Keep the real fullscreen DOM and exercise its viewport through CDP instead.
+async function resizeStudentViewport(page, size) {
+    try {
+        await page.setViewportSize(size);
+    } catch (error) {
+        if (!String(error.message).includes('Browser.setWindowBounds') ||
+            !await page.evaluate(() => Boolean(document.fullscreenElement))) {
+            throw error;
+        }
+        const session = await page.context().newCDPSession(page);
+        await session.send('Emulation.setDeviceMetricsOverride', {
+            ...size, deviceScaleFactor: 1, mobile: false,
+            screenWidth: size.width, screenHeight: size.height,
+        });
+        await session.detach();
+        assert.deepEqual(await page.evaluate(() => ({ width: innerWidth, height: innerHeight })), size);
+        assert.equal(await page.evaluate(() => Boolean(document.fullscreenElement)), true);
+    }
+}
+
 const workspace = path.resolve(__dirname, '../..');
-const output = path.join(workspace, '_notes/verification/2026-10-25/teaching-tools');
+const output = process.env.HTT_TEST_OUTPUT || path.join(workspace, '_notes/verification/2026-10-25/teaching-tools');
 fs.mkdirSync(output, { recursive: true });
 const pdfObjects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >>'];
 for (const color of ['1 0 0', '0 0 1']) {
@@ -30,7 +51,7 @@ const materialUrl = (id) => `/wp-admin/admin-post.php?action=learning_materials_
 const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname === '/host' || url.pathname === '/student') {
-        const rendered = spawnSync(process.env.PHP_BINARY || 'D:/php/php.exe', [path.join(__dirname, 'render-fixture.php'), url.pathname === '/host' ? 'host' : 'student']);
+        const rendered = spawnSync(process.env.PHP_BINARY || 'D:/php/php.exe', [path.join(__dirname, 'render-fixture.php'), url.pathname === '/host' ? 'host' : 'student', url.searchParams.get('code') || '']);
         res.setHeader('Set-Cookie', ['material_role=allowed; Path=/; HttpOnly; SameSite=Lax', 'classroom_member=allowed; Path=/; HttpOnly; SameSite=Lax']);
         res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.end(rendered.stdout); return;
     }
@@ -90,11 +111,12 @@ const server = http.createServer((req, res) => {
             } else {
                 const parts = url.pathname.split('/');
                 const session = sessions.get(parts[3]);
-                if (session && parts[4] === 'join') { joins.push({ code: parts[3], source: req.headers.referer }); }
+                if (session && parts[4] === 'join') { assert.equal(payload.confirmJoin, true); joins.push({ code: parts[3], source: req.headers.referer }); }
                 if (session && parts[4] === 'participant-state' && Object.hasOwn(payload, 'signal')) { session.state.mySignal = payload.signal; }
                 if (session && parts[4] === 'state') { session.state = payload.state; }
                 if (session && parts[4] === 'end') { session.status = 'ended'; }
                 result = session ? { ...session, role: 'participant' } : { message: 'no session' };
+                if (session && parts[4] === 'join' && payload.handoff) result.openToken='a'.repeat(32);
             }
             res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(result));
         });
@@ -114,9 +136,90 @@ const server = http.createServer((req, res) => {
     const browser = await chromium.launch({ headless: true, ...(process.env.BROWSER_EXECUTABLE ? { executablePath: process.env.BROWSER_EXECUTABLE } : {}) });
     const errors = [];
     try {
+        sessions.set('CLAS12', { joinCode: 'CLAS12', toolType: 'classroom', mode: 'live', status: 'active', state: { mySignal: '', activity: null } });
+        const classroom = await browser.newPage();
+        let discoveryReads = 0;
+        classroom.on('request', (request) => { if (new URL(request.url()).pathname === '/api/discovery') { discoveryReads++; } });
+        classroom.on('pageerror', (error) => errors.push(error.message));
+        await classroom.addInitScript(() => {
+            const original = window.setInterval;
+            window.sessionPolls = [];
+            window.setInterval = (fn, delay, ...args) => {
+                if (fn.name === 'pollSession') { window.sessionPolls.push(delay); }
+                return original(fn, delay, ...args);
+            };
+        });
+        await classroom.goto(origin + '/signals');
+        await classroom.waitForSelector('.htt-assigned-activities button');
+        assert.equal(await classroom.locator('[data-htt-global-classroom]:visible').count(), 0);
+        assert.equal(joins.length, 0);
+        await classroom.goto(origin + '/student?code=CLAS12');
+        assert.equal(await classroom.locator('[data-ojp-workbar]:visible').count(), 1);
+        assert.equal(await classroom.locator('[data-field="form"]:visible [data-action="join"]').count(), 1);
+        await classroom.waitForSelector('[data-field="assigned-sessions"] button');
+        assert.equal(await classroom.locator('[data-field="code"]').inputValue(), 'CLAS12');
+        assert.equal(joins.length, 0, 'Prefill and discovery are both read-only');
+        await classroom.click('[data-action="join"]');
+        await classroom.waitForSelector('[data-field="classroom-view"]:visible');
+        await classroom.goto(origin + '/signals');
+        await classroom.waitForFunction(() => window.sessionPolls.length > 0);
+        await classroom.click('[data-htt-global-classroom] [data-field="trigger"]');
+        const help = classroom.waitForResponse((response) => response.url().endsWith('/CLAS12/participant-state') && response.request().postDataJSON()?.signal === 'help', { timeout: 5000 });
+        await classroom.click('[data-htt-global-classroom] [data-signal="help"]');
+        await help;
+        assert.equal(sessions.get('CLAS12').state.mySignal, 'help');
+        assert(discoveryReads >= 1 && discoveryReads <= 2, 'Allow a cached read without duplicate shell discovery');
+        const polls = await classroom.evaluate(() => window.sessionPolls);
+        assert.equal(polls.length, 1);
+        assert(polls[0] >= 30000 && polls[0] < 31200);
+        await classroom.close();
+        sessions.delete('CLAS12');
+        assert.deepEqual(errors, []);
+        console.log('Classroom discovery, single participant poll and immediate manual help: PASS');
+        if (process.env.HTT_CLASSROOM_ONLY === '1') { return; }
+        if (process.argv.includes('--assignment-only')) {
+            const host = await browser.newPage(), student = await browser.newPage();
+            await host.goto(origin + '/host');
+            await host.selectOption('[data-field="audience-mode"]','context');
+            await host.selectOption('[data-field="audience-context"]',{label:'3반'});
+            await host.check('[data-field="audience-highlight"]');
+            await host.click('[data-action="start"]');
+            await host.waitForSelector('[data-field="board"]:visible');
+            assert.equal(lastPayload.highlight,true);
+            assert.equal(lastPayload.context.id,'5');
+            const first = sessions.get('ABCD12');
+            const posts=[];
+            student.on('request', r=>{ if(r.method()==='POST') posts.push(new URL(r.url()).pathname); });
+            await student.goto(origin+'/other');
+            await student.locator('.htt-assigned-activities button').waitFor();
+            sessions.set('SECOND',{...first,joinCode:'SECOND',autoOpen:true});
+            await student.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+            await student.locator('button[data-code="SECOND"]').waitFor();
+            assert.deepEqual(posts,[]);
+            assert.equal(student.url(),origin+'/other');
+            const open=student.locator('button[data-code="SECOND"]');
+            assert.match(await open.innerText(), /활동 열기/);
+            await student.route('**/api/sessions/SECOND/join', r=>r.fulfill({status:403,json:{message:'참여 권한이 없습니다.'}}),{times:1});
+            await open.click(); await student.getByText('참여 권한이 없습니다.').waitFor();
+            assert.equal(student.url(),origin+'/other'); assert.equal(joins.filter(j=>j.code==='SECOND').length,0);
+            posts.length=0;
+            await open.evaluate(b=>{b.click();b.click();});
+            await student.waitForSelector('[data-field="whiteboard-view"]:visible');
+            assert.equal(posts.filter(p=>p.endsWith('/join')).length,1);
+            sessions.set('QUIZ12',{joinCode:'QUIZ12',toolType:'quiz',autoOpen:true,state:{question:'Second activity'}});
+            const quiz=student.getByRole('button',{name:/빠른 응답.*활동 열기/});
+            await quiz.waitFor();
+            assert.equal(posts.filter(p=>p.endsWith('/join')).length,1);
+            assert(await student.locator('[data-field="whiteboard-view"]').isVisible());
+            await quiz.click(); await student.waitForSelector('[data-field="quiz-view"]:visible');
+            assert.equal(posts.filter(p=>p.endsWith('/join')).length,2);
+            console.log('PASS teacher group + highlight, shell discovery and legacy flag without POST/navigation, prefill, double click and explicit switch.');
+            return;
+        }
         const page = await browser.newPage({ viewport: { width: 1366, height: 1000 } });
         page.on('pageerror', (error) => errors.push(error.message));
         await page.goto(origin + '/host');
+        assert.equal(await page.locator('[data-ojp-workbar]:visible [data-ojp-return]').count(), 1);
         await page.route('**/build/pdf.js?*', (route) => route.fulfill({ status: 503, body: 'temporary asset failure' }));
         await page.selectOption('[data-field="material-select"]', 'material:1');
         await page.click('[data-action="preview-initial-material"]');
@@ -135,15 +238,15 @@ const server = http.createServer((req, res) => {
         await page.click('[data-action="apply-material"]');
         await page.selectOption('[data-field="audience-mode"]', 'context');
         await page.selectOption('[data-field="audience-context"]', { label: '3반' });
-        assert.equal(await page.locator('[data-field="audience-auto-open"]').isChecked(), false);
-        await page.check('[data-field="audience-auto-open"]');
-        assert.equal(await page.evaluate(() => window.HttAudience.prepare(document.querySelector('[data-htt-host]'), '/sessions', 'POST', { toolType: 'whiteboard' }).autoOpen), true);
-        await page.uncheck('[data-field="audience-auto-open"]');
+        assert.equal(await page.locator('[data-field="audience-highlight"]').isChecked(), false);
+        await page.check('[data-field="audience-highlight"]');
+        assert.equal(await page.evaluate(() => window.HttAudience.prepare(document.querySelector('[data-htt-host]'), '/sessions', 'POST', { toolType: 'whiteboard' }).highlight), true);
+        await page.uncheck('[data-field="audience-highlight"]');
         await page.click('[data-action="start"]');
         await page.waitForSelector('[data-field="board"]:not([hidden])');
         assert.equal(lastPayload.mode, 'live');
         assert.equal(lastPayload.context.id, '5');
-        assert.equal(lastPayload.autoOpen, false);
+        assert.equal(lastPayload.highlight, false);
         assert.deepEqual(lastPayload.state.pages.map((page) => page.background.page), [1, 2], 'Starting from a PDF must create all document pages');
         await page.waitForSelector('[data-htt-join-qr] canvas');
         const expandedHeight = await page.locator('[data-field="join-info"]').evaluate((element) => element.getBoundingClientRect().height);
@@ -222,28 +325,33 @@ const server = http.createServer((req, res) => {
         const other = await browser.newPage();
         other.on('pageerror', (error) => errors.push(error.message));
         await other.goto(origin + '/other?late=1');
-        const autoJoin = other.waitForResponse((response) => response.url().endsWith('/ABCD12/join'));
+        const priorJoins = joins.length;
         await other.addScriptTag({ url: origin + '/teaching-tools/resources/js/assigned-activities.js' });
-        await autoJoin;
-        await other.waitForSelector('.htt-assigned-activities a');
-        assert(joins.some((join) => join.code === 'ABCD12' && join.source.includes('/other')), 'Assigned students must actually join from other OJ pages without a code');
+        await other.waitForSelector('.htt-assigned-activities button');
+        assert.equal(joins.length, priorJoins, 'Assignment display cannot accept an invitation');
         assert.equal(new URL(other.url()).pathname, '/other', 'Disabled auto-open must preserve the current page');
         sessions.set('AUTO11', { ...sessions.get('ABCD12'), joinCode: 'AUTO11', autoOpen: true });
         sessions.set('AUTO12', { ...sessions.get('ABCD12'), joinCode: 'AUTO12', autoOpen: true });
         await other.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+        await other.locator('.htt-assigned-activities button[data-code="AUTO12"]').waitFor();
+        assert.equal(new URL(other.url()).pathname, '/other');
+        assert.equal(joins.length, priorJoins);
+        await other.locator('.htt-assigned-activities button[data-code="AUTO12"]').click();
         await other.waitForURL('**/student?code=AUTO12');
+        assert.equal(joins.length, priorJoins+1);
         await other.waitForSelector('[data-field="whiteboard-view"]:not([hidden])');
         await other.goto(origin + '/other');
-        await other.waitForSelector('.htt-assigned-activities a');
+        await other.waitForSelector('.htt-assigned-activities button');
         assert.equal(new URL(other.url()).pathname, '/other', 'An opened activity must not pull the student back or reopen older activities');
         await other.reload();
-        await other.waitForSelector('.htt-assigned-activities a');
+        await other.waitForSelector('.htt-assigned-activities button');
         assert.equal(new URL(other.url()).pathname, '/other');
         await other.close();
         sessions.delete('AUTO11'); sessions.delete('AUTO12');
         const student = await browser.newPage({ viewport: { width: 390, height: 844 } });
         student.on('pageerror', (error) => errors.push(error.message));
         await student.goto(origin + '/student');
+        await student.click('[data-field="assigned-sessions"] button');
         await student.waitForSelector('[data-field="whiteboard-view"]:not([hidden])');
         assert.equal(await student.locator('[data-field="classroom-view"]').isVisible(), false);
         await student.waitForFunction(() => {
@@ -261,7 +369,7 @@ const server = http.createServer((req, res) => {
         for (let step = 0; step < 4; step++) { await student.click('[data-action="whiteboard-zoom-in"]'); }
         await student.waitForFunction(() => document.querySelector('[data-field="whiteboard-zoom-value"]').textContent === '200%'
             && document.querySelector('[data-field="whiteboard-material-frame"]').width >= 2000);
-        assert((await student.locator('.htt-join-whiteboard-surface').evaluate((el) => el.getBoundingClientRect().width)) > fitWidth * 1.9);
+        await student.waitForFunction((width) => document.querySelector('.htt-join-whiteboard-surface').getBoundingClientRect().width > width * 1.9, fitWidth);
         const viewportBox = await student.locator('[data-field="whiteboard-viewport"]').boundingBox();
         const scrollBefore = await student.locator('[data-field="whiteboard-viewport"]').evaluate((el) => el.scrollTop);
         await student.mouse.move(viewportBox.x + viewportBox.width / 2, viewportBox.y + viewportBox.height / 2);
@@ -313,7 +421,7 @@ const server = http.createServer((req, res) => {
         studentLayers[0].forEach((value, i) => assert(Math.abs(value - studentLayers[1][i]) < 2, 'Student fullscreen PDF and ink must align'));
         assert.equal(await student.locator('[data-action="leave-session"]').isVisible(), true);
         await student.screenshot({ path: path.join(output, 'student-pdf-fullscreen-mobile.png') });
-        await student.setViewportSize({ width: 844, height: 390 });
+        await resizeStudentViewport(student, { width: 844, height: 390 });
         await student.selectOption('[data-field="whiteboard-fit"]', 'width');
         await student.waitForFunction(() => {
             const viewport = document.querySelector('[data-field="whiteboard-viewport"]');
@@ -323,14 +431,16 @@ const server = http.createServer((req, res) => {
         assert.equal(await student.locator('[data-action="leave-session"]').isVisible(), true);
         await student.screenshot({ path: path.join(output, 'student-pdf-landscape-width.png') });
         await student.selectOption('[data-field="whiteboard-fit"]', 'page');
-        await student.setViewportSize({ width: 1366, height: 1000 });
+        await resizeStudentViewport(student, { width: 1366, height: 1000 });
         await student.waitForFunction(() => document.querySelector('[data-field="whiteboard-material-frame"]').width > 1000);
         await student.screenshot({ path: path.join(output, 'student-pdf-fullscreen-desktop.png') });
-        await student.setViewportSize({ width: 320, height: 720 });
+        await resizeStudentViewport(student, { width: 320, height: 720 });
+        assert.equal(await student.locator('[data-ojp-workbar]:visible').count(), 1);
+        assert.equal(await student.locator('[data-ojp-workbar]:visible [data-action="leave-session"]').count(), 1);
         await student.waitForFunction(() => document.querySelector('[data-field="whiteboard-viewport"]').clientHeight > 100);
         assert.equal(await student.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
         assert.equal(await student.locator('[data-action="whiteboard-zoom-reset"]').isVisible(), true);
-        await student.setViewportSize({ width: 390, height: 844 });
+        await resizeStudentViewport(student, { width: 390, height: 844 });
         await student.click('[data-action="student-fullscreen"]');
         await student.waitForFunction(() => !document.fullscreenElement);
         await student.click('[data-field="assigned-sessions"] button');
@@ -341,12 +451,15 @@ const server = http.createServer((req, res) => {
         assert.equal(await student.locator('[data-field="whiteboard-view"]').isVisible(), false);
         assert.match(await student.locator('[data-field="quiz-view"]').textContent(), /활동 전환 확인/);
         sessions.set('TASK12', { ...sessions.get('ABCD12'), joinCode: 'TASK12', autoOpen: true });
-        await student.waitForSelector('[data-field="whiteboard-view"]:not([hidden])');
-        assert.equal(await student.locator('[data-field="quiz-view"]').isVisible(), false, 'A newly forced activity must switch the participation view too');
+        await student.waitForFunction(() => document.querySelectorAll('[data-field="assigned-sessions"] button').length === 3);
+        assert.equal(await student.locator('[data-field="quiz-view"]').isVisible(), true, 'New assignments must not replace the selected activity');
         sessions.delete('TASK12');
         sessions.set('CLAS12', { joinCode: 'CLAS12', toolType: 'classroom', mode: 'live', status: 'active', state: { mySignal: '', activity: null } });
         const signals = await browser.newPage();
         signals.on('pageerror', (error) => errors.push(error.message));
+        await signals.goto(origin + '/student?code=CLAS12');
+        await signals.click('[data-action="join"]');
+        await signals.waitForSelector('[data-field="classroom-view"]:visible');
         await signals.goto(origin + '/signals');
         await signals.click('[data-htt-global-classroom] [data-field="trigger"]');
         const signalSent = signals.waitForResponse((response) => response.url().endsWith('/CLAS12/participant-state') && response.request().postDataJSON()?.signal === 'help');
@@ -362,7 +475,7 @@ const server = http.createServer((req, res) => {
         await student.click('[data-action="leave-session"]');
         await clearSignal;
         await student.waitForSelector('[data-field="form"]:visible');
-        assert.equal(await student.evaluate(() => localStorage.getItem('teachingTools.classroom.active.v1')), null);
+        assert.equal(await student.evaluate(() => localStorage.getItem('teachingTools.classroom.active.v2')), null);
         assert.equal(await student.evaluate(() => JSON.parse(localStorage.getItem('teachingTools.classroom.dismissed.v1')).code), 'CLAS12');
         await page.setViewportSize({ width: 390, height: 844 });
         await page.click('[data-action="choose-material"]');

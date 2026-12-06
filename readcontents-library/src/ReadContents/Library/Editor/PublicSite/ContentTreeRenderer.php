@@ -17,13 +17,11 @@ use ReadContents\Library\Addon\PageResponse;
 
 final class ContentTreeRenderer
 {
-    /** @param array<int, array<string, mixed>> $trees */
-    public function render(array $trees): string
+    /** @param array<int, array<string, mixed>> $cards */
+    public function render(array $cards): string
     {
-        $trees = array_values(array_filter($trees, [$this, 'hasPublishedLessons']));
-
-        if (! $trees) {
-            return '<div class="rcis-library">'
+        if (! $cards) {
+            return '<div class="rcis-library ojp-workspace ojp-workspace--list">'
                 . PageResponse::header('읽기자료', '')
                 . PageResponse::emptyState(
                     '공개된 읽기자료가 없습니다',
@@ -32,42 +30,34 @@ final class ContentTreeRenderer
                 . '</div>';
         }
 
-        $lesson_count = 0;
+        $lesson_count = array_sum(array_column($cards, 'lessons'));
 
-        foreach ($trees as $tree) {
-            $lesson_count += $this->lessonCount($tree);
-        }
-
-        $html = '<div class="rcis-library">';
+        $html = '<div class="rcis-library ojp-workspace ojp-workspace--list">';
         $html .= PageResponse::header(
             '읽기자료',
-            '주제 ' . count($trees) . '개, 레슨 ' . $lesson_count . '개를 읽을 수 있습니다.'
+            '주제 ' . count($cards) . '개 · 레슨 ' . $lesson_count . '개'
         );
 
-        $html .= '<div class="rcis-topic-index-grid">';
+        $html .= '<div class="rcis-topic-index-grid ojp-workspace__body" role="list" aria-label="공개된 교재">';
 
-        foreach ($trees as $tree) {
-            $html .= $this->renderTopicCard($tree);
+        foreach ($cards as $card) {
+            $html .= $this->renderTopicCard($card);
         }
 
         return $html . '</div></div>';
     }
 
-    /** @param array<string, mixed> $tree */
-    private function renderTopicCard(array $tree): string
+    /** @param array<string, mixed> $card */
+    private function renderTopicCard(array $card): string
     {
-        $topic = is_array($tree['topic'] ?? null) ? $tree['topic'] : [];
-        $title = (string) ($topic['title'] ?? '읽기자료 주제');
-        $slug = (string) ($topic['slug'] ?? '');
-        $chapter_count = $this->publishedChapterCount($tree);
-        $lesson_count = $this->lessonCount($tree);
+        ['title' => $title, 'slug' => $slug, 'chapters' => $chapter_count, 'lessons' => $lesson_count] = $card;
 
-        $html = '<a class="rcis-topic-index-card" href="' . esc_url(home_url(AddonRoutes::topicOverviewPath($slug))) . '">';
-        $html .= '<span class="rcis-topic-index-card__label">주제</span>';
+        $html = '<a class="rcis-topic-index-card" role="listitem" href="' . esc_url(home_url(AddonRoutes::topicOverviewPath($slug))) . '">';
+        $html .= '<span class="rcis-topic-index-card__label" aria-hidden="true">교재</span><div class="rcis-topic-index-card__content">';
         $html .= '<h2 class="rcis-topic-index-card__title">' . esc_html($title) . '</h2>';
         $html .= '<p class="rcis-topic-index-card__meta">'
             . esc_html('장 ' . $chapter_count . '개 · 레슨 ' . $lesson_count . '개')
-            . '</p>';
+            . '</p></div>';
         $html .= '<span class="rcis-topic-index-card__cta">둘러보기'
             . '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>'
             . '</span>';
@@ -75,71 +65,4 @@ final class ContentTreeRenderer
         return $html . '</a>';
     }
 
-    /** @param array<string, mixed> $tree */
-    private function hasPublishedLessons(array $tree): bool
-    {
-        return $this->lessonCount($tree) > 0;
-    }
-
-    /** @param array<string, mixed> $tree */
-    private function publishedChapterCount(array $tree): int
-    {
-        $count = 0;
-
-        foreach ((array) ($tree['chapters'] ?? []) as $chapter_group) {
-            if (is_array($chapter_group) && $this->chapterHasPublishedLessons($chapter_group)) {
-                ++$count;
-            }
-        }
-
-        return $count;
-    }
-
-    /** @param array<string, mixed> $chapter_group */
-    private function chapterHasPublishedLessons(array $chapter_group): bool
-    {
-        if ('published' !== (($chapter_group['chapter']['status'] ?? ''))) {
-            return false;
-        }
-
-        foreach ((array) ($chapter_group['sections'] ?? []) as $section_group) {
-            if (! is_array($section_group) || 'published' !== (($section_group['section']['status'] ?? ''))) {
-                continue;
-            }
-
-            foreach ((array) ($section_group['lessons'] ?? []) as $lesson) {
-                if (is_array($lesson) && 'published' === ($lesson['status'] ?? '')) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
-
-    /** @param array<string, mixed> $tree */
-    private function lessonCount(array $tree): int
-    {
-        $count = 0;
-
-        foreach ((array) ($tree['chapters'] ?? []) as $chapter_group) {
-            if (! is_array($chapter_group) || 'published' !== (($chapter_group['chapter']['status'] ?? ''))) {
-                continue;
-            }
-
-            foreach ((array) ($chapter_group['sections'] ?? []) as $section_group) {
-                if (! is_array($section_group) || 'published' !== (($section_group['section']['status'] ?? ''))) {
-                    continue;
-                }
-
-                foreach ((array) ($section_group['lessons'] ?? []) as $lesson) {
-                    if (is_array($lesson) && 'published' === ($lesson['status'] ?? '')) {
-                        ++$count;
-                    }
-                }
-            }
-        }
-
-        return $count;
-    }
 }

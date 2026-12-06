@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="830" viewBox="0 0 1000 830">
+<rect width="1000" height="830" fill="white"/><style>text{font-family:'Malgun Gothic',Arial,sans-serif;font-size:29px;fill:#17232a}.t{font-size:36px;font-weight:700}.s{font-size:24px}.w{fill:none;stroke:#314650;stroke-width:4}.g{fill:none;stroke:#d6e0e4;stroke-width:2}</style>
+<text x="40" y="55" class="t">RC 저역통과: 빠른 변화를 줄이는 대신 지연</text>
+<text x="40" y="100" class="s">이상 1차 회로 · R = 10kΩ · C = 1µF · RC = 10ms</text>
+<path d="M100 195H250 M250 175H350V215H250Z M350 195H790 M500 195V270 M465 270H535 M465 290H535 M500 290V330 M470 330H530 M480 343H520 M490 356H510" class="w"/>
+<circle cx="500" cy="195" r="7" fill="#007b9e"/>
+<text x="65" y="170">입력</text><text x="270" y="155">10kΩ</text><text x="575" y="285">1µF</text><text x="750" y="170">출력</text>
+<path d="M100 420V680H900 M100 430H900 M100 522H900" class="g"/>
+<path d="M100 420V680H900" class="w"/>
+<text x="35" y="410" class="s">출력(V)</text><text x="45" y="689">0</text><text x="35" y="532" class="s">0.63</text><text x="35" y="439">1</text>
+<polyline points="100,680 250,522 400,464 550,442.5 700,434.5 850,431.7" fill="none" stroke="#007b9e" stroke-width="6"/>
+<path d="M100 430H900" stroke="#c34c4c" stroke-width="3" stroke-dasharray="8 7"/>
+<circle cx="250" cy="522" r="8" fill="#007b9e"/><path d="M250 522V680" stroke="#007b9e" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="87" y="722">0</text><text x="232" y="722">10</text><text x="382" y="722">20</text><text x="532" y="722">30</text><text x="682" y="722">40</text><text x="832" y="722">50</text>
+<text x="780" y="770" class="s">시간(ms)</text>
+<text x="40" y="808" class="s">0→1V 변화 뒤 10ms에 약 0.632V. 점들을 이은 근사 그림이며 실제 측정값이 아니다.</text>
+</svg>

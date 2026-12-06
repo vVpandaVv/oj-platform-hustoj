@@ -21,6 +21,12 @@ final class ResearchExtension implements ResearchExtensionV1
         $service = new ResearchService($repository, $host->groups, $learning, $host->users, $host->permissions, $host->features, $host->ai, $host->clock);
         $pilot = new PilotService($service, $repository, $learning, $learning, $host->features, $host->ai, $host->clock);
         $service->attachPilot($pilot);
+        if($host->participation!==null){
+            $participation=new \CodingPanda\OjResearch\Application\Participation($service,$pilot,$repository,$host->participation,$host->clock);
+            $host->registerParticipationSource($participation->authorize(...));
+        }
+        $share = new \CodingPanda\OjResearch\Application\ResearchAssessmentShare($service);
+        if (function_exists('add_filter')) { add_filter('oj_assessment_share_providers_v2', $share->providers(...)); }
         $pilotPages = new PilotPages($service, $pilot, $host->urls, $host->security);
         $pilotActions = new PilotActions($service, $pilot);
         $page = new ResearchPageHandler($service, $host->accounts, $host->console, $host->pages, $host->urls, $host->security, $pilotPages, assets: $this->assets());
@@ -39,14 +45,14 @@ final class ResearchExtension implements ResearchExtensionV1
             $service, $service, $pilot, $pilot, $guard, new ResearchAccountErasureParticipant($host->database),
             new PilotProblemSection($pilot), $routes,
             ['oj_research_command' => new ResearchActionHandler($service, $host->guard, $host->errors, $pilotActions)],
-            [new PublicMenuEntry('research.index', '연구 활동', 2, 'learning_support', 'research.index', null, 'all', 30, 'primary', true)]
+            [new PublicMenuEntry('research.index', '연구 활동', 2, 'learning_support', 'research.index', null, 'all', 30, 'primary', true)], $share->workspace(...)
         );
     }
 
     private function assets(): string
     {
         if (! function_exists('plugins_url')) { return ''; }
-        $version = defined('OJ_RESEARCH_VERSION') ? OJ_RESEARCH_VERSION : '1.3.1';
+        $version = defined('OJ_RESEARCH_VERSION') ? OJ_RESEARCH_VERSION : '1.4.0';
         $escape = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         return '<link rel="stylesheet" href="' . $escape(plugins_url('assets/research.css', $this->file) . '?ver=' . $version) . '">'
             . '<script defer src="' . $escape(plugins_url('assets/research.js', $this->file) . '?ver=' . $version) . '"></script>';

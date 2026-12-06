@@ -39,7 +39,7 @@ final class AgreementAdminPageHandler implements RouteHandler
             $type = AgreementDocumentType::tryFrom($document->typeSlug());
             $rows .= '<tr><td>' . $this->escape($type?->label() ?? '기타 문서')
                 . '</td><td>' . ($type === null ? $this->escape($document->title())
-                    : '<a href="' . $this->escape($type->publicPath()) . '">' . $this->escape($document->title()) . '</a>')
+                    : '<a class="ojp-table-title" href="' . $this->escape($type->publicPath()) . '">' . $this->escape($document->title()) . '</a>')
                 . '</td><td>' . $this->escape($document->version())
                 . '</td><td>' . (! $document->isForUserConsent() ? '법정대리인 전용' : ($document->isRequired() ? '필수' : '선택'))
                 . '</td><td>' . ($type === null ? '' : '<a class="ojp-row-link" href="/oj-console/agreements?edit_type='

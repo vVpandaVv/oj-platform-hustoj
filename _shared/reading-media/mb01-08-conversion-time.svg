@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="660" viewBox="0 0 1000 660">
+<rect width="1000" height="660" fill="white"/><style>text{font-family:'Malgun Gothic',Arial,sans-serif;font-size:29px;fill:#17232a}.t{font-size:36px;font-weight:700}.s{font-size:24px}</style>
+<text x="40" y="55" class="t">읽은 시각과 새 결과가 준비된 시각</text><text x="40" y="98" class="s">가상 사양: 0ms 요청 · 20ms 완료 · 내부 표본 시각은 지정하지 않음</text>
+<path d="M180 170V520 M300 170V520 M660 170V520 M780 170V520 M900 170V520" stroke="#d6e0e4" stroke-width="2" stroke-dasharray="7 6"/>
+<text x="165" y="156">0</text><text x="288" y="156">5</text><text x="640" y="156">20</text><text x="760" y="156">25</text><text x="880" y="156">30ms</text>
+<text x="40" y="251">요청</text><path d="M180 245H900" stroke="#314650" stroke-width="3"/><circle cx="180" cy="245" r="9" fill="#007b9e"/>
+<text x="40" y="366">새 결과</text><path d="M180 390H660V330H900" stroke="#26775f" stroke-width="6" fill="none"/><text x="335" y="365" class="s">아직 준비 안 됨</text><text x="705" y="309" class="s">준비됨</text>
+<text x="40" y="476">읽기</text><path d="M180 475H900" stroke="#314650" stroke-width="3"/><circle cx="300" cy="475" r="10" fill="#c34c4c"/><circle cx="780" cy="475" r="10" fill="#26775f"/>
+<text x="210" y="536" class="s">이전값 또는 미준비</text><text x="663" y="536" class="s">새 결과 기대 가능</text>
+<text x="40" y="600" class="s">5ms 읽기가 성공했다고 새 변환이 끝난 것은 아니다. 준비 상태·오류를 함께 확인한다.</text>
+<text x="40" y="641" class="s">이 시간표는 micro:bit 또는 TMP102의 실측 변환 시간이 아니다.</text>
+</svg>

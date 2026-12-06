@@ -46,7 +46,7 @@ final class WordPress_Submission_Feedback_Execution_Consent implements Submissio
 	 */
 	public function allows( Submission_Feedback_Work_Item $item ): bool {
 		try {
-			return Submission_External_Ai_Consent_Record::from_array( ( $this->loader )(), $this->canonical )->matches_routing( $item->planned_routing() );
+			return Submission_External_Ai_Consent_Record::from_array( ( $this->loader )( $item ), $this->canonical )->matches_routing( $item->planned_routing() );
 		} catch ( Throwable ) {
 			return false;
 		}

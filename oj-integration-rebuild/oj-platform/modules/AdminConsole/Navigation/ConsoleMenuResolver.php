@@ -36,23 +36,7 @@ final class ConsoleMenuResolver implements \CodingPanda\OjPlatform\Modules\Admin
     {
         $resolved = [];
         foreach ($this->menus->roots() as $root) {
-            $children = [];
-            foreach ($this->menus->childrenOf($root->key()) as $child) {
-                if (! $this->isAccessible($child, $userId)) {
-                    continue;
-                }
-
-                $children[] = new ConsoleMenuItem(
-                    $child->key(),
-                    $child->label(),
-                    $this->urls->path($child->route()),
-                    [],
-                    (string) $child->section(),
-                    icon: $child->icon()
-                );
-            }
-
-            $children = $this->foldLocalNavGroups($children);
+            $children = $this->visibleChildren($root->key(), $userId);
 
             if ($root->route() === 'first_accessible_child') {
                 if ($children === []) {
@@ -78,6 +62,27 @@ final class ConsoleMenuResolver implements \CodingPanda\OjPlatform\Modules\Admin
         }
 
         return $resolved;
+    }
+
+    public function communityLanding(int $userId): ?ConsoleMenuItem
+    {
+        return $this->visibleChildren('community', $userId)[0] ?? null;
+    }
+
+    /** @return list<ConsoleMenuItem> */
+    private function visibleChildren(string $parent, int $userId): array
+    {
+        $children = [];
+        foreach ($this->menus->childrenOf($parent) as $child) {
+            if ($this->isAccessible($child, $userId)) {
+                $children[] = new ConsoleMenuItem(
+                    $child->key(), $child->label(), $this->urls->path($child->route()),
+                    [], (string) $child->section(), icon: $child->icon()
+                );
+            }
+        }
+
+        return $this->foldLocalNavGroups($children);
     }
 
     /**

@@ -21,7 +21,9 @@ final class LearningProblem
         private readonly int $accepted,
         private readonly int $submitted,
         private readonly bool $published,
-        private readonly string $contentHash
+        private readonly string $contentHash,
+        public readonly string $sampleInput = '',
+        public readonly string $sampleOutput = ''
     ) {
     }
 

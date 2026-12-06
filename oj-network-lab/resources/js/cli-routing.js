@@ -1,7 +1,7 @@
-import {cidr, ipv4, ipString, integer} from './model.js?ver=1.4.0-rc.4';
-import {need, update, wildcard, subnet, maskOf, findPort} from './cli-common.js?ver=1.4.0-rc.4';
-import {portLabel} from './device-config.js?ver=1.4.0-rc.4';
-import {ospfPort} from './routing.js?ver=1.4.0-rc.4';
+import {cidr, ipv4, ipString, integer} from './model.js?ver=2.0.0-rc.5';
+import {need, update, wildcard, subnet, maskOf, findPort} from './cli-common.js?ver=2.0.0-rc.5';
+import {portLabel} from './device-config.js?ver=2.0.0-rc.5';
+import {ospfPort} from './routing.js?ver=2.0.0-rc.5';
 
 export const ROUTING_SHOW = ['show ip ospf neighbor', 'show ip ospf database', 'show ip ospf interface', 'show ip bgp summary', 'show ip bgp'];
 export const ROUTING_GLOBAL = ['router ospf <process>', 'no router ospf <process>', 'router bgp <as>', 'no router bgp <as>'];

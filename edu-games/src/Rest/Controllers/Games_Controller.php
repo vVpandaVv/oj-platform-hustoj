@@ -11,6 +11,11 @@ use EduGames\Support\Capabilities;
 
 final class Games_Controller {
     public static function register_routes(): void {
+        register_rest_route('edu-games/v1','/games/(?P<game>[a-z0-9-]+)/help',array(
+            'methods'=>\WP_REST_Server::READABLE,'callback'=>array(__CLASS__,'help'),
+            'permission_callback'=>array(__CLASS__,'can_record_score'),
+            'args'=>array('game'=>array('required'=>true,'sanitize_callback'=>'sanitize_key'),'mode'=>array('default'=>'solo','enum'=>array('solo','team')))
+        ));
         register_rest_route(
             'edu-games/v1',
             '/games/(?P<game>[a-z0-9-]+)/scores',
@@ -48,6 +53,13 @@ final class Games_Controller {
         return Capabilities::can_play();
     }
 
+    public static function help(\WP_REST_Request $request) {
+        $game=sanitize_key((string)$request['game']);
+        $help=\EduGames\Games\Game_Visibility::is_open($game)?\EduGames\Games\Help_Catalog::get($game,($request['mode']??'solo')==='team'):null;
+        if(!$help)return new \WP_Error('edu_games_help_unavailable','현재 제공되지 않는 게임 도움말입니다.',array('status'=>404));
+        return rest_ensure_response($help);
+    }
+
     /**
      * Mints (or reuses, if the player hasn't yet consumed one) a fresh
      * anti-replay play-session token for this game. The token embedded in
@@ -81,7 +93,7 @@ final class Games_Controller {
 
     public static function record_score(\WP_REST_Request $request) {
         $game = sanitize_key((string) $request['game']);
-        if($game==='code-typing')return new \WP_Error('edu_games_typing_version_retired','기존 검정의 새 제출은 종료되었습니다. 새로 고침 후 검정 v2를 사용하세요.',array('status'=>409));
+        if($game==='code-typing')return new \WP_Error('edu_games_typing_version_retired','기존 검정의 새 제출은 종료되었습니다. 새로 고침 후 최신 검정을 사용하세요.',array('status'=>409));
         $params = $request->get_json_params();
         $data = is_array($params) ? $params : array();
         $user_id = get_current_user_id();

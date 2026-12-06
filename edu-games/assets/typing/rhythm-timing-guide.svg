@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 342" role="img" aria-labelledby="title desc" font-family="system-ui,sans-serif" font-size="16">
+  <title id="title">노트 아래 끝과 판정선의 거리</title>
+  <desc id="desc">위에서 내려오는 F 노트가 판정선과 만나는 순간이 정박입니다. 위와 아래의 색 띠는 빠른 입력과 늦은 입력의 시간 차이를 확대한 것입니다.</desc>
+  <rect width="480" height="342" rx="6" fill="#10121b"/>
+  <rect x="64" y="14" width="117" height="314" fill="#202536" stroke="#46516b"/>
+  <rect x="64" y="47.2" width="117" height="243.60" fill="#c7cdde" fill-opacity=".3"/>
+  <rect x="64" y="93.4" width="117" height="151.20" fill="#95c8ff" fill-opacity=".3"/>
+  <rect x="64" y="122.8" width="117" height="92.40" fill="#69edd9" fill-opacity=".3"/>
+  <rect x="64" y="148" width="117" height="42.00" fill="#ffe184" fill-opacity=".3"/>
+  <path d="M31 51v50m-8-11 8 11 8-11" fill="none" stroke="#bac7d7" stroke-width="3"/>
+  <text x="30" y="39" fill="#bac7d7" font-size="13" text-anchor="middle">낙하</text>
+  <path d="M52 169h146" stroke="white" stroke-width="3"/>
+  <rect x="77" y="145" width="91" height="24" rx="2" fill="#69edd9"/>
+  <text x="123" y="163" fill="#10121b" text-anchor="middle" font-family="monospace" font-size="18" font-weight="bold">F</text>
+  <text x="29" y="174" fill="#fff" font-size="13" text-anchor="middle">판정선</text>
+  <g transform="translate(0 32.92)"><path d="M181 0h20" stroke="#aebace"/><circle cx="196" r="2" fill="#aebace"/><text x="210" y="5" fill="#aebace" font-weight="750">판정 전</text><text x="302" y="5" fill="#e0e5f0" font-size="16">아직 득점 없음</text></g>
+  <g transform="translate(0 70.72)"><path d="M181 0h20" stroke="#c7cdde"/><circle cx="196" r="2" fill="#c7cdde"/><text x="210" y="5" fill="#c7cdde" font-weight="750">OK</text><text x="302" y="5" fill="#e0e5f0" font-size="16">91~145ms 빠름</text></g>
+  <g transform="translate(0 108.52)"><path d="M181 0h20" stroke="#95c8ff"/><circle cx="196" r="2" fill="#95c8ff"/><text x="210" y="5" fill="#95c8ff" font-weight="750">GOOD</text><text x="302" y="5" fill="#e0e5f0" font-size="16">56~90ms 빠름</text></g>
+  <g transform="translate(0 135.4)"><path d="M181 0h20" stroke="#69edd9"/><circle cx="196" r="2" fill="#69edd9"/><text x="210" y="5" fill="#69edd9" font-weight="750">GREAT</text><text x="302" y="5" fill="#e0e5f0" font-size="16">26~55ms 빠름</text></g>
+  <g transform="translate(0 169)"><path d="M181 0h20" stroke="#ffe184"/><circle cx="196" r="2" fill="#ffe184"/><text x="210" y="5" fill="#ffe184" font-weight="750">PERFECT</text><text x="302" y="5" fill="#e0e5f0" font-size="16">±25ms · 지금 누르기</text></g>
+  <g transform="translate(0 202.6)"><path d="M181 0h20" stroke="#69edd9"/><circle cx="196" r="2" fill="#69edd9"/><text x="210" y="5" fill="#69edd9" font-weight="750">GREAT</text><text x="302" y="5" fill="#e0e5f0" font-size="16">26~55ms 늦음</text></g>
+  <g transform="translate(0 229.48)"><path d="M181 0h20" stroke="#95c8ff"/><circle cx="196" r="2" fill="#95c8ff"/><text x="210" y="5" fill="#95c8ff" font-weight="750">GOOD</text><text x="302" y="5" fill="#e0e5f0" font-size="16">56~90ms 늦음</text></g>
+  <g transform="translate(0 267.28)"><path d="M181 0h20" stroke="#c7cdde"/><circle cx="196" r="2" fill="#c7cdde"/><text x="210" y="5" fill="#c7cdde" font-weight="750">OK</text><text x="302" y="5" fill="#e0e5f0" font-size="16">91~145ms 늦음</text></g>
+  <g transform="translate(0 305.08)"><path d="M181 0h20" stroke="#ff8eb1"/><circle cx="196" r="2" fill="#ff8eb1"/><text x="210" y="5" fill="#ff8eb1" font-weight="750">MISS</text><text x="302" y="5" fill="#e0e5f0" font-size="16">145ms 초과 · 놓침</text></g>
+</svg>

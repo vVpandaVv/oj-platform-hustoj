@@ -77,6 +77,9 @@ final class SubmissionAdminListPageHandler implements RouteHandler
             . ($this->validFilter === false
                 ? '무효 처리된 제출 원본을 유지한 채 필요한 항목을 복원합니다.'
                 : '채점 결과를 조회하고 선택한 제출을 일괄 처리합니다.')
+            . (! empty($pageResult['school_limited'])
+                ? ' 자기 학교의 제출만 보입니다(대회·수업·문제의 학교 기준). 다른 학교 제출은 사이트 운영자가 다룹니다.'
+                : '')
             . '</p></div></header>'
             . $this->filters(
                 $keyword,

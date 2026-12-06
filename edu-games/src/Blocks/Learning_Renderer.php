@@ -16,7 +16,7 @@ final class Learning_Renderer extends Abstract_Game_Renderer {
         self::assets();
         $config=array('reportOnly'=>true,'gameId'=>array_key_first($games),'restUrl'=>esc_url_raw(rest_url('edu-games/v1')),'nonce'=>wp_create_nonce('wp_rest'),'version'=>Catalog::VERSION,'userId'=>get_current_user_id());
         ob_start(); ?>
-        <section class="platform-page edu-learning-block" data-learning data-config="<?php echo esc_attr(wp_json_encode($config)); ?>">
+        <section class="ojp-app platform-page edu-learning-block" data-learning data-config="<?php echo esc_attr(wp_json_encode($config)); ?>">
             <header class="edu-learn-header"><h2>개념 실습 기록·평가 순위</h2><span class="edu-learn-version">2026.09 · 이전 아케이드 점수와 별도</span></header>
             <div class="edu-learn-toolbar"><label>게임<select data-role="report-game"><?php foreach($games as $id=>$game): ?><option value="<?php echo esc_attr($id); ?>"><?php echo esc_html($game['title']); ?></option><?php endforeach; ?></select></label>
             <label>난이도<select data-role="level"><option value="all">혼합</option><option value="easy">기초</option><option value="normal">보통</option><option value="hard">심화</option></select></label>
@@ -25,10 +25,11 @@ final class Learning_Renderer extends Abstract_Game_Renderer {
         <?php return (string)ob_get_clean();
     }
     private static function assets(): void {
+        Game_Shell_Renderer::platform_assets();
         Rank_Pager_Renderer::assets();
-        wp_enqueue_style('edu-games-learning',plugins_url('assets/learning/style.css',EDU_GAMES_FILE),array(),(string)filemtime(EDU_GAMES_PATH.'assets/learning/style.css'));
-        wp_enqueue_script('edu-games-chart',plugins_url('assets/vendor/chartjs/chart.umd.min.js',EDU_GAMES_FILE),array(),'4.5.1',true);
-        wp_enqueue_script('edu-games-learning',plugins_url('assets/learning/view.js',EDU_GAMES_FILE),array('edu-games-chart','edu-games-rank-pager'),(string)filemtime(EDU_GAMES_PATH.'assets/learning/view.js'),true);
+        wp_enqueue_style('edu-games-learning',plugins_url('assets/learning/style.css',EDU_GAMES_FILE),array('oj-platform-ui-system'),(string)filemtime(EDU_GAMES_PATH.'assets/learning/style.css'));
+        wp_enqueue_script('edu-games-chart',plugins_url('assets/vendor/chartjs/chart.umd.min.js',EDU_GAMES_FILE),array('oj-platform-ui'),'4.5.1',true);
+        wp_enqueue_script('edu-games-learning',plugins_url('assets/learning/view.js',EDU_GAMES_FILE),array('oj-platform-ui', 'edu-games-chart','edu-games-rank-pager'),(string)filemtime(EDU_GAMES_PATH.'assets/learning/view.js'),true);
     }
     public static function render_game(string $game,string $title,bool $is_block=false): string {
         self::assets();

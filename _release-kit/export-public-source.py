@@ -239,7 +239,9 @@ def validate_required(root: Path, names: set[str], policy: dict[str, Any]) -> No
 def collect(root: Path, policy: dict[str, Any]) -> tuple[list[SourceFile], Counter[str]]:
     raw = git(root, "ls-files", "--cached", "--others", "--exclude-standard", "-z")
     try:
-        names = sorted({relative_path(item.decode("utf-8")) for item in raw.split(b"\0") if item})
+        # Git marks untracked nested repositories with one trailing slash.
+        # Selected directories still fail the regular-file check below.
+        names = sorted({relative_path(item.decode("utf-8").removesuffix("/")) for item in raw.split(b"\0") if item})
     except UnicodeError:
         raise ExportError("Git file names must use valid UTF-8.") from None
     selected: list[SourceFile] = []

@@ -56,10 +56,10 @@ async function inspectPage(browser, viewport, label) {
   if (layout.horizontalOverflow || layout.rootOverflow || layout.detailOverflow || layout.criterionOverflow) {
     errors.push(`${label}: horizontal overflow detected`);
   }
-  if (label === 'desktop' && layout.firstLabels.length === 2 && Math.abs(layout.firstLabels[0].top - layout.firstLabels[1].top) > 2) {
-    errors.push(`${label}: criterion feedback fields should align in two columns`);
+  if (layout.firstLabels.length === 2 && layout.firstLabels[1].top < layout.firstLabels[0].bottom - 1) {
+    errors.push(`${label}: the complete strength/next-action fields must follow the v2 one-column form flow`);
   }
-  if (label === 'mobile' && layout.firstLabels.length === 2 && layout.firstLabels[1].top < layout.firstLabels[0].bottom - 1) {
+  if (layout.editor.width <= 700 && layout.firstLabels.length === 2 && layout.firstLabels[1].top < layout.firstLabels[0].bottom - 1) {
     errors.push(`${label}: criterion feedback fields do not stack`);
   }
 

@@ -44,7 +44,11 @@ $draftTopic = $create('topic', 'SECRET_DRAFT_TOPIC', 'draft-topic', null, 'draft
 $draftTopicChapter = $create('chapter', 'SECRET_DRAFT_TOPIC_CHAPTER', 'draft-topic-chapter', $draftTopic->id);
 $draftTopicSection = $create('section', 'SECRET_DRAFT_TOPIC_SECTION', 'draft-topic-section', $draftTopicChapter->id);
 $create('lesson', 'SECRET_DRAFT_TOPIC_CHILD', 'draft-topic-child', $draftTopicSection->id);
-$request = static fn (string $slug) => new AddonPageRequestV1('addon.readcontents_library.topic', 7, ['topic_id' => $slug], [], 'ko_KR', 'reader-layout-test');
+$request = static fn (string $slug, array $query = []) => new AddonPageRequestV1('addon.readcontents_library.topic', 7, ['topic_id' => $slug], $query, 'ko_KR', 'reader-layout-test');
+if (in_array('--routes', $argv, true)) {
+    echo json_encode(array_map(static fn ($lesson) => $lesson->id, $lessons), JSON_THROW_ON_ERROR);
+    exit;
+}
 $tree = $repo->buildTopicTree($topic->id);
 $renderer = new LessonOutlineRenderer();
 $fixture = in_array('--fixture', $argv, true);
@@ -73,7 +77,7 @@ if (!$fixture) {
     $pageDom = readerDom((string) $page->body());
     readerCheck($page->status() === 200 && $page->layout() === 'wide' && $page->supportsDarkMode(), 'Public lesson must use the wide, theme-aware response');
     readerCheck($pageDom->query('//*[@data-rcis-reader]')->length === 1 && $pageDom->query('//article[contains(@class,"rcis-reader__content")]')->length === 1, 'Handler must wrap the existing article exactly once');
-    readerCheck($pageDom->query('//*[@data-rcis-reader-outline]//a[contains(@href,"/lesson-13")]')->length === 1, 'Handler outline must include other chapters');
+    readerCheck($pageDom->query('//*[@data-rcis-reader-outline]//a[contains(@href,"/lesson-13?lesson_id=")]')->length === 1, 'Handler outline must include other chapters with explicit IDs');
     readerCheck($pageDom->query('//*[@data-rcis-reader-outline]//*[@aria-current="page"]')->length === 1, 'Handler must pass the current lesson ID to the outline');
     readerCheck($pageDom->query('//button[@data-rcis-outline-toggle and @aria-controls="rcis-reader-outline"]')->length === 1, 'Toggle must control the real outline');
     readerCheck($pageDom->query('//script[contains(@src,"reader-layout.js")]')->length === 1, 'Handler must load reader interactions');
@@ -91,8 +95,10 @@ if (!$fixture) {
 }
 
 $slug = 'lesson-1';
+$query = [];
 foreach ($argv as $argument) if (str_starts_with($argument, '--lesson=')) $slug = substr($argument, strlen('--lesson='));
-$response = (new TopicPageHandler())->handle($request($slug));
+foreach ($argv as $argument) if (str_starts_with($argument, '--lesson-id=')) $query['lesson_id'] = substr($argument, strlen('--lesson-id='));
+$response = (new TopicPageHandler())->handle($request($slug, $query));
 readerCheck($response->status() === 200, 'Fixture lesson must exist');
 $locator = new class implements UiAssetLocator {
     public function stylesheetUrl(): string { return '/platform/resources/ui/css/oj-ui-system.css'; }

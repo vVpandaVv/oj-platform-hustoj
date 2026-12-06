@@ -25,6 +25,16 @@ final class PrimmService
         private readonly ?GenerationStore $generations = null) {}
 
     public function teachingContexts(): array { $this->platform->assertRole('teach'); return $this->platform->contexts(true); }
+    /** 1.2.0: new activities go to groups only; a 수업 (class) is a bundle of problems, not a cohort. */
+    public function creationGroups(): array
+    {
+        $this->platform->assertRole('teach');
+        return array_values(array_filter($this->platform->contexts(true, ['group']), static fn (array $item): bool => ($item['type'] ?? '') === 'group'));
+    }
+    public static function assertGroupTarget(mixed $type): void
+    {
+        if ($type !== 'group') { throw new DomainException('새 PRIMM 활동은 그룹에만 배포할 수 있습니다. 그룹을 선택해 주세요. 이전에 수업에 배포한 활동은 그대로 이용할 수 있습니다.'); }
+    }
     public function learningContexts(): array { $this->platform->assertRole('learn'); return $this->platform->contexts(false); }
     public function searchProblems(string $search = ''): array
     {
@@ -36,6 +46,7 @@ final class PrimmService
     {
         $this->platform->assertRole('teach');
         [$type, $contextId] = $this->context($input['context_type'] ?? '', $input['context_id'] ?? '');
+        self::assertGroupTarget($type);
         $context = $this->platform->authorize($type, $contextId, 'assign');
         $targetId = $this->positive($input['target_problem_id'] ?? null, '목표 문제 번호');
         $target = $this->platform->problem($targetId, $type, $contextId)['problem'];
@@ -65,12 +76,18 @@ final class PrimmService
             'demo_code' => $demo, 'status' => 'active', 'created_at' => $now, 'updated_at' => $now,
         ];
         $this->platform->authorize($type, $contextId, 'assign');
+        if (($input['draft'] ?? false) === true) {
+            $key = $input['request_key'] ?? '';
+            if (!$this->management || !is_string($key) || !preg_match('/^[A-Za-z0-9_-]{8,100}$/D', $key)) { throw new DomainException('초안 저장 요청을 확인해 주세요.'); }
+            $data['status'] = 'draft';
+            return $this->publicActivity($this->management->version(null, $data, $key));
+        }
         $activity = $this->records->createActivity($data);
         if (function_exists('do_action')) { do_action('oj_primm_activity_created', $activity['id'], $this->platform->actorId()); }
         return $activity;
     }
 
-    public function teacherActivities(string $contextType, string $contextId, string $cursor = '', int $limit = 25): array
+    public function teacherActivities(string $contextType, string $contextId, string $cursor = '', int $limit = 25, bool $catalogOnly = false): array
     {
         $this->platform->assertRole('teach');
         [$type, $id] = $this->context($contextType, $contextId);
@@ -79,6 +96,25 @@ final class PrimmService
         $limit = max(1, min(100, $limit));
         $activities = $this->management === null ? $this->records->activitiesForContext($type, $id)
             : $this->management->page($type, $id, (int) $cursor, $limit);
+        if ($catalogOnly) {
+            $deployed = array_filter($activities, static fn($a) => in_array($a['status'] ?? 'active', ['active','withdrawn'], true));
+            $counts = null;
+            if ($deployed && $this->management && $this->platform instanceof RosterAccess) {
+                $roster = $this->platform->roster($type, $id);
+                $counts = $this->management->completedCounts(array_column($deployed,'id'), array_column($roster,'user_id'));
+            }
+            $cards = [];
+            foreach ($activities as $a) {
+                $card = array_intersect_key($a, array_flip(['id','title','context_type','context_id','status','target_problem_id','support_kind','revision','content_version']));
+                $card['status'] ??= 'active';
+                if ($counts !== null && in_array($card['status'], ['active','withdrawn'], true)) {
+                    $card['completed_count'] = (int) ($counts[$a['id']] ?? 0);
+                }
+                $cards[] = $card;
+            }
+            $this->platform->authorize($type, $id, 'report');
+            return ['activities'=>$cards, 'attempts'=>[], 'next_cursor'=>count($activities)===$limit && $this->management ? (string)end($activities)['id'] : ''];
+        }
         $attempts = [];
         foreach ($this->records->attemptsForActivities(array_column($activities, 'id')) as $attempt) {
             try { $this->platform->authorize($type, $id, 'report', (int) $attempt['user_id']); }
@@ -99,7 +135,9 @@ final class PrimmService
             foreach ($this->records->activitiesForContext($context['type'], $context['id']) as $activity) {
                 if (($activity['status'] ?? 'active') !== 'active') { continue; }
                 $activity['attempt'] = $this->publicAttempt($this->records->findAttempt((int) $activity['id'], $this->platform->actorId()) ?? $this->emptyAttempt((int) $activity['id']));
-                $items[] = $this->publicActivity($activity);
+                // The learner task card shows the group and the learner's own progress state, never responses or code.
+                $items[] = $this->publicActivity($activity) + ['context_label' => (string) ($context['label'] ?? ''),
+                    'attempt' => array_intersect_key($activity['attempt'], array_flip(['id', 'status', 'current_stage', 'completed_stages']))];
             }
         }
         return $items;
@@ -135,6 +173,26 @@ final class PrimmService
         return $view;
     }
 
+    public function learningChatView(int $id): array
+    {
+        $activity=$this->requireActivity($id);
+        $this->platform->assertRole('learn');
+        $this->platform->authorize($activity['context_type'],$activity['context_id'],'participate',$this->platform->actorId());
+        if (($activity['status']??'')!=='active') { throw new DomainException('현재 공개된 활동만 질문할 수 있습니다.'); }
+        $attempt=$this->records->findAttempt($id,$this->platform->actorId())??$this->emptyAttempt($id);
+        return $this->view($activity,$attempt,false);
+    }
+
+    /** Explicit native start: an empty GET projection never starts an assessment. */
+    public function startParticipation(int $id,array $options=[]): array
+    {
+        $this->platform->assertRole('learn');$a=$this->requireActivity($id);
+        $this->platform->authorize($a['context_type'],$a['context_id'],'participate',$this->platform->actorId());
+        $attempt=$this->records->findAttempt($id,$this->platform->actorId());
+        if($attempt){return $this->activity($id)+['participation'=>\OjPrimm\Addon\Participation::resume($a,$attempt)];}
+        return $this->progress($id,['stage'=>'predict','expected_version'=>0,'advance'=>false,'participation'=>$options]);
+    }
+
     public function progress(int $id, array $input): array
     {
         $this->platform->assertRole('learn');
@@ -160,7 +218,7 @@ final class PrimmService
             ? $this->positive($input['submission_id'], '제출 번호') : ($attempt['submission_id'] ?? null);
         if ($submissionId !== null && $stage !== 'make' && array_key_exists('submission_id', $input)) { throw new DomainException('제출 연결은 제작 단계에서 할 수 있습니다.'); }
         $requestHash = hash('sha256', json_encode([$version, $stage, $response, $draft, $supportState, $advance, $submissionId], JSON_THROW_ON_ERROR));
-        if (($attempt['last_request_hash'] ?? '') === $requestHash) { return $view; }
+        if (($attempt['last_request_hash'] ?? '') === $requestHash) { return $view+['participation'=>\OjPrimm\Addon\Participation::resume($activity,$attempt)]; }
         if ($version !== $attempt['version'] || $stage !== $attempt['current_stage']) {
             throw new DomainException('현재 단계 또는 기록 버전이 바뀌었습니다. 새로고침해 주세요.');
         }
@@ -202,12 +260,15 @@ final class PrimmService
         }
         // Recheck membership after reads and immediately before the write.
         $this->platform->authorize($activity['context_type'], $activity['context_id'], 'participate', $actor);
+        $prepared=(int)$attempt['id']>0?\OjPrimm\Addon\Participation::resume($activity,$attempt):\OjPrimm\Addon\Participation::prepare($activity,$actor,$requestHash,is_array($input['participation']??null)?$input['participation']:[]);
         $saved = $this->records->saveAttempt($id, $actor, $version, $state, [
             'stage' => $stage, 'type' => $advance ? 'stage_completed' : 'draft_saved',
             'payload' => ['response' => $response, 'draft_code' => $draft, 'support_state' => $supportState,
-                'submission_id' => $state['submission_id'], 'result_code' => $state['result_code']],
+                'submission_id' => $state['submission_id'], 'result_code' => $state['result_code']]+((int)$attempt['id']===0&&!empty($prepared['managed'])?['participationReservationId'=>(string)$prepared['reservationId']]:[]),
         ], $requestHash);
-        return $this->view($activity, $saved, false) + ['display_stage' => $saved['current_stage'], 'review_only' => false];
+        $participation=\OjPrimm\Addon\Participation::bind($activity,$saved,$prepared);
+        if(($saved['status']??'')==='process_complete')\OjPrimm\Addon\Participation::end($activity,$saved);
+        return $this->view($activity, $saved, false) + ['participation'=>$participation,'display_stage' => $saved['current_stage'], 'review_only' => false];
     }
 
     /** Hand the saved program to the platform editor; the learner still submits through the native form. */
@@ -335,6 +396,7 @@ final class PrimmService
         $this->platform->authorize($activity['context_type'], $activity['context_id'], 'participate', $actor);
         $attempt = $this->records->findAttempt($id, $actor);
         if ($attempt === null || $attempt['current_stage'] !== 'make') { throw new DomainException('제작 단계에서 본인 제출을 확인할 수 있습니다.'); }
+        \OjPrimm\Addon\Participation::resume($activity,$attempt);
         $version = $this->nonNegative($input['expected_version'] ?? null);
         if ($attempt['version'] !== $version) { throw new DomainException('다른 화면에서 기록 버전이 변경되었습니다. 새로고침해 주세요.'); }
         return [$activity, $attempt, $actor, $version];
@@ -499,7 +561,7 @@ final class PrimmService
                 $stages[] = $readOnly || $position <= $currentPosition ? $descriptor : array_intersect_key($descriptor, array_flip(['key', 'label']));
             }
         }
-        return ['activity' => $this->publicActivity($activity), 'attempt' => $this->publicAttempt($attempt), 'stages' => $stages,
+        return ['participationStarted'=>(int)$attempt['id']>0&&($attempt['status']??'')!=='process_complete','participationScope'=>\OjPrimm\Addon\Participation::scope($activity),'requiresStart'=>!$readOnly&&($attempt['status']??'')!=='process_complete'&&!empty($activity['participation_required']),'activity' => $this->publicActivity($activity), 'attempt' => $this->publicAttempt($attempt), 'stages' => $stages,
             'make_submission' => $this->makeSubmission($activity, $attempt, $readOnly, $stale),
             'practice_required' => (bool) ($activity['practice_required'] ?? false),
             'target' => $target, 'support' => $support, 'read_only' => $readOnly, 'stale' => $stale, 'demo' => $demo,
@@ -541,7 +603,7 @@ final class PrimmService
     }
     private function context(mixed $type, mixed $id): array
     {
-        if (! is_string($type) || ! in_array($type, ['class', 'group'], true) || (! is_string($id) && ! is_int($id))) { throw new DomainException('수업·그룹을 선택해 주세요.'); }
+        if (! is_string($type) || ! in_array($type, ['class', 'group'], true) || (! is_string($id) && ! is_int($id))) { throw new DomainException('그룹을 선택해 주세요.'); }
         $numeric = str_starts_with((string) $id, $type . ':') ? substr((string) $id, strlen($type) + 1) : (string) $id;
         return [$type, $type . ':' . $this->positive($numeric, '학습 공간 번호')];
     }

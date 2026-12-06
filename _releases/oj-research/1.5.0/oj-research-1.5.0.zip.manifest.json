@@ -1,0 +1,255 @@
+{
+    "plugin":  "oj-research",
+    "version":  "1.5.0",
+    "builder":  "_release-kit generic",
+    "archive":  "oj-research-1.5.0.zip",
+    "sha256":  "fb17fc12f65e07bbc1ce730d90166d4a8b7fa08ebc60f15123e040de12ee9b2d",
+    "fileCount":  49,
+    "files":  [
+                  {
+                      "path":  "oj-research/assets/research.css",
+                      "bytes":  8891,
+                      "sha256":  "1b39fb752a8a96b1c82852616f2d0259846cf3367cd2bfe49ddcaf200b98a9b7"
+                  },
+                  {
+                      "path":  "oj-research/assets/research.js",
+                      "bytes":  16575,
+                      "sha256":  "86f5e8f65113233784a26fec9752ebef2c9068728c3d5b82d0193f683913ff2d"
+                  },
+                  {
+                      "path":  "oj-research/CHANGELOG.md",
+                      "bytes":  2107,
+                      "sha256":  "224178ee9982abaf43407d57f480d40f9eff044a6a5441a5b28fd1bc411bf7fb"
+                  },
+                  {
+                      "path":  "oj-research/config/platform.php",
+                      "bytes":  4769,
+                      "sha256":  "2eb7746a6a4d6a58b32b733b4dce510f45a8a4d6eef9186f7480b780cc061ead"
+                  },
+                  {
+                      "path":  "oj-research/config/schema.php",
+                      "bytes":  2760,
+                      "sha256":  "332d87eed30879568061498d5b19f97dffecb1a21f22b392bd28864370394f52"
+                  },
+                  {
+                      "path":  "oj-research/oj-research.php",
+                      "bytes":  678,
+                      "sha256":  "8e47fd7aec8406179e98054e29bbd530576fe7050a9bb422684d135251935dd6"
+                  },
+                  {
+                      "path":  "oj-research/plugin-package.php",
+                      "bytes":  380,
+                      "sha256":  "16d2a488a4df687a2f5cf87145ce556d06b8455c7d9cfb1ae86f63008844e1e5"
+                  },
+                  {
+                      "path":  "oj-research/README.md",
+                      "bytes":  11041,
+                      "sha256":  "82006c4bb550af02304cd33495ccae983fabb99427c413ba52ce139b6997d9cc"
+                  },
+                  {
+                      "path":  "oj-research/src/Application/Participation.php",
+                      "bytes":  15689,
+                      "sha256":  "299cea874b735e0e0a04d7660ae4f3e62cc0d4166c0602c0457c63ed21de9926"
+                  },
+                  {
+                      "path":  "oj-research/src/Application/PilotService.php",
+                      "bytes":  33647,
+                      "sha256":  "469416a82f6a3d0e69a7cb70187b967c72290e3dc9ac62266a62d4ac8a9d710c"
+                  },
+                  {
+                      "path":  "oj-research/src/Application/ResearchAccountErasureParticipant.php",
+                      "bytes":  4763,
+                      "sha256":  "b8cd69d062cd8fcc16068904034f9186f2933dd62fe299891edeebc940a51a75"
+                  },
+                  {
+                      "path":  "oj-research/src/Application/ResearchAssessmentShare.php",
+                      "bytes":  9050,
+                      "sha256":  "f775d6dfeaeea5907579e61cef665736e20402d1b01298e0f9888ed58c638b39"
+                  },
+                  {
+                      "path":  "oj-research/src/Application/ResearchFeatureDisableGuard.php",
+                      "bytes":  742,
+                      "sha256":  "48202421bc120c33557d216b18387ac3e61b8060118561930b590dd90b016187"
+                  },
+                  {
+                      "path":  "oj-research/src/Application/ResearchService.php",
+                      "bytes":  37876,
+                      "sha256":  "2b28858cb344339822943001f8e0bb42e3d92913780f0175ac282e5d06957b95"
+                  },
+                  {
+                      "path":  "oj-research/src/Contract/PilotResources.php",
+                      "bytes":  201,
+                      "sha256":  "08315b47aae388c00d900ccced4b5b213b5b345c7623c419011051662e8a869c"
+                  },
+                  {
+                      "path":  "oj-research/src/Contract/ResearchLearningGateway.php",
+                      "bytes":  595,
+                      "sha256":  "38f1fb7e22c21944c984392800dba4b2cc1e37284688cfaccc6054de97cae442"
+                  },
+                  {
+                      "path":  "oj-research/src/Contract/ResearchRepository.php",
+                      "bytes":  802,
+                      "sha256":  "d623c764cc8ab7810faf1773d8a5f598a5aa66d931470c614f93d78fd68683c1"
+                  },
+                  {
+                      "path":  "oj-research/src/Core/Autoloader.php",
+                      "bytes":  657,
+                      "sha256":  "40850b7e27ea8e1e06b828b62c72b13539d1ada438182ba90849d8909f0063d7"
+                  },
+                  {
+                      "path":  "oj-research/src/Core/Plugin.php",
+                      "bytes":  3476,
+                      "sha256":  "81ee805d11331703c20e9d0afb68e3be37b2501089fb9b6ed066bfefe4890ce6"
+                  },
+                  {
+                      "path":  "oj-research/src/Core/ResearchExtension.php",
+                      "bytes":  4099,
+                      "sha256":  "6621468a5c89b7221461b2f020047b524ccc0a65765a3ea5b13b252d4eeafcdf"
+                  },
+                  {
+                      "path":  "oj-research/src/Domain/ClassroomDocuments.php",
+                      "bytes":  7320,
+                      "sha256":  "6b0b151aa072fdd9c24e2a40de38aa17349394f26ff77a77eec72c23a2d259e1"
+                  },
+                  {
+                      "path":  "oj-research/src/Domain/ClassroomProtocol.php",
+                      "bytes":  3948,
+                      "sha256":  "56b7d02091ec653d51327575b4b74dc9f1de9999bf8c041f378f2331f620abb5"
+                  },
+                  {
+                      "path":  "oj-research/src/Domain/ClassroomReport.php",
+                      "bytes":  21068,
+                      "sha256":  "204c9222dac617f1e31aa9291f8dcdc487889dd4564e848cc8fcde37121fbdba"
+                  },
+                  {
+                      "path":  "oj-research/src/Domain/ClassroomSettings.php",
+                      "bytes":  11261,
+                      "sha256":  "fb0136fbc7675716338575ee905b6dd018e88d1ee7d8276f83afc1512011522b"
+                  },
+                  {
+                      "path":  "oj-research/src/Domain/PilotAnalysis.php",
+                      "bytes":  8308,
+                      "sha256":  "f84f1dafac511c66942725881d868dd92304554a4de97fbd0a28fa11104b52a3"
+                  },
+                  {
+                      "path":  "oj-research/src/Domain/PilotAnalysisReport.php",
+                      "bytes":  6667,
+                      "sha256":  "e490b7cbb825851d6a5b5208aace8f106e3aaade8a6922f30a206342b2cd039a"
+                  },
+                  {
+                      "path":  "oj-research/src/Domain/PilotDesign.php",
+                      "bytes":  4016,
+                      "sha256":  "e7ed8911a8ac3a2a39510736d9dfd2ea299a44751d295d60fa9bbc660337676e"
+                  },
+                  {
+                      "path":  "oj-research/src/Domain/PilotProtocol.php",
+                      "bytes":  10552,
+                      "sha256":  "5bd8f4454b23fd3c21674bd0eecd0574f4ea6372b486df8b1ac3434391100532"
+                  },
+                  {
+                      "path":  "oj-research/src/Domain/PilotRegression.php",
+                      "bytes":  6419,
+                      "sha256":  "35219b194e48c7a84f8491128ecc9c93fa4ddeb01cd13a609ddff382498df7ef"
+                  },
+                  {
+                      "path":  "oj-research/src/Domain/PilotReport.php",
+                      "bytes":  14200,
+                      "sha256":  "05b891004e2f67754b5c634d6b649b51ee580049efc557ceb987ceeab8f71522"
+                  },
+                  {
+                      "path":  "oj-research/src/Domain/ResearchProtocol.php",
+                      "bytes":  6449,
+                      "sha256":  "b70c447e741c4668b2145fcb78f7b14c4547d23f907b50b70fb1865832a0eb68"
+                  },
+                  {
+                      "path":  "oj-research/src/Infrastructure/PlatformLearningGateway.php",
+                      "bytes":  1038,
+                      "sha256":  "896454e8bcc958b49b60b81f079e0e258ed723ced90d80978b22cdc3bc82fe79"
+                  },
+                  {
+                      "path":  "oj-research/src/Infrastructure/WordPressResearchRepository.php",
+                      "bytes":  5476,
+                      "sha256":  "882f8bb305afa70de04caabd5ee0149f19d4147eb610dce98d7e7556ff33bb80"
+                  },
+                  {
+                      "path":  "oj-research/src/Module.php",
+                      "bytes":  1017,
+                      "sha256":  "785550d2918118cffb3e101e383bb6864edf3902817ef78d725e4f072a92a6a5"
+                  },
+                  {
+                      "path":  "oj-research/src/Presentation/ClassroomDocumentPages.php",
+                      "bytes":  6475,
+                      "sha256":  "7a72025982f52f1a714cc9eee66cee4037ed07a6ba27c332083670f91347f9d8"
+                  },
+                  {
+                      "path":  "oj-research/src/Presentation/ClassroomInput.php",
+                      "bytes":  3345,
+                      "sha256":  "bcd38378226d7abf9360c54df5bb8c9a502afc7c15147f6a37ae90c70dd5f73f"
+                  },
+                  {
+                      "path":  "oj-research/src/Presentation/ClassroomPages.php",
+                      "bytes":  28230,
+                      "sha256":  "87fc229e88971f28a8154108767f5820bbe99e98b2cf109f3468e2d6deb939ea"
+                  },
+                  {
+                      "path":  "oj-research/src/Presentation/ClassroomSettingsFields.php",
+                      "bytes":  6633,
+                      "sha256":  "2d8b33a2a9116c08edf716ac5a68c6a23e3dba993cc9fe27c36e6d46b0915161"
+                  },
+                  {
+                      "path":  "oj-research/src/Presentation/PilotActions.php",
+                      "bytes":  8104,
+                      "sha256":  "abac08147d40387895cd02b8290480d38beaf04988a0a86b0fcfa6a4aef630cf"
+                  },
+                  {
+                      "path":  "oj-research/src/Presentation/PilotConfigurationInput.php",
+                      "bytes":  1486,
+                      "sha256":  "8529bbdfabde3b044235924411c5e3e936b87cc2e16e835e22b13bac0e979ef5"
+                  },
+                  {
+                      "path":  "oj-research/src/Presentation/PilotPages.php",
+                      "bytes":  31370,
+                      "sha256":  "6a5e38e4da622e3510a185b396824880c7b51bc3d7b5390b543383681975d70f"
+                  },
+                  {
+                      "path":  "oj-research/src/Presentation/PilotProblemSection.php",
+                      "bytes":  1271,
+                      "sha256":  "f198fd8f6cda1814bc0b820d5b589e38abb6f33727a807db69c93696b820560b"
+                  },
+                  {
+                      "path":  "oj-research/src/Presentation/PilotReportExporter.php",
+                      "bytes":  4989,
+                      "sha256":  "d6a52d83619ed2b8ada36ee59a10949c2efdcf6dbee23aa2b372b3441da6c719"
+                  },
+                  {
+                      "path":  "oj-research/src/Presentation/ResearchActionHandler.php",
+                      "bytes":  4699,
+                      "sha256":  "9a5ee7977fd4b23cdaefdf1133da107103bdd3aa8c088bc284f270450651c248"
+                  },
+                  {
+                      "path":  "oj-research/src/Presentation/ResearchExportAction.php",
+                      "bytes":  1215,
+                      "sha256":  "58b4f592ee477b89458c8d5a1dc71dcdf06feaf78af32fd0c316831d55604c5b"
+                  },
+                  {
+                      "path":  "oj-research/src/Presentation/ResearchPageHandler.php",
+                      "bytes":  31055,
+                      "sha256":  "fbaabbd056b94c6acd08fc0ca62c9e871e44ed52bc2f7a4b071cde5f0954c408"
+                  },
+                  {
+                      "path":  "oj-research/src/Presentation/ResearchParticipantActions.php",
+                      "bytes":  2104,
+                      "sha256":  "4918f812bf2b1f7583e56cab9e500a257a4e6d83a3607738a7e78dc9509e45e4"
+                  },
+                  {
+                      "path":  "oj-research/src/Presentation/ResearchStudyActions.php",
+                      "bytes":  3065,
+                      "sha256":  "44abcc4cd81387ecd922ca4c7274dc527c5cdac6d3368e7c2e9ff47527c6c103"
+                  },
+                  {
+                      "path":  "oj-research/src/Presentation/ResearchWorkbar.php",
+                      "bytes":  2745,
+                      "sha256":  "6ba1962620d3b82a015be2287bea9ca2a57cdd445c9930baf94d189b0c19d482"
+                  }
+              ]
+}

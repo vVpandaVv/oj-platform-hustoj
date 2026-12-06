@@ -8,7 +8,7 @@ vm.runInNewContext(await readFile('resources/js/submission-evaluation-review-wor
 vm.runInNewContext(await readFile('resources/js/worksheet-workflow.js', 'utf8'), {
   window, document, URL, URLSearchParams, location: { search: '', href: 'https://example.test/assessments' },
 });
-const { scoreDownloadRow, scoreDownloadCsv, scoreDownloadFilename, readScoreDownload } = window.OJAISubmissionEvaluationReviewWorkbench;
+const { scoreDownloadRow, nonSubmissionScoreDownloadRow, scoreDownloadCsv, scoreDownloadFilename, readScoreDownload } = window.OJAISubmissionEvaluationReviewWorkbench;
 const { allPages } = window.OJAIWorkflow;
 const context = { type: 'group', id: 'group:1', revision: 'members-1', label: '1학년 1반' };
 const assignment = { id: 'assignment-1', title: '디지털 사회' };
@@ -49,6 +49,86 @@ function makeOfficial(f, score = '18') {
   assert.deepEqual(Array.from(scoreDownloadRow(f.item, f.detail, options).slice(6, 8)), ['0.0000', '0.0000']);
   f.detail.evaluation.review.official_scope = 'other_evaluation';
   assert.equal(scoreDownloadRow(f.item, f.detail, { ...options, onlyOfficial: true }), null);
+}
+{
+  const f = makeOfficial(fixture(), '17');
+  f.detail.source.bindings = [
+    { binding_key: 'first', label: '첫 항목', position: 0, maximum_points: '10' },
+    { binding_key: 'second', label: '둘째 항목', position: 1, maximum_points: '10' },
+  ];
+  f.detail.selected_result.items = [
+    { binding_key: 'second', position: 1, maximum_points: '10', candidate_points: '8' },
+    { binding_key: 'first', position: 0, maximum_points: '10', candidate_points: '6' },
+  ];
+  f.detail.reviews[0].score_decisions = { value: { items: [
+    { binding_key: 'second', official_points: '9', reason_note: 'NEVER_EXPORT_REASON' },
+    { binding_key: 'first', official_points: '8' },
+  ] } };
+  const row = scoreDownloadRow(f.item, f.detail, options);
+  const other = fixture(2);
+  const csv = scoreDownloadCsv([row, scoreDownloadRow(other.item, other.detail, options)]);
+  const [header, graded, legacy] = csv.split('\r\n');
+  assert.ok(header.startsWith('"그룹/수업","배포","학생","관리용 이름","아이디","표시이름","AI 점수","교사 확정 점수","배점","검토 상태","확인 필요","제출 일시(UTC)",'));
+  assert.ok(header.endsWith('"항목 1 · 첫 항목 · AI 제안 점수","항목 1 · 첫 항목 · 교사 확정 점수","항목 2 · 둘째 항목 · AI 제안 점수","항목 2 · 둘째 항목 · 교사 확정 점수"'));
+  assert.ok(graded.endsWith('"6.0000","8.0000","8.0000","9.0000"'));
+  assert.ok(legacy.endsWith('"","","",""'));
+  const official = scoreDownloadCsv([scoreDownloadRow(f.item, f.detail, { ...options, onlyOfficial: true })]);
+  assert.ok(official.split('\r\n')[1].endsWith('"6.0000","8.0000","8.0000","9.0000"'), 'Official mode filters rows, not valid AI columns.');
+  assert.ok(!csv.includes('NEVER_EXPORT_REASON'));
+  f.detail.evaluation.candidate.safety_flagged = true;
+  assert.ok(scoreDownloadCsv([scoreDownloadRow(f.item, f.detail, options)]).split('\r\n')[1].endsWith('"","8.0000","","9.0000"'));
+}
+{
+  const f = makeOfficial(fixture(), '0');
+  f.detail.source.bindings = [{ binding_key: 'first', label: '실제 0점', position: 0, maximum_points: '20' }];
+  f.detail.selected_result.items = [{ binding_key: 'first', candidate_points: 0, maximum_points: '20', decision: 'score' }];
+  f.detail.reviews[0].score_decisions = { value: { items: [{ binding_key: 'first', official_points: 0 }] } };
+  assert.ok(scoreDownloadCsv([scoreDownloadRow(f.item, f.detail, options)]).split('\r\n')[1].endsWith('"0.0000","0.0000"'));
+  f.detail.selected_result.items[0].candidate_points = null;
+  assert.ok(scoreDownloadCsv([scoreDownloadRow(f.item, f.detail, options)]).split('\r\n')[1].endsWith('"","0.0000"'));
+  f.detail.selected_result.items[0].candidate_points = '5';
+  for (const flag of ['abstain', 'safety_review_required', 'manual']) {
+    f.detail.selected_result.items[0].decision = flag === 'abstain' ? 'abstain' : 'score';
+    f.detail.selected_result.items[0].flags = flag === 'safety_review_required' ? [flag] : [];
+    f.detail.selected_result.provider_status = flag === 'manual' ? 'not_requested' : 'succeeded';
+    assert.ok(scoreDownloadCsv([scoreDownloadRow(f.item, f.detail, options)]).split('\r\n')[1].endsWith('"","0.0000"'));
+  }
+}
+{
+  const f = makeOfficial(fixture());
+  f.detail.source.bindings = [{ binding_key: 'legacy', label: '과거 루브릭', position: 0, maximum_points: '20' }];
+  const legacy = scoreDownloadCsv([scoreDownloadRow(f.item, f.detail, options)]);
+  assert.ok(legacy.includes('항목 1 · 과거 루브릭 · 교사 확정 점수'));
+  assert.ok(legacy.split('\r\n')[1].endsWith('"",""'), 'A total must not be distributed across rubric items.');
+  f.detail.selected_result.items = [{ binding_key: 'legacy', candidate_points: '14', maximum_points: '20' }];
+  f.detail.reviews[0].score_decisions = { value: { items: [{ binding_key: 'legacy', official_points: '18' }] } };
+  f.detail.reviews[0].result_id = 'different-result';
+  assert.ok(scoreDownloadCsv([scoreDownloadRow(f.item, f.detail, options)]).split('\r\n')[1].endsWith('"14.0000",""'), 'Do not attach another result\'s official item decisions.');
+  f.detail.selected_result.items[0].binding_key = 'unknown';
+  assert.throws(() => scoreDownloadRow(f.item, f.detail, options), /루브릭/);
+}
+{
+  const f = makeOfficial(fixture());
+  f.detail.source.bindings = [{ binding_key: 'one', label: '동일 이름', position: 0, maximum_points: '10', response_id: 'response-1' },
+    { binding_key: 'two', label: '동일 이름', position: 1, maximum_points: '10', response_id: 'response-2' }];
+  f.detail.source.responses = [{ response_id: 'response-1', label: '문항 1' }, { response_id: 'response-2', label: '문항 2' }];
+  f.detail.selected_result.items = [{ binding_key: 'two', candidate_points: '8' }, { binding_key: 'one', candidate_points: '6' }];
+  const legacy = clone(f);
+  delete legacy.detail.selected_result.items;
+  const row = scoreDownloadRow(f.item, f.detail, options);
+  const csv = scoreDownloadCsv([scoreDownloadRow(legacy.item, legacy.detail, options), row]);
+  assert.ok(csv.includes('항목 1 · 문항 1 · 동일 이름 · AI 제안 점수'));
+  assert.ok(csv.includes('항목 2 · 문항 2 · 동일 이름 · 교사 확정 점수'));
+  assert.ok(csv.split('\r\n')[2].endsWith('"6.0000","","8.0000",""'));
+  const roster = { id: 'target-7', assigned: true, grading: { publication_hash: 'hash-7' }, non_submission_grade: {
+    target_id: 'target-7', assignment_id: assignment.id, publication_hash: 'hash-7', status: 'confirmed', score: '0', maximum_score: '20',
+  } };
+  const exceptional = nonSubmissionScoreDownloadRow({ roster, submissionStatus: 'not_submitted', learner: f.item.learner }, options);
+  assert.equal(exceptional[7], '0.0000');
+  assert.ok(scoreDownloadCsv([row, exceptional]).split('\r\n')[2].endsWith('"","","",""'), 'Exception totals do not invent rubric decisions.');
+  const classContext = { ...context, type: 'class', id: 'class:4' };
+  f.detail.evaluation.context = classContext;
+  assert.equal(scoreDownloadRow(f.item, f.detail, { ...options, context: classContext })[0], classContext.label, 'Existing class distributions still export.');
 }
 for (const change of [
   f => { f.detail.evaluation.candidate.abstained = true; },

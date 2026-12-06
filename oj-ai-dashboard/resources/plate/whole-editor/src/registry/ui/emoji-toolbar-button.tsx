@@ -1,6 +1,7 @@
 'use client';
 /* eslint-disable react-hooks/refs */
 
+import { editorPortalContainer } from '@/lib/editor-scope';
 import * as React from 'react';
 
 import type { Emoji } from '@emoji-mart/data';
@@ -85,7 +86,7 @@ export function EmojiPopover({
     <Popover.Root open={isOpen} onOpenChange={setIsOpen}>
       <Popover.Trigger asChild>{control}</Popover.Trigger>
 
-      <Popover.Portal>
+      <Popover.Portal container={editorPortalContainer()}>
         <Popover.Content className="z-100">{children}</Popover.Content>
       </Popover.Portal>
     </Popover.Root>

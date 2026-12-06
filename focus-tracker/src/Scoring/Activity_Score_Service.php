@@ -8,6 +8,7 @@ use FocusTracker\Database\Participation_Repository;
 use FocusTracker\Database\Score_Repository;
 use FocusTracker\Privacy\Privacy_Guard;
 use FocusTracker\Support\Clock;
+use FocusTracker\Support\School_Defaults;
 use FocusTracker\Support\Settings;
 
 /** Live observations are recomputed; only settled activity windows reuse a cache. */
@@ -155,7 +156,7 @@ final class Activity_Score_Service {
                 'focus' => (float) $activity['weight_focus'],
                 'selfreg' => (float) $activity['weight_selfreg'],
                 'activity' => (float) $activity['weight_activity'],
-            ), (int) Settings::get('activity_window_seconds'), $state['now']);
+            ), (int) School_Defaults::for_activity($activity)['activity_window_seconds'], $state['now']);
             $metrics['data_status'] = ($has_gaps || $metrics['has_observation_gaps']) ? 'incomplete' : ($finalized ? 'complete' : 'provisional');
             $metrics['has_delivery_gaps'] = $has_gaps;
             $metrics['needs_review'] = $metrics['needs_review'] || $has_gaps;
@@ -239,7 +240,7 @@ final class Activity_Score_Service {
         return hash('sha256', (string) json_encode(array(
             Score_Calculator::VERSION, (string) $activity['starts_at'], (string) $activity['ends_at'],
             (float) $activity['weight_focus'], (float) $activity['weight_selfreg'], (float) $activity['weight_activity'],
-            (int) Settings::get('activity_window_seconds'),
+            (int) School_Defaults::for_activity($activity)['activity_window_seconds'],
             $problems, $revisions,
         )));
     }

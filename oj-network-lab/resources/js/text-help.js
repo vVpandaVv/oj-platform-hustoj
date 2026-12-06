@@ -7,6 +7,8 @@ diff [-u] 가상파일 가상파일
 IOS 조회: show ... | include|exclude|begin|section 정규식
 FortiOS 조회: show|get|지원 diagnose ... | grep [-invfcABC] PATTERN
 모든 관리 장비: lab help / lab files / lab cat 가상파일 / lab logs / lab history / lab stats / lab status / lab diff
+lab load IPv4 [개수 바이트 pps 흐름수] · 가상 UDP 부하(최대 512개)
+lab cat /state/capacity.json · lab cat /state/load-tests.json
 lab cat /config/running.conf | grep -n interface | head -n 5
 IOS 추가 도구: show running-config | lab grep -n interface
 동기 조회에만 파이프를 사용합니다. ping·traceroute·tcpdump의 실시간 출력 파이프는 미지원입니다.

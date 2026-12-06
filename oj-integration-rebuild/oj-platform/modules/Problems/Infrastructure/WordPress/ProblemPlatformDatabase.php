@@ -9,6 +9,18 @@ use Throwable;
 
 final class ProblemPlatformDatabase
 {
+    private int $assessmentImportDepth = 0;
+
+    public function withinAssessmentImport(callable $operation): mixed
+    {
+        ++$this->assessmentImportDepth;
+        try {
+            return $operation();
+        } finally {
+            --$this->assessmentImportDepth;
+        }
+    }
+
     public function __construct(private readonly object $database)
     {
     }
@@ -50,6 +62,28 @@ final class ProblemPlatformDatabase
         return is_array($rows)
             ? array_values(array_filter($rows, 'is_array'))
             : [];
+    }
+
+    /** Destructive operations must distinguish missing records from failed reads. */
+    public function checkedRow(string $sql, array $values = []): ?array
+    {
+        $row = $this->row($sql, $values);
+        $this->assertReadSucceeded();
+        return $row;
+    }
+
+    public function checkedRows(string $sql, array $values = []): array
+    {
+        $rows = $this->rows($sql, $values);
+        $this->assertReadSucceeded();
+        return $rows;
+    }
+
+    private function assertReadSucceeded(): void
+    {
+        if (trim((string) ($this->database->last_error ?? '')) !== '') {
+            throw $this->databaseFailure('삭제 보호를 위한 데이터를 확인하지 못했습니다.');
+        }
     }
 
     /**
@@ -141,6 +175,9 @@ final class ProblemPlatformDatabase
      */
     public function transaction(callable $operation): mixed
     {
+        if ($this->assessmentImportDepth > 0) {
+            return $operation();
+        }
         $this->execute('START TRANSACTION');
         try {
             $result = $operation();

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="680" viewBox="0 0 1000 680">
+<rect width="1000" height="680" fill="white"/><style>text{font-family:'Malgun Gothic',Arial,sans-serif;font-size:29px;fill:#17232a}.t{font-size:36px;font-weight:700}.s{font-size:24px}.g{fill:none;stroke:#d6e0e4;stroke-width:2}</style>
+<text x="40" y="55" class="t">양자화: 전압 구간을 같은 코드로 묶기</text>
+<text x="40" y="98" class="s">설명용 0~4V·2비트·바닥 정수 모델. 실제 보드에 4V를 넣는 실습이 아니다.</text>
+<path d="M150 180V510H930 M150 200H910 M150 300H910 M150 400H910 M340 180V510 M530 180V510 M720 180V510 M910 180V510" class="g"/>
+<path d="M150 500H340V400H530V300H720V200H910" fill="none" stroke="#007b9e" stroke-width="6"/>
+<g fill="#007b9e"><circle cx="150" cy="500" r="7"/><circle cx="340" cy="400" r="7"/><circle cx="530" cy="300" r="7"/><circle cx="720" cy="200" r="7"/></g>
+<path d="M378 500V400" stroke="#c34c4c" stroke-width="3" stroke-dasharray="7 6"/><circle cx="378" cy="400" r="9" fill="#c34c4c"/>
+<circle cx="910" cy="200" r="9" fill="#c34c4c"/>
+<text x="370" y="366" class="s">1.2V → code 1</text><text x="746" y="164" class="s">4V는 상한 포화</text>
+<text x="85" y="510">0</text><text x="85" y="410">1</text><text x="85" y="310">2</text><text x="85" y="210">3</text><text x="40" y="155" class="s">출력 코드</text>
+<text x="141" y="552">0</text><text x="330" y="552">1</text><text x="520" y="552">2</text><text x="710" y="552">3</text><text x="900" y="552">4</text><text x="760" y="596" class="s">입력 전압(V)</text>
+<text x="40" y="629" class="s">LSB = 4 / 4 = 1V · 입력 1.2V의 아래 경계 복원은 1V · 오차는 −0.2V</text>
+<text x="40" y="668" class="s">계단의 수직선은 구간 경계의 이상화다. 실제 ADC의 전기 전달 특성 전체가 아니다.</text>
+</svg>

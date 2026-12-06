@@ -55,7 +55,7 @@ final class WordPress_Schema_Inspector implements Schema_Inspector_Port_Interfac
 			. " WHERE TABLE_SCHEMA = DATABASE() AND LEFT(TABLE_NAME, 6) = 'oj_ai_'"
 			. ' ORDER BY TABLE_NAME ASC';
 		$rows = $this->database->get_col( $sql );
-		if ( ! is_array( $rows ) ) {
+		if ( ! is_array( $rows ) || '' !== ( $this->database->last_error ?? '' ) ) {
 			throw new RuntimeException( 'schema_table_inventory_failed' );
 		}
 
@@ -244,7 +244,7 @@ final class WordPress_Schema_Inspector implements Schema_Inspector_Port_Interfac
 	private function rows( string $sql ): array {
 		$mode = defined( 'ARRAY_A' ) ? constant( 'ARRAY_A' ) : 'ARRAY_A';
 		$rows = $this->database->get_results( $sql, $mode );
-		if ( ! is_array( $rows ) ) {
+		if ( ! is_array( $rows ) || '' !== ( $this->database->last_error ?? '' ) ) {
 			throw new RuntimeException( 'schema_metadata_query_failed' );
 		}
 

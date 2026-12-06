@@ -1,11 +1,11 @@
 {
   "contract": "oj_ai.release_boundary_fingerprint@1",
   "algorithm": "sha256-path-nul-bytes-nul-v1",
-  "addon_version": "1.2.29",
-  "platform_addon_api_version": "1.9.0",
+  "addon_version": "1.12.0",
+  "platform_addon_api_version": "1.17.0",
   "groups": {
     "addon_api": {
-      "file_count": 21,
+      "file_count": 32,
       "files": [
         "oj-ai-dashboard.php",
         "src/Platform/Addon_Icon.php",
@@ -18,18 +18,29 @@
         "src/Platform/Addon_Runtime_Bridge.php",
         "src/Platform/Addon_Runtime_Readiness_Gate.php",
         "src/Platform/Assessment_Project_Page_Handler.php",
+        "src/Platform/Assessment_Report_Html.php",
+        "src/Platform/Assessment_Workflow_Consent.php",
+        "src/Platform/Assessment_Workflow_Publication.php",
+        "src/Platform/Assessment_Workflow_Rest.php",
+        "src/Platform/Assessment_Workflow_Source.php",
         "src/Platform/Assignment_Workbench_Page_Handler.php",
+        "src/Platform/Class_Assignment_Preview_Page_Handler.php",
         "src/Platform/External_Ai_Consent_Settings_Page_Handler.php",
+        "src/Platform/Learning_Workspace.php",
+        "src/Platform/Participation_Source.php",
         "src/Platform/Report_Dashboard_Page_Handler.php",
+        "src/Platform/Site_Change_Log.php",
         "src/Platform/Storage_Operations_Detail_Page_Handler.php",
         "src/Platform/Student_Assignment_Page_Handler.php",
         "src/Platform/Student_Result_Page_Handler.php",
+        "src/Platform/Student_Workflow_Result_Page_Handler.php",
         "src/Platform/Worksheet_Evaluation_Workbench_Page_Handler.php",
+        "src/Platform/Worksheet_Public_Result.php",
         "src/Platform/Worksheet_Workbench_Page_Handler.php",
         "src/Platform/Worksheet_Workflow.php",
         "src/Security/Addon_Capabilities.php"
       ],
-      "sha256": "550f8cb06be328b0d6aa331a9d26e000b7ead6ade597171b84d8ac80e1944341"
+      "sha256": "2ada8ce6b262304e7289cec0fa28c84ee1738f6131ee73cb9f8f4278208d8f4f"
     },
     "database_schema": {
       "file_count": 36,
@@ -71,10 +82,10 @@
         "src/Database/Status_Values.php",
         "src/Database/Table_Names.php"
       ],
-      "sha256": "f0490e837c49111eb790a99e6fee36e1f962064658ec21e675143147c541950a"
+      "sha256": "1b9cfdfae37740c1d6f66094174498ef24c736a8c86d33f475cde38ba2c550cd"
     },
     "rest_routes": {
-      "file_count": 79,
+      "file_count": 81,
       "files": [
         "src/Assessment/Configuration/Presentation/Assessment_Configuration_Rest_Controller.php",
         "src/Assessment/Project/Presentation/Project_Rest_Controller.php",
@@ -94,8 +105,10 @@
         "src/Operations/Purge/Presentation/Purge_Job_Query_Rest_Controller.php",
         "src/Operations/Purge/Presentation/Purge_Preview_Rest_Controller.php",
         "src/Operations/SchemaRepair/Presentation/Schema_Repair_Rest_Controller.php",
+        "src/Platform/Assessment_Workflow_Rest.php",
         "src/Reporting/Export/Presentation/Export_Control_Rest_Controller.php",
         "src/Reporting/Export/Presentation/Export_Rest_Controller.php",
+        "src/Reporting/Report/Presentation/Assignment_Report_Rest_Controller.php",
         "src/Reporting/Report/Presentation/Report_Snapshot_Query_Rest_Controller.php",
         "src/Reporting/Report/Presentation/Report_Snapshot_Rest_Controller.php",
         "src/Reporting/Report/Presentation/Student_Report_Detail_Rest_Controller.php",
@@ -156,10 +169,10 @@
         "src/Worksheet/Evaluation/Presentation/Worksheet_Evaluation_Rest_Controller.php",
         "src/Worksheet/Evaluation/Presentation/Worksheet_Evaluation_Review_Rest_Controller.php"
       ],
-      "sha256": "8790e13f17a55f1a7bfd8f65944bba31746a03d53ebd0b78b8e53fd6f229eb0f"
+      "sha256": "751cb97b22273b2b7a5c4eee6c4e0d0ba4469c62765b3e15f978f7966b225cba"
     },
     "platform_addon_api": {
-      "file_count": 103,
+      "file_count": 128,
       "files": [
         "src/AddonApi/V1/AddonAcceptedSubmissionPageV1.php",
         "src/AddonApi/V1/AddonAcceptedSubmissionQueryV1.php",
@@ -177,6 +190,11 @@
         "src/AddonApi/V1/AddonAiTaskRouteDecisionV1.php",
         "src/AddonApi/V1/AddonAiTaskRoutingSnapshotV1.php",
         "src/AddonApi/V1/AddonApiProblemV1.php",
+        "src/AddonApi/V1/AddonAssessmentProblemsV1.php",
+        "src/AddonApi/V1/AddonAssessmentWorkflowCommandGatewayV1.php",
+        "src/AddonApi/V1/AddonAssessmentWorkflowGatewayV1.php",
+        "src/AddonApi/V1/AddonAssessmentWorkflowManifestBuilderV1.php",
+        "src/AddonApi/V1/AddonAssessmentWorkflowRuntimeContextV1.php",
         "src/AddonApi/V1/AddonAssetBundleDefinitionV1.php",
         "src/AddonApi/V1/AddonAssignmentLearnerPageV1.php",
         "src/AddonApi/V1/AddonAssignmentLearnerV1.php",
@@ -184,6 +202,13 @@
         "src/AddonApi/V1/AddonAssignmentRosterQueryV1.php",
         "src/AddonApi/V1/AddonCapabilityDefinitionV1.php",
         "src/AddonApi/V1/AddonCapabilityKeyV1.php",
+        "src/AddonApi/V1/AddonChatContextCallbackV1.php",
+        "src/AddonApi/V1/AddonChatContextManifestBuilderV1.php",
+        "src/AddonApi/V1/AddonChatContextProviderDefinitionV1.php",
+        "src/AddonApi/V1/AddonChatContextProviderV1.php",
+        "src/AddonApi/V1/AddonChatContextQueryV1.php",
+        "src/AddonApi/V1/AddonChatContextV1.php",
+        "src/AddonApi/V1/AddonChatSnapshotProviderV1.php",
         "src/AddonApi/V1/AddonCodeCompletionAnswerV1.php",
         "src/AddonApi/V1/AddonCodeCompletionAssemblyResultV1.php",
         "src/AddonApi/V1/AddonCodeCompletionGatewayV1.php",
@@ -221,12 +246,14 @@
         "src/AddonApi/V1/AddonIntegrationGatewayV1.php",
         "src/AddonApi/V1/AddonIntegrationManifestBuilderV1.php",
         "src/AddonApi/V1/AddonIntegrationRuntimeContextV1.php",
+        "src/AddonApi/V1/AddonLearnerTeachersV1.php",
         "src/AddonApi/V1/AddonLearningCheckContextQueryV1.php",
         "src/AddonApi/V1/AddonLearningCheckContextResultV1.php",
         "src/AddonApi/V1/AddonLearningCheckGatewayV1.php",
         "src/AddonApi/V1/AddonLearningCheckRuntimeContextV1.php",
         "src/AddonApi/V1/AddonLearningContextGatewayV1.php",
         "src/AddonApi/V1/AddonLearningContextQueryV1.php",
+        "src/AddonApi/V1/AddonLearningWorkspaceManifestBuilderV1.php",
         "src/AddonApi/V1/AddonManifestBuilderV1.php",
         "src/AddonApi/V1/AddonNativeLearningItemV1.php",
         "src/AddonApi/V1/AddonNativeLearningLinkV1.php",
@@ -238,11 +265,16 @@
         "src/AddonApi/V1/AddonPageHandlerV1.php",
         "src/AddonApi/V1/AddonPageRequestV1.php",
         "src/AddonApi/V1/AddonPageResponseV1.php",
+        "src/AddonApi/V1/AddonParticipationGatewayV1.php",
+        "src/AddonApi/V1/AddonParticipationManifestBuilderV1.php",
+        "src/AddonApi/V1/AddonParticipationRuntimeContextV1.php",
         "src/AddonApi/V1/AddonPracticeGatewayV1.php",
         "src/AddonApi/V1/AddonPracticeMaterialV1.php",
         "src/AddonApi/V1/AddonPracticeQueryV1.php",
         "src/AddonApi/V1/AddonPracticeRequestV1.php",
         "src/AddonApi/V1/AddonPracticeRuntimeContextV1.php",
+        "src/AddonApi/V1/AddonPracticeTemplateV1.php",
+        "src/AddonApi/V1/AddonPracticeWorkspaceV1.php",
         "src/AddonApi/V1/AddonPrivacyDataDefinitionV1.php",
         "src/AddonApi/V1/AddonProblemPageV1.php",
         "src/AddonApi/V1/AddonProblemQueryV1.php",
@@ -252,12 +284,18 @@
         "src/AddonApi/V1/AddonRegistrationGatewayV1.php",
         "src/AddonApi/V1/AddonRuntimeContextV1.php",
         "src/AddonApi/V1/AddonRuntimeSnapshotV1.php",
+        "src/AddonApi/V1/AddonSchoolDefaultV1.php",
+        "src/AddonApi/V1/AddonSchoolExceptionV1.php",
+        "src/AddonApi/V1/AddonSchoolGatewayV1.php",
+        "src/AddonApi/V1/AddonSchoolRuntimeContextV1.php",
+        "src/AddonApi/V1/AddonSharedItemV1.php",
         "src/AddonApi/V1/AddonSiteAssetConfigProviderV1.php",
         "src/AddonApi/V1/AddonSiteAssetDefinitionV1.php",
         "src/AddonApi/V1/AddonSubmissionDraftGatewayV1.php",
         "src/AddonApi/V1/AddonSubmissionDraftRequestV1.php",
         "src/AddonApi/V1/AddonSubmissionDraftResultV1.php",
         "src/AddonApi/V1/AddonSubmissionDraftRuntimeContextV1.php",
+        "src/AddonApi/V1/AddonTeacherDefaultV1.php",
         "src/AddonApi/V1/AddonTeachingContextQueryV1.php",
         "src/AddonApi/V1/Internal/ValueValidator.php",
         "src/AddonApi/V1/Research/ResearchExtensionV1.php",
@@ -265,7 +303,7 @@
         "src/AddonApi/V1/Research/ResearchLearningDataV1.php",
         "src/AddonApi/V1/Research/ResearchRuntimeV1.php"
       ],
-      "sha256": "e2c407f12bfa570b3757eae58882b8e44b54245963d0a40664b735413392aecb"
+      "sha256": "d4f24b775c2ffeb97aa9580e764f4ff856cd6c7d3d500ea97d9d3fcf30306991"
     }
   }
 }
