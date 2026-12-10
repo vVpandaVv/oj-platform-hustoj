@@ -13,7 +13,7 @@ function check_publication(bool $ok,string $message): void {if(!$ok)throw new Ru
 $GLOBALS['test_user_id']=7;$GLOBALS['caps']=['edu_games_play'];$wpdb=new Typing_Test_DB();$groupChecks=0;
 typing_test_runtime(static function(Api\AddonContextAccessRequestV1 $q)use(&$groupChecks):Api\AddonContextAccessDecisionV1{
     ++$groupChecks;$ok=($GLOBALS['allow_publication_group']??true)&&$q->actorUserId()===7&&$q->learnerUserId()===7&&$q->operation()==='participate'&&$q->contextId()==='group:1';
-    return new Api\AddonContextAccessDecisionV1($ok,$ok?'':'denied',$ok?new Api\AddonContextSnapshotV1('group','group:1','1반','active','r1','member'):null,'publication-test');
+    return new Api\AddonContextAccessDecisionV1($ok,$ok?'':'addon_context_denied',$ok?new Api\AddonContextSnapshotV1('group','group:1','1반','active','r1','member'):null,'publication-test');
 });
 for($id=1;$id<=20;$id++){
     $wpdb->insert(Repository::table('evaluations'),['id'=>$id,'owner_id'=>1,'title'=>'실제 평가 '.$id,'status'=>'open','config_json'=>json_encode(['contexts'=>[['type'=>'group','id'=>'group:1','label'=>'1반','revision'=>'r1']],'version'=>Rules::VERSION])]);
@@ -57,4 +57,17 @@ check_publication(!isset($denied[0]['score'])&&$denied[0]['state']==='submitted'
 $GLOBALS['allow_publication_group']=true;
 try{$service->publishedResults(7,[Workflow_Publication::context(1,8)]);throw new RuntimeException('Another student was accepted.');}catch(DomainException $e){check_publication($e->getCode()===403,'Other learner must be denied.');}
 try{Workflow_Publication::authorizeBatch(7,['publicationContexts'=>[Workflow_Publication::context(999,7)]]);throw new RuntimeException('Missing assignment was accepted.');}catch(DomainException $e){check_publication($e->getCode()===403,'Unassigned evaluation must be denied.');}
+$originalStates=$repo->states;
+$context=Workflow_Publication::context(1,7);
+$wpdb->db->exec("UPDATE wp_edu_games_typing_evaluations SET status='closed' WHERE id IN (1,2)");
+foreach([fn()=>$service->read(7,$context),fn()=>$service->publishedResults(7,[$context]),fn()=>$service->reportSnapshot(7,$context,'published')]as$read){
+    $denied=false;try{$read();}catch(DomainException $e){$denied=$e->getCode()===403;}check_publication($denied,'Archived source denies single publication, batch, and direct published report reads.');
+}
+check_publication($repo->states===$originalStates,'Archive visibility never rewrites approval or publication snapshots.');
+$wpdb->db->exec("UPDATE wp_edu_games_typing_evaluations SET status='open' WHERE id IN (1,2)");
+$restored=$service->publishedResults(7,[$context,Workflow_Publication::context(2,7)]);
+check_publication($restored[0]['publication']['score']['total']===0&&$restored[1]['publication']===null,'Restore reveals the original published zero while unpublished work remains private.');
+$GLOBALS['allow_publication_group']=false;
+$denied=false;try{$service->publishedResults(7,[$context]);}catch(DomainException $e){$denied=$e->getCode()===403;}check_publication($denied,'Restoring does not bypass revoked group membership.');
+$GLOBALS['allow_publication_group']=true;
 echo "EDU publication: real source SQL + shared service batch; 20 rows/one proof/read, zero, selected fields, revocation and scope denial passed.\n";

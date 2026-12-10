@@ -12,6 +12,7 @@ final class LearningWorkspace
     {
         try {
             $actor = get_current_user_id();
+            if (($q['teacher']??null)!==true && in_array($q['view']??null,['gradebook_candidates','gradebook_selected'],true)) return [];
             if (!$actor || $actor !== ($q['actor_id'] ?? null) || !is_bool($q['teacher'] ?? null)
                 || !in_array($q['scope'] ?? null, ['choices','resolve','assessments'], true)
                 || ($q['scope'] === 'choices' && !$q['teacher'])) { return []; }
@@ -73,17 +74,33 @@ final class LearningWorkspace
                 if ($q['scope'] === 'choices') { $from .= ' AND a.archived=0'; }
             }
             else {
-                $from .= " AND EXISTS (SELECT 1 FROM {$base}sessions s WHERE s.assignment_id=a.id AND s.target_id=t.id AND s.student_id=%d
-                    AND (a.archived=0 OR s.status <> 'assigned'))";
+                $from .= " AND a.archived=0 AND EXISTS (SELECT 1 FROM {$base}sessions s WHERE s.assignment_id=a.id AND s.target_id=t.id AND s.student_id=%d)";
                 $args[] = $actor;
             }
             $key = $design ? 'a.id' : 't.id';
             $columns = 't.id, a.id AS assignment_id, a.revision AS assessment_version, a.title, a.topic, t.label, t.closes_at';
+            if ($assess && $teacher && ($q['view']??null)==='gradebook_candidates') $columns.=',a.archived';
             if ($idFilter !== null) { $from .= " AND {$key}=%d"; $args[] = $idFilter; }
             $count = $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) {$from}", ...$args));
             if ($wpdb->last_error || !is_numeric($count)) { throw new \UnexpectedValueException(); }
             $count = (int) $count;
             if (!$count) { continue; }
+            if ($assess && $teacher && ($q['view']??null)==='gradebook_candidates') {
+                if ($offset >= $count) { $offset-=$count;continue; }
+                $take=min($limit-count($out),$count-$offset);
+                $items=$wpdb->get_results($wpdb->prepare("SELECT {$columns} {$from} ORDER BY {$key} DESC LIMIT %d OFFSET %d",...[...$args,$take,$offset]),ARRAY_A);
+                if (!is_array($items)||$wpdb->last_error) throw new \UnexpectedValueException();
+                foreach ($items as $item) {
+                    $row=['ref'=>'essay.target:'.$item['id'],'group_id'=>$group,'kind'=>'논술 문답',
+                        'title'=>$item['title']!==''?$item['title']:$item['topic'],'gradebook_default'=>!(bool)$item['archived'],
+                        'url'=>'/oj-console/addons/oj-essay-interview?assignment_id='.$item['assignment_id'].'&target_id='.$item['id']];
+                    if ($item['archived']) $row['gradebook_note']='보관한 평가입니다. 직접 선택하면 기존 평가 기록을 표시합니다.';
+                    $out[]=$row;
+                }
+                $offset=0;
+                if (count($out)===$limit) return $out;
+                continue;
+            }
             // Member-major ordering lets an offset skip whole activity sets without reading evidence.
             $members = $assess && $teacher ? self::members($access, $actor, $context, $revision) : [$actor];
             $windows = $pairs = [];

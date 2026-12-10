@@ -13,10 +13,10 @@ use TeachingTools\Rest\Controllers\Sessions_Controller as Controller;
 class WP_Error{public function __construct(public string $code,public string $message,public array $data=[]) {}}
 class WP_REST_Request extends ArrayObject{public function __construct(array $parameters=[],private array $body=[]){parent::__construct($parameters);}public function get_json_params():array{return $this->body;}public function get_param($key):mixed{return $this[$key]??null;}public function get_header($key):?string{return null;}}
 function get_current_user_id():int{return $GLOBALS['participationActor']??1;}function is_user_logged_in():bool{return true;}
-function current_user_can(string $cap):bool{return get_current_user_id()===1||$cap===Api\AddonCapabilityKeyV1::wordpress('teaching_tools_join');}
+function current_user_can(string $cap):bool{return in_array(get_current_user_id(),$GLOBALS['participationHostActors']??[1],true)||$cap===Api\AddonCapabilityKeyV1::wordpress('teaching_tools_join');}
 function __(string $s,...$args):string{return $s;}function sanitize_text_field(string $s):string{return trim(strip_tags($s));}function sanitize_key(string $s):string{return preg_replace('/[^a-z0-9_-]/','',strtolower($s));}
 function wp_json_encode($value):string{return json_encode($value,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);}function current_time(string $format,bool $gmt=false):string{return gmdate('Y-m-d H:i:s');}
-function get_option(string $key,$default=false):mixed{return $default;}function rest_ensure_response($v):mixed{return $v;}function is_wp_error($v):bool{return $v instanceof WP_Error;}
+function get_option(string $key,$default=false):mixed{if(str_starts_with($key,'teaching_tools_assessment_lifecycle_')&&isset($GLOBALS['wpdb'])){$row=$GLOBALS['wpdb']->get_var($GLOBALS['wpdb']->prepare('SELECT option_value FROM wp_options WHERE option_name=%s',$key));return $row===null||$row===false?$default:$row;}return $default;}function rest_ensure_response($v):mixed{return $v;}function is_wp_error($v):bool{return $v instanceof WP_Error;}
 function wp_get_current_user():object{return (object)['display_name'=>'학생 '.get_current_user_id()];}function get_user_meta(...$a):string{return '관리용 이름';}
 function get_transient($k):mixed{return $GLOBALS['transients'][$k]??false;}function set_transient($k,$v,$ttl):bool{$GLOBALS['transients'][$k]=$v;return true;}function delete_transient($k):bool{unset($GLOBALS['transients'][$k]);return true;}
 function do_action(...$args):void{}
@@ -29,12 +29,12 @@ $wpdb=new class{
           CREATE TABLE wp_teaching_tools_session_hosts(session_id INTEGER,user_id INTEGER,role TEXT,created_at TEXT,PRIMARY KEY(session_id,user_id));
           CREATE TABLE wp_teaching_tools_session_participants(id INTEGER PRIMARY KEY AUTOINCREMENT,session_id INTEGER,user_id INTEGER,joined_at TEXT,accepted_at TEXT,data TEXT,participation_reservation TEXT,UNIQUE(session_id,user_id));');
     }
-    public function prepare(string $sql,mixed ...$args):string{return preg_replace_callback('/%[sdf]/',function($m)use(&$args){$v=array_shift($args);return $m[0]==='%s'?$this->pdo->quote((string)$v):(string)(int)$v;},$sql);}
+    public function prepare(string $sql,mixed ...$args):string{if(count($args)===1&&is_array($args[0]))$args=$args[0];return preg_replace_callback('/%[sdf]/',function($m)use(&$args){$v=array_shift($args);return $m[0]==='%s'?$this->pdo->quote((string)$v):(string)(int)$v;},$sql);}
     private function run(string $sql):PDOStatement|false{$this->last_error='';try{return $this->pdo->query($sql==='START TRANSACTION'?'BEGIN':preg_replace('/ FOR UPDATE$/D','',$sql));}catch(Throwable $e){$this->last_error=$e->getMessage();return false;}}
     public function query(string $s):int|false{$q=$this->run($s);return $q?$q->rowCount():false;}
     public function get_var(string $s):mixed{$q=$this->run($s);return $q?$q->fetchColumn():null;}
     public function get_row(string $s,$format=ARRAY_A):?array{$q=$this->run($s);return $q?($q->fetch(PDO::FETCH_ASSOC)?:null):null;}
-    public function get_results(string $s,$format=ARRAY_A):?array{$q=$this->run($s);return $q?$q->fetchAll(PDO::FETCH_ASSOC):null;}
+    public function get_results(string $s,$format='OBJECT'):?array{$q=$this->run($s);if(!$q)return null;$rows=$q->fetchAll(PDO::FETCH_ASSOC);return $format===ARRAY_A?$rows:array_map(static fn($row)=>(object)$row,$rows);}
     public function insert(string $table,array $data,array $formats=[]):int|false{$this->last_error='';try{$q=$this->pdo->prepare('INSERT INTO '.$table.'('.implode(',',array_keys($data)).') VALUES('.implode(',',array_fill(0,count($data),'?')).')');$q->execute(array_values($data));$this->insert_id=(int)$this->pdo->lastInsertId();return $q->rowCount();}catch(Throwable $e){$this->last_error=$e->getMessage();return false;}}
     public function update(string $table,array $data,array $where,array $f=[],array $wf=[]):int|false{$sql='UPDATE '.$table.' SET '.implode(',',array_map(fn($k)=>$k.'='.$this->pdo->quote((string)$data[$k]),array_keys($data))).' WHERE '.implode(' AND ',array_map(fn($k)=>$k.'='.$this->pdo->quote((string)$where[$k]),array_keys($where)));return $this->query($sql);}
 };

@@ -75,7 +75,8 @@ final class AiProviderCandidateService
             $model,
             $taskTypes,
             $allowSubmissionSource,
-            $timeoutSeconds
+            $timeoutSeconds,
+            $actorUserId
         );
         $scope = $this->scope($profileKey);
         $existingProof = $this->proofs->find($scope, $actorUserId);
@@ -94,6 +95,7 @@ final class AiProviderCandidateService
                 'model' => $profile->model(),
                 'allowed_task_types' => $profile->allowedTaskTypes(),
                 'tested_at' => gmdate('c'),
+                'manager_diagnostics' => $this->probes->managerDiagnostics(),
                 ...($copySource !== null ? ['copy_source_key' => $copySource->key()] : []),
             ]
         );
@@ -121,6 +123,11 @@ final class AiProviderCandidateService
             throw new DomainException('유효한 AI 연결 후보 검사 결과가 없습니다.');
         }
         try {
+            foreach ($proof->safeResult()['manager_diagnostics'] ?? [] as $diagnostic) {
+                if (($diagnostic['binding_fingerprint'] ?? null) !== $this->probes->managerBindingFingerprint()) {
+                    throw new DomainException('후보 검사 이후 AI Manager 서명 설정이 변경되었습니다. 다시 검사하세요.');
+                }
+            }
             if (isset($proof->safeResult()['copy_source_key']) && $this->profiles->find($profileKey) !== null) {
                 throw new DomainException('복제 대상 프로필 키가 이미 사용 중입니다. 새 키로 다시 검사해 주세요. 기존 프로필은 덮어쓰지 않습니다.');
             }

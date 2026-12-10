@@ -13,6 +13,7 @@ use DomainException;
 
 final class AiProviderProbeService
 {
+    private array $managerDiagnostics = [];
     /**
      * Hard ceiling on the whole inspect() call, across the model-list
      * lookup and every requested task type's generation probe combined —
@@ -48,7 +49,9 @@ final class AiProviderProbeService
         private readonly AiProviderClientRegistry $clients,
         private readonly AiEndpointPolicy $endpoints,
         private readonly AiTaskPromptFactory $prompts,
-        private readonly ?AiUsageRecorder $usage = null
+        private readonly ?AiUsageRecorder $usage = null,
+        private readonly ?AiManagerRequestScope $managerScope = null,
+        private readonly ?AiManagerDiagnostics $manager = null
     ) {
     }
 
@@ -65,8 +68,10 @@ final class AiProviderProbeService
         string $model,
         array $requestedTaskTypes,
         bool $allowSubmissionSource,
-        int $timeoutSeconds
+        int $timeoutSeconds,
+        ?int $actorUserId = null
     ): AiProviderProfile {
+        $this->managerDiagnostics = [];
         $definition = $this->catalog->get($providerKey);
         if (! in_array($authenticationMethod, $definition->authenticationMethods(), true)) {
             throw new DomainException('선택한 Provider에서 지원하지 않는 인증 방식입니다.');
@@ -134,20 +139,36 @@ final class AiProviderProbeService
             $request = new AiTaskRequest(
                 $taskType,
                 'provider-probe-v1',
-                $this->prompts->probeInput($taskType)
+                $this->prompts->probeInput($taskType) + ($taskType === 'addon.oj_ai_dashboard.student_submission_assessment' ? ['operation' => 'score'] : []),
+                [],
+                $actorUserId
             );
+            $diagnostic = $this->manager?->negotiate($probeTested, $request);
+            $maxOutputTokens = $diagnostic === null ? self::PROBE_MAX_OUTPUT_TOKENS
+                : min(self::PROBE_MAX_OUTPUT_TOKENS, $diagnostic['capabilities']['max_output_tokens']);
+            if ($deadline - microtime(true) < self::PROBE_MIN_CALL_SECONDS) {
+                throw new DomainException('서명·한도 검사는 통과했지만 실제 생성 검사 시간이 부족합니다. 작업을 줄여 다시 검사하세요.');
+            }
+            $probeTested = AiProviderProfile::tested($profileKey, $name, $providerKey, $endpoint->normalizedBaseUrl(),
+                $authenticationMethod, $secret, $model, $models[$model], $requestedTaskTypes, $allowSubmissionSource,
+                $this->remainingCallBudget($deadline), $endpoint->resolvedIps());
             $messages = $this->prompts->messages($request);
             $schema = AiStructuredOutput::fromInput($request->input());
             if ($taskType === 'learning_chat' && ! $client instanceof \CodingPanda\OjPlatform\Modules\Settings\Contract\TextAiProviderClient) {
                 throw new \DomainException('이 AI 연결은 텍스트 채팅을 지원하지 않습니다.');
             }
             $generate = fn (): array => $taskType === 'learning_chat'
-                ? $client->generateText($probeTested, $messages, self::PROBE_MAX_OUTPUT_TOKENS)
+                ? $client->generateText($probeTested, $messages, $maxOutputTokens)
                 : ($client instanceof StructuredAiProviderClient
-                ? $client->generateStructured($probeTested, $messages, self::PROBE_MAX_OUTPUT_TOKENS, $schema, [])
-                : $client->generate($probeTested, $messages, self::PROBE_MAX_OUTPUT_TOKENS));
-            $output = $this->usage !== null ? $this->usage->withTask($taskType, true, $generate) : $generate();
+                ? $client->generateStructured($probeTested, $messages, $maxOutputTokens, $schema, [])
+                : $client->generate($probeTested, $messages, $maxOutputTokens));
+            $invoke = fn (): array => $this->usage !== null ? $this->usage->withTask($taskType, true, $generate) : $generate();
+            $output = $this->managerScope !== null ? $this->managerScope->run($request, $invoke) : $invoke();
             $this->prompts->assertProbeOutput($taskType, $output);
+            if ($diagnostic !== null && ($diagnostic['binding_fingerprint'] ?? null) !== $this->manager?->bindingFingerprint()) {
+                throw new DomainException('생성 검사 중 AI Manager 서명 설정이 변경되었습니다. 다시 검사하세요.');
+            }
+            if ($diagnostic !== null) { $this->managerDiagnostics[] = array_replace($diagnostic, ['generation_verified' => true, 'tested_output_tokens' => $maxOutputTokens]); }
         }
 
         return AiProviderProfile::tested(
@@ -173,4 +194,8 @@ final class AiProviderProbeService
             (int) floor($deadline - microtime(true))
         );
     }
+
+    public function managerDiagnostics(): array { return $this->managerDiagnostics; }
+
+    public function managerBindingFingerprint(): ?string { return $this->manager?->bindingFingerprint(); }
 }

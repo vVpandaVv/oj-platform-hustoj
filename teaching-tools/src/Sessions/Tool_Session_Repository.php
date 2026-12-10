@@ -131,7 +131,7 @@ final class Tool_Session_Repository {
     public static function find_active_by_code(string $join_code): ?array {
         $row = self::find_by_code($join_code);
 
-        return null !== $row && 'active' === (string) $row['status']
+        return null !== $row && !Assessment_Archive::archived((int)$row['id']) && 'active' === (string) $row['status']
             && (string) $row['expires_at'] > current_time('mysql', true) ? $row : null;
     }
 
@@ -208,7 +208,7 @@ final class Tool_Session_Repository {
             ARRAY_A
         );
 
-        return is_array($rows) ? $rows : array();
+        return is_array($rows) ? Assessment_Archive::visible($rows) : array();
     }
 
     /** @return list<array<string, mixed>> */
@@ -227,7 +227,7 @@ final class Tool_Session_Repository {
             current_time('mysql', true)
         ), ARRAY_A);
 
-        return is_array($rows) ? $rows : array();
+        return is_array($rows) ? Assessment_Archive::visible($rows) : array();
     }
 
     /** @param array<string, mixed> $state */
@@ -294,16 +294,23 @@ final class Tool_Session_Repository {
         unset(self::$participant_reads[$session_id . ':' . $user_id]);
         $table = Installer::participants_table();
         $now = current_time('mysql', true);
+        if(false===$wpdb->query('START TRANSACTION'))return false;
+        try{
+        $locked=$wpdb->get_var($wpdb->prepare('SELECT id FROM '.Installer::sessions_table().' WHERE id=%d FOR UPDATE',$session_id));
+        if((int)$locked!==$session_id||Assessment_Archive::fresh($session_id)['archived']){$wpdb->query('ROLLBACK');return false;}
         if ($targeted) {
             // Never insert a removed group member. A repeat click does not change the first acceptance.
             $proof = $reservation_id === null ? '' : $wpdb->prepare(', participation_reservation=%s', $reservation_id);
             $changed = $wpdb->query($wpdb->prepare("UPDATE $table SET accepted_at=%s" . $proof . " WHERE session_id=%d AND user_id=%d AND accepted_at IS NULL", $now, $session_id, $user_id));
-            return $changed !== false && ($changed === 1 || self::is_participant($session_id, $user_id));
+            $ok=$changed !== false && ($changed === 1 || self::is_participant($session_id, $user_id));
+            if(!$ok||false===$wpdb->query('COMMIT')){$wpdb->query('ROLLBACK');return false;}return true;
         }
         $encoded = wp_json_encode($data);
-        if ($encoded === false || strlen($encoded) > self::MAX_PARTICIPANT_DATA_BYTES) { return false; }
-        return false !== $wpdb->query($wpdb->prepare("INSERT INTO $table (session_id,user_id,joined_at,accepted_at,data) VALUES (%d,%d,%s,%s,%s)
+        if ($encoded === false || strlen($encoded) > self::MAX_PARTICIPANT_DATA_BYTES) { $wpdb->query('ROLLBACK');return false; }
+        $ok=false !== $wpdb->query($wpdb->prepare("INSERT INTO $table (session_id,user_id,joined_at,accepted_at,data) VALUES (%d,%d,%s,%s,%s)
             ON DUPLICATE KEY UPDATE accepted_at=COALESCE(accepted_at,VALUES(accepted_at))", $session_id, $user_id, $now, $now, $encoded));
+        if(!$ok||false===$wpdb->query('COMMIT')){$wpdb->query('ROLLBACK');return false;}return true;
+        }catch(\Throwable){$wpdb->query('ROLLBACK');return false;}
     }
 
     public static function invite_participant(int $session_id, int $user_id, array $data): bool {
@@ -327,6 +334,9 @@ final class Tool_Session_Repository {
         unset(self::$participant_reads[$session_id . ':' . $user_id]);
 
         $wpdb->query('START TRANSACTION');
+        try{$locked=$wpdb->get_var($wpdb->prepare('SELECT id FROM '.Installer::sessions_table().' WHERE id=%d FOR UPDATE',$session_id));
+            if((int)$locked!==$session_id||Assessment_Archive::fresh($session_id)['archived']){$wpdb->query('ROLLBACK');return false;}
+        }catch(\Throwable){$wpdb->query('ROLLBACK');return false;}
         $row = $wpdb->get_row(
             $wpdb->prepare(
                 'SELECT id, data FROM ' . Installer::participants_table() . ' WHERE session_id = %d AND user_id = %d FOR UPDATE',
@@ -437,6 +447,8 @@ final class Tool_Session_Repository {
 
             return array('ok' => false, 'session' => null, 'error' => 'not_found');
         }
+        try{if(Assessment_Archive::fresh((int)$row['id'])['archived']){$wpdb->query('ROLLBACK');return ['ok'=>false,'session'=>null,'error'=>'not_found'];}}
+        catch(\Throwable){$wpdb->query('ROLLBACK');return ['ok'=>false,'session'=>null,'error'=>'not_found'];}
 
         $state = json_decode((string) ($row['state'] ?? '{}'), true);
         $state = is_array($state) ? $state : array();

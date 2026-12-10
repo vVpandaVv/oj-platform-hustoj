@@ -27,8 +27,14 @@ final class InterviewAI
         finally { self::$checkpoint = $previous; self::$requestBase = $base; self::$operation = $operation; }
     }
 
+    /**
+     * Automatic new requests after a model answer that failed the domain checks (format, quotation,
+     * safety). Counted by the stage generation, so continuations and explicit retries share the bound.
+     */
+    public const AUTO_RETRIES = 2;
+
     /** The execute callback returns normalized results after its domain checks, never raw HTTP success. */
-    public static function stage(string $name, array $input, callable $execute, ?callable $validate = null): array
+    public static function stage(string $name, array $input, callable $execute, ?callable $validate = null, int $retries = self::AUTO_RETRIES): array
     {
         $descriptor = ['mode' => $name, 'input' => $input];
         $work = static function (?string $requestBase = null) use ($execute, $validate): array {
@@ -36,27 +42,35 @@ final class InterviewAI
             try { $result = $execute(); if ($validate !== null) { $validate($result); } return $result; }
             finally { self::$requestBase = $previous; }
         };
-        self::$operation = $name;
-        try {
-            $result = self::$checkpoint === null ? $work() : (self::$checkpoint)($descriptor, $work, 'run');
-            if ($validate !== null) { $validate($result); }
-            return $result;
-        } catch (\Throwable $error) {
-            self::$failure['operation'] = $name;
-            // A known invalid model answer can be replaced on an explicit retry. An uncertain
-            // provider outcome keeps its exact SDK key and is never blindly redispatched.
-            if ($error instanceof InterviewFailure && !str_starts_with($error->stage, 'gateway.')) {
-                self::forgetStage($name, $input);
+        for ($attempt = 0; ; $attempt++) {
+            self::$operation = $name;
+            try {
+                $result = self::$checkpoint === null ? $work() : (self::$checkpoint)($descriptor, $work, 'run');
+                if ($validate !== null) { $validate($result); }
+                return $result;
+            } catch (\Throwable $error) {
+                self::$failure['operation'] = $name;
+                // A known invalid model answer is replaced by a new request. An uncertain provider
+                // outcome keeps its exact SDK key and is never blindly redispatched.
+                if (!$error instanceof InterviewFailure || str_starts_with($error->stage, 'gateway.') || $error->getCode() === 202) {
+                    throw $error;
+                }
+                $generation = self::forgetStage($name, $input);
+                if (($generation ?? $attempt + 1) > $retries) {
+                    throw $error;
+                }
             }
-            throw $error;
         }
     }
 
-    public static function forgetStage(string $name, array $input): void
+    /** Invalidates a stored stage result. Returns how many times this stage was invalidated, when known. */
+    public static function forgetStage(string $name, array $input): ?int
     {
-        if (self::$checkpoint !== null) {
-            (self::$checkpoint)(['mode' => $name, 'input' => $input], static fn (): array => [], 'invalidate');
+        if (self::$checkpoint === null) {
+            return null;
         }
+        $state = (self::$checkpoint)(['mode' => $name, 'input' => $input], static fn (): array => [], 'invalidate');
+        return is_int($state['generation'] ?? null) ? $state['generation'] : null;
     }
 
     /** No model output, prompt, profile credentials or student text is returned here. */

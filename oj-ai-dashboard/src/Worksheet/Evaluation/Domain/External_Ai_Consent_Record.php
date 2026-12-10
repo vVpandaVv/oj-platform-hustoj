@@ -20,12 +20,18 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Exact external AI processing consent record.
  */
 final class External_Ai_Consent_Record {
-	public const SCHEMA          = 'oj_ai.external_ai_processing_consent';
-	public const VERSION         = '1.0.0';
-	public const DATA_CATEGORIES = array(
+	public const SCHEMA                 = 'oj_ai.external_ai_processing_consent';
+	public const VERSION                = '1.0.0';
+	public const LEGACY_DATA_CATEGORIES = array(
 		'worksheet_assessment_configuration',
 		'worksheet_asset_text',
 		'worksheet_content',
+	);
+	public const DATA_CATEGORIES        = array(
+		'worksheet_assessment_configuration',
+		'worksheet_asset_text',
+		'worksheet_content',
+		'worksheet_asset_images',
 	);
 
 	/**
@@ -132,7 +138,7 @@ final class External_Ai_Consent_Record {
 			|| 1 !== preg_match( '/^[A-Za-z0-9][A-Za-z0-9_.:@-]{0,99}$/D', $destination['provider_key'] )
 			|| 1 !== preg_match( '/^[A-Za-z0-9][A-Za-z0-9_.:@\/-]{0,99}$/D', $destination['model_key'] )
 			|| 1 !== preg_match( '/^[a-f0-9]{64}$/D', $destination['profile_fingerprint'] )
-			|| self::DATA_CATEGORIES !== ( $value['input_categories'] ?? null )
+			|| ! in_array( $value['input_categories'] ?? null, array( self::DATA_CATEGORIES, self::LEGACY_DATA_CATEGORIES ), true )
 			|| ! is_int( $value['approved_by_user_id'] ?? null )
 			|| $value['approved_by_user_id'] < 1
 			|| ! is_string( $value['approved_at_utc'] ?? null )
@@ -159,6 +165,11 @@ final class External_Ai_Consent_Record {
 			&& hash_equals( (string) $destination['provider_key'], $routing->provider_key() )
 			&& hash_equals( (string) $destination['model_key'], $routing->model_key() )
 			&& hash_equals( (string) $destination['profile_fingerprint'], $routing->profile_fingerprint() );
+	}
+
+	/** Whether this exact signed approval explicitly covers original worksheet images. */
+	public function allows_images(): bool {
+		return self::DATA_CATEGORIES === $this->record['input_categories'];
 	}
 
 	/**

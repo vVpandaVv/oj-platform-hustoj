@@ -1576,6 +1576,18 @@ learningAccessAssert(
         ->contest()->id() === 100,
     '공개 대회의 공개 결과 통계는 비참가자도 볼 수 있어야 합니다.'
 );
+$contestArchiveBasis = serialize([$contestPlatform->settings[100], $submissions->items]);
+$contestLifecycleBefore = $contestJudge->lifecycle;
+$contestJudge->setArchived(100, true);
+foreach ([[true,false,false],[false,true,false],[false,false,true]] as [$own,$rank,$stats]) {
+    learningAccessThrows(static fn()=>$contestService->report(30,'participant',100,$own,$rank,$stats), '보관한 대회의 학생 제출·순위·통계 직접 주소는 차단해야 합니다.');
+}
+learningAccessThrows(static fn()=>$contestService->report(60,'group-member',100,false,false,true), '공개 통계였어도 보관 중에는 비참가자 학생에게 표시하면 안 됩니다.');
+learningAccessAssert(count($contestService->report(20,'manager',100,false,true,false)->submissions())===2, '교사는 보관된 대회의 기존 제출·점수를 계속 확인해야 합니다.');
+$contestJudge->setArchived(100, false);
+learningAccessAssert($contestService->report(60,'group-member',100,false,false,true)->contest()->id()===100, '보관 해제는 기존 공개 통계 설정을 되살려야 합니다.');
+learningAccessAssert($contestArchiveBasis===serialize([$contestPlatform->settings[100],$submissions->items]), '대회 보관·복원은 기존 공개 설정·제출·점수를 변경하면 안 됩니다.');
+$contestJudge->lifecycle = $contestLifecycleBefore;
 $submissions->items = [];
 $contestHtml = new ContestHtml(new class () implements JudgeResults {
     public function find(int $code): JudgeResult

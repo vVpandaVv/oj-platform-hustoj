@@ -21,7 +21,7 @@ final class Quickboard_Host_Page_Handler implements AddonPageHandlerV1 {
         ob_start();
         ?>
         <div class="htt-quickboard-host htt-workspace ojp-workspace ojp-workspace--lab" data-htt-quickboard-host data-htt-host data-config="<?php echo esc_attr((string) wp_json_encode($config)); ?>">
-            <?php echo Ui::tool_header(__('학생 미니 판서', 'teaching-tools'), __('학생이 각자 그린 답을 한 화면에서 확인하고 크게 띄웁니다.', 'teaching-tools')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?>
+            <?php echo Ui::tool_header(__('학생 미니 판서', 'teaching-tools'), __('학생이 각자 그린 답을 한 화면에서 확인하고 크게 띄웁니다.', 'teaching-tools'), true, true); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?>
 
             <div class="htt-quickboard-setup" data-field="setup">
                 <div class="htt-quickboard-topic ojp-workspace__main">

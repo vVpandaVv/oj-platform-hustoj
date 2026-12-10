@@ -36,13 +36,47 @@ final class External_Ai_Consent_Settings_Page_Handler implements AddonPageHandle
 	 * @param string                                  $route_key Route key.
 	 * @param Access_Policy_Port_Interface|null       $recovery_policy Recovery policy.
 	 * @param Schema_Repair_State_Port_Interface|null $schema_repair Schema repair.
+	 * @param Addon_Runtime_Bridge|null               $runtime Runtime bridge whose stable reason code explains a 503.
 	 */
 	public function __construct(
 		private Access_Policy_Port_Interface $policy,
 		private string $route_key,
 		private ?Access_Policy_Port_Interface $recovery_policy = null,
-		private ?Schema_Repair_State_Port_Interface $schema_repair = null
+		private ?Schema_Repair_State_Port_Interface $schema_repair = null,
+		private ?Addon_Runtime_Bridge $runtime = null
 	) {
+	}
+
+	/**
+	 * Explain why the runtime is unavailable with its stable, non-secret reason code.
+	 *
+	 * The schema readiness code was only kept inside the bridge, so the recovery screen could say
+	 * nothing more than "확인할 수 없습니다". Showing the code lets the operator act on the real cause.
+	 *
+	 * @return string
+	 */
+	private function runtime_cause_markup(): string {
+		if ( null === $this->runtime ) {
+			return '';
+		}
+		$code   = (string) $this->runtime->code();
+		$code   = 1 === preg_match( '/^[a-z][a-z0-9_]{2,99}$/D', $code ) ? $code : 'addon_runtime_not_ready';
+		$issues = array_values( array_filter( $this->runtime->issues(), static fn ( string $issue ): bool => 1 === preg_match( '/^[a-z][a-z0-9_]{2,99}$/D', $issue ) ) );
+		$causes = array(
+			'schema_not_installed'               => '데이터 저장소가 아직 설치되지 않았습니다. WordPress 플러그인 화면에서 이 애드온을 비활성화한 뒤 다시 활성화해 설치를 마쳐 주세요.',
+			'schema_installation_not_ready'      => '데이터 저장소 설치나 업데이트가 끝나지 않았습니다. 플러그인을 다시 활성화하고, 같은 상태가 반복되면 아래 데이터 구조 복구를 진행해 주세요.',
+			'schema_catalog_drift'               => '실제 데이터 표 구조가 이 버전의 기준과 다릅니다. 세부 코드의 표 항목(열·색인·정렬 규칙 등)을 데이터베이스에서 확인해 주세요.',
+			'schema_migration_ledger_invalid'    => '데이터 구조 변경 기록이 이 버전과 맞지 않습니다. 이전 버전 파일이 섞여 설치되었는지 확인해 주세요.',
+			'schema_preflight_blocked'           => '데이터 표의 소유 정보가 맞지 않아 자동 설치·복구를 진행할 수 없습니다.',
+			'schema_runtime_verification_failed' => '데이터베이스 구조를 읽는 중 오류가 났습니다. 데이터베이스 계정의 information_schema 조회 권한과 연결 상태를 확인해 주세요.',
+			'addon_runtime_invalid'              => 'OJ Platform 연결 정보가 이 애드온과 맞지 않습니다. OJ Platform이 요구 버전 이상인지 확인해 주세요.',
+			'addon_runtime_not_ready'            => 'OJ Platform 연결이 완료되지 않았습니다. OJ Platform이 활성화되어 있고 요구 버전 이상인지 확인해 주세요.',
+		);
+		$text   = $causes[ $code ] ?? '활동지 평가를 실행할 준비가 되지 않았습니다.';
+
+		return '<div class="ojp-notice ojp-notice--warning oj-ai-settings__cause" role="status" data-runtime-code="' . $this->escape( $code ) . '">'
+			. '<p><strong>원인</strong> ' . $this->escape( $text ) . '</p>'
+			. '<p>코드 <code>' . $this->escape( $code ) . '</code>' . ( array() === $issues ? '' : ' · 세부 <code>' . $this->escape( implode( ', ', $issues ) ) . '</code>' ) . '</p></div>';
 	}
 
 	/**
@@ -176,7 +210,7 @@ final class External_Ai_Consent_Settings_Page_Handler implements AddonPageHandle
 			'curriculum' => '성취기준',
 		)
 			: array(
-				'policy'      => '평가 정책',
+				'policy'      => 'AI 활동지 점검',
 				'review-rule' => '검토·승인',
 				'connection'  => 'AI 연결',
 				'system'      => '시스템 상태',
@@ -313,6 +347,7 @@ final class External_Ai_Consent_Settings_Page_Handler implements AddonPageHandle
 		return '<section id="oj-ai-assessment-settings" class="oj-ai-settings oj-ai-settings--recovery" ' . $attributes . '>'
 			. '<header class="oj-ai-settings__header ojp-workspace__header"><div><p class="ojp-eyebrow">활동지 평가</p><h1>시스템 상태</h1>'
 			. '<p>데이터 구조를 확인하고 필요한 복구를 실행합니다.</p></div></header>'
+			. $this->runtime_cause_markup()
 			. $this->diagnostics_markup( $attributes, $this->repair_projection() ) . '</section>';
 	}
 
@@ -476,14 +511,17 @@ final class External_Ai_Consent_Settings_Page_Handler implements AddonPageHandle
 	 * @return string
 	 */
 	private function policy_markup(): string {
+		// One site switch with its effect spelled out. Revisions are still stored and activated underneath.
 		return '<section id="oj-ai-settings-panel-policy" class="oj-ai-config__panel" data-settings-panel="policy" role="tabpanel" aria-labelledby="oj-ai-settings-tab-policy">'
-			. '<header class="oj-ai-config__panel-header"><div><h2>평가 정책</h2><p data-config-role="subject-label">활동지 자체 평가</p></div>'
+			. '<header class="oj-ai-config__panel-header"><div><h2>AI 활동지 점검</h2>'
+			. '<p class="oj-ai-config__guidance">평가의 <strong>검토</strong> 단계에서 AI가 활동지 문항이 명확한지, 학습 목표와 평가 기준에 맞는지 점검해 수정 제안을 보여 줍니다. 점검 결과는 교사만 보며 학생 채점과는 관계가 없습니다.</p></div>'
 			. '<span class="oj-ai-config__summary" data-config-role="policy-summary">확인 중</span></header>'
 			. '<p class="oj-ai-config__resource-error" data-config-role="policy-error" role="alert" hidden></p>'
 			. '<div class="oj-ai-config__form"><label class="oj-ai-config__toggle">'
-			. '<input class="ojp-input" type="checkbox" data-config-field="policy-enabled" checked><span>평가 사용</span></label>'
-			. '<div class="oj-ai-config__actions"><span></span><button type="button" class="oj-ai-config__button oj-ai-config__button--primary ojp-button ojp-button--primary" data-config-action="save-policy">새 초안 저장</button></div></div>'
-			. '<section class="oj-ai-config__history"><h3>변경 이력</h3><div class="oj-ai-config__history-list" data-config-role="policy-revisions"></div></section></section>';
+			. '<input class="ojp-input" type="checkbox" data-config-field="policy-enabled" checked><span>검토 단계에서 AI 활동지 점검 사용</span></label>'
+			. '<p class="oj-ai-config__guidance">끄면 AI 점검을 요청할 수 없고 교사가 직접 검토합니다. 학생 답안 채점 기준은 각 평가의 <strong>평가 기준</strong> 단계에서 정합니다.</p>'
+			. '<div class="oj-ai-config__actions"><span></span><button type="button" class="oj-ai-config__button oj-ai-config__button--primary ojp-button ojp-button--primary" data-config-action="save-policy">저장</button></div></div>'
+			. '<section class="oj-ai-config__history" hidden><h3>변경 이력</h3><div class="oj-ai-config__history-list" data-config-role="policy-revisions"></div></section></section>';
 	}
 
 	/**
@@ -509,14 +547,16 @@ final class External_Ai_Consent_Settings_Page_Handler implements AddonPageHandle
 	 */
 	private function review_rule_markup(): string {
 		return '<section id="oj-ai-settings-panel-review-rule" class="oj-ai-config__panel" data-settings-panel="review-rule" role="tabpanel" aria-labelledby="oj-ai-settings-tab-review-rule" hidden>'
-			. '<header class="oj-ai-config__panel-header"><div><h2>검토·승인 기준</h2><p data-config-role="subject-label">활동지 자체 평가</p></div>'
+			. '<header class="oj-ai-config__panel-header"><div><h2>검토·승인 기준</h2>'
+			. '<p class="oj-ai-config__guidance">AI가 낸 채점·점검 결과를 교사가 어떻게 확인하고 공개할지 정합니다. 학생 답안 채점과 AI 활동지 점검에 같은 기준을 씁니다.</p></div>'
 			. '<span class="oj-ai-config__summary" data-config-role="review-rule-summary">확인 중</span></header>'
 			. '<p class="oj-ai-config__resource-error" data-config-role="review-rule-error" role="alert" hidden></p>'
-			. '<div class="oj-ai-config__form"><label class="oj-ai-config__fixed-rule"><input class="ojp-input" type="checkbox" checked disabled data-config-fixed><span>사람 검토 필수</span></label>'
-			. '<label class="oj-ai-config__fixed-rule"><input class="ojp-input" type="checkbox" checked disabled data-config-fixed><span>명시적 공개 필수</span></label>'
-			. '<label class="oj-ai-config__field oj-ai-config__threshold"><span>우선 검토 기준</span><input class="ojp-input" type="number" min="0" max="1" step="0.05" value="0.8" data-config-field="confidence-threshold"></label>'
-			. '<div class="oj-ai-config__actions"><span></span><button type="button" class="oj-ai-config__button oj-ai-config__button--primary ojp-button ojp-button--primary" data-config-action="save-review-rule">새 초안 저장</button></div></div>'
-			. '<section class="oj-ai-config__history"><h3>변경 이력</h3><div class="oj-ai-config__history-list" data-config-role="review-rule-revisions"></div></section></section>';
+			. '<div class="oj-ai-config__form"><label class="oj-ai-config__fixed-rule"><input class="ojp-input" type="checkbox" checked disabled data-config-fixed><span>사람 검토 필수 · AI 점수는 교사가 승인해야 확정됩니다.</span></label>'
+			. '<label class="oj-ai-config__fixed-rule"><input class="ojp-input" type="checkbox" checked disabled data-config-fixed><span>명시적 공개 필수 · 교사가 공개해야 학생에게 보입니다.</span></label>'
+			. '<label class="oj-ai-config__field oj-ai-config__threshold"><span>우선 검토 기준 (AI 확신도 0~1)</span><input class="ojp-input" type="number" min="0" max="1" step="0.05" value="0.8" data-config-field="confidence-threshold"></label>'
+			. '<p class="oj-ai-config__guidance">AI가 스스로 매긴 확신도가 이 값보다 낮은 결과는 채점 목록의 위쪽에 먼저 놓여 교사가 먼저 확인하게 됩니다. 값을 높일수록 더 많은 결과가 앞으로 옵니다.</p>'
+			. '<div class="oj-ai-config__actions"><span></span><button type="button" class="oj-ai-config__button oj-ai-config__button--primary ojp-button ojp-button--primary" data-config-action="save-review-rule">저장</button></div></div>'
+			. '<section class="oj-ai-config__history" hidden><h3>변경 이력</h3><div class="oj-ai-config__history-list" data-config-role="review-rule-revisions"></div></section></section>';
 	}
 
 	/**
@@ -537,7 +577,7 @@ final class External_Ai_Consent_Settings_Page_Handler implements AddonPageHandle
 				'활동지 자체 평가에 사용할 외부 AI를 관리합니다.',
 				'/settings/external-ai-consent',
 				'external_ai_consent',
-				array( '활동지 내용', '활동지의 텍스트 자료', '평가 기준' ),
+				array( '활동지 내용', '활동지의 텍스트 자료', '문제에 첨부한 이미지 원본(사진 속 개인정보 포함 가능)', '평가 기준' ),
 				$attributes,
 				false
 			)
@@ -548,7 +588,7 @@ final class External_Ai_Consent_Settings_Page_Handler implements AddonPageHandle
 				'학생 제출 평가에 사용할 외부 AI를 관리합니다.',
 				'/settings/submission-external-ai-consent',
 				'submission_external_ai_consent',
-				array( '학생이 입력한 답변', '제출한 자료의 텍스트', '평가 정책과 루브릭', '활동지 채점 내용' ),
+				array( '학생이 입력한 답변', '제출한 자료의 텍스트', '문제·학생 제출 이미지 원본(사진 속 개인정보 포함 가능)', '평가 정책과 루브릭', '활동지 채점 내용' ),
 				$attributes,
 				true
 			)

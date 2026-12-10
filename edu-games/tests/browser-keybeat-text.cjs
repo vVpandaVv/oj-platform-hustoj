@@ -56,9 +56,10 @@ async function main() {
 		await page.goto( url );
 		const r = ( k ) => page.locator( '[data-r="' + k + '"]' );
 		await page.locator( '[data-song="one-more-stop"]' ).click();
-		await r( 'alphabet' ).selectOption( 'ko' );
-		await r( 'mode' ).selectOption( 'words' );
-		await r( 'pattern' ).selectOption( 'layered' );
+		await r( 'board' ).waitFor();
+		await r( 'alphabet' ).selectOption( 'ko', { force: true } );
+		await r( 'mode' ).selectOption( 'words', { force: true } );
+		await r( 'pattern' ).selectOption( 'layered', { force: true } );
 		const firstWord = ( await r( 'fullText' ).textContent() ).split(
 			' '
 		)[ 0 ];
@@ -205,7 +206,7 @@ async function main() {
 			),
 			true
 		);
-		await r( 'passage' ).selectOption( 'ko-words-6' );
+		await r( 'passage' ).selectOption( 'ko-words-6', { force: true } );
 		assert.equal( await r( 'finish' ).isVisible(), false );
 		assert.equal(
 			await r( 'play' ).evaluate( ( el ) => el.parentElement.tagName ),
@@ -221,7 +222,7 @@ async function main() {
 		await page.keyboard.up( 'Shift' );
 		assert.notEqual( await r( 'score' ).innerText(), '0' );
 		await seek( data.durationMs + 300 );
-		await r( 'alphabet' ).selectOption( 'en' );
+		await r( 'alphabet' ).selectOption( 'en', { force: true } );
 		const english = await planFor( 'en', 'words' );
 		assert.equal(
 			await r( 'word' ).innerText(),
@@ -240,8 +241,8 @@ async function main() {
 			'English spelling including repeated letters must advance in order'
 		);
 		await seek( data.durationMs + 300 );
-		await r( 'mode' ).selectOption( 'long' );
-		await r( 'passage' ).selectOption( 'en-long-0' );
+		await r( 'mode' ).selectOption( 'long', { force: true } );
+		await r( 'passage' ).selectOption( 'en-long-0', { force: true } );
 		const long = await planFor( 'en', 'long' );
 		await play();
 		await perform( long, long.notes.length );
@@ -306,8 +307,8 @@ async function main() {
 			0,
 			'Text practice must not submit to the legacy position leaderboard'
 		);
-		await r( 'alphabet' ).selectOption( 'ko' );
-		await r( 'mode' ).selectOption( 'words' );
+		await r( 'alphabet' ).selectOption( 'ko', { force: true } );
+		await r( 'mode' ).selectOption( 'words', { force: true } );
 		for ( const width of [ 1280, 834, 390 ] ) {
 			await page.setViewportSize( {
 				width,
@@ -341,7 +342,7 @@ async function main() {
 				fullPage: true,
 			} );
 		}
-		await r( 'mode' ).selectOption( 'short' );
+		await r( 'mode' ).selectOption( 'short', { force: true } );
 		assert.equal( await r( 'passage' ).locator( 'option' ).count(), 8 );
 		await page.evaluate( () => {
 			document.documentElement.dataset.ojpScheme = 'dark';
@@ -351,7 +352,7 @@ async function main() {
 			path: path.join( output, 'short-dark.png' ),
 			fullPage: true,
 		} );
-		await r( 'mode' ).selectOption( 'keys' );
+		await r( 'mode' ).selectOption( 'keys', { force: true } );
 		assert.equal( await r( 'word' ).isVisible(), false );
 		assert.equal( await r( 'mode' ).inputValue(), 'keys' );
 		await play();

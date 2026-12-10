@@ -60,7 +60,7 @@ check(!str_contains(Report::download($id, 1, $target)['content'], '개별 승인
 $refs = array_column(Report::read($id, 1, $target)['includedNotes'], 'ref');
 check(Report::save($id, 1, $target, ['revision' => 1, 'fields' => $fields, 'noteRefs' => $refs])['revision'] === 2
     && str_contains(Report::download($id, 1, $target)['content'], '개별 승인 문장'), 'explicit inclusion and report save add verified note');
-check(!str_contains(serialize([Store::session($id,2), Store::studentListing(2), Grading::scores($id,1,true),
+check(!str_contains(serialize([studentRequest('session', $id,2), studentRequest('studentListing', 2), Grading::scores($id,1,true),
     Authoring::detail($id,1), Grading::progress($id,1,['student'=>2])]), '개별 승인 문장'), 'no private text in student, CSV, assignment or ordinary grading responses');
 $original = Store::row($id,2)['transcript'];
 $events = json_decode($original,true);
@@ -99,27 +99,27 @@ check($done['approved'] === 1 && $done['results'][0]['result'] === 'done' && $re
 check($bulk([$item($read())])['results'][0]['reason'] === '이미 승인됨' && $read()['bulkSkip'] === '이미 승인됨', 'already approved note is skipped');
 // D-017: 특기사항 reaches the student only through 결과 공개 with 특기사항도 공개, and only when approved.
 $noteRow = static fn () => array_values(array_filter(Grading::progress($id, 1, ['target' => $target])['students'], static fn ($s) => $s['studentId'] === 2))[0];
-check(Grading::publish($id, 1, [2], $target, ['notes' => false])['results'][0]['note'] === false && !isset(Store::session($id, 2)['grade']['note'])
+check(Grading::publish($id, 1, [2], $target, ['notes' => false])['results'][0]['note'] === false && !isset(studentRequest('session', $id, 2)['grade']['note'])
     && !$noteRow()['note']['published'] && $noteRow()['note']['state'] === 'approved', 'publishing without 특기사항도 공개 keeps the approved note private');
 $withNote = Grading::publish($id, 1, [2], $target, ['notes' => true]);
-check($withNote['results'][0]['note'] === true && Store::session($id, 2)['grade']['note'] === '일괄 승인 문장' && $noteRow()['note']['published']
+check($withNote['results'][0]['note'] === true && studentRequest('session', $id, 2)['grade']['note'] === '일괄 승인 문장' && $noteRow()['note']['published']
     && !$noteRow()['note']['republish'], '특기사항도 공개 shows the approved note to the student');
 $redrafted = $write($read(), 'save', ['text' => '고친 문장', 'memo' => '관찰 근거']);
-check(Store::session($id, 2)['grade']['note'] === '일괄 승인 문장' && $noteRow()['note']['state'] === 'draft', 'editing after publication changes nothing until published again');
+check(studentRequest('session', $id, 2)['grade']['note'] === '일괄 승인 문장' && $noteRow()['note']['state'] === 'draft', 'editing after publication changes nothing until published again');
 $reapproved = $write($redrafted, 'approve');
-check($noteRow()['note']['republish'] && Store::session($id, 2)['grade']['note'] === '일괄 승인 문장', 'an approved change waits for 재공개');
+check($noteRow()['note']['republish'] && studentRequest('session', $id, 2)['grade']['note'] === '일괄 승인 문장', 'an approved change waits for 재공개');
 Grading::publish($id, 1, [2], $target, ['notes' => true]);
-check(Store::session($id, 2)['grade']['note'] === '고친 문장' && !$noteRow()['note']['republish'], 'republishing carries the newly approved note');
+check(studentRequest('session', $id, 2)['grade']['note'] === '고친 문장' && !$noteRow()['note']['republish'], 'republishing carries the newly approved note');
 $write($reapproved, 'save', ['text' => '승인 전 문장', 'memo' => '']);
 Grading::publish($id, 1, [2], $target, ['notes' => true]);
-check(!isset(Store::session($id, 2)['grade']['note']), 'an unapproved note is never published');
+check(!isset(studentRequest('session', $id, 2)['grade']['note']), 'an unapproved note is never published');
 $sheet = Grading::sheets($id, 1, $target, [2])['sheets'][0]['note'];
 check($sheet['text'] === '승인 전 문장' && !$sheet['approved'] && !$sheet['published'], 'teacher sheet carries the note with its approval and publication state');
 $legacyPublished = json_decode($wpdb->get_var("SELECT published_grade FROM wp_oj_essay_sessions WHERE assignment_id = {$id} AND student_id = 2 ORDER BY attempt DESC LIMIT 1"), true);
 unset($legacyPublished['publish']);
 $legacyPublished['note'] = ['text' => '예전 기록'];
 $wpdb->update('wp_oj_essay_sessions', ['published_grade' => wp_json_encode($legacyPublished)], ['assignment_id' => $id, 'student_id' => 2]);
-check(!isset(Store::session($id, 2)['grade']['note']), 'a publication without a recorded 특기사항 choice reads as notes not included');
+check(!isset(studentRequest('session', $id, 2)['grade']['note']), 'a publication without a recorded 특기사항 choice reads as notes not included');
 check(Notes::record($id,9,$target,2,null)->data['status'] === 404 && Notes::record($id,1,$second,2,null)->data['status'] === 404,
     'cross-teacher, target and student identities cannot be combined');
 Roster::$classes['group:g2'] = [3];

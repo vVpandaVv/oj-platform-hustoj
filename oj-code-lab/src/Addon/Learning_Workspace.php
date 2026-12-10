@@ -26,6 +26,7 @@ final class Learning_Workspace {
         $actor = get_current_user_id();
         $scope = $q['scope'] ?? '';
         $teacher = $q['teacher'] ?? null;
+        if (!$teacher && in_array($q['view']??null,['gradebook_candidates','gradebook_selected'],true)) return [];
         $today = $scope === 'assessments' && $teacher === false && ($q['view'] ?? null) === 'today';
         if (!$actor || $actor !== ($q['actor_id'] ?? null) || !is_bool($teacher)
             || !in_array($scope,['choices','resolve','assessments'],true)
@@ -59,6 +60,18 @@ final class Learning_Workspace {
                 if ($wpdb->last_error !== '' || !is_numeric($count)) { throw new \RuntimeException(self::UNAVAILABLE); }
                 $count = (int)$count;
                 if (!$count) { continue; }
+                if ($scope==='assessments' && ($q['view']??null)==='gradebook_candidates') {
+                    if ($skip >= $count) { $skip-=$count;continue; }
+                    $take=min($left,$count-$skip);
+                    $rows=$wpdb->get_results('SELECT uuid,title '.$where.$wpdb->prepare(' ORDER BY id LIMIT %d OFFSET %d',$take,$skip),ARRAY_A);
+                    if (!is_array($rows)||$wpdb->last_error!=='') throw new \RuntimeException(self::UNAVAILABLE);
+                    foreach ($rows as $p) $out[]=['ref'=>'code-lab:'.$p['uuid'],'title'=>$p['title'],'group_id'=>$id,
+                        'kind'=>'코드랩 프로젝트','gradebook_default'=>true,
+                        'url'=>'/oj-console/addons/oj-code-lab/projects?view=assignment&id='.rawurlencode($p['uuid'])];
+                    $skip=0;$left-=count($rows);
+                    if (!$left) return $out;
+                    continue;
+                }
                 $assess = $scope === 'assessments';
                 $roster = $assess && $teacher;
                 // Offset counts output rows, not projects: one learner's projects are contiguous.

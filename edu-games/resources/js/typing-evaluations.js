@@ -1866,7 +1866,7 @@
 				' 선생님 피드백(피드백·잘한 점·다음에 해볼 것·종합 의견)은 점수 승인과 피드백 승인을 마친 뒤 결과 일괄 공개한 학생에게만 보입니다.';
 			this.field( 'publish-state' ).textContent =
 				( item.status === 'closed'
-					? '마감된 평가입니다. 응시를 마친 학생은 보관함에서 자동 채점된 자기 결과(유효 CPM·입력 정확도·판정)를 계속 봅니다.'
+					? '보관한 평가입니다. 학생에게 평가·제출물·공개 결과가 표시되지 않습니다. 복원하면 기존 공개 설정이 다시 적용됩니다.'
 					: '공개 중: 응시를 마친 학생은 자동 채점된 자기 결과(유효 CPM·입력 정확도·판정)를 바로 봅니다. 다른 학생의 기록은 보이지 않습니다. 참여 링크로 학생에게 평가와 내 결과 위치를 안내하세요.' ) +
 				rule;
 			this.field( 'publish-dialog' ).showModal();
@@ -2880,7 +2880,7 @@
 				return;
 			}
 			const message =
-				'이 평가는 모든 그룹이 같은 기간을 씁니다. 배포를 종료하면 모든 그룹의 새 응시가 마감되고 평가는 보관함으로 이동합니다. 진행 중인 응시는 남은 시간까지 계속됩니다.';
+				'이 평가는 모든 그룹이 같은 기간을 씁니다. 보관하면 학생에게 평가·제출물·공개 결과가 숨겨집니다. 교사 기록은 남고 복원하면 기존 공개 설정이 다시 적용됩니다.';
 			const ok =
 				window.OJP && typeof window.OJP.confirm === 'function'
 					? await window.OJP.confirm( {
@@ -2969,7 +2969,7 @@
 				! [ 'draft', 'open', 'closed' ].includes( item.status );
 			button.title =
 				item.status === 'open'
-					? '새 응시를 마감하고 보관함으로 이동합니다. 진행 중인 응시는 남은 시간까지 계속됩니다.'
+					? '보관함으로 이동하고 학생의 평가·제출물·공개 결과를 숨깁니다. 교사 기록은 유지됩니다.'
 					: '';
 			this.field( 'archive-banner' ).hidden = item.status !== 'closed';
 			const back = this.field( 'back-label' );

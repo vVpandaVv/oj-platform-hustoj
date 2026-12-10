@@ -355,7 +355,7 @@ $initial = $manager->read();
 g4r01_same( 'missing', $initial['consent']['state'], 'A fresh install must begin without implicit consent.' );
 g4r01_same( true, $initial['routing']['available'], 'The safe routing snapshot must be visible before approval.' );
 g4r01_same(
-	array( 'student_artifact_text', 'student_response_content', 'submission_assessment_configuration', 'worksheet_grading_content' ),
+	array( 'student_artifact_text', 'student_response_content', 'submission_assessment_configuration', 'worksheet_grading_content', 'student_artifact_images', 'worksheet_asset_images' ),
 	$initial['input_categories'],
 	'Q38 must disclose the exact student submission data categories.'
 );

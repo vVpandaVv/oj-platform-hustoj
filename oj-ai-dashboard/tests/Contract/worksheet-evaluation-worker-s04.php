@@ -557,19 +557,20 @@ final class Eval_S04_Repository implements Worksheet_Evaluation_Work_Repository_
 	/**
 	 * Complete failure.
 	 *
-	 * @param Worksheet_Evaluation_Work_Item             $item Item.
-	 * @param string                                     $attempt_state Attempt state.
-	 * @param string                                     $error_code Error code.
-	 * @param string|null                                $gateway_correlation_id Gateway correlation id.
-	 * @param string|null                                $provider_output_digest Provider output digest.
-	 * @param int|null                                   $duration_ms Duration ms.
-	 * @param Worksheet_Evaluation_Routing_Snapshot|null $actual_routing Actual routing.
-	 * @param bool                                       $retry Retry.
-	 * @param string                                     $available_at_utc Available at utc.
-	 * @param string                                     $audit_public_id Audit public id.
-	 * @param string                                     $outbox_public_id Outbox public id.
-	 * @param string                                     $finished_at_utc Finished at utc.
-	 * @param string|null                                $error_message Error message.
+	 * @param Worksheet_Evaluation_Work_Item                        $item Item.
+	 * @param string                                                $attempt_state Attempt state.
+	 * @param string                                                $error_code Error code.
+	 * @param string|null                                           $gateway_correlation_id Gateway correlation id.
+	 * @param string|null                                           $provider_output_digest Provider output digest.
+	 * @param int|null                                              $duration_ms Duration ms.
+	 * @param Worksheet_Evaluation_Routing_Snapshot|null            $actual_routing Actual routing.
+	 * @param bool                                                  $retry Retry.
+	 * @param string                                                $available_at_utc Available at utc.
+	 * @param string                                                $audit_public_id Audit public id.
+	 * @param string                                                $outbox_public_id Outbox public id.
+	 * @param string                                                $finished_at_utc Finished at utc.
+	 * @param string|null                                           $error_message Error message.
+	 * @param \OJAI\Dashboard\Platform\Evaluation_Image_Review|null $image_review Private validated observations.
 	 * @return bool
 	 */
 	public function complete_failure(
@@ -585,7 +586,8 @@ final class Eval_S04_Repository implements Worksheet_Evaluation_Work_Repository_
 		string $audit_public_id,
 		string $outbox_public_id,
 		string $finished_at_utc,
-		?string $error_message = null
+		?string $error_message = null,
+		?OJAI\Dashboard\Platform\Evaluation_Image_Review $image_review = null
 	): bool {
 		unset( $audit_public_id, $outbox_public_id );
 		$this->failure = compact(
@@ -599,7 +601,8 @@ final class Eval_S04_Repository implements Worksheet_Evaluation_Work_Repository_
 			'retry',
 			'available_at_utc',
 			'finished_at_utc',
-			'error_message'
+			'error_message',
+			'image_review'
 		);
 		return ! $this->stale_commit;
 	}
@@ -657,6 +660,21 @@ final class Eval_S04_Execution implements Worksheet_Evaluation_Execution_Port_In
  * G2-IMP-05-S04 worksheet evaluation worker and output contract.
  */
 final class Eval_S04_Consent implements Worksheet_Evaluation_Execution_Consent_Port_Interface {
+	/**
+	 * Explicit original-image fixture approval.
+	 *
+	 * @var bool
+	 */
+	public bool $images_allowed = true;
+	/**
+	 * Read explicit image approval in the fixture.
+	 *
+	 * @param Worksheet_Evaluation_Work_Item $item Fixture.
+	 * @return bool
+	 */
+	public function allows_images( Worksheet_Evaluation_Work_Item $item ): bool {
+		return $this->images_allowed;
+	}
 	/**
 	 * Calls.
 	 *

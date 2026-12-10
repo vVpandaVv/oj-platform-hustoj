@@ -1,31 +1,40 @@
 .ftk-activity-status {
-    position: sticky;
-    top: calc(var(--ojp-header-height, 64px) + var(--ojp-space-2, 8px));
-    z-index: 30;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 12px;
     box-sizing: border-box;
     max-width: 100%;
-    margin: var(--ojp-space-3, 12px) 0;
-    padding: var(--ojp-space-3, 12px);
+    margin: 8px 0;
+    padding: 8px 12px;
     border: 1px solid var(--ojp-color-line);
     border-radius: var(--ojp-radius-sm, 8px);
     background: var(--ojp-color-surface);
     color: var(--ojp-color-ink);
-    box-shadow: var(--ojp-shadow-1);
     font-size: var(--ojp-text-subhead, 13px);
     overflow-wrap: anywhere;
 }
 
 .ftk-activity-status [data-ftk-gate-label] {
-    display: block;
-    font-size: var(--ojp-text-headline, 15px);
+    font-size: 13px;
+    line-height: 20px;
 }
 
 .ftk-activity-status [data-ftk-gate-detail],
-.ftk-activity-status [data-ftk-gate-cause],
-.ftk-activity-status [data-ftk-gate-time] {
-    margin: var(--ojp-space-1, 4px) 0 0;
+.ftk-activity-status [data-ftk-gate-cause] {
+    margin: 8px 0 0;
     color: var(--ojp-color-muted);
 }
+
+.ftk-activity-status[hidden] { display: none; }
+.ftk-activity-status [data-ftk-gate-time] { margin: 0; color: var(--ojp-color-muted); font-size: 12px; }
+.ftk-activity-status [data-ftk-gate-information] { margin-inline-start: auto; min-width: 0; }
+.ftk-activity-status [data-ftk-gate-information] > summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; font-size: 13px; }
+.ftk-activity-status [data-ftk-gate-information] > summary::before { content: '▸'; margin-inline-end: 4px; }
+.ftk-activity-status [data-ftk-gate-information][open] { flex-basis: 100%; margin-inline-start: 0; }
+.ftk-activity-status [data-ftk-gate-information][open] > summary::before { content: '▾'; }
+.ftk-activity-status [data-ftk-gate-information] > summary::-webkit-details-marker { display: none; }
+@media (max-width: 600px) { .ftk-activity-status [data-ftk-gate-information] > summary { min-height: 44px; } }
 
 .ftk-activity-status--active {
     border-color: var(--ojp-color-primary);

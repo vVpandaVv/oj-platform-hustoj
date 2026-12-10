@@ -15,6 +15,7 @@ final class WorkflowSource {
         if($student>0&&!str_starts_with($evaluation,'essay.target:'))throw new \DomainException('배포를 선택한 문서 작업에서 학생 결과를 열어 주세요.',403);
         if(!$teacher&&($operation!=='read'||$student!==$actor||!current_user_can(AddonCapabilityKeyV1::wordpress(Plugin::LEARN))))throw new \DomainException('논술 평가 권한을 확인하세요.',403);
         if(!$teacher){$row=$wpdb->get_row($wpdb->prepare('SELECT * FROM '.$wpdb->prefix.'oj_essay_assignments WHERE id=%d',$assignment),ARRAY_A);if(!$row)throw new \DomainException('평가를 찾을 수 없습니다.',403);}
+        if (!$teacher&&!empty($row['archived'])) throw new \DomainException('현재 볼 수 없는 평가입니다.',403);
         $session=$student?Store::row($assignment,$student,false,!$teacher):null;if(is_wp_error($session))throw new \DomainException('해당 학생의 응시 원문을 확인하세요.',403);
         if($session){if($targetId&&(int)$session['target_id']!==$targetId)throw new \DomainException('선택 배포와 학생 응시가 다릅니다.',403);$targetId=(int)$session['target_id'];}
         $target=$targetId?$wpdb->get_row($wpdb->prepare('SELECT * FROM '.$wpdb->prefix.'oj_essay_targets WHERE id=%d AND assignment_id=%d',$targetId,$assignment),ARRAY_A):null;
@@ -96,8 +97,16 @@ final class WorkflowSource {
     }
 
     private static function publicationBatch(int $actor,array $contexts): array {
+        $authorized=self::studentContexts($actor,$contexts);
+        if(count($authorized)!==count($contexts))throw new \DomainException('현재 그룹·응시 대상이 아닌 결과가 포함되어 있습니다.',403);
+        return ['teacher'=>false,'authorizedContexts'=>$contexts];
+    }
+
+    /** Check native participation rights independently of the result store. */
+    public static function studentContexts(int $actor,array $contexts): array {
         global $wpdb;
-        if(!$contexts||count($contexts)>100||!current_user_can(AddonCapabilityKeyV1::wordpress(Plugin::LEARN)))throw new \DomainException('본인 공개 결과 조회 범위를 확인하세요.',403);
+        if(!$contexts)return [];
+        if($actor<1||$actor!==get_current_user_id()||count($contexts)>100||!current_user_can(AddonCapabilityKeyV1::wordpress(Plugin::LEARN)))throw new \DomainException('본인 공개 결과 조회 범위를 확인하세요.',403);
         $clauses=[];$args=[$actor];$expected=[];
         foreach($contexts as $c){
             if(!is_array($c)||($c['source']??null)!=='oj-essay-interview'||($c['student']??null)!==$actor)throw new \DomainException('본인 결과만 조회할 수 있습니다.',403);
@@ -105,12 +114,11 @@ final class WorkflowSource {
             $key=$assignment.':'.$target;$expected[$key]=true;$clauses[]='(s.assignment_id=%d AND s.target_id=%d)';array_push($args,$assignment,$target);
         }
         $base=$wpdb->prefix.'oj_essay_';
-        $rows=$wpdb->get_results($wpdb->prepare("SELECT DISTINCT s.assignment_id,s.target_id,t.context_type,t.context_id FROM {$base}sessions s JOIN {$base}assignments a ON a.id=s.assignment_id JOIN {$base}targets t ON t.id=s.target_id AND t.assignment_id=a.id WHERE s.student_id=%d AND a.status='deployed' AND (".implode(' OR ',$clauses).')',...$args),ARRAY_A);
+        $rows=$wpdb->get_results($wpdb->prepare("SELECT DISTINCT s.assignment_id,s.target_id,t.context_type,t.context_id FROM {$base}sessions s JOIN {$base}assignments a ON a.id=s.assignment_id JOIN {$base}targets t ON t.id=s.target_id AND t.assignment_id=a.id WHERE s.student_id=%d AND a.status='deployed' AND a.archived=0 AND (".implode(' OR ',$clauses).')',...$args),ARRAY_A);
         if(!is_array($rows)||$wpdb->last_error)throw new \RuntimeException('공개 결과 원본을 확인하지 못했습니다.');
         $gateway=Plugin::runtime()?->contexts();$grants=[];
-        foreach($rows as $row){if($row['context_type']==='individual'){unset($expected[$row['assignment_id'].':'.$row['target_id']]);continue;}$scope=$row['context_type'].':'.$row['context_id'];if(!array_key_exists($scope,$grants)){$grant=$gateway?->authorize(new AddonContextAccessRequestV1($actor,$row['context_type'],$row['context_id'],'participate',$actor));$grants[$scope]=$grant?->isAllowed()&&$grant->snapshot()?->lifecycleState()==='active';}if($grants[$scope])unset($expected[$row['assignment_id'].':'.$row['target_id']]);}
-        if($expected)throw new \DomainException('현재 그룹·응시 대상이 아닌 결과가 포함되어 있습니다.',403);
-        return ['teacher'=>false,'authorizedContexts'=>$contexts];
+        foreach($rows as $row){if($row['context_type']==='individual'){unset($expected[$row['assignment_id'].':'.$row['target_id']]);continue;}$scope=$row['context_type'].':'.$row['context_id'];if(!array_key_exists($scope,$grants)){if(!$gateway)throw new \DomainException('현재 그룹 참여 권한 연결을 확인하세요.',503);$grant=$gateway->authorize(new AddonContextAccessRequestV1($actor,$row['context_type'],$row['context_id'],'participate',$actor));if(!$grant||(method_exists($grant,'code')&&$grant->code()==='addon_context_unavailable'))throw new \DomainException('현재 그룹 참여 권한 연결을 확인하세요.',503);$grants[$scope]=$grant->isAllowed()&&$grant->snapshot()?->lifecycleState()==='active';}if($grants[$scope])unset($expected[$row['assignment_id'].':'.$row['target_id']]);}
+        return array_values(array_filter($contexts,static fn(array $c):bool=>!isset($expected[self::id($c['assignment'],'essay.design:').':'.self::id($c['evaluation'],'essay.target:')])));
     }
 
     private static function localRoster(int $assignment,int $target,array $context): array {

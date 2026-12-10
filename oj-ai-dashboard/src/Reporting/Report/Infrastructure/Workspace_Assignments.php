@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OJAI\Dashboard\Reporting\Report\Infrastructure;
 
 use OJAI\Dashboard\Assessment\Project\Infrastructure\Worksheet_Gradebook_Mode;
+use OJAI\Dashboard\Submission\Student\Infrastructure\Student_Assessment_Visibility;
 use OJAI\Dashboard\Reporting\Report\Domain\Assignment_Report_Draft;
 use OJAI\Dashboard\Submission\Assessment\Infrastructure\WordPress_Submission_Result_Query;
 use OJAI\Dashboard\Submission\Assessment\Infrastructure\WordPress_Non_Submission_Grade_Repository;
@@ -35,18 +36,22 @@ final class Workspace_Assignments {
 	 */
 	public function page( array $q, array $groups, bool $preview = false ): array {
 		global $wpdb;
-		$assessment     = 'assessments' === $q['scope'];
 		$teacher        = $q['teacher'];
+		$candidates     = $teacher && 'assessments' === $q['scope'] && 'gradebook_candidates' === ( $q['view'] ?? null );
+		$selected       = $teacher && 'assessments' === $q['scope'] && 'gradebook_selected' === ( $q['view'] ?? null );
+		$assessment     = 'assessments' === $q['scope'] && ! $candidates;
 		$today          = $assessment && ! $teacher && 'today' === ( $q['view'] ?? null );
 		$status_only    = $teacher && in_array( $q['view'] ?? null, array( 'submissions', 'teacher_today' ), true );
 		$teacher_scores = $teacher && ! $status_only;
 		$select         = 'a.public_id,a.title_snapshot,a.context_id,a.context_revision,a.due_at_utc,w.public_id AS worksheet';
 		$from           = " FROM oj_ai_assignments a JOIN oj_ai_worksheet_publications p ON p.public_id=a.worksheet_publication_public_id
 			AND p.publication_hash=a.publication_hash AND p.state='active'
-			JOIN oj_ai_worksheets w ON w.id=p.worksheet_id
-			JOIN oj_ai_assignment_targets t ON t.assignment_id=a.id AND t.state='active' AND t.learner_user_id>0
-			AND t.target_type=a.context_type AND t.target_context_id=a.context_id AND t.target_context_revision=a.context_revision";
-		$where          = array( "a.context_type='group'", "a.state IN ('scheduled','open','closed')" );
+			JOIN oj_ai_worksheets w ON w.id=p.worksheet_id";
+		if ( ! $candidates ) {
+			$from .= " JOIN oj_ai_assignment_targets t ON t.assignment_id=a.id AND t.state='active' AND t.learner_user_id>0
+				AND t.target_type=a.context_type AND t.target_context_id=a.context_id AND t.target_context_revision=a.context_revision";
+		}
+		$where = array( "a.context_type='group'", "a.state IN ('scheduled','open','closed')" );
 		if ( $teacher && ( 'choices' === $q['scope'] || ( 'resolve' === $q['scope'] && 'link_candidate' === ( $q['view'] ?? null ) ) ) ) {
 			// Authoring archives apply to new links, not to an existing assignment or its grades.
 			$where[] = "w.state <> 'archived' AND NOT EXISTS (
@@ -60,13 +65,19 @@ final class Workspace_Assignments {
 		}
 		$gradebook = $assessment && ! $today && ! $status_only;
 		$args      = array();
-		if ( $gradebook ) {
-			$from  .= " LEFT JOIN {$wpdb->options} gm ON gm.option_name=CONCAT(%s,HEX(w.public_id))";
-			$args[] = Worksheet_Gradebook_Mode::PREFIX;
-			// Filter before pagination; the absence of a student score does not make a worksheet writing-only.
-			$where[] = "(gm.option_value='graded' OR (COALESCE(gm.option_value,'auto')='auto'
+		if ( $candidates || ( $gradebook && ! $selected ) ) {
+			$from   .= " LEFT JOIN {$wpdb->options} gm ON gm.option_name=CONCAT(%s,HEX(w.public_id))";
+			$args[]  = Worksheet_Gradebook_Mode::PREFIX;
+			$default = "(gm.option_value='graded' OR (COALESCE(gm.option_value,'auto')='auto'
 				AND (JSON_EXTRACT(p.grading_schema_json,'$.payload.bindings[0]') IS NOT NULL
 					OR CAST(REPLACE(JSON_EXTRACT(p.grading_schema_json,'$.payload.rubric.total_points'),'\"','') AS DECIMAL(20,4))>0)))";
+			if ( $candidates ) {
+				// A column is a deployed assignment, even before it has any active student targets.
+				$select .= ',CASE WHEN ' . $default . ' THEN 1 ELSE 0 END AS gradebook_default';
+			} else {
+				// Filter before pagination; an absent score does not make a worksheet writing-only.
+				$where[] = $default;
+			}
 		}
 		$conditions = array();
 		foreach ( $groups as $id => $revision ) {
@@ -75,6 +86,7 @@ final class Workspace_Assignments {
 		}
 		$where[] = '(' . implode( ' OR ', $conditions ) . ')';
 		if ( ! $teacher ) {
+			$where[] = Student_Assessment_Visibility::sql();
 			$where[] = 't.learner_user_id=%d';
 			$args[]  = $q['actor_id'];
 			if ( ! $assessment ) {
@@ -161,10 +173,10 @@ final class Workspace_Assignments {
 			$row = array(
 				'ref'      => $design ? $q['ref'] : 'worksheet:' . $id,
 				'title'    => $r['title_snapshot'],
-				'kind'     => $gradebook ? '평가지' : '활동지',
+				'kind'     => $gradebook || ( $candidates && $r['gradebook_default'] ) ? '평가지' : '활동지',
 				'group_id' => (int) substr( $r['context_id'], 6 ),
 				'url'      => ! $teacher ? '/oj-addons/oj-ai-dashboard/assignments/' . $id
-					: ( $assessment ? '/oj-console/addons/oj-ai-dashboard/reports?' . http_build_query(
+					: ( $assessment || $candidates ? '/oj-console/addons/oj-ai-dashboard/reports?' . http_build_query(
 						array(
 							'assignment_id'    => $id,
 							'worksheet_id'     => $r['worksheet'],
@@ -177,6 +189,9 @@ final class Workspace_Assignments {
 			);
 			if ( $r['due_at_utc'] ) {
 				$row['due_at'] = get_date_from_gmt( $r['due_at_utc'] );
+			}
+			if ( $candidates ) {
+				$row['gradebook_default'] = (bool) $r['gradebook_default'];
 			}
 			if ( $preview ) {
 				$row['labels'] = ( new WordPress_Student_Assignment_Repository() )->published_response_labels( $r, gmdate( 'Y-m-d H:i:s' ) );

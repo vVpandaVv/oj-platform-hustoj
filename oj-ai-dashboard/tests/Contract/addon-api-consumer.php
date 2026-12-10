@@ -527,7 +527,7 @@ g1_assert( is_callable( $gateway->onReady ), 'The Manifest must include one onRe
 $manifest = $gateway->manifest;
 g1_same( 'oj_ai_dashboard', $manifest->namespace(), 'Manifest namespace drifted.' );
 g1_same( OJ_AI_DASHBOARD_VERSION, $manifest->version(), 'Manifest version drifted.' );
-g1_same( '>=2.18.0 <3.0.0', $manifest->requiresPlatform(), 'Platform range drifted.' );
+g1_same( '>=2.22.0 <3.0.0', $manifest->requiresPlatform(), 'Platform range drifted.' );
 g1_same( '>=1.17.0 <2.0.0', $manifest->requiresAddonApi(), 'Addon API range drifted.' );
 g1_same( 'OJAI-A-DS-02', $manifest->supportReference(), 'Support reference drifted.' );
 $workspaceCounts = array();
@@ -579,6 +579,26 @@ $validatedEntries = $validator->validate(
 );
 g1_same( 1, count( $validatedEntries ), 'The platform validator must return one add-on catalog entry.' );
 g1_same( 'accepted', $validatedEntries[0]->status(), 'The current platform validator must accept the complete add-on Manifest.' );
+
+foreach (
+	array(
+		'2.21.0' => array( 'incompatible', 'addon_platform_incompatible' ),
+		'2.22.0' => array( 'accepted', '' ),
+	) as $platform_version => $expected_compatibility
+) {
+	$boundary_validator = new AddonManifestValidator(
+		$platform_version,
+		$apiVersionMatch[1],
+		new G1CoreContributionSnapshotProvider(),
+		new G1NamespaceLedger()
+	);
+	$boundary_entries   = $boundary_validator->validate(
+		array( AddonCandidate::manifest( Addon_Integration::ADDON_ID, $manifest, $gateway->onReady ) ) // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- This property spelling belongs to an external PHP, WordPress or provider contract.
+	);
+	g1_same( 1, count( $boundary_entries ), 'Platform boundary must return one catalog entry: ' . $platform_version );
+	g1_same( $expected_compatibility[0], $boundary_entries[0]->status(), 'Mixed-image platform compatibility changed: ' . $platform_version );
+	g1_same( $expected_compatibility[1], $boundary_entries[0]->code(), 'Mixed-image compatibility diagnostics changed: ' . $platform_version );
+}
 
 $capabilityKeys = array_map(
 	static fn ( $definition ): string => $definition->key(),
@@ -889,11 +909,49 @@ $notReadyRequest     = new AddonPageRequestV1(
 $firstConsoleHandler = $manifest->consolePages()[1]->handler();
 g1_same( 'unavailable', $firstConsoleHandler->handle( $notReadyRequest )->kind(), 'Page must fail closed before onReady.' );
 
+foreach (
+	array(
+		array( '2.21.0', '1.17.0' ),
+		array( '2.22.0-rc.1', '1.17.0' ),
+		array( '3.0.0', '1.17.0' ),
+		array( '2.22.0', '1.16.0' ),
+		array( '2.22.0', '1.17.0-rc.1' ),
+		array( '2.22.0', '2.0.0' ),
+	) as $incompatible_versions
+) {
+	$incompatible_snapshot = new AddonRuntimeSnapshotV1(
+		'oj-ai-dashboard',
+		OJ_AI_DASHBOARD_VERSION,
+		Addon_Integration::PLATFORM_RANGE,
+		$incompatible_versions[0],
+		Addon_Integration::ADDON_API_RANGE,
+		$incompatible_versions[1],
+		'accepted',
+		'',
+		str_repeat( 'a', 64 ),
+		$manifest->contributionCounts(),
+		'g1-runtime-version-boundary'
+	);
+	$incompatible_bridge   = new Addon_Runtime_Bridge();
+	$runtime_rejected      = false;
+	try {
+		$incompatible_bridge->connect( new G1RuntimeContext( $incompatible_snapshot, new G1ContextGateway(), new G1AiTaskGateway() ) );
+	} catch ( RuntimeException ) {
+		$runtime_rejected = true;
+	}
+	g1_same( true, $runtime_rejected, 'Runtime must reject incompatible actual core/API versions despite an accepted snapshot: ' . implode( '/', $incompatible_versions ) );
+	g1_same( false, $incompatible_bridge->is_ready(), 'Incompatible core/API must keep the bridge unavailable.' );
+	g1_same( 'addon_runtime_invalid', $incompatible_bridge->code(), 'Incompatible runtime must retain its stable error code.' );
+	g1_same( null, $incompatible_bridge->snapshot(), 'Incompatible runtime must not expose the snapshot.' );
+	g1_same( null, $incompatible_bridge->contexts(), 'Incompatible runtime must not expose context gateways.' );
+	g1_same( null, $incompatible_bridge->ai_tasks(), 'Incompatible runtime must not expose AI gateways.' );
+}
+
 $snapshot       = new AddonRuntimeSnapshotV1(
 	'oj-ai-dashboard',
 	OJ_AI_DASHBOARD_VERSION,
-	'>=2.18.0 <3.0.0',
-	'2.18.0',
+	'>=2.22.0 <3.0.0',
+	'2.22.0',
 	'>=1.17.0 <2.0.0',
 	'1.17.0',
 	'accepted',
@@ -907,6 +965,7 @@ $runtimeContext = new G1RuntimeContext( $snapshot, new G1ContextGateway(), new G
 
 g1_same( 1, $schemaReadiness->calls, 'Accepted onReady must verify the local schema exactly once.' );
 g1_same( true, $bridge->is_ready(), 'Bridge must become ready after one valid callback.' );
+g1_same( '1.17.0', $bridge->snapshot()?->actualAddonApi(), 'Runtime must accept the minimum Addon API 1.17.0.' );
 g1_same( 'html', $firstConsoleHandler->handle( $notReadyRequest )->kind(), 'Static Page must render after Runtime ready.' );
 $objectRequest = new AddonPageRequestV1(
 	Addon_Manifest::CONSOLE_WORKSHEET_EDIT,
@@ -985,20 +1044,37 @@ $validPreflight = Activation_Preflight::inspect(
 		'wordpress_version'      => '6.6',
 		'php_version'            => '8.1.0',
 		'is_multisite'           => false,
-		'platform_version'       => '2.18.0',
+		'platform_version'       => '2.22.0',
 		'addon_api_version'      => '1.17.0',
 		'api_contract_available' => true,
 		'extensions'             => $extensions,
 		'private_storage_ready'  => true,
 	)
 );
-g1_same( null, $validPreflight, 'Valid activation preflight must pass before local writes.' );
+g1_same( null, $validPreflight, 'Core 2.22.0 activation preflight must pass before local writes.' );
+foreach ( array( '2.21.0', '2.18.4', '2.18.3', '2.17.1' ) as $old_platform_version ) {
+	$old_platform_preflight = Activation_Preflight::inspect(
+		array(
+			'wordpress_version'      => '6.6',
+			'php_version'            => '8.1.0',
+			'is_multisite'           => false,
+			'platform_version'       => $old_platform_version,
+			'addon_api_version'      => '1.17.0',
+			'api_contract_available' => true,
+			'extensions'             => $extensions,
+			'private_storage_ready'  => true,
+		)
+	);
+	g1_same( 'addon_platform_incompatible', $old_platform_preflight['code'] ?? '', 'Old platform must fail before migration: ' . $old_platform_version );
+	g1_assert( str_contains( $old_platform_preflight['message'] ?? '', '2.22.0' ), 'Old platform diagnostics must state the current minimum.' );
+}
+
 $missingIntlPreflight = Activation_Preflight::inspect(
 	array(
 		'wordpress_version'      => '6.6',
 		'php_version'            => '8.1.0',
 		'is_multisite'           => false,
-		'platform_version'       => '2.18.0',
+		'platform_version'       => '2.22.0',
 		'addon_api_version'      => '1.17.0',
 		'api_contract_available' => true,
 		'extensions'             => array_values( array_diff( $extensions, array( 'intl' ) ) ),
@@ -1011,7 +1087,7 @@ $missingMbstringPreflight = Activation_Preflight::inspect(
 		'wordpress_version'      => '6.6',
 		'php_version'            => '8.1.0',
 		'is_multisite'           => false,
-		'platform_version'       => '2.18.0',
+		'platform_version'       => '2.22.0',
 		'addon_api_version'      => '1.17.0',
 		'api_contract_available' => true,
 		'extensions'             => array_values( array_diff( $extensions, array( 'mbstring' ) ) ),
@@ -1024,7 +1100,7 @@ $invalidPreflight = Activation_Preflight::inspect(
 		'wordpress_version'      => '6.6',
 		'php_version'            => '8.1.0',
 		'is_multisite'           => false,
-		'platform_version'       => '2.18.0',
+		'platform_version'       => '2.22.0',
 		'addon_api_version'      => '1.0.0',
 		'api_contract_available' => true,
 		'extensions'             => $extensions,

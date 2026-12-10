@@ -72,13 +72,23 @@ async function inspectPage(browser, viewport, label) {
   const submission = page.locator('#oj-ai-submission-external-consent-app');
   await submission.locator('[data-role="status-badge"]').waitFor({ state: 'visible' });
   if ((await submission.locator('[data-role="status-badge"]').textContent()) !== '승인 필요') errors.push(`${label}: Q38 status did not render`);
-  if ((await submission.locator('[data-role="categories"] li').count()) !== 4) errors.push(`${label}: student submission categories drifted`);
+  if ((await submission.locator('[data-role="categories"] li').count()) !== 5) errors.push(`${label}: student submission categories drifted`);
   await submission.locator('[data-field="acknowledgement"]').check();
   const submissionApprove = submission.getByRole('button', { name: '승인', exact: true });
   if (!(await submissionApprove.isEnabled())) errors.push(`${label}: C78 did not become available after acknowledgement`);
   await submissionApprove.click();
   await page.waitForFunction(() => document.querySelector('#oj-ai-submission-external-consent-app [data-role="status-badge"]')?.textContent === '사용 가능');
   if (!(await submission.getByRole('button', { name: '승인 철회', exact: true }).isEnabled())) errors.push(`${label}: C79 is not available after approval`);
+
+  await page.evaluate(() => window.ojAiConsentFixtureLegacy('submission'));
+  await submission.locator('[data-action="refresh"]').click();
+  await page.waitForFunction(() => document.querySelector('#oj-ai-submission-external-consent-app [data-role="status-badge"]')?.textContent === '이미지 승인 필요');
+  if (!(await submission.locator('[data-role="status-message"]').textContent()).includes('기존 텍스트 승인은 유지')) errors.push(`${label}: legacy text consent must not be described as revoked`);
+  if (!(await submission.locator('[data-role="categories"]').textContent()).includes('이미지 원본')) errors.push(`${label}: original image scope is not disclosed`);
+  await submission.locator('[data-field="acknowledgement"]').check();
+  if (!(await submissionApprove.isEnabled())) errors.push(`${label}: explicit image renewal is not reachable`);
+  await submissionApprove.click();
+  await page.waitForFunction(() => document.querySelector('#oj-ai-submission-external-consent-app [data-role="status-badge"]')?.textContent === '사용 가능');
 
   await page.screenshot({
     path: path.join(artifactDir, `external-ai-consent-settings-${label}.png`),

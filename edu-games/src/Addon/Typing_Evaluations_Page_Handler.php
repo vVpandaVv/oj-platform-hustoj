@@ -182,7 +182,7 @@ final class Typing_Evaluations_Page_Handler implements AddonPageHandlerV1 {
             </section>
             <section class="ojp-workspace__section ete-section" data-project-controls aria-labelledby="ete-results-title" hidden>
                 <p class="ete-meta" data-field="evaluation-meta"></p>
-                <p class="ete-archive-banner" data-field="archive-banner" hidden>보관함 · 마감된 평가</p>
+                <p class="ete-archive-banner" data-field="archive-banner" hidden>보관한 평가 · 학생에게 숨김</p>
                 <div class="ete-sharebar" data-field="sharebar" role="group" aria-label="학생 참여 링크">
                     <button type="button" class="ojp-button" data-action="copy-student-link" data-field="share-button" disabled><svg class="ete-icon" aria-hidden="true"><use href="<?php echo esc_url($config['iconsUrl']); ?>#copy"></use></svg>참여 링크 복사</button>
                     <a class="ojp-button ojp-button--plain" data-field="student-link" target="_blank" rel="noopener" hidden><svg class="ete-icon" aria-hidden="true"><use href="<?php echo esc_url($config['iconsUrl']); ?>#external-link"></use></svg>참여 페이지</a>

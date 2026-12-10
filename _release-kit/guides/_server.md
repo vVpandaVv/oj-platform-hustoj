@@ -670,11 +670,18 @@ sudo systemctl reload nginx
 
 ## 8. PHP 확장과 업로드 한도
 
+**필요한 플러그인:** 모든 WordPress 플러그인. **바꾸는 파일:** PHP 패키지가 제공하는 `/etc/php/8.3/mods-available/`의 확장 설정과 CLI·FPM의 `conf.d/` 연결, `/etc/php/8.3/fpm/conf.d/99-oj.ini`. **다시 불러오기:** `php8.3-fpm`. **확인:** CLI·FPM의 mbstring·SimpleXML과 업로드 한도.
+
 ```
+sudo apt update
 sudo apt install php8.3-xml php8.3-mysql php8.3-intl php8.3-mbstring php8.3-zip php8.3-curl
+sudo phpenmod -v 8.3 -s cli mbstring simplexml
+sudo phpenmod -v 8.3 -s fpm mbstring simplexml
 ```
 
-OJ 플러그인에 필요한 PHP 기능을 설치합니다. AI의 실제 연결 주소 고정에는 `php8.3-curl`이 필요하며, CLI와 FPM의 확장 활성화는 별도로 확인합니다. AI 제공자는 직접 HTTPS로 연결해야 하고 WordPress HTTP 프록시를 통한 AI 요청은 거부합니다.
+OJ 플러그인에 필요한 PHP 기능을 설치합니다. `mbstring`은 한글 글자 수·자르기·UTF-8 검사를, `SimpleXML`은 RSS·Atom XML 읽기를 담당합니다. Ubuntu의 [php8.3-mbstring](https://packages.ubuntu.com/noble/php/)과 `php8.3-xml` 패키지가 각 기능을 제공합니다. `phpenmod`는 설치된 모듈의 설정을 CLI와 FPM에 각각 연결합니다. PHP 버전과 SAPI를 명시했으므로 다른 버전의 PHP 설정을 바꾸지 않습니다. 웹진의 새 WordPress DB 저장에는 `pdo_sqlite`나 별도 SQLite 확장이 필요하지 않습니다.
+
+AI의 실제 연결 주소 고정에는 `php8.3-curl`이 필요합니다. AI 제공자는 직접 HTTPS로 연결해야 하고 WordPress HTTP 프록시를 통한 AI 요청은 거부합니다. 직접 빌드한 PHP는 패키지 설정과 다를 수 있으므로 [PHP mbstring 설치](https://www.php.net/manual/en/mbstring.installation.php)와 [SimpleXML 설치](https://www.php.net/manual/en/simplexml.installation.php)를 확인합니다.
 
 ```
 sudo vi /etc/php/8.3/fpm/conf.d/99-oj.ini
@@ -692,6 +699,16 @@ max_input_time = 120
 ```
 sudo systemctl restart php8.3-fpm
 ```
+
+다음으로 CLI와 FPM을 각각 확인합니다. CLI 성공만으로 웹 PHP에도 적용됐다고 판단하지 않습니다.
+
+```bash
+php8.3 -r 'printf("mbstring=%s SimpleXML=%s\n", function_exists("mb_check_encoding") ? "on" : "off", function_exists("simplexml_load_string") ? "on" : "off");'
+sudo php-fpm8.3 -i | grep -E 'Loaded Configuration File|Multibyte Support|SimpleXML support'
+sudo systemctl is-active php8.3-fpm
+```
+
+CLI는 두 항목이 `on`, FPM 정보는 두 확장이 활성화되고 서비스는 `active`여야 합니다. WordPress **도구 → 사이트 건강 → 정보 → 서버**의 PHP 버전도 8.3인지 확인합니다. 설치 오류가 계속되면 7단계의 nginx PHP 처리 소켓이 실제 `php8.3-fpm`을 가리키는지와 해당 FPM의 설정 파일을 확인합니다. 공개 `phpinfo()` 페이지를 만들 필요는 없습니다.
 
 ## 9. 플러그인 업로드 권한
 
@@ -1597,3 +1614,123 @@ NODE
 ```
 
 전후 HUSTOJ 판정 시간·정확성·컨테이너 재시작 횟수와 비교합니다. 이 스크립트는 HUSTOJ 문제를 자동 제출하지 않으므로 HUSTOJ의 실제 처리량은 별도 시험 계정의 알려진 문제로 측정합니다. 실행기 혼잡·실패가 나면 먼저 --check 진단과 서비스 상태를 확인하며 같은 부하를 자동 반복하지 않습니다. WordPress·새 평가 테이블의 실제 DB 계획은 동봉 PHYSICAL-DB-CHECK.sql과 22-5의 DB 도구로 별도 확인합니다.
+
+## 23. 웹진 WordPress DB와 PHP 확인
+
+**필요한 플러그인:** 이달의 발견 웹진과 웹진 업로드 브리지 v2가 포함된 OJ Platform. **바꾸는 대상:** 현재 WordPress DB의 사이트 접두사 웹진 테이블 11개와 웹진 옵션, 필요한 경우 PHP 8.3 확장 설정. **다시 불러오기:** 확장 설정을 바꿨을 때 `php8.3-fpm`. **확인:** 실제 코어 연동, CLI·FPM 확장, WordPress DB 연결, 활성화와 이전 자료의 명시 이관.
+
+아래는 WordPress가 `/home/judge/src/web`, PHP-FPM 서비스 계정이 `www-data`인 예시입니다. 먼저 20단계 백업을 완료합니다. WordPress가 다른 위치이거나 FPM 풀이 다른 계정이면 실제 경로·계정으로 명령을 맞춥니다. 웹진은 WordPress가 사용하는 MySQL/MariaDB 연결과 `$wpdb->prefix`를 사용합니다. 새 DB·비공개 폴더·`OJ_WEBZINE_STORAGE` 상수를 만들 필요가 없고 `pdo_sqlite`도 필요하지 않습니다. 웹진 설치를 위해 `wp-config.php`나 nginx를 편집하거나 추가 포트를 열지 않습니다.
+
+이전 SQLite 판을 사용했다면 23-4를 먼저 읽습니다. 기존 자료는 자동 이관하거나 삭제하지 않으며, 이관 대기가 확인된 사이트는 이관이 끝날 때까지 조회·수정·예약 작업·AI를 보류합니다. WordPress DB가 비었다는 이유로 이전 자료를 버리고 새 웹진으로 운영하지 않습니다.
+
+### 23-1. WordPress와 코어 연동 확인
+
+7단계의 nginx 웹 루트와 다음 WordPress 파일이 같은 사이트를 가리키는지 확인합니다.
+
+```bash
+test -f /home/judge/src/web/wp-load.php
+test -f /home/judge/src/web/wp-config.php
+```
+
+웹진은 코어의 버전 문자열만으로 설치 가능 여부를 판단하지 않습니다. OJ Platform 2.22.1 이상·3.0.0 미만과 웹진 업로드 브리지 v2를 먼저 설치·활성화한 뒤, 다음 명령으로 실제 로드되는 코어를 확인합니다.
+
+```bash
+sudo -u www-data php8.3 -r 'require "/home/judge/src/web/wp-load.php"; if (!defined("OJ_PLATFORM_VERSION") || version_compare(OJ_PLATFORM_VERSION, "2.22.1", "<") || version_compare(OJ_PLATFORM_VERSION, "3.0.0", ">=") || !defined("OJ_PLATFORM_WEBZINE_UPLOAD_BRIDGE") || OJ_PLATFORM_WEBZINE_UPLOAD_BRIDGE < 2 || !class_exists("CodingPanda\\OjPlatform\\Kernel\\Addon\\WebzineHost")) { fwrite(STDERR, "Webzine bridge v2 is missing.\n"); exit(1); } echo "Webzine bridge v2 ready.\n";'
+```
+
+검사가 실패하면 WordPress DB 연동이 포함된 새 코어 패키지를 먼저 설치합니다. 브리지 v1 이하 코어는 이 웹진의 WordPress DB 계약을 제공하지 않습니다. `wp-config.php`에 버전이나 브리지 상수만 수동 추가하는 방법은 실제 연동을 제공하지 않습니다.
+
+### 23-2. PHP 확장과 서비스 계정 확인
+
+mbstring은 한글·UTF-8 처리에, SimpleXML은 RSS·Atom 읽기에 사용합니다. 공통 8단계에서 수동 준비했거나 이미 확장이 켜져 있으면 아래 `--check`로 확인합니다. 새 일괄 준비는 웹진 ZIP을 업로드해 플러그인 폴더를 먼저 만든 뒤, **활성화 전에 SSH에서** 동봉 `resources/server/install.sh`를 실행합니다.
+
+지원 환경은 Ubuntu/Debian Linux, systemd에서 이미 loaded·active인 PHP-FPM, PHP 8.3 이상의 8.x입니다. WordPress 루트에는 `wp-settings.php`·`wp-load.php`와 심볼릭 링크가 아닌 일반 `wp-config.php`가 있어야 합니다. 아래 `8.3`은 WordPress 웹 요청을 실제 처리하는 FPM 버전이어야 합니다. 다른 버전이면 명령의 PHP 값과 확인 명령도 실제 값으로 맞춥니다. 스크립트가 새 FPM이나 PHP 저장소·WordPress를 설치하거나 nginx 소켓을 바꾸지는 않습니다.
+
+```bash
+bash '/home/judge/src/web/wp-content/plugins/oj-science-webzine/resources/server/install.sh' --help
+sudo bash '/home/judge/src/web/wp-content/plugins/oj-science-webzine/resources/server/install.sh' \
+  webzine '/home/judge/src/web' '8.3' --check
+```
+
+`--help`·`--check`는 무변경입니다. `--check`는 root를 강제하지 않지만 FPM 설정 읽기 권한이 필요해 예시처럼 `sudo`를 사용합니다. 미준비이면 다음을 점검 시간에 실행합니다.
+
+```bash
+sudo bash '/home/judge/src/web/wp-content/plugins/oj-science-webzine/resources/server/install.sh' \
+  webzine '/home/judge/src/web' '8.3' --apply
+sudo bash '/home/judge/src/web/wp-content/plugins/oj-science-webzine/resources/server/install.sh' \
+  webzine '/home/judge/src/web' '8.3' --check
+```
+
+`--apply`만 root가 필요하며 기존 FPM 설정의 `-t` 선검사 후 실행 잠금, 같은 버전의 CLI·mbstring·XML 패키지 설치, CLI/FPM 각각 `phpenmod`, 두 SAPI 확장 검사와 FPM `-t`, 해당 FPM 재시작·활성 상태 확인을 수행합니다. PHP 8.3 예시는 `php8.3-cli`·`php8.3-mbstring`·`php8.3-xml`, `phpenmod -v 8.3 -s cli mbstring simplexml`과 `-s fpm`, `php8.3-fpm`에 대응합니다. 첫 실패에서 후속 단계를 중단하며 설치된 패키지는 유지합니다. 원인을 해결한 뒤 같은 경로·버전으로 재실행할 수 있습니다. 종료 코드는 준비 완료 0, 미준비·환경/단계 실패 1, 인수·모드/버전 형식 오류 2입니다. 모드를 생략해도 적용하지 않습니다.
+
+패키지 명령의 `NEEDRESTART_MODE=l`은 needrestart가 재시작 대상을 목록으로만 제시하게 하며 패키지 자체 설치 스크립트의 서비스 재시작까지 막지는 않습니다. 동봉 스크립트는 DB·wp-config.php·nginx·기존 SQLite·원고·권한·예약 작업을 바꾸지 않고 플러그인도 활성화하지 않습니다. 이전 SQLite 이관은 **23-4**로 별도 진행합니다. 자세한 인수·실패 안내는 플러그인의 `resources/server/README.md`에 있습니다.
+
+다음 수동 확인으로 CLI·FPM과 서비스 계정을 대조할 수도 있습니다.
+
+```bash
+php8.3 -r 'if (!function_exists("mb_check_encoding") || !function_exists("simplexml_load_string")) { fwrite(STDERR, "Required PHP extensions are missing.\n"); exit(1); } echo "CLI extensions ready.\n";'
+sudo php-fpm8.3 -i | grep -E 'Loaded Configuration File|Multibyte Support|SimpleXML support'
+sudo grep -nE '^[[:space:]]*(user|group)[[:space:]]*=' /etc/php/8.3/fpm/pool.d/www.conf
+```
+
+FPM 정보의 mbstring·SimpleXML이 활성화되고 풀의 `user`·`group`이 실제 웹 서비스 계정인지 확인합니다. CLI 성공만으로 FPM 준비가 끝났다고 판단하지 않습니다. 다른 풀은 해당 풀 파일을 확인합니다. WordPress **도구 → 사이트 건강 → 정보 → 서버**에서도 웹 PHP 버전을 대조합니다. 활성화 오류의 경로 안내나 콘솔 설정의 **서버 준비 안내** 창은 명령을 선택·복사할 뿐이며, 웹 요청으로 서버 셸을 실행하지 않습니다.
+
+### 23-3. WordPress DB 연결과 활성화
+
+다음 명령은 기존 WordPress DB 연결만 확인하며 비밀번호를 출력하지 않습니다.
+
+```bash
+sudo -u www-data php8.3 -r 'require "/home/judge/src/web/wp-load.php"; global $wpdb; if (!is_object($wpdb) || (string)$wpdb->get_var("SELECT 1") !== "1") { fwrite(STDERR, "WordPress DB is not ready.\n"); exit(1); } echo "WordPress DB ready.\n";'
+```
+
+성공하면 WordPress 관리자에서 이미 업로드한 웹진을 활성화합니다. 활성화는 현재 WordPress DB에 사이트 접두사를 붙인 다음 11개 InnoDB 테이블을 준비합니다. WordPress DB 계정에 해당 테이블을 만들고 읽고 쓸 권한이 있어야 합니다. 예를 들어 접두사가 `wp_`라면 `wp_ojwz_issue_state`가 됩니다.
+
+- 월호·판·추천: `ojwz_issue_state`, `ojwz_issue_revision`, `ojwz_suggestion`
+- RSS·실행·작업 초안: `webzine_feed_preferences`, `webzine_feed_health`, `webzine_feed_items`, `webzine_pulse_slots`, `webzine_working_drafts`, `webzine_month_jobs`
+- 수동 원고 입력·중복 집필 방지 기록: `webzine_job_inputs`, `webzine_job_receipts`
+
+새 설치는 콘솔 **이달의 발견 → 설정**에서 학교·AI·RSS와 권한을 설정한 뒤 읽기·추천·편집·별도 승인을 점검합니다. 기존 SQLite 자료가 있으면 다음 이관을 마친 뒤 사용을 재개합니다. 비활성화·일반 삭제에서 이 테이블과 웹진 옵션을 지우지 않습니다.
+
+### 23-4. 이전 SQLite 자료를 WordPress DB로 명시 이관
+
+SQLite 판을 사용했던 사이트에만 적용합니다. 먼저 웹진 설정의 정기 실행을 끄고 외부 `pulse/monthly` 예약도 중단합니다. 20단계에 따라 WordPress DB·웹진 옵션·이전 비공개 폴더를 같은 시점으로 백업하고 복제 환경에서 먼저 시험합니다. 기존 `OJ_WEBZINE_STORAGE` 상수·환경 변수·웹진 옵션은 이전 폴더를 확인하는 단서이며 새 저장 경로로 사용하지 않습니다. 이관 전에는 기존 선언·옵션·원본 파일을 지우지 않습니다.
+
+다음 예시의 `/srv/oj-platform/science-webzine`은 **실제 이전 저장 경로**로, `123`은 OJ의 웹진 **설정** 권한과 플랫폼 사이트 운영자 자격을 모두 가진 WordPress 사용자 ID로 바꿉니다. WordPress 관리자 역할만으로 이관 권한을 얻지 않습니다. 내보내기 JSON에는 추천·원고 등 비공개 자료가 포함되므로 웹 루트 밖 기존 비공개 폴더에 두고 공개 URL로 배포하지 않습니다.
+
+```bash
+python3 --version
+test -f /usr/local/bin/wp
+sudo -u www-data python3 /home/judge/src/web/wp-content/plugins/oj-science-webzine/resources/migration/export_sqlite.py /srv/oj-platform/science-webzine /srv/oj-platform/science-webzine/legacy-export.json
+stat -c '%a %U:%G %n' /srv/oj-platform/science-webzine/legacy-export.json
+sudo -u www-data php8.3 /usr/local/bin/wp --path=/home/judge/src/web --user=123 oj-webzine import-legacy /srv/oj-platform/science-webzine/legacy-export.json
+```
+
+내보내기는 Python 표준 라이브러리의 SQLite 읽기를 사용하는 **별도 오프라인 도구**입니다. 웹진 PHP에 SQLite 확장을 켜지 않습니다. JSON 형식은 `format: oj-webzine-sqlite-export`, `version: 1`이며 기존 DB 자료·수동 작업 입력·집필 실행 기록을 포함합니다. 파일 권한은 `600`, 소유자는 실행한 서비스 계정이어야 합니다. 기존 내보내기 파일을 덮어쓰지 말고 새 파일명을 사용합니다.
+
+가져오기는 대상 웹진 11개 테이블이 모두 비어 있을 때만 진행합니다. 검증 후 한 트랜잭션으로 저장하고 이관 대기를 해제합니다. 완료 표시도 같은 트랜잭션에 저장해야 하므로 현재 WordPress 옵션 테이블(예: `wp_options`) 역시 InnoDB여야 합니다. 다른 엔진이면 `legacy_options_requires_innodb`로 이관을 멈추며 자동으로 테이블 엔진을 바꾸지 않습니다. DB 관리자가 백업·복구와 기존 플러그인 영향을 확인한 뒤 별도 절차로 전환하고 다시 시도합니다. 다른 자료가 있거나 충돌·형식 오류가 나면 중단하며 기존 WordPress 자료를 덮어쓰지 않습니다. 같은 JSON 파일을 다시 실행하면 SHA-256 확인 후 완료된 이관을 그대로 유지합니다. 다른 JSON으로 재시도하려고 대상 테이블이나 이관 상태를 임의로 지우지 않습니다.
+
+이관 후 월호 수·공개판·원고 판·추천과 철회·RSS 선택·보관 근거·승인·작업 실행 기록을 이전 자료와 대조합니다. 기존 작업 원문의 digest와 실행 기록 키를 보존하므로 같은 원고를 다시 AI에 보내지 않아야 합니다. 복제 환경에서 승인판 1회 발행과 학교별 접근을 확인한 뒤 예약 실행을 재개합니다. 이관 도구는 원본 SQLite·작업 JSON·실행 기록 파일을 삭제하지 않습니다. 복구가 필요하면 예약 작업을 멈춘 상태에서 같은 시점의 WordPress DB·옵션·이전 폴더와 호환 플러그인 패키지를 함께 복구하고 복제 환경에서 검증합니다.
+
+### 23-5. 예약 작업과 CLI 계정
+
+권장 경로는 웹진 설정에서 정기 작업을 켜고 11단계의 WordPress 예약 실행을 사용하는 것입니다. 설정된 학교·AI·RSS와 첫 월간 회차를 시험 환경에서 확인합니다. WordPress 정기 실행과 별도 `pulse/monthly` 예약을 함께 등록하지 않습니다.
+
+기존 운영 절차에서 WP-CLI를 사용한다면 같은 WordPress의 `/usr/local/bin/wp`와 PHP 8.3을 확인하고, 웹 서버와 같은 `www-data` 계정으로 실행합니다. 다음은 WP-CLI가 이미 설치된 시험 서버에서 허용된 월중·월간 작업을 수동 점검하는 명령입니다. 원고 수집·AI 실행·승인판 발행이 발생할 수 있으므로 운영 첫 회차는 스테이징 검증 후 진행합니다.
+
+```bash
+test -f /usr/local/bin/wp
+sudo -u www-data php8.3 /usr/local/bin/wp cli version
+sudo -u www-data php8.3 /usr/local/bin/wp oj-webzine pulse --path=/home/judge/src/web
+sudo -u www-data php8.3 /usr/local/bin/wp oj-webzine monthly --path=/home/judge/src/web
+```
+
+CLI는 `--path`로 같은 WordPress를 불러와 같은 DB·접두사를 사용합니다. 잠금과 집필 실행 기록도 DB에 저장합니다. 별도 SQLite·파일 잠금 경로를 설정하지 않습니다.
+
+기존 수동 `job-YYYY-MM.json` 흐름을 계속 쓰려면 먼저 허용된 공개 출처·근거 발췌와 기사 배열로 만든 입력 JSON을 DB에 등록합니다. 다음 `2026-12`와 파일 경로·사용자 ID는 실제 값으로 바꿉니다. `import-job`도 웹진 설정 권한과 플랫폼 사이트 운영자 자격을 모두 확인합니다. 학생 추천 원문·계정 정보·개인 입력은 작업 JSON에 넣지 않습니다.
+
+```bash
+sudo -u www-data php8.3 /usr/local/bin/wp --path=/home/judge/src/web --user=123 oj-webzine import-job 2026-12 /srv/oj-platform/science-webzine/job-2026-12.json
+sudo -u www-data php8.3 /usr/local/bin/wp --path=/home/judge/src/web oj-webzine draft 2026-12
+```
+
+`import-job` 이후 집필은 DB에 등록한 입력을 사용하며 파일을 자동 탐색하지 않습니다. 승인·발행은 별도 검토 흐름을 거칩니다. 새 수동 입력 파일을 보관할 위치가 필요하면 공개 URL로 노출하지 않는 운영자 전용 위치를 사용하며, 웹진의 상시 저장 폴더로 설정하지 않습니다.

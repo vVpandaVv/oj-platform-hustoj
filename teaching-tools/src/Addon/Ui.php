@@ -86,17 +86,17 @@ final class Ui {
      * Page header every tool page opens with: menu name, tool name, one line
      * of description, and the "사용법" button the tool scripts listen for.
      */
-    public static function tool_header(string $title, string $description, bool $audience = true): string {
+    public static function tool_header(string $title, string $description, bool $audience = true, bool $assessment = false): string {
         return '<header class="ojp-workspace__header htt-page-header" data-ojp-workbar>'
             . '<div class="ojp-workspace__identity">' . self::back()
             . '<div><h1>' . esc_html($title) . '</h1><p class="htt-tool-description">' . esc_html($description) . '</p></div></div>'
-            . '<div class="ojp-workspace__actions"><button type="button" class="ojp-button ojp-button--plain" data-action="show-usage">'
+            . '<div class="ojp-workspace__actions">'.($assessment?'<button type="button" class="ojp-button ojp-button--plain" data-htt-assessment-history>평가 현황·보관함</button>':'').'<button type="button" class="ojp-button ojp-button--plain" data-action="show-usage">'
             . esc_html__('사용법', 'teaching-tools') . '</button></div></header>'
             . ($audience ? '<section class="ojp-workspace__toolbar htt-audience-toolbar" aria-label="학생 연결">' . self::audience_control() . '</section>' : '');
     }
 
     public static function back(): string {
-        return '<a class="ojp-workbar-back" data-ojp-return href="' . esc_url(home_url('/oj-console/addons/teaching-tools')) . '">'
+        return '<a class="ojp-button ojp-workbar-back" data-ojp-return href="' . esc_url(home_url('/oj-console/addons/teaching-tools')) . '">'
             . self::icon('chevron-left') . esc_html__('교실 도구', 'teaching-tools') . '</a>';
     }
 
@@ -128,7 +128,7 @@ final class Ui {
     public static function student_name_mode_control(): string {
         return '<label class="htt-student-name-mode">'
             . '<span>' . esc_html__('화면에 표시할 이름', 'teaching-tools') . '</span>'
-            . '<select data-field="student-name-mode">'
+            . '<select class="ojp-select" data-field="student-name-mode">'
             . '<option value="display">' . esc_html__('이름', 'teaching-tools') . '</option>'
             . '<option value="management">' . esc_html__('관리용 이름', 'teaching-tools') . '</option>'
             . '<option value="anonymous">' . esc_html__('익명 번호', 'teaching-tools') . '</option>'

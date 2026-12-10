@@ -23,7 +23,7 @@ final class LearningChatPromptBudget
         $input = $request->input();
         $original = is_array($input['conversation'] ?? null) ? $input['conversation'] : [];
         $withHistory = static fn (array $history): AiTaskRequest => new AiTaskRequest(
-            $request->taskType(), $request->contractVersion(), array_replace($input, ['conversation' => $history])
+            $request->taskType(), $request->contractVersion(), array_replace($input, ['conversation' => $history]), $request->images(), $request->actorUserId()
         );
         $messages = $prompts->messages($withHistory([]));
         if (self::estimate($messages) > $budget) {

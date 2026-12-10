@@ -49,6 +49,10 @@ function user_can($user, $capability) {
     return $capability === 'oj_addon_readcontents_library_view' ? $GLOBALS['readerCanView'] : $GLOBALS['readerCanEdit'];
 }
 function current_user_can($capability) { return user_can(7, $capability); }
+if (!function_exists('get_current_user_id')) {
+    function get_current_user_id(): int { return 7; }
+}
+function get_post_field($field, $id) { return $GLOBALS['readerPosts'][(int) $id]->$field ?? ''; }
 function did_action($name) { return $name === 'oj_platform_register_addons' && $GLOBALS['readerPlatformActive'] ? 1 : 0; }
 function is_user_logged_in() { return $GLOBALS['readerLoggedIn']; }
 function shortcode_atts($defaults, $attributes, $name) { return array_replace($defaults, array_intersect_key($attributes, $defaults)); }
@@ -67,7 +71,7 @@ function update_post_meta($id, $key, $value) { $GLOBALS['readerMeta'][(int) $id]
 function is_wp_error($value) { return false; }
 function wp_insert_post($values, ...$unused) {
     $id = ++$GLOBALS['readerSequence'];
-    $GLOBALS['readerPosts'][$id] = new WP_Post(['ID' => $id] + wp_unslash($values) + ['post_password' => '']);
+    $GLOBALS['readerPosts'][$id] = new WP_Post(['ID' => $id] + wp_unslash($values) + ['post_password' => '', 'post_author' => get_current_user_id()]);
     return $id;
 }
 function get_posts($args) {

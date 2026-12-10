@@ -29,7 +29,7 @@ final class ConsoleEditorPage
         );
 
         $html = sprintf(
-            '<div id="contents-editor-admin-root" class="ojp-app rcis-editor-root" data-rest-url="%1$s" data-rest-namespace="%2$s" data-rest-nonce="%3$s" data-version="%4$s" data-max-upload-size="%5$d" data-max-upload-size-label="%6$s" data-public-base-url="%7$s" data-can-publish="%8$s" data-can-reimport-json="%10$s" data-can-import-server="%11$s"><div class="rcis-editor-loading" role="status">읽기자료 편집기를 불러오는 중입니다.</div></div><div id="contents-editor-overlay-root" class="ojp-app"></div><script type="module" src="%9$s"></script>',
+            '<div id="contents-editor-admin-root" class="ojp-app rcis-editor-root" data-rest-url="%1$s" data-rest-namespace="%2$s" data-rest-nonce="%3$s" data-version="%4$s" data-max-upload-size="%5$d" data-max-upload-size-label="%6$s" data-public-base-url="%7$s" data-can-publish="%8$s" data-can-reimport-json="%10$s" data-can-import-server="%11$s" data-can-edit="%12$s"><div class="rcis-editor-loading" role="status">읽기자료 편집기를 불러오는 중입니다.</div></div><div id="contents-editor-overlay-root" class="ojp-app"></div><script type="module" src="%9$s"></script>',
             esc_attr(rest_url()),
             esc_attr('readcontents-library/v1'),
             esc_attr(wp_create_nonce('wp_rest')),
@@ -43,7 +43,8 @@ final class ConsoleEditorPage
             esc_url($script_url),
             ContentReimportService::hasLegacySources() ? '1' : '0',
             current_user_can(AddonCapabilityKeyV1::wordpress(AddonRoutes::CAPABILITY_EDIT)) &&
-                current_user_can(AddonCapabilityKeyV1::wordpress(AddonRoutes::CAPABILITY_PUBLISH)) ? '1' : '0'
+                current_user_can(AddonCapabilityKeyV1::wordpress(AddonRoutes::CAPABILITY_PUBLISH)) ? '1' : '0',
+            current_user_can(AddonCapabilityKeyV1::wordpress(AddonRoutes::CAPABILITY_EDIT)) ? '1' : '0'
         );
 
         if (current_user_can(AddonCapabilityKeyV1::wordpress(AddonRoutes::CAPABILITY_PUBLISH))) {

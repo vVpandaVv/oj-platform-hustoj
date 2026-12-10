@@ -23,6 +23,15 @@ final class PluginBackupAction implements ActionHandler
             if (!$this->backups->allowed()) { throw new DomainException(); }
         } catch (DomainException) { return HttpResponse::forbidden('권한 또는 요청 확인 정보가 올바르지 않습니다.'); }
         try {
+            if ($this->action === 'oj_plugin_backup_approve_ownership') {
+                if (!$this->backups instanceof \CodingPanda\OjPlatform\Modules\Migration\Contract\BackupOwnershipApproval || !$request->bodyBool('approve')) {
+                    throw new DomainException('백업 소유권 확인 항목을 읽고 승인하세요.');
+                }
+                $revision=$request->bodyString('revision');
+                if (!preg_match('/^(0|[1-9][0-9]{0,8})$/D',$revision)) { throw new DomainException('승인 화면을 다시 열어 주세요.'); }
+                $this->backups->approveOwnership($actor,$request->bodyString('candidate'),(int)$revision);
+                return HttpResponse::redirect('/oj-console/settings/migration');
+            }
             if ($this->action === 'oj_plugin_backup_download') {
                 $ids = $request->body()['plugins'] ?? [];
                 if (!is_array($ids)) { throw new DomainException('플러그인을 선택하세요.'); }

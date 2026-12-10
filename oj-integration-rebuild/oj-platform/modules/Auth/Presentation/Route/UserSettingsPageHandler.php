@@ -82,7 +82,7 @@ final class UserSettingsPageHandler implements RouteHandler
         );
 
         if (! $completion) {
-            $content .= '<section class="ojp-section"><div class="ojp-section-heading"><div>'
+            $content .= '<section class="ojp-section" id="account-password"><div class="ojp-section-heading"><div>'
                 . '<h2>비밀번호</h2><p>현재 비밀번호를 확인한 뒤 새 비밀번호로 변경합니다.</p>'
                 . '</div></div>' . $this->passwordForm() . '</section>'
                 . '<section class="ojp-section"><div class="ojp-section-heading"><div>'

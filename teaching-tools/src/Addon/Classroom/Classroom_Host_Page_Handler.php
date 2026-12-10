@@ -26,7 +26,7 @@ final class Classroom_Host_Page_Handler implements AddonPageHandlerV1 {
         ob_start();
         ?>
         <div class="htt-classroom-host htt-workspace ojp-workspace ojp-workspace--lab" data-htt-classroom-host data-htt-host data-config="<?php echo esc_attr((string) wp_json_encode($config)); ?>">
-            <?php echo Ui::tool_header(__('수업 신호', 'teaching-tools'), __('학생의 현재 상태를 확인하고 다음 활동을 바로 보냅니다.', 'teaching-tools'), false); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?>
+            <?php echo Ui::tool_header(__('수업 신호', 'teaching-tools'), __('학생의 현재 상태를 확인하고 다음 활동을 바로 보냅니다.', 'teaching-tools'), false, true); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?>
 
             <div class="htt-classroom-setup" data-field="setup">
                 <section class="htt-classroom-start-options" aria-labelledby="htt-classroom-participation-title">

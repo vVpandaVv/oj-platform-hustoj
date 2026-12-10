@@ -185,7 +185,8 @@ final class SubmissionsComposition
             $visibility,
             $settingProvider,
             $problems->judgeResults(),
-            $errors
+            $errors,
+            $accountShell->currentAccounts()
         );
         $aiFeedbackSubmissions = new AiFeedbackSubmissionService(
             $query,

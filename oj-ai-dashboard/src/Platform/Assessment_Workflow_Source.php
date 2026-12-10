@@ -114,6 +114,9 @@ final class Assessment_Workflow_Source {
 		}
 		// A student's authorization read deliberately returns no private evidence, rubric, or native score.
 		if ( ! $teacher ) {
+			if ( 1 !== (int) ( $assignment['student_visible'] ?? 0 ) ) {
+				throw new \DomainException( '현재 배포된 활동지를 찾을 수 없습니다.', 403 );
+			}
 			return array(
 				'teacher'        => false,
 				'gradingMode'    => 'native',

@@ -42,6 +42,7 @@ final class Rest
             ['assessments/deployments/(?P<id>\d+)/workflow','GET',fn($r)=>self::publicWorkflow($r),false],
             ['assessments/deployments/(?P<id>\d+)/workflow','POST',fn($r)=>self::publicWorkflow($r),false],
             ['teacher/assessments/deployments/(?P<id>\d+)/close','POST',fn($r)=>Module::service()->close((int)$r['id'],RestController::input($r)),true],
+            ['teacher/assessments/deployments/(?P<id>\d+)/archive','POST',fn($r)=>Module::service()->archiveDeployment((int)$r['id'],RestController::input($r)),true],
             ['assessments/deployments/(?P<id>\d+)/start','POST',fn($r)=>Module::service()->startParticipation((int)$r['id'],is_array($r->get_param('participation'))?$r->get_param('participation'):[]),false],
             ['assessments/deployments/(?P<id>\d+)/compile','POST',fn($r)=>Module::service()->compile((int)$r['id'],RestController::input($r)),false],
             ['assessments/deployments/(?P<id>\d+)/submit','POST',fn($r)=>Module::service()->submit((int)$r['id'],RestController::input($r)),false],

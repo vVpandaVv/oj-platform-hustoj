@@ -27,7 +27,7 @@ $GLOBALS['socraticUiQuestionNumber'] = 0;
             $last = $answers ? end($answers) : null;
             $items[] = ['criterion'=>$index+1,'state'=>$settled ? 'scored' : ($answers ? 'insufficient' : 'unobserved'),
                 'score'=>$settled ? max(array_column($criterion['levels'],'score')) : null,
-                'origin'=>$answers ? 'student' : 'absent','evidence'=>$last ? [['answer'=>count($answers),'quote'=>$last['text']]] : [],
+                'origin'=>$answers ? 'student' : 'absent','evidence'=>$last ? [['answer'=>$last['answer'],'segment'=>$last['segments'][0]['segment']]] : [],
                 'boundaryEvidence'=>[],'settled'=>$settled,'gap'=>$settled ? '' : '현재 판단의 이유를 확인한다.',
                 'reason'=>$settled ? '독립 발언에서 조건에 맞는 판단이 확인되었다.' : '추가 확인이 필요한 합성 공급자 응답'];
         }

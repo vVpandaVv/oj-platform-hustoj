@@ -133,6 +133,7 @@
 }
 
 .edu-game[data-character-code].oj-code-arcade-ui .oj-code-shell .oj-code-stats {
+	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: 0;
 	padding: 10px 0;
@@ -142,6 +143,8 @@
 }
 
 .edu-game[data-character-code].oj-code-arcade-ui .oj-code-shell .oj-code-stat {
+	display: grid;
+	align-content: start;
 	min-height: 0;
 	padding: 0 16px;
 	gap: 2px;
@@ -849,30 +852,41 @@
 		padding: 3px 0;
 	}
 
-	.edu-game[data-character-code].oj-code-arcade-ui.eg-focused .oj-code-shell .oj-code-table {
+	.edu-game[data-character-code].oj-code-arcade-ui.eg-focused .oj-code-shell .oj-code-table-panel > .oj-code-panel-head {
+		min-height: 0;
+		padding: 2px 0;
+		font-size: 12px;
+	}
+
+	.edu-game[data-character-code].oj-code-arcade-ui.eg-focused .oj-code-shell .oj-code-side .oj-code-table {
+		display: grid;
 		grid-template-columns: minmax(0, 1fr) 64px;
 		gap: 5px 8px;
 		padding: 4px 0;
 	}
 
-	.edu-game[data-character-code].oj-code-arcade-ui.eg-focused .oj-code-shell .is-alphabet {
+	.edu-game[data-character-code].oj-code-arcade-ui.eg-focused .oj-code-shell .oj-code-side .oj-code-table .oj-code-table-group {
+		margin-bottom: 0;
+	}
+
+	.edu-game[data-character-code].oj-code-arcade-ui.eg-focused .oj-code-shell .oj-code-side .oj-code-table .is-alphabet {
 		grid-column: 1 / -1;
 	}
 
-	.edu-game[data-character-code].oj-code-arcade-ui.eg-focused .oj-code-shell .is-space .oj-code-table-grid {
+	.edu-game[data-character-code].oj-code-arcade-ui.eg-focused .oj-code-shell .oj-code-side .oj-code-table .is-space .oj-code-table-grid {
 		grid-template-columns: minmax(0, 1fr);
 	}
 
-	.edu-game[data-character-code].oj-code-arcade-ui.eg-focused .oj-code-shell .is-alphabet .oj-code-table-grid {
+	.edu-game[data-character-code].oj-code-arcade-ui.eg-focused .oj-code-shell .oj-code-side .oj-code-table .is-alphabet .oj-code-table-grid {
 		grid-template-columns: repeat(7, minmax(0, 1fr));
 	}
 
-	.edu-game[data-character-code].oj-code-arcade-ui.eg-focused .oj-code-shell .oj-code-table-cell {
+	.edu-game[data-character-code].oj-code-arcade-ui.eg-focused .oj-code-shell .oj-code-side .oj-code-table .oj-code-table-cell {
 		min-height: 22px;
 		padding: 1px;
 	}
 
-	.edu-game[data-character-code].oj-code-arcade-ui.eg-focused .oj-code-shell .oj-code-table-cell strong {
+	.edu-game[data-character-code].oj-code-arcade-ui.eg-focused .oj-code-shell .oj-code-side .oj-code-table .oj-code-table-cell strong {
 		font-size: 13px;
 	}
 

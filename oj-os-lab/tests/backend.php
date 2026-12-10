@@ -17,7 +17,8 @@ function is_user_logged_in(): bool { return $GLOBALS['actor'] > 0; }
 function get_current_user_id(): int { return $GLOBALS['actor']; }
 function current_user_can(string $cap): bool { return ($GLOBALS['teacher'] ?? false) && $cap === Api\AddonCapabilityKeyV1::wordpress('oj_os_lab_teach') || ($GLOBALS['siteAdmin'] ?? false) && $cap === 'manage' . '_options' || $GLOBALS['allowed'] && $cap === Api\AddonCapabilityKeyV1::wordpress('oj_os_lab_learn'); }
 function wp_verify_nonce(string $nonce, string $action): bool { return $nonce === 'test-nonce'; }
-function get_option(string $name, mixed $fallback = null): mixed { return $name === 'oj_os_lab_schema' ? '2' : $fallback; }
+function get_option(string $name, mixed $fallback = null): mixed { return $name === 'oj_os_lab_schema' ? ($GLOBALS['schemaOption'] ?? '2') : $fallback; }
+function get_user_by(string $field, string $value): object|false { return $field === 'email' && $value === 'erase@example.test' ? (object) ['ID' => 31] : false; }
 function do_action(string $name, mixed ...$args): void {}
 function rest_ensure_response(mixed $data): object { return new class($data) { public array $headers = []; public function __construct(public mixed $data) {} public function header(string $k, string $v): void { $this->headers[$k] = $v; } }; }
 class WP_Error { public function __construct(public string $code, public string $message, public array $data = []) {} }
@@ -912,4 +913,14 @@ check($policy === ['retention_days' => 0, 'project_limit' => 20, 'project_bytes'
 Plugin::recordSiteChanges($policy, ['project_limit' => 30] + $policy, ['retention_days' => '보관 일수', 'project_limit' => '프로젝트 수', 'project_bytes' => '최대 바이트', 'delete_on_uninstall' => '삭제 시 데이터 삭제']);
 check(count($schools->siteChanges) === 1 && $schools->siteChanges[0]['key'] === 'project_limit' && $schools->siteChanges[0]['before'] === 20 && $schools->siteChanges[0]['after'] === 30, 'changed site policy is recorded once, unchanged values are not');
 Plugin::$runtime = $previousRuntime;
+// Regression: the installer records schema '2'; privacy erase and site health must use the same value.
+$eraseRow = ['user_id' => 31, 'client_id' => '31313131-3131-4131-8131-313131313131', 'title' => 'erase', 'project_json' => '{}', 'project_hash' => str_repeat('0', 64), 'revision' => 1, 'updated_at' => '2026-12-07 00:00:00'];
+$GLOBALS['wpdb']->insert($GLOBALS['wpdb']->prefix . 'oj_os_lab_projects', $eraseRow, []);
+check(\OjOsLab\Storage\Installer::ready() && \OjOsLab\Support\Settings::health()['status'] === 'good', 'site health accepts the schema value the installer records');
+$erased = \OjOsLab\Support\Privacy::erase('erase@example.test');
+check($erased['items_removed'] === true && $store->list(31) === [], 'privacy eraser deletes server projects and reports the removal');
+check(\OjOsLab\Support\Privacy::erase('erase@example.test')['items_removed'] === false && \OjOsLab\Support\Privacy::erase('nobody@example.test')['items_removed'] === false, 'privacy eraser reports nothing removed when no rows exist');
+$GLOBALS['wpdb']->insert($GLOBALS['wpdb']->prefix . 'oj_os_lab_projects', $eraseRow, []); $GLOBALS['schemaOption'] = '';
+check(\OjOsLab\Support\Settings::health()['status'] === 'critical' && \OjOsLab\Support\Privacy::deleteUser(31) === 0 && count($store->list(31)) === 1, 'uninstalled storage is reported and left untouched');
+unset($GLOBALS['schemaOption']); check(\OjOsLab\Support\Privacy::deleteUser(31) === 1 && $store->list(31) === [], 'account deletion hook removes the user projects');
 echo 'OS backend checks: ' . $checks . PHP_EOL;

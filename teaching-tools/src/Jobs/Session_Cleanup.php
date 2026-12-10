@@ -47,8 +47,10 @@ final class Session_Cleanup {
 
         $expired = $wpdb->get_results(
             $wpdb->prepare(
-                "SELECT id, tool_type FROM {$sessions_table} WHERE expires_at < %s ORDER BY id ASC LIMIT %d",
+                "SELECT id, tool_type FROM {$sessions_table} sessions WHERE expires_at < %s"
+                    . " AND NOT EXISTS (SELECT 1 FROM {$wpdb->options} lifecycle WHERE lifecycle.option_name=CONCAT(%s,sessions.id)) ORDER BY id ASC LIMIT %d",
                 $cutoff,
+                \TeachingTools\Sessions\Assessment_Archive::PREFIX,
                 self::BATCH_SIZE
             )
         );

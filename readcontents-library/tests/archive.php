@@ -22,6 +22,8 @@ class WP_REST_Server { const READABLE = 'GET', CREATABLE = 'POST', EDITABLE = 'P
 class CapabilityDouble { public static function wordpress($key) { return $key; } }
 class_alias(CapabilityDouble::class, 'CodingPanda\\OjPlatform\\AddonApi\\V1\\AddonCapabilityKeyV1');
 function current_user_can($cap) { return str_ends_with($cap, '_view') ? ($GLOBALS['canView'] ?? false) : (str_ends_with($cap, '_publish') ? $GLOBALS['canPublish'] : $GLOBALS['canEdit']); }
+function get_current_user_id(): int { return 7; }
+function get_post_field($field, $id) { return $GLOBALS['posts'][(int) $id]->$field ?? ''; }
 function register_rest_route($namespace, $route, $config) { $GLOBALS['routes'][$route] = $config; }
 function oj_log_audit_event(...$args) { $GLOBALS['audit'][] = $args; }
 function __($text, ...$rest) { return $text; }
@@ -35,7 +37,7 @@ function get_post_meta($id, $key, ...$rest) { return $GLOBALS['meta'][$id][$key]
 function get_post($id) { return $GLOBALS['posts'][$id] ?? null; }
 function get_the_title($post) { return $post->post_title; }
 function is_wp_error($value) { return $value instanceof WP_Error; }
-function wp_insert_post($values, ...$rest) { $id = ++$GLOBALS['sequence']; $GLOBALS['posts'][$id] = new WP_Post(['ID' => $id] + wp_unslash($values)); return $id; }
+function wp_insert_post($values, ...$rest) { $id = ++$GLOBALS['sequence']; $GLOBALS['posts'][$id] = new WP_Post(['ID' => $id] + wp_unslash($values) + ['post_author' => get_current_user_id()]); return $id; }
 function wp_update_post($values, ...$rest) { foreach (wp_unslash($values) as $key => $value) $GLOBALS['posts'][$values['ID']]->$key = $value; return $values['ID']; }
 function wp_delete_post($id, $force = false) {
     if ((string) $id === $GLOBALS['deleteVeto']) return false;

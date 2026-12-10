@@ -1,6 +1,6 @@
 # 화면·JavaScript·REST API
 
-기준: **OJ Platform 2.18.0 / Addon API 1.17.0**, WordPress 6.6 이상, PHP 8.3 이상. 공개 PHP 타입 127개의 형식은 [API 목록](api-reference.json), 등록과 Runtime 사용법은 [PHP API](php-api.md), 실행 가능한 기본 코드는 [시작 예제](examples/oj-addon-starter/)를 참고합니다.
+기준: **OJ Platform 2.23.0 / Addon API 1.17.0**, WordPress 6.6 이상, PHP 8.3 이상. 공개 PHP 타입 127개의 형식은 [API 목록](api-reference.json), 등록과 Runtime 사용법은 [PHP API](php-api.md), 실행 가능한 기본 코드는 [시작 예제](examples/oj-addon-starter/)를 참고합니다.
 
 ## 1. 화면을 플랫폼 셸에 연결하기
 
@@ -213,6 +213,8 @@ if (accepted) {
 ## 5. 브라우저에서 자신의 REST API 호출
 
 Addon API의 Runtime gateway는 **서버 PHP API**입니다. 브라우저가 학급·문제·AI 기능을 사용할 때는 자기 애드온의 WordPress REST endpoint를 거쳐 gateway를 호출합니다. REST 경로·입력·응답 형식은 애드온이 정의합니다.
+
+AI 이미지 입력은 서버가 원본 권한·전송 동의를 확인한 뒤 [AI 요청 형식](php-api.md#ai-작업)으로 구성합니다. 플랫폼 2.23.0의 AI 업무 자동 등록과 서명 위임 v2도 코어 서버 전송에서 처리하며, 브라우저에는 서명 비밀키·위임 헤더를 전달하지 않습니다.
 
 ### 서버에서 URL과 nonce 전달
 

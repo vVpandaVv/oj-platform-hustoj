@@ -59,4 +59,19 @@ final class WordPress_Submission_Evaluation_Execution_Consent implements Submiss
 			return false;
 		}
 	}
+
+	/**
+	 * Recheck explicit original-image approval immediately before transmission.
+	 *
+	 * @param Submission_Evaluation_Work_Item $item Queued actor and routing.
+	 * @return bool
+	 */
+	public function allows_images( Submission_Evaluation_Work_Item $item ): bool {
+		try {
+			$record = Submission_External_Ai_Consent_Record::from_array( ( $this->loader )(), $this->canonical );
+			return $record->matches_routing( $item->planned_routing() ) && $record->allows_images();
+		} catch ( Throwable ) {
+			return false;
+		}
+	}
 }

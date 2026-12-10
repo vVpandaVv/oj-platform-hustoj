@@ -24,6 +24,7 @@ final class Workflow_Source {
         $id=self::id($context['evaluation']??null,'focus.activity:');if(self::id($context['assignment']??null,'focus.activity:')!==$id)throw new \DomainException('평가와 관찰 활동이 다릅니다.',403);
         $activity=Activity_Repository::find($id);if(!$activity||$activity['status']===Activity_Repository::STATUS_DELETED)throw new \DomainException('현재 관찰 활동을 찾을 수 없습니다.',403);
         $student=(int)$context['student'];$teacher=Capabilities::can_manage()&&Capabilities::can_view()&&(int)$activity['owner_user_id']===$actor;
+        if(!$teacher&&\FocusTracker\Database\Assessment_Archive::hidden($id))throw new \DomainException('현재 관찰 활동을 찾을 수 없습니다.',403);
         $revision=Context_Resolver::authorize($actor,$activity['context_type'],$activity['context_id'],$teacher?'report':'participate',$student?:null);
         if(!$revision||(!$teacher&&($operation!=='read'||$student!==$actor||!Capabilities::can_view_self())))throw new \DomainException('관찰 활동과 학생의 현재 권한을 확인하세요.',403);
         $group=preg_match('/^group:([1-9][0-9]*)$/D',$activity['context_id'],$m)?(int)$m[1]:0;

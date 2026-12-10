@@ -63,7 +63,7 @@ async function main(){
  check('Authoritative successful recovery clears stale network error',await page.locator('.ojei-notice').innerText()==='');
  check('Observe and independent safety stages are each executed once across lost responses',snapshot.providerCalls.length===6);
  await open(meta.fixed);await input().waitFor();await input().fill('아직은 모르겠어요.');loseFinal=true;await page.getByRole('button',{name:'보내기',exact:true}).click();
- await settle(async()=>await page.getByText('응시를 마쳤습니다. 선생님이 확인한 뒤 결과가 공개돼요.',{exact:true}).count()>0);
+ await settle(async()=>await page.getByText('평가 응시 완료',{exact:true}).count()>0);
  const committed=await inspect(),fixed=committed.rows.find(r=>Number(r.assignment_id)===meta.fixed),fixedPosts=posts().filter(c=>c.path.includes('/'+meta.fixed+'/'));
  check('Lost final response is resolved by actual session GET and committed zero grade remains',fixed.status==='graded'&&JSON.parse(fixed.grade).total===0&&fixedPosts.some(c=>c.injected==='lost-response-after-native-commit'));
  const totalCalls=committed.providerCalls.length,postCount=posts().length;await pulse(60000);check('Already graded authoritative state causes no more POST or AI execution',posts().length===postCount&&(await inspect()).providerCalls.length===totalCalls);
@@ -76,8 +76,10 @@ async function main(){
  await page.getByRole('button',{name:'AI 응답 다시 요청',exact:true}).click();await until(()=>posts().length>count);await sleep(100);
  check('Explicit uncertain retry retains original SDK request and performs no new provider CPU',(await inspect()).providerCalls.length===cpu);
  await rpc('POST','/fixture/provider',{});await fresh();alwaysQueued=true;const startCount=posts().length;
- await pulse(60000);await pulse(60000);await until(()=>posts().length>=startCount+6);count=posts().length;await pulse(60000);
- check('Queued-only automatic continuations have a finite six-request bound',count===startCount+6&&posts().length===count);
+ await pulse(1000);const waitSamples=[];for(let i=0;i<6;i++){waitSamples.push([await page.getByRole('button',{name:'AI 응답 다시 요청',exact:true}).isHidden(),await page.getByText(/AI가 (첫 질문을 준비하|답변을 살펴보)고 있어요/).count()>0]);await pulse(300);}
+ check('Queued continuation keeps the waiting state: no flashing retry button and the AI waiting note stays',waitSamples.every(([hidden,note])=>hidden&&note));
+ await pulse(60000);await pulse(60000);await until(()=>posts().length>=startCount+10);count=posts().length;await pulse(60000);
+ check('Queued-only automatic continuations are sent without backoff and have a finite ten-request bound',count===startCount+10&&posts().length===count);
  alwaysQueued=false;await page.getByRole('button',{name:'AI 응답 다시 요청',exact:true}).click();await settle(async()=>await input().isVisible()&&await input().getAttribute('readonly')===null);
  check('Bounded continuation leaves an explicit recovery action instead of a permanent lock',await input().getAttribute('readonly')===null);
  await input().fill('연결 확인 중에도 보존할 답변');loseAnswer=true;failReads=5;const readStart=result.calls.length;await page.getByRole('button',{name:'보내기',exact:true}).click();await page.getByRole('button',{name:'저장 상태 다시 확인',exact:true}).waitFor();
@@ -93,7 +95,7 @@ async function main(){
  await page.evaluate(()=>{window.fixtureHidden=false;document.dispatchEvent(new Event('visibilitychange'));dispatchEvent(new Event('focus'));});await settle(async()=>await input().isVisible()&&await input().getAttribute('readonly')===null);
  check('Returning focus resumes authoritative queued work without another answer',posts().length===count+1);
  const deadlineId=await fresh();await settle(async()=>await input().isVisible()&&await input().getAttribute('readonly')===null);await input().fill('시간 안에 저장할 마지막 답변');await page.getByRole('button',{name:'보내기',exact:true}).click();await until(()=>queuedState?.messages.some(m=>m.text==='시간 안에 저장할 마지막 답변'));
- await rpc('POST','/fixture/expire',{id:deadlineId});await settle(async()=>await page.getByText('응시 시간이 끝났습니다. 선생님이 확인한 뒤 결과가 공개돼요.',{exact:true}).count()>0);
+ await rpc('POST','/fixture/expire',{id:deadlineId});await settle(async()=>await page.getByText('응시 시간이 끝나 문답을 마쳤습니다.',{exact:true}).count()>0);
  const ended=(await inspect()).rows.find(r=>Number(r.assignment_id)===deadlineId);
  check('Authoritative deadline grading continues queued work after UI tracking stops, preserving the final answer',ended.status==='graded'&&JSON.parse(ended.transcript).filter(m=>m.role==='student').length===1);
  await fresh();await settle(async()=>await input().isVisible()&&await input().getAttribute('readonly')===null);

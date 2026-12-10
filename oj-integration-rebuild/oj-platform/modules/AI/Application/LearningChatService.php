@@ -213,7 +213,7 @@ final class LearningChatService
             $assignment = AiTaskAssignmentSnapshot::fromArray($payload['assignment'] ?? []);
             if ($input['mode'] === 'feedback') {
                 $input['output_contract'] = self::outputContract();
-                $answer = $this->outputs->validate($this->ai->execute($assignment, new AiTaskRequest('submission_feedback', '1', $input))->output());
+                $answer = $this->outputs->validate($this->ai->execute($assignment, new AiTaskRequest('submission_feedback', '1', $input, [], $userId))->output());
             } else {
                 $buffer = ''; $lastFlush = 0.0; $receivedText = false;
                 $filter = new ChatAnswerFilter();
@@ -235,7 +235,7 @@ final class LearningChatService
                     });
                     $lastFlush = microtime(true);
                 };
-                $request = new AiTaskRequest('learning_chat', 'learning-chat-v2', $input);
+                $request = new AiTaskRequest('learning_chat', 'learning-chat-v2', $input, [], $userId);
                 $generate = fn (AiTaskRequest $current): \CodingPanda\OjPlatform\Shared\Ai\AiTaskResponse =>
                     $this->ai instanceof \CodingPanda\OjPlatform\Shared\Ai\TextAiTaskRouter
                         ? $this->ai->executeText($assignment, $current, $delta)
@@ -246,7 +246,7 @@ final class LearningChatService
                     if ($error->safeCode() !== 'context_too_small' || $receivedText || $input['conversation'] === []) { throw $error; }
                     // Only older dialogue may be omitted; keep current question and authorized evidence intact.
                     $input['conversation'] = [];
-                    $response = $generate(new AiTaskRequest('learning_chat', 'learning-chat-v2', $input));
+                    $response = $generate(new AiTaskRequest('learning_chat', 'learning-chat-v2', $input, [], $userId));
                     $historyReduced = true;
                 }
                 $answer = $response->output();

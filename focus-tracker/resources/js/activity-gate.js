@@ -136,27 +136,32 @@
             && Number(value.startMs) < Number(value.endMs);
     }
 
-    function formatTime(value) {
+    function formatTime(value, compact) {
         if (!Number.isFinite(Number(value)) || Number(value) <= 0) { return ''; }
         var zone = typeof settings.timeZone === 'string' ? settings.timeZone : undefined;
         try {
-            var formatter = new Intl.DateTimeFormat('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit',
-                hour12: false, timeZone: zone });
-            return formatter.format(new Date(Number(value))) + ' (' + (zone || formatter.resolvedOptions().timeZone) + ')';
+            var formatter = new Intl.DateTimeFormat('ko-KR', compact ? { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: zone }
+                : { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone: zone });
+            return formatter.format(new Date(Number(value))) + (compact ? '' : ' (' + (zone || formatter.resolvedOptions().timeZone) + ')');
         } catch (error) { return new Date(Number(value)).toISOString().replace('T', ' ').slice(0, 16) + ' UTC'; }
     }
 
     function renderStatus() {
         if (!statusRoot) { return; }
+        // Page claims, current membership, window and archive authorization all
+        // come from the existing server lease. Loading/inactive/error states
+        // must not advertise observation on an unrelated or disabled class.
+        statusRoot.hidden = !current.active;
         var label;
         var detail;
         var time = '';
         var cause = '';
         var tone = 'idle';
         if (current.active) {
-            label = '기록 중'; tone = 'active';
-            detail = '지정된 활동 시간에 화면 상태와 학습 활동을 기록하고 있습니다.';
-            time = '예정 종료: ' + formatTime(current.activeUntilMs);
+            label = '집중도 관찰 · 기록 중'; tone = 'active';
+            detail = (config.noticeText || '지정된 활동 시간에 화면 상태와 학습 활동을 기록합니다.')
+                + ' 예정 종료: ' + formatTime(current.activeUntilMs) + '.';
+            time = '종료 ' + formatTime(current.activeUntilMs, true);
         } else if (current.reason === 'account_changed') {
             label = '학습 활동 기록 일시 중지'; tone = 'warning';
             detail = '로그인·권한 확인이 필요합니다. 페이지를 새로고침해 주세요.';
@@ -211,6 +216,7 @@
     function installStatus() {
         if (typeof document.createElement !== 'function' || !document.body || statusRoot) { return; }
         statusRoot = document.createElement('section');
+        statusRoot.hidden = true;
         statusRoot.setAttribute('data-ftk-activity-status', '');
         statusRoot.setAttribute('role', 'status');
         statusRoot.setAttribute('aria-live', 'polite');
@@ -220,7 +226,10 @@
         statusDetail = document.createElement('p'); statusDetail.setAttribute('data-ftk-gate-detail', '');
         statusCause = document.createElement('p'); statusCause.setAttribute('data-ftk-gate-cause', '');
         statusTime = document.createElement('p'); statusTime.setAttribute('data-ftk-gate-time', '');
-        statusRoot.appendChild(statusLabel); statusRoot.appendChild(statusDetail); statusRoot.appendChild(statusCause); statusRoot.appendChild(statusTime);
+        var information = document.createElement('details'); information.setAttribute('data-ftk-gate-information', '');
+        var summary = document.createElement('summary'); summary.textContent = '기록 안내';
+        information.appendChild(summary); information.appendChild(statusDetail); information.appendChild(statusCause);
+        statusRoot.appendChild(statusLabel); statusRoot.appendChild(statusTime); statusRoot.appendChild(information);
         var forms = document.querySelectorAll('form[data-oj-submission-form]');
         var matched = null;
         for (var index = 0; index < forms.length; index += 1) {

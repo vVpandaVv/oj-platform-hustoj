@@ -44,8 +44,8 @@ InterviewAI::$asker = static function (string $mode, array $input) use (&$provid
             if ($providerMode === 'conflict' && $mode === 'socratic_verify') { $score = 10; }
             $items[] = ['criterion' => $index + 1, 'state' => $scored ? 'scored' : 'unobserved',
                 'score' => $score, 'origin' => $scored ? 'student' : 'absent', 'settled' => $scored,
-                'evidence' => $scored ? [['answer' => $last['answer'], 'quote' => $last['text']]] : [],
-                'boundaryEvidence' => $scored ? [['answer' => $last['answer'], 'quote' => $last['text']]] : [], 'reason' => $scored ? '등록된 수행 기준과 실제 답변을 대조했다.' : '충분한 학생 수행을 아직 확인하지 못했다.',
+                'evidence' => $scored ? [['answer' => $last['answer'], 'segment' => $last['segments'][0]['segment']]] : [],
+                'boundaryEvidence' => $scored ? [['answer' => $last['answer'], 'segment' => $last['segments'][0]['segment']]] : [], 'reason' => $scored ? '등록된 수행 기준과 실제 답변을 대조했다.' : '충분한 학생 수행을 아직 확인하지 못했다.',
                 'gap' => $scored ? '' : '추가 근거 확인'];
         }
         return ['items' => $items];

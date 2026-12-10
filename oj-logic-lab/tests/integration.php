@@ -7,7 +7,7 @@ require_once $platform . '/src/Kernel/Autoloader.php';
 \CodingPanda\OjPlatform\Kernel\Autoloader::register($platform);
 require_once $root . '/src/Core/Autoloader.php';
 \OjLogicLab\Core\Autoloader::register();
-define('OJ_LOGIC_LAB_VERSION', '1.2.0');
+define('OJ_LOGIC_LAB_VERSION', '1.2.1');
 define('OJ_LOGIC_LAB_FILE', $root . '/oj-logic-lab.php');
 function home_url(string $path): string { return 'https://example.test' . $path; }
 function get_current_user_id(): int { return 7; }

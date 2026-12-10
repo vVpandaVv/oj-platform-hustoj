@@ -72,16 +72,14 @@ final class OpenAiCompatibleClient implements AiProviderClient, \CodingPanda\OjP
         array $messages,
         int $maxOutputTokens
     ): array {
+        $nativeMetadata = $this->http->usesManager($profile);
         $response = $this->http->post($profile, '/v1/chat/completions', [
             'model' => $profile->model(),
-            'messages' => array_map(static function (array $message): array {
+            'messages' => array_map(static function (array $message) use ($nativeMetadata): array {
                 if (! isset($message['images'])) {
                     return $message;
                 }
-                $parts = [['type' => 'text', 'text' => $message['content']]];
-                foreach ($message['images'] as $image) {
-                    $parts[] = ['type' => 'image_url', 'image_url' => ['url' => 'data:' . $image['mime'] . ';base64,' . $image['data']]];
-                }
+                $parts = \CodingPanda\OjPlatform\Shared\Ai\AiImagePayload::openAiParts($message, $nativeMetadata);
                 return ['role' => $message['role'], 'content' => $parts];
             }, $messages),
             'temperature' => 0.2,

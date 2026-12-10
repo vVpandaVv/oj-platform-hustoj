@@ -1,0 +1,2589 @@
+{
+ "id": "oj-network-lab",
+ "title": "OJ Network Lab",
+ "version": "2.2.0-rc.2",
+ "kind": "addon",
+ "source": "oj-network-lab",
+ "mainFile": "oj-network-lab.php",
+ "summary": "브라우저 Web Worker의 이산 사건 시뮬레이터로 PC·서버·허브·스위치·라우터·방화벽과 가상 VPN을 구성하고, Linux·IOS·FortiOS·Windows CLI와 패킷 타임라인으로 통신과 장애를 실습하는 OJ Platform 애드온입니다. PHP는 권한·본인 프로젝트 저장·플랫폼 등록·평가 참여 자원 어댑터만 담당합니다.",
+ "updated": "2026-12-07",
+ "chapters": {
+  "concept": [
+   {
+    "h3": "목적"
+   },
+   {
+    "p": "OJ Network Lab은 별도 Linux 실습 서버·Docker·외부 장비 없이 **브라우저 안의 가상 네트워크**에서 PC·서버·허브·스위치·라우터·방화벽을 배치하고 케이블로 연결한 뒤, 장비별 CLI(Linux·IOS XE·FortiOS·Windows CMD/PowerShell)로 설정하고 `ping`·`traceroute`·`curl`·`dig` 같은 명령과 패킷 타임라인으로 통신 결과와 장애 원인을 관찰하는 실습실(D-015 T7)입니다."
+   },
+   {
+    "p": "해결하는 문제는 세 가지입니다. ① 학교 환경에서 실습용 네트워크 장비나 가상 머신을 학생마다 준비하기 어렵다. ② 실제 장비는 패킷이 어디서 왜 버려졌는지 보이지 않는다. ③ 교재 단원별로 같은 초기 구성을 반복해서 열어야 한다. 이 제품은 모든 패킷 계산을 Web Worker의 결정적 이산 사건 시뮬레이터(`Engine`)에서 수행하고, 사건마다 `판정 근거`를 기록해 보여 주며, 교재 링크(`?exercise=l01`~`l23`)·운영 과정 링크(`?course=`)·내장 예제(`?scenario=`)로 같은 시작 구성을 엽니다."
+   },
+   {
+    "p": "WordPress 쪽 PHP는 로그인·애드온 권한 확인, 본인 프로젝트 서버 저장(전용 테이블), 플랫폼 Addon API 등록(메뉴·콘솔 페이지·권한·챗봇 문맥·개인정보 재고·학습 작업 공간·참여 자원 어댑터), 설정 화면, 개인정보 내보내기·삭제 및 계정 삭제에 따른 서버 프로젝트 정리만 담당합니다. 패킷 단위 서버 요청이나 상태 폴링은 없습니다."
+   },
+   {
+    "h3": "사용자와 역할"
+   },
+   {
+    "table": {
+     "head": [
+      "사용자",
+      "애드온 권한(키)",
+      "D-014 단계",
+      "할 수 있는 일"
+     ],
+     "rows": [
+      [
+       "학생",
+       "네트워크 실습 참여 (`oj_network_lab_learn`)",
+       "learner",
+       "학생 화면 `/oj-addons/oj-network-lab/learn`에서 실습, 본인 프로젝트 서버 저장·불러오기·삭제(최대 20개), 로컬 초안·파일 내보내기"
+      ],
+      [
+       "교사",
+       "네트워크 실습 교사 (`oj_network_lab_teach`)",
+       "educator",
+       "콘솔 실습실 `/oj-console/addons/oj-network-lab`(학생과 같은 작업면 + 공유 실습 자료 컨트롤), 수업·평가에서 실습 자료 선택(`choices`), 본인 프로젝트 REST"
+      ],
+      [
+       "운영자",
+       "네트워크 실습 설정 (`oj_network_lab_settings`)",
+       "operator",
+       "콘솔 설정 `/oj-console/addons/oj-network-lab/settings`에서 서버 보관 일수·삭제 시 데이터 삭제 정책"
+      ],
+      [
+       "게스트",
+       "없음",
+       "-",
+       "접근 불가. REST는 401 `ojnl_login`, 페이지는 플랫폼이 권한 검사"
+      ]
+     ]
+    }
+   },
+   {
+    "p": "WordPress 저장 권한 키는 `AddonCapabilityKeyV1::wordpress()` 변환 결과(`oj_addon_oj_network_lab_learn` 등)입니다. 학생 역할에 자동 부여하지 않으며 `oj_platform_unprivileged_addon_capabilities` 필터로 learn 권한만 '비특권 권한'으로 선언합니다. 교사도 다른 사용자의 프로젝트는 열 수 없습니다(모든 쿼리가 `user_id`로 한정)."
+   },
+   {
+    "h3": "범위(포함·제외)"
+   },
+   {
+    "h4": "포함"
+   },
+   {
+    "ul": [
+     "토폴로지 편집: 장비 추가·삭제·이동·여러 선택·영역 선택·케이블 연결/끊기/삭제, 되돌리기/다시 하기(최대 50회·4MiB), 확대·축소·맞춤·전체 화면",
+     "장비 모델: 6종(`pc`,`server`,`hub`,`switch`,`router`,`firewall`) × CLI 프로필 4종(`linux`,`windows`,`ios`,`fortios`), 물리 포트 수·속도·매체·L2/L3 역할, 처리 용량·버퍼·테이블·세션 한도",
+     "프로토콜 모델: Ethernet·ARP·MAC 학습·VLAN access/trunk·IPv4 정적 라우팅·ICMP·UDP DNS(+TCP DNS)·DHCP DORA·HTTP/TCP 단순 모델·nftables 부분집합·NAT·WireGuard·FortiOS IPsec(IKEv2/ESP 상태 모델)·IPv6(NS/NA·SLAAC·DHCPv6·PMTU)·OSPFv2 단일 영역·eBGP·RSTP/LACP·QoS·HA(VRRP 유사)·PoE/무선·원격 SSH/Telnet/WinRM/RDP 모델·SNMP/Syslog/NTP/LLDP/CDP",
+     "실습 자료: 내장 예제 21종(01~20 + 자유 구성), 교재 단원 L01~L23, 운영 과정 12개·55단계·164명령, 개인 문제(조건 검증)·예약 장애·스냅샷/재현",
+     "저장: IndexedDB 로컬 초안·복구 사본, 서버 프로젝트(REST), JSON 파일 가져오기·내보내기, PCAP·관측 JSON 내보내기",
+     "평가 참여 자원 어댑터(부모 평가가 배정한 실습 자료만 열기), 수업 공유용 실습 템플릿, 챗봇 문맥 제공"
+    ]
+   },
+   {
+    "h4": "제외"
+   },
+   {
+    "ul": [
+     "학급별 배정·교사 보고서·제출 현황·공식 채점·결과 공개(자체 평가 없음. 부모 평가의 자료 어댑터일 뿐)",
+     "실제 OS·펌웨어·셸 실행, 실제 암호화(VPN 키는 `sim-` 가상 키), HTTPS/TLS, 허브 CSMA/CD·RF 물리, OSPFv3·iBGP·MP-BGP·route-map·ECMP·VRF, Windows IPv6",
+     "명령어·패킷 원문의 서버 저장, 외부 네트워크 접속, shortcode"
+    ]
+   },
+   {
+    "h3": "의존성과 요구 사항"
+   },
+   {
+    "table": {
+     "head": [
+      "항목",
+      "요구",
+      "근거"
+     ],
+     "rows": [
+      [
+       "PHP",
+       "8.3 이상 (`PHP_VERSION_ID >= 80300`)",
+       "`oj-network-lab/src/Core/Plugin.php`"
+      ],
+      [
+       "WordPress",
+       "6.6 이상, 사이트별 활성화만(네트워크 활성화 시 `wp_die`)",
+       "`oj-network-lab/oj-network-lab.php`"
+      ],
+      [
+       "OJ Platform",
+       "`>=2.18.0 <3.0.0` (`OJ_PLATFORM_VERSION`)",
+       "`_release-kit/plugins.json`"
+      ],
+      [
+       "Addon API",
+       "`^1.17` (`OJ_PLATFORM_ADDON_API_VERSION >= 1.17.0`)",
+       "`oj-network-lab/src/Addon/Registration.php`"
+      ],
+      [
+       "DB",
+       "InnoDB, `GET_LOCK`/`RELEASE_LOCK` 지원(MySQL/MariaDB)",
+       "`oj-network-lab/src/Storage/Projects.php`"
+      ],
+      [
+       "브라우저",
+       "ES 모듈 동적 `import()`, module Web Worker, IndexedDB, `<dialog>`, `crypto.randomUUID`, CSS 컨테이너 쿼리",
+       "`oj-network-lab/resources/js/app.js`"
+      ],
+      [
+       "외부 서비스",
+       "없음. AI 키 불필요",
+       "`oj-network-lab/README.md`"
+      ]
+     ]
+    }
+   },
+   {
+    "p": "선택 기능의 대체 동작: 플랫폼에 `AddonParticipationRuntimeContextV1`이 없으면 참여 가드는 항상 허용(`managed=false`)합니다. `AddonPracticeTemplateV1`이 없으면 학습 작업 공간은 단순 페이지 링크로 등록하고 공유 실습 자료 컨트롤·`oj_lab_design` 포스트 타입을 만들지 않습니다. `AddonSchoolRuntimeContextV1`(D-013)이 없으면 설정 변경 기록을 남기지 않습니다. `window.OJP.chatContext`가 없으면 챗봇 문맥 연결을 건너뜁니다."
+   },
+   {
+    "note": "활성화 검사는 PHP 8.3, OJ Platform 2.18.0, Addon API 1.17.0 이상이며, 실패 문구도 2.2.0-rc.2부터 같은 값을 안내합니다(이전 판은 옛 값 2.5.9 / 1.9를 표시)."
+   }
+  ],
+  "features": [
+   {
+    "h3": "기능 목록"
+   },
+   {
+    "table": {
+     "head": [
+      "ID",
+      "기능",
+      "사용자",
+      "설명",
+      "근거"
+     ],
+     "rows": [
+      [
+       "F-01",
+       "실습실 작업면",
+       "학생·교사",
+       "토폴로지(SVG) + 장비 터미널/패킷 타임라인을 한 화면에 배치. 콘솔은 `is-console` 클래스로 중복 제목 숨김",
+       "`oj-network-lab/resources/js/workbench-view.js`"
+      ],
+      [
+       "F-02",
+       "장비 추가",
+       "학생·교사",
+       "장비 종류·명령 환경(권장 CLI/Linux/IOS XE/FortiOS/Windows)·물리 포트 수(1~52)·스위치 L2/L3·포트 속도·매체·처리 용량 사양을 골라 추가. 최대 20대",
+       "`oj-network-lab/resources/js/workspace-ui.js`"
+      ],
+      [
+       "F-03",
+       "케이블 연결·편집",
+       "학생·교사",
+       "연결 모드에서 두 장비 차례 선택 또는 연결점 드래그 → 빈 Ethernet 포트 선택. 지연(0~2000ms)·손실(0~100%)·속도(1~10000Mbps). 끊기/복구/삭제. 최대 40개",
+       "`oj-network-lab/resources/js/app.js`"
+      ],
+      [
+       "F-04",
+       "여러 선택·이동·삭제",
+       "학생·교사",
+       "Shift/Ctrl/⌘+클릭, 영역 드래그, Ctrl/⌘+A, 방향키 이동, Delete는 확인 후 연결 케이블과 함께 삭제",
+       "`oj-network-lab/resources/js/topology-selection.js`"
+      ],
+      [
+       "F-05",
+       "토폴로지 이력",
+       "학생·교사",
+       "↶/↷, Ctrl/⌘+Z, Ctrl/⌘+Shift+Z, Ctrl+Y. 최대 50회·총 4MiB. 토폴로지만 되돌리고 CLI 설정은 유지",
+       "`oj-network-lab/resources/js/topology-history.js`"
+      ],
+      [
+       "F-06",
+       "보기 조정",
+       "학생·교사",
+       "−/배율/＋/맞춤/⛶ 전체 화면, Ctrl/⌘+휠, 두 손가락 확대, 빈 캔버스 끌기",
+       "`oj-network-lab/resources/js/topology-controls.js`"
+      ],
+      [
+       "F-07",
+       "장비 설정 시트",
+       "학생·교사",
+       "기본 정보 → 개별 포트 → 정적 경로·웹/DNS/DHCP 서비스 → 장비 관리(하드웨어·처리 용량·CLI 프로필 교체). `설정 적용` 시 Worker `configure`",
+       "`oj-network-lab/resources/js/app.js`"
+      ],
+      [
+       "F-08",
+       "장비 CLI",
+       "학생·교사",
+       "프로필별 명령 해석, `help`/`?`, Tab 완성, 이력, Ctrl+C 중단, Ctrl+L, 여러 줄 붙여넣기(최대 100줄·줄당 2048자)",
+       "`oj-network-lab/resources/js/cli.js`"
+      ],
+      [
+       "F-09",
+       "Linux 명령",
+       "학생·교사",
+       "`ip addr/route/link`, `ping`, `traceroute -I`, `curl`, `dig`, `dhclient`, `nft`, `wg`/`wg-quick`, `tcpdump`, `iperf3`, IPv6 `-6` 계열",
+       "`oj-network-lab/resources/js/commands.js`"
+      ],
+      [
+       "F-10",
+       "IOS XE CLI",
+       "학생·교사",
+       "enable/configure terminal/interface, VLAN·trunk·SVI·서브인터페이스, 정적 경로, ACL, NAT, OSPF, BGP, running/startup 저장·reload",
+       "`oj-network-lab/resources/js/cli-ios.js`"
+      ],
+      [
+       "F-11",
+       "FortiOS CLI",
+       "학생·교사",
+       "config/edit/set/next/end/abort, 주소·서비스 객체, 정책, NAT, IPsec phase1/phase2, automatic/manual 저장",
+       "`oj-network-lab/resources/js/cli-fortios.js`"
+      ],
+      [
+       "F-12",
+       "Windows CMD/PowerShell",
+       "학생·교사",
+       "ipconfig·ping·tracert·route·nslookup·findstr, PowerShell 네트워크/방화벽 cmdlet·객체 파이프, Test-NetConnection",
+       "`oj-network-lab/resources/js/cli-windows.js`"
+      ],
+      [
+       "F-13",
+       "출력 분석 도구",
+       "학생·교사",
+       "`grep`,`head`,`tail`,`wc`,`sort`,`uniq`,`cut`,`cat`, 가상 경로·설정 비교. IOS·FortiOS는 `lab` 접두사, IOS `| include`",
+       "`oj-network-lab/resources/js/output-tools.js`"
+      ],
+      [
+       "F-14",
+       "실행 제어",
+       "학생·교사",
+       "실행·일시정지·한 단계·통신 중지·실행 초기화, `명령 실행 후 자동 진행` 체크, 가상 시계 표시",
+       "`oj-network-lab/resources/js/worker.js`"
+      ],
+      [
+       "F-15",
+       "패킷 타임라인",
+       "학생·교사",
+       "최근 150건(가상 ms·장비·포트·처리·통신·판정 근거), 선택 장비만 필터, 행 클릭 시 패킷 추적, 관측 JSON 내보내기",
+       "`oj-network-lab/resources/js/workbench-view.js`"
+      ],
+      [
+       "F-16",
+       "상태 탭",
+       "학생·교사",
+       "ARP·ND·FDB·conntrack·NAT·VPN·IPsec·OSPF/BGP·QoS·용량·관리 세션 상태 표시",
+       "`oj-network-lab/resources/js/engine.js`"
+      ],
+      [
+       "F-17",
+       "내장 예제",
+       "학생·교사",
+       "`LESSONS` 21종(01 허브와 스위치 ~ 20 PoE·무선, 자유 구성). `예제 열기` 시 현재 작업은 복구 사본으로 보관",
+       "`oj-network-lab/resources/js/scenarios.js`"
+      ],
+      [
+       "F-18",
+       "교재 링크",
+       "학생",
+       "`?exercise=l01`~`l23` → `CURRICULUM` 항목의 시나리오와 단원 제목·목표 표시. 우선순위 exercise > course > scenario",
+       "`oj-network-lab/resources/js/curriculum.js`"
+      ],
+      [
+       "F-19",
+       "단계별 운영 학습",
+       "학생·교사",
+       "12개 과정(`ssh`~`recovery`), 단계별 목표·명령(`터미널에 넣기`)·확인할 결과·결과가 다를 때. 자동 실행·채점 없음",
+       "`oj-network-lab/resources/js/operations-course-ui.js`"
+      ],
+      [
+       "F-20",
+       "운영 실습 시트",
+       "학생·교사",
+       "선택 장비 운영 설정, 예약 장애, 방향별 회선 품질, 설정 스냅샷과 재현, 실습 문제, 패킷 분석(PCAP), 운영 명령 안내",
+       "`oj-network-lab/resources/js/operations-ui.js`"
+      ],
+      [
+       "F-21",
+       "실습 문제 검증",
+       "학생·교사",
+       "문제(최대 16개)마다 조건 1~12개(`ping`,`http`,`link`,`power`,`stp`,`sessions`)를 복제 엔진에서 판정. `lab exercise check ID`",
+       "`oj-network-lab/resources/js/workshop.js`"
+      ],
+      [
+       "F-22",
+       "하드웨어·용량·부하 실험",
+       "학생·교사",
+       "포트 속도·매체·L2/L3, 처리량·버퍼·MAC/이웃/FIB/정책/세션/NAT 한도, 프리셋 4종, 가상 UDP 부하 실험",
+       "`oj-network-lab/resources/js/capacity.js`"
+      ],
+      [
+       "F-23",
+       "로컬 초안",
+       "학생·교사",
+       "IndexedDB `drafts` 스토어. 변경 600ms 후 저장, 문맥별 복구 사본 최대 20개, `로컬 초안 삭제`",
+       "`oj-network-lab/resources/js/app.js`"
+      ],
+      [
+       "F-24",
+       "서버 저장",
+       "학생·교사",
+       "상단 `서버 저장`, 변경 시 30~33초 자동 저장, 낙관적 잠금(revision)·중복 요청 방지(clientId)·충돌 해결",
+       "`oj-network-lab/src/Storage/Projects.php`"
+      ],
+      [
+       "F-25",
+       "내 프로젝트",
+       "학생·교사",
+       "서버 목록(최대 20, 최근 갱신순)·열기·서버에서 삭제, 이 브라우저의 복구 사본 복구",
+       "`oj-network-lab/resources/js/app.js`"
+      ],
+      [
+       "F-26",
+       "파일 가져오기·내보내기",
+       "학생·교사",
+       "`oj-network-lab.json` 다운로드, 256KiB 이하 JSON 가져오기(엔진 검증)",
+       "`oj-network-lab/resources/js/app.js`"
+      ],
+      [
+       "F-27",
+       "PCAP 다운로드",
+       "학생·교사",
+       "모델 Ethernet 캡처를 PCAP 바이트로 생성(장비 지정 가능)",
+       "`oj-network-lab/resources/js/packet-capture.js`"
+      ],
+      [
+       "F-28",
+       "명령어 도움말",
+       "학생·교사",
+       "Linux / 장비 CLI IOS·FortiOS / Windows / 출력 분석 도구 / 재현 범위와 전체 명령 / 장비 용량과 부하 실험",
+       "`oj-network-lab/resources/js/app.js`"
+      ],
+      [
+       "F-29",
+       "챗봇 문맥",
+       "학생·교사",
+       "`addon.oj_network_lab.chat` 제공자. 장치·링크 요약, 선택 장비 공개 설정, 최근 터미널 40줄(인증 관련 줄 제외)",
+       "`oj-network-lab/src/Addon/Registration.php`"
+      ],
+      [
+       "F-30",
+       "실습 자료 공유·수업 작업 공간",
+       "교사",
+       "`AddonPracticeTemplateV1`로 기본 실습실(`workbench`) 또는 본인 서버 프로젝트(`project:소유자:id:revision`)를 수업 자료로 제공. `oj_assessment_share_providers_v2` 필터 등록",
+       "`oj-network-lab/src/Addon/PracticeTemplates.php`"
+      ],
+      [
+       "F-31",
+       "평가 참여 자원 어댑터",
+       "교사·학생",
+       "부모 평가가 배정한 자료만 열기(`resolve`/`choices`/`request`), 참여 중 저장본에 부모 응시 지문 기록",
+       "`oj-network-lab/src/Addon/ParticipationResources.php`"
+      ],
+      [
+       "F-32",
+       "설정 화면",
+       "운영자",
+       "서버 프로젝트 보관 일수(0~3650), 플러그인 삭제 시 데이터 삭제",
+       "`oj-network-lab/src/Support/Settings.php`"
+      ],
+      [
+       "F-33",
+       "보관 기간 정리",
+       "시스템",
+       "일일 크론 `oj_network_lab_cleanup`이 보관 기간 지난 행을 최대 500개 삭제",
+       "`oj-network-lab/src/Core/Plugin.php`"
+      ],
+      [
+       "F-34",
+       "개인정보 도구·감사",
+       "운영자",
+       "WP 개인정보 내보내기/삭제 등록, 계정 삭제 훅, `oj_network_lab_audit` 액션과 `oj_log_audit_event`",
+       "`oj-network-lab/src/Support/Privacy.php`"
+      ],
+      [
+       "F-35",
+       "사이트 건강",
+       "운영자",
+       "도구 › 사이트 건강에 '네트워크 실습 저장소' 직접 검사",
+       "`oj-network-lab/src/Support/Settings.php`"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "기능 상태와 제한"
+   },
+   {
+    "table": {
+     "head": [
+      "항목",
+      "한도·상태",
+      "근거"
+     ],
+     "rows": [
+      [
+       "장비/링크",
+       "20 / 40",
+       "`oj-network-lab/resources/js/model.js`"
+      ],
+      [
+       "인터페이스",
+       "물리 52, 물리+논리 64, 규칙 64(장비당)",
+       "`oj-network-lab/resources/js/hardware.js`"
+      ],
+      [
+       "프로젝트 JSON",
+       "250,000바이트(클라이언트·서버 모두), 요청 본문 262,144바이트",
+       "`oj-network-lab/src/Storage/ProjectValidator.php`"
+      ],
+      [
+       "엔진 사건",
+       "대기 20,000 / 초기화 전 총 100,000 / trace 1,000(화면 150) / 진행 중 통신 20 / 터미널 400줄",
+       "`oj-network-lab/resources/js/engine.js`"
+      ],
+      [
+       "L2 루프",
+       "프레임 128홉 초과 시 진단과 함께 정지",
+       "`oj-network-lab/resources/js/engine.js`"
+      ],
+      [
+       "서버 프로젝트",
+       "사용자당 20개, 저장 간격 2초 미만이면 429",
+       "`oj-network-lab/src/Storage/Projects.php`"
+      ],
+      [
+       "스냅샷/재현",
+       "스냅샷 8개, 재현 기록 50회·200KB, 실행 중에만 유지",
+       "`oj-network-lab/resources/js/workshop.js`"
+      ],
+      [
+       "예약 장애/문제",
+       "장애 32개(0~3,600,000ms), 문제 16개·힌트 5개·조건 12개",
+       "`oj-network-lab/resources/js/lab-config.js`"
+      ],
+      [
+       "가상 파일",
+       "장비당 8개·파일당 UTF-8 24KB",
+       "`oj-network-lab/src/Storage/OperationsValidator.php`"
+      ]
+     ]
+    }
+   },
+   {
+    "p": "상태 플래그: 버전 `2.2.0-rc.2`(릴리스 후보), 엔진/저장 형식 버전 `2.0.0-rc.5`. 프로젝트 schema 1·2를 읽고 항상 schema 2로 저장합니다. 클라이언트는 엔진 버전 27개(1.0.0-rc.1~2.0.0-rc.5)의 파일을 읽지만, **서버 저장은 `engine`이 정확히 `2.0.0-rc.5`일 때만** 통과합니다(클라이언트가 `validateProject`로 항상 현재 버전으로 바꿔 보냄)."
+   },
+   {
+    "h4": "코드에서 확인한 알려진 한계"
+   },
+   {
+    "ul": [
+     "`Privacy::deleteUser()`·`Settings::health()`·REST 저장소 검사·`maybeInstall`은 모두 `Installer::ready()`(옵션 `oj_network_lab_schema` === `Installer::SCHEMA` = `'2'`)로 저장소 준비를 판정합니다. 2.2.0-rc.2부터 계정 삭제·개인정보 삭제 요청이 서버 프로젝트를 실제로 지우고, 사이트 건강은 테이블이 준비되면 정상(good)으로 표시합니다. 이전 판(2.2.0-rc.1 이하)은 두 검사가 `'1'`과 비교해 삭제 없이 성공을 보고하고 사이트 건강이 항상 치명(critical)이었습니다. 회귀 검사는 `tests/backend.php`.",
+     "개인정보 삭제 응답의 `items_removed`는 `Projects::erase()`가 실제로 지운 행 수가 1 이상일 때만 참입니다(`deleteUser()`가 삭제 건수를 반환).",
+     "OSPF/BGP는 설정 변화 후 가상 500ms에 안정 상태를 계산하는 모델이며 Hello/Dead/Hold 타이머를 재현하지 않습니다.",
+     "패킷 타임라인·터미널·재현 기록·토폴로지 이력·운영 과정 열람 위치는 서버에 저장하지 않으며 새로고침하면 사라집니다.",
+     "숨긴 탭에서는 엔진을 일시정지(`visibilitychange` → `pause`)합니다."
+    ]
+   }
+  ],
+  "data": [
+   {
+    "h3": "데이터베이스 테이블"
+   },
+   {
+    "h4": "`{prefix}oj_network_lab_projects`"
+   },
+   {
+    "p": "사용자별 서버 프로젝트. `Installer::install()`이 `dbDelta`로 생성하며 열 9개가 모두 있을 때만 `oj_network_lab_schema = '2'`를 기록합니다."
+   },
+   {
+    "table": {
+     "head": [
+      "열",
+      "타입",
+      "널",
+      "기본값",
+      "설명"
+     ],
+     "rows": [
+      [
+       "`id`",
+       "bigint unsigned AUTO_INCREMENT",
+       "NOT NULL",
+       "-",
+       "PK. 프로젝트 번호"
+      ],
+      [
+       "`user_id`",
+       "bigint unsigned",
+       "NOT NULL",
+       "-",
+       "소유자 WP 사용자 ID. 모든 조회·수정·삭제 조건"
+      ],
+      [
+       "`client_id`",
+       "varchar(36)",
+       "NOT NULL",
+       "-",
+       "최초 POST 시 브라우저가 만든 UUID(`^[a-f0-9-]{36}$`). 같은 요청 재전송을 같은 행으로 처리"
+      ],
+      [
+       "`title`",
+       "varchar(80)",
+       "NOT NULL",
+       "-",
+       "`sanitize_text_field(project.title)`"
+      ],
+      [
+       "`project_json`",
+       "longtext",
+       "NOT NULL",
+       "-",
+       "검증된 프로젝트 JSON(`JSON_UNESCAPED_UNICODE|SLASHES`), 최대 250,000바이트"
+      ],
+      [
+       "`project_hash`",
+       "char(64)",
+       "NOT NULL",
+       "-",
+       "`sha256(project_json)`. 동일 내용 재저장 시 갱신 생략"
+      ],
+      [
+       "`participation_parent`",
+       "text",
+       "NULL",
+       "NULL",
+       "부모 평가 참여 중 저장한 사본의 지문(`parentFingerprint`). 일반 저장은 NULL"
+      ],
+      [
+       "`revision`",
+       "bigint unsigned",
+       "NOT NULL",
+       "1",
+       "낙관적 잠금 버전. UPDATE마다 +1"
+      ],
+      [
+       "`updated_at`",
+       "datetime",
+       "NOT NULL",
+       "-",
+       "UTC 갱신 시각(`gmdate`)"
+      ]
+     ]
+    }
+   },
+   {
+    "code": "PRIMARY KEY (id)\nUNIQUE KEY owner_client (user_id, client_id)\nKEY owner_updated (user_id, updated_at)\nKEY retention (updated_at)\nENGINE=InnoDB {charset_collate}"
+   },
+   {
+    "ul": [
+     "소유: 이 애드온 전용. 플랫폼·채점기 테이블은 건드리지 않습니다.",
+     "정리: ① 보관 일수 > 0이면 일일 크론이 `updated_at < now - days` 행을 `LIMIT 500` 삭제 ② 본인의 REST DELETE ③ WordPress 개인정보 삭제와 delete_user/wpmu_delete_user에서 본인 서버 프로젝트 삭제 ④ `oj_network_lab_delete_on_uninstall`이 켜진 상태에서 플러그인 삭제 시 `DROP TABLE`. 2.2.0-rc.2의 개인정보 삭제는 현재 스키마 옵션 2를 `Installer::ready`로 확인하며 실제 삭제 행 수가 0보다 클 때만 items_removed=true를 반환한다. 미설치 상태·해당 사용자 없음·프로젝트 없음은 0건이다. 브라우저 IndexedDB 초안은 서버 개인정보 삭제로 제거되지 않는다.",
+     "동시성: 저장마다 `GET_LOCK('ojnl_' + sha256(table:owner)[0:40], 0)`을 잡고, 못 잡으면 429 '저장 중입니다'."
+    ]
+   },
+   {
+    "h3": "옵션·설정"
+   },
+   {
+    "table": {
+     "head": [
+      "옵션",
+      "타입",
+      "기본값",
+      "뜻"
+     ],
+     "rows": [
+      [
+       "`oj_network_lab_schema`",
+       "string",
+       "''",
+       "저장소 준비 상태. `'2'`가 아니면 REST 503 `ojnl_storage`. autoload no"
+      ],
+      [
+       "`oj_network_lab_install_retry`",
+       "int(타임스탬프)",
+       "0",
+       "`plugins_loaded`(우선순위 12)의 자동 설치 재시도 억제 시각(+60초). 성공 시 삭제"
+      ],
+      [
+       "`oj_network_lab_retention_days`",
+       "int",
+       "0",
+       "서버 프로젝트 보관 일수. 0=무기한, 0~3650으로 고정"
+      ],
+      [
+       "`oj_network_lab_delete_on_uninstall`",
+       "bool",
+       "false",
+       "플러그인 삭제 시 테이블·옵션 삭제 여부"
+      ]
+     ]
+    }
+   },
+   {
+    "p": "두 정책 옵션은 `register_setting('oj_network_lab', …)`로도 등록되어 있으나 화면은 콘솔 설정 페이지뿐입니다(wp-admin 설정 화면 없음). `update_option_*` 훅에서 `Plugin::audit('settings')`를 호출하고, 저장 시 D-013 학교 게이트웨이가 있으면 `recordSiteChange`로 '운영 › 변경 기록'에 남깁니다(라벨: '네트워크 실습 서버 프로젝트 보관 일수', '네트워크 실습 삭제 시 데이터 삭제')."
+   },
+   {
+    "h3": "메타·임시 데이터"
+   },
+   {
+    "table": {
+     "head": [
+      "종류",
+      "이름",
+      "내용"
+     ],
+     "rows": [
+      [
+       "크론",
+       "`oj_network_lab_cleanup` (daily, 활성화 1시간 뒤 시작)",
+       "보관 기간 정리"
+      ],
+      [
+       "커스텀 포스트 타입",
+       "`oj_lab_design`",
+       "`AddonPracticeTemplateV1`이 있을 때만 `init`에서 등록. public false, UI·REST 없음, `capability_type` `oj_lab_template`, `map_meta_cap`. 받은 교사의 개인 실습 설계(공유 실습 자료 업로드) 저장용으로 플랫폼 템플릿 호스트가 사용"
+      ],
+      [
+       "IndexedDB",
+       "DB `oj-network-lab-{siteKey}-{userId}` v1, 스토어 `drafts`",
+       "`siteKey` = `sha256(home_url('/'))` 앞 16자. 키 `current`(일반 마지막 초안), `backup:{clientId}`, `exercise:{l01}:backup:{clientId}`, `course:{id}:backup:{clientId}`, `lesson:{lab_ref}:backup:{clientId}`"
+      ],
+      [
+       "메모리(Worker)",
+       "`Engine` 실행 상태",
+       "ARP/ND/FDB/conn/NAT/TCP/DNS 캐시/임대/VPN/IPsec/큐/trace. 저장하지 않음"
+      ]
+     ]
+    }
+   },
+   {
+    "p": "user meta·post meta·transient는 사용하지 않습니다. 로컬 레코드 형식은 `{project, meta:{id, revision, clientId}, dirty, at, context}`이며 `context`는 현재 문맥 문자열(일반은 빈 문자열)입니다. 복구 사본은 같은 접두사 안에서 `at` 내림차순 20개만 남깁니다."
+   },
+   {
+    "h3": "JSON 스키마"
+   },
+   {
+    "h4": "프로젝트(`project_json`, 파일 내보내기와 동일)"
+   },
+   {
+    "code": "{\n  \"schema\": 2,                    // 1 또는 2 읽기, 항상 2 저장\n  \"engine\": \"2.0.0-rc.5\",         // 서버는 정확히 이 값만 허용\n  \"title\": \"새 네트워크\",          // ≤80자\n  \"seed\": 42,                     // 1..2147483647, 손실·지터 난수(LCG) 시드\n  \"nodes\": [Node, ...],           // ≤20\n  \"links\": [Link, ...],           // ≤40\n  \"lab\": {\"faults\": [Fault], \"tasks\": [Task]}   // 선택\n}\nNode = {\n  \"id\": \"n1\",                     // ^[A-Za-z][A-Za-z0-9_-]{0,23}$\n  \"name\": \"pc-1\", \"type\": \"pc|server|hub|switch|router|firewall\",\n  \"profile\": \"linux|windows|ios|fortios\",  // windows=pc/server, ios=router/switch, fortios=firewall\n  \"x\": 0..1400, \"y\": 0..900,\n  \"forwarding\": bool, \"forwarding6\": bool, \"resolver\": \"IPv4|''\",\n  \"interfaces\": [{\n    \"name\": \"eth0\", \"address\": \"192.168.10.10/24|''\", \"mac\": \"02:00:00:01:00:00\",\n    \"up\": bool, \"kind\": \"ethernet|wireguard|vlan|subinterface|ipsec\",\n    \"vlan\": 1..4094, \"mode\": \"access|trunk\", \"allowedVlans\": [..≤64],\n    \"ipv6\": [\"2001:db8::1/64\" ..≤8], \"mtu\": 1280..9000,\n    \"description\"?, \"switchport\"?, \"trunkAll\"?, \"allowPing\"?,\n    \"vlanId\"?, \"parent\"?, \"unit\"?, \"encapsulated\"?,             // vlan/subinterface\n    \"privateKey\"?, \"listenPort\"?, \"peers\"?: [{publicKey, endpoint, allowedIPs, keepalive:0}]  // wireguard\n  }],\n  \"routes\": [{dest:\"CIDR\", via:\"IPv4|''\", dev, metric, id?(fortios)}],   // ≤64\n  \"routes6\": [{dest, via, dev, metric}],\n  \"ospf\"?: {process, routerId, networks:[{prefix, area}], ports:[{dev, cost, passive}]},\n  \"bgp\"?:  {asn, routerId, networks:[CIDR], neighbors:[{ip, asn, weight, shutdown}]},\n  \"tables\": [{family:\"ip|inet\", name}], \"chains\": [{family, table, name, hook, type:\"filter|nat\", priority:-199..300, policy}],\n  \"rules\": [{handle, family, table, chain, match:{src,dst,sport,dport,protocol,iif,oif,state}, action:\"accept|drop|reject|masquerade|snat|dnat\", to}],\n  \"services\": {\"http\": {port, body≤2000}|null, \"dns\": {records:{name: IPv4}}|null,\n               \"dhcp\": {start, end, prefix, gateway, dns}|null},\n  \"windows\"?: {adapters:[{name, dhcp, dnsAutomatic, category:\"Public|Private\", metric, dns, leaseDns}],\n               profiles:[Domain, Private, Public 각 {enabled, inbound, outbound}], rules:[≤64 방화벽 규칙]},\n  \"device\"?: {vlans≤64, acls≤16(entries≤64), bindings≤32, inside≤10, outside≤10, staticNat≤16,\n              addresses≤32, services≤32, policies≤64, phase1≤4, phase2≤8, saveMode:\"automatic|manual\"},\n  \"startup\"?: {시작 설정 스냅샷: interfaces, routes, device, operations ...},  // ios/fortios\n  \"hardware\": {role:\"host|hub|l2|l3|router|firewall\", ports:[{name, speed:10|100|1000|2500|5000|10000, media:\"copper|fiber\"}],\n               capacity?: {enabled, mbps, pps, bufferBytes, mac, neighbors, routes, policies, sessions, newSessions, nat}},\n  \"operations\"?: {management, switching, qos, security, addressing, ha, monitoring, power, wireless, transport, files}\n}\nLink = {\"id\":\"l1\", \"a\":{\"node\",\"port\"}, \"b\":{\"node\",\"port\"}, \"up\": bool,\n        \"delay\": 0..2000, \"loss\": 0..100, \"rate\": 1..10000,\n        \"impairment\"?: {aLoss, bLoss, jitter≤2000, duplicate, reorder}}\nFault = {id, atMs:0..3600000, kind:\"link|power|http|dns|dhcp\", target, on: bool}\nTask  = {id, title≤80, hints:[≤5, 각 ≤300자], conditions:[1..12 {kind:\"ping|http|link|power|stp|sessions\", node, target, expected: bool}]}"
+   },
+   {
+    "p": "서버 측 검증(`ProjectValidator` + `RoutingValidator`·`WindowsValidator`·`HardwareValidator`·`CapacityValidator`·`OperationsValidator`)은 클라이언트 `validateProject`와 같은 규칙을 다시 적용합니다: 중첩 깊이 16, 배열 원소 200, 문자열 8,000바이트(`content`는 24,000), `__proto__`/`prototype`/`constructor` 키 금지, 링크 끝은 존재하는 `ethernet` 포트이며 포트당 케이블 1개, 무선 포트에 유선 금지, 정책 수 합계 ≤ 용량의 `policies`."
+   },
+   {
+    "h4": "operations 하위 구조(서버 `OperationsValidator::validate`)"
+   },
+   {
+    "table": {
+     "head": [
+      "키",
+      "필드(타입·범위)"
+     ],
+     "rows": [
+      [
+       "management",
+       "ssh/telnet/winrm/rdp bool, port 1~65535, maxSessions 1~16, idleSeconds 10~3600, hostKey ≤80, allow IPv4 CIDR ≤16, interfaces 포트 목록, users ≤8 `{name, secret(빈 값 불가), role: read|admin}`. winrm/rdp는 Windows만, 허브는 관리 불가"
+      ],
+      [
+       "switching",
+       "stp off|rstp, priority 0~61440(4096 배수), edge·bpduGuard 포트, bundles ≤4 `{id 1~16, mode active|passive|on, ports}`. 스위치만"
+      ],
+      [
+       "qos",
+       "enabled, mode priority|weighted|fifo, classes 1~4 `{name, dscp[0~63], ports[1~65535], priority 0~7, weight 1~16, shapeMbps, policeMbps 0~10000, burstBytes 64~1048576, queueBytes}`"
+      ],
+      [
+       "security",
+       "maxMac 0~256, sticky, dhcpSnooping, trusted 포트, arpInspection, bindings ≤64 `{port, ip, mac, vlan}`"
+      ],
+      [
+       "addressing",
+       "leaseSeconds 30~86400, autoRenew, relay ≤8 `{port, server}`, dns ≤40 `{name, type A|AAAA|CNAME|MX|TXT, value, ttl}`, ra ≤8 `{port, prefix(/64), lifetime}`, slaac 포트, dhcp6Server/Pool/Dns, filter6 ≤64. IPv6 항목은 Linux pc/server/router만"
+      ],
+      [
+       "ha",
+       "group 0~255, interface, address, priority 1~254, preempt, track 포트, syncPeer, syncSessions. group>0이면 interface·address·forwarding 필수"
+      ],
+      [
+       "monitoring",
+       "lldp, cdp, snmp, syslogReceiver, ntpServer, snmpUser, snmpSecret, syslog/ntp IPv4, clockOffset ±86,400,000ms"
+      ],
+      [
+       "power",
+       "deviceRole generic|ap|phone|camera, on, poeBudget 0~2000, poePorts ≤52 `{port, watts 0~100}`, consumer, drawWatts, input"
+      ],
+      [
+       "wireless",
+       "mode off|ap|client, ssid ≤32, security open|wpa2|wpa3(키 8자 이상), key, vlan, port, ap. AP는 스위치만"
+      ],
+      [
+       "transport",
+       "server, port, windowBytes 256~1048576, mss 256~8960"
+      ],
+      [
+       "files",
+       "≤8 `{path: /[A-Za-z0-9_./-]{1,100}, '..' 금지, content ≤24000}`"
+      ]
+     ]
+    }
+   },
+   {
+    "h4": "REST 요청·응답 본문"
+   },
+   {
+    "code": "POST /projects        요청 {clientId: UUID, project: Project}\nPUT  /projects/{id}   요청 {revision: int, project: Project}\nDELETE /projects/{id} 요청 {revision: int}\nGET  /projects        응답 {projects: [{id, client_id, title, revision, updated_at}]}  // ≤20, updated_at DESC\nGET/POST/PUT 응답     {id, clientId, title, revision, updatedAt, project}\nDELETE 응답           {deleted: true}\n오류                  {code, message, data:{status}}   // WP_Error"
+   },
+   {
+    "h4": "페이지 설정(`data-config` JSON, PHP → JS)"
+   },
+   {
+    "code": "{\"sharedStart\": {title, builtin:'workbench'} | {title, project:'JSON 문자열'} | null,\n \"sharedRef\": \"lab_ref 값\" | null,\n \"restUrl\": \"/wp-json/oj-network-lab/v1/\", \"nonce\": \"wp_rest 논스\",\n \"userId\": 1, \"siteKey\": \"16자\", \"assetUrl\": \".../resources/js/\",\n \"version\": \"2.2.0-rc.2\", \"engineVersion\": \"2.0.0-rc.5\"}"
+   },
+   {
+    "h4": "Worker 메시지"
+   },
+   {
+    "table": {
+     "head": [
+      "방향",
+      "type",
+      "필드",
+      "뜻"
+     ],
+     "rows": [
+      [
+       "UI→W",
+       "`load`",
+       "project",
+       "새 `Engine` 생성(실행 상태 초기화)"
+      ],
+      [
+       "UI→W",
+       "`command` / `batch` / `remoteAction`",
+       "node, line / lines(≤100), autoplay, direct",
+       "명령 에코 후 실행. 실패 시 그 줄에서 중지"
+      ],
+      [
+       "UI→W",
+       "`configure`",
+       "project, requestId, topologyOnly, topologyBase",
+       "설정 적용. topologyOnly면 `applyTopologyEdit`로 좌표·장비·링크만 병합"
+      ],
+      [
+       "UI→W",
+       "`loadtest`",
+       "node, options{target, count≤512, size 64~9000, pps, flows}",
+       "가상 부하 실험"
+      ],
+      [
+       "UI→W",
+       "`complete`/`interrupt`",
+       "node, line",
+       "Tab 완성 / Ctrl+C"
+      ],
+      [
+       "UI→W",
+       "`play`/`pause`/`step`/`cancel`",
+       "-",
+       "실행 제어(60ms마다 8사건)"
+      ],
+      [
+       "UI→W",
+       "`pcap`/`packet`/`trace`",
+       "node / packet",
+       "PCAP 바이트, 패킷별 사건, 전체 trace"
+      ],
+      [
+       "W→UI",
+       "`state`",
+       "project, now, queued, processed, pausedReason, trace(150), runtime[], operationalLinks, workshop, capture, playing, configurationRequest",
+       "매 처리 후 상태 게시"
+      ],
+      [
+       "W→UI",
+       "`terminal`",
+       "node, text, clear?",
+       "터미널 출력"
+      ],
+      [
+       "W→UI",
+       "`changed`/`error`/`complete`/`pcap`/`packet`/`trace`",
+       "…",
+       "변경 알림·오류·결과"
+      ]
+     ]
+    }
+   }
+  ],
+  "code": [
+   {
+    "h3": "파일 구조"
+   },
+   {
+    "code": "oj-network-lab/\n├─ oj-network-lab.php          헤더·상수(OJ_NETWORK_LAB_VERSION/FILE/PATH)·부트·활성화/비활성화 훅\n├─ plugin-package.php          id, version, requires oj-platform:^2.18.0, provides network_simulation\n├─ uninstall.php               삭제 정책 켜짐일 때만 DROP TABLE·옵션·크론 제거\n├─ src/\n│  ├─ Core/Autoloader.php      OjNetworkLab\\ → src/ PSR-4 유사 로더\n│  ├─ Core/Plugin.php          boot, activate, deactivate, cleanup, audit, schools(), recordSiteChanges()\n│  ├─ Addon/Registration.php   Addon API 매니페스트(권한 3·페이지 3·메뉴 2·로컬 내비 2·자산·챗봇·개인정보·작업 공간·참여)\n│  ├─ Addon/RestController.php oj-network-lab/v1 라우트 5개, authorize, dispatch\n│  ├─ Addon/PageHandler.php    학생/교사 페이지(data-config 주입, 참여 가드)\n│  ├─ Addon/SettingsPageHandler.php 콘솔 설정 페이지\n│  ├─ Addon/PracticeTemplates.php   수업 공유 템플릿 호스트·oj_lab_design 등록\n│  ├─ Addon/ParticipationResources.php 평가 참여 자원 어댑터\n│  ├─ Storage/Installer.php    테이블 생성·스키마 옵션\n│  ├─ Storage/Projects.php     목록·읽기·저장(잠금·revision)·삭제·erase\n│  ├─ Storage/ProjectValidator.php + Routing/Windows/Hardware/Capacity/OperationsValidator.php\n│  └─ Support/Settings.php, Support/Privacy.php\n├─ resources/css/network-lab.css   컨테이너 쿼리·--nl-* ← --ojp-* 토큰\n├─ resources/js/                   ES 모듈 ~70개 (?ver= 캐시 키)\n│  ├─ app.js              UI 진입점(IIFE): 설정 파싱, 모듈 로드, 상태·저장·이벤트\n│  ├─ workbench-view.js   작업면 HTML 템플릿     workspace-ui.js  시트·도크·선택 바\n│  ├─ topology-*.js       아이콘·이력·선택·보기·편집 병합\n│  ├─ worker.js           Web Worker 메시지 처리   engine.js  Engine·EventQueue\n│  ├─ model.js            검증·한도·주소 유틸       device-config.js 프로필·시작 설정\n│  ├─ cli*.js, commands.js, windows-*.js, output-tools.js, text-*.js  명령 해석\n│  ├─ routing*.js, ipv6*.js, ipsec.js, transport.js, dns-wire.js, address-services.js\n│  ├─ switching.js, qos.js, capacity*.js, hardware*.js, operations-*.js, remote.js, monitoring.js\n│  ├─ workshop.js, lab-config.js, load-test.js, packet-capture.js, diagnostics.js\n│  └─ scenarios.js, operations-scenarios.js, curriculum.js, operations-course*.js\n├─ tests/ (배포 제외)  scripts/verify.ps1, course-guide.mjs (배포 제외)\n└─ README.md, CHANGELOG.md, *-GUIDE.md, OPERATIONS-COURSE.md, DEVICE-OPTIONS-PROPOSAL.md, LICENSE.txt"
+   },
+   {
+    "h3": "주요 클래스·함수"
+   },
+   {
+    "h4": "PHP"
+   },
+   {
+    "table": {
+     "head": [
+      "클래스/함수",
+      "파일",
+      "책임",
+      "주요 메서드"
+     ],
+     "rows": [
+      [
+       "`Plugin`",
+       "`oj-network-lab/src/Core/Plugin.php`",
+       "부트·활성화 검사·크론·감사",
+       "`boot`, `activate`, `deactivate`, `cleanup`, `audit(event,id)`, `schools()`, `recordSiteChanges`"
+      ],
+      [
+       "`Registration`",
+       "`oj-network-lab/src/Addon/Registration.php`",
+       "Addon API 등록, 권한 상수 LEARN/TEACH/SETTINGS",
+       "`register`, `build(gateway)`, `unprivileged(keys)`"
+      ],
+      [
+       "`RestController`",
+       "`oj-network-lab/src/Addon/RestController.php`",
+       "REST 라우트·권한·예외→HTTP 상태 변환",
+       "`registerRoutes`, `authorize`, `dispatch(handler, request)`"
+      ],
+      [
+       "`PageHandler`",
+       "`oj-network-lab/src/Addon/PageHandler.php`",
+       "`AddonPageHandlerV1`. 학생/콘솔 루트 요소와 설정 JSON 출력",
+       "`handle(request)` → `AddonPageResponseV1::page(…, 'wide', true)`"
+      ],
+      [
+       "`SettingsPageHandler`",
+       "`oj-network-lab/src/Addon/SettingsPageHandler.php`",
+       "설정 페이지(권한 없으면 403 빈 상태)",
+       "`handle`"
+      ],
+      [
+       "`PracticeTemplates`",
+       "`oj-network-lab/src/Addon/PracticeTemplates.php`",
+       "`AddonPracticeTemplateV1` 호스트 생성, 공유 제공자 필터",
+       "`host`, `register`, `sources(owner)`, `snapshot(owner, ref)`, `validate(state)`"
+      ],
+      [
+       "`ParticipationResources`",
+       "`oj-network-lab/src/Addon/ParticipationResources.php`",
+       "부모 평가 자료 해석·요청 허용 판정·참여 지문",
+       "`resolve(actor, resource, operation, payload)`, `guard`, `parentKey`, `parentFingerprint`, `revision(start)`"
+      ],
+      [
+       "`Installer`",
+       "`oj-network-lab/src/Storage/Installer.php`",
+       "테이블 생성, 지연 자동 설치",
+       "`table`, `install`, `maybeInstall`"
+      ],
+      [
+       "`Projects`",
+       "`oj-network-lab/src/Storage/Projects.php`",
+       "프로젝트 CRUD",
+       "`list(owner, parent?)`, `read`, `response`, `save(owner,id,input,parent?)`, `delete(owner,id,revision)`, `erase(owner)`, `participationParent`"
+      ],
+      [
+       "`ProjectValidator` 외 5개",
+       "`oj-network-lab/src/Storage/ProjectValidator.php`",
+       "서버 측 프로젝트 검증(`ENGINE_VERSION = '2.0.0-rc.5'`)",
+       "`validate(value)`"
+      ],
+      [
+       "`Settings`",
+       "`oj-network-lab/src/Support/Settings.php`",
+       "정책 옵션·설정 폼·admin-post 저장·사이트 건강",
+       "`register`, `policy`, `retention`, `canManage`, `save`, `form`, `health`, `url`"
+      ],
+      [
+       "`Privacy`",
+       "`oj-network-lab/src/Support/Privacy.php`",
+       "WP 개인정보 내보내기·삭제, 계정 삭제",
+       "`export`, `erase`, `deleteUser`"
+      ]
+     ]
+    }
+   },
+   {
+    "h4": "JavaScript"
+   },
+   {
+    "table": {
+     "head": [
+      "클래스/함수",
+      "파일",
+      "책임",
+      "주요 메서드"
+     ],
+     "rows": [
+      [
+       "앱 IIFE",
+       "`oj-network-lab/resources/js/app.js`",
+       "모듈 동적 로드, 버전 확인, 상태(snapshot·selected·meta·dirty·epoch), 저장, 렌더, 이벤트",
+       "`begin`, `apply`, `saveLocal`, `saveServer`, `loadServer`, `listProjects`, `openLesson`, `renderCanvas`, `renderInspector`, `renderTrace`, `action(name)`"
+      ],
+      [
+       "`createWorkspace`",
+       "`oj-network-lab/resources/js/workspace-ui.js`",
+       "시트 대화상자(8개 view), 도크(터미널/타임라인), 선택 바, 포커스 복귀",
+       "`open(view)`, `close`, `dockOpen`, `notice`, `setHelp`, `selectionChanged`"
+      ],
+      [
+       "`networkWorkbench`",
+       "`oj-network-lab/resources/js/workbench-view.js`",
+       "작업면 HTML 문자열",
+       "-"
+      ],
+      [
+       "`Engine`",
+       "`oj-network-lab/resources/js/engine.js`",
+       "이산 사건 시뮬레이터",
+       "`load`, `configure`, `schedule`, `step`, `run`, `cancel`, `execute`, `sendFrame`, `processFrame`, `transmit`, `receiveIP`, `filter`, `nat`, `local`, `start`, `finish`, `state`, `export`"
+      ],
+      [
+       "`EventQueue`",
+       "`oj-network-lab/resources/js/engine.js`",
+       "(at, order) 최소 힙",
+       "`push`, `pop`"
+      ],
+      [
+       "`validateProject`",
+       "`oj-network-lab/resources/js/model.js`",
+       "프로젝트 정규화·검증(서버와 동일 규칙), `LIMITS`",
+       "`newNode`, `ipv4`, `cidr`, `contains`"
+      ],
+      [
+       "`deviceCommand`",
+       "`oj-network-lab/resources/js/cli.js`",
+       "프로필별 명령 분기(원격→운영→출력 도구→프로필 CLI)",
+       "`session`, `prompt`, `complete`, `interrupt`"
+      ],
+      [
+       "`refreshRouting`/`convergeRouting`",
+       "`oj-network-lab/resources/js/routing.js`",
+       "OSPF/BGP 안정 상태 계산(변경 후 500ms)",
+       "-"
+      ],
+      [
+       "`TopologyHistory`",
+       "`oj-network-lab/resources/js/topology-history.js`",
+       "토폴로지 되돌리기 스택",
+       "`prepare`, `targets`, `canUndo`, `canRedo`, `clear`"
+      ],
+      [
+       "`resolveLaunch`",
+       "`oj-network-lab/resources/js/curriculum.js`",
+       "URL → exercise/course/lesson/invalid",
+       "-"
+      ],
+      [
+       "`verifyTask`, `checkpoint`, `replay`",
+       "`oj-network-lab/resources/js/workshop.js`",
+       "문제 판정·스냅샷·결정적 재현·예약 장애",
+       "`plannedFault`, `recordAction`"
+      ],
+      [
+       "`installOperationsUI` / `installOperationsCourse`",
+       "`oj-network-lab/resources/js/operations-ui.js`",
+       "운영 실습 시트 / 단계별 운영 학습 시트",
+       "`open`, `launch(courseId)`"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "REST 엔드포인트"
+   },
+   {
+    "p": "네임스페이스 `oj-network-lab/v1`. 모든 라우트의 `permission_callback`과 `dispatch` 시작에서 `authorize`를 두 번 실행합니다. 응답에는 `Cache-Control: private, no-store`."
+   },
+   {
+    "table": {
+     "head": [
+      "메서드",
+      "경로",
+      "권한 검사",
+      "요청",
+      "응답",
+      "근거"
+     ],
+     "rows": [
+      [
+       "GET",
+       "`/projects`",
+       "authorize + 참여 가드",
+       "-",
+       "`{projects:[…]}` 최대 20. 참여 중이면 같은 `participation_parent` 행만",
+       "`oj-network-lab/src/Addon/RestController.php`"
+      ],
+      [
+       "POST",
+       "`/projects`",
+       "authorize + 참여 가드",
+       "`{clientId, project}`",
+       "프로젝트 응답. 감사 `save`",
+       "`oj-network-lab/src/Storage/Projects.php`"
+      ],
+      [
+       "GET",
+       "`/projects/{id}`",
+       "authorize + 참여 가드, 소유자 한정",
+       "-",
+       "프로젝트 응답, 없으면 404 `ojnl_missing`",
+       "`oj-network-lab/src/Storage/Projects.php`"
+      ],
+      [
+       "PUT",
+       "`/projects/{id}`",
+       "authorize + 참여 가드, 소유자·부모 지문 일치",
+       "`{revision, project}`",
+       "프로젝트 응답(revision+1). 감사 `save`",
+       "`oj-network-lab/src/Storage/Projects.php`"
+      ],
+      [
+       "DELETE",
+       "`/projects/{id}`",
+       "authorize + 참여 가드, 소유자",
+       "`{revision:int}`",
+       "`{deleted:true}`. 감사 `delete`",
+       "`oj-network-lab/src/Storage/Projects.php`"
+      ]
+     ]
+    }
+   },
+   {
+    "h4": "authorize 순서와 오류"
+   },
+   {
+    "table": {
+     "head": [
+      "순서",
+      "조건",
+      "코드",
+      "상태",
+      "문구"
+     ],
+     "rows": [
+      [
+       "1",
+       "로그인 아님",
+       "`ojnl_login`",
+       "401",
+       "로그인 후 이용해 주세요."
+      ],
+      [
+       "2",
+       "`X-WP-Nonce`가 `wp_rest` 논스 아님",
+       "`ojnl_nonce`",
+       "403",
+       "로그인 상태를 확인하려면 페이지를 새로고침하세요."
+      ],
+      [
+       "3",
+       "Addon API 클래스 없음 또는 런타임 스냅샷 상태 ≠ `accepted`",
+       "`ojnl_platform`",
+       "503",
+       "플랫폼의 네트워크 실습 애드온 상태를 확인하세요."
+      ],
+      [
+       "4",
+       "learn·teach 둘 다 없음",
+       "`ojnl_forbidden`",
+       "403",
+       "네트워크 실습 권한이 없습니다."
+      ],
+      [
+       "5",
+       "스키마 옵션 ≠ '2'",
+       "`ojnl_storage`",
+       "503",
+       "저장소 준비가 필요합니다. 관리자에서 활성화 상태를 확인하세요."
+      ],
+      [
+       "6",
+       "본문 > 262,144바이트",
+       "`ojnl_size`",
+       "413",
+       "요청 크기를 초과했습니다."
+      ]
+     ]
+    }
+   },
+   {
+    "p": "dispatch 예외 매핑: `InvalidArgumentException` → 400 `ojnl_input`(검증 문구), `DomainException` → `participation_rejected`(코드 400/403/409/423/503, 그 외 503), `OutOfBoundsException` → 404 `ojnl_missing`, `RuntimeException` → 코드 409·429는 그대로 문구, 그 외는 503 '저장소에 연결하지 못했습니다. 로컬 초안 또는 파일 내보내기를 이용하세요.', 기타 `Throwable` → 503 `ojnl_unavailable`."
+   },
+   {
+    "h4": "저장 알고리즘(`Projects::save`)"
+   },
+   {
+    "ol": [
+     "`ProjectValidator::validate(input.project)` → JSON 직렬화 → `sha256` 해시, 제목 `sanitize_text_field`.",
+     "사용자별 `GET_LOCK(…,0)`. 실패 시 429.",
+     "id > 0(수정): 행 읽기(없으면 404) → 참여 지문이 있고 행의 지문과 다르면 423 → `revision`이 다르면 해시가 같을 때만 기존 행 반환, 아니면 409 '다른 창에서 저장한 버전이 있습니다…' → 해시 동일하면 그대로 반환 → 직전 갱신이 2초 이내면 429 → `UPDATE … WHERE id AND user_id AND revision`(영향 1행이 아니면 409).",
+     "id = 0(생성): `clientId` UUID 형식 검사 → 같은 (user, clientId) 행이 있으면 해시 동일 시 그 행 반환(재전송), 다르면 409 → 사용자 행 수 ≥ 20이면 429 → INSERT(revision 1, participation_parent 포함).",
+     "`finally`에서 `RELEASE_LOCK`. 최종 행을 `response`로 반환."
+    ]
+   },
+   {
+    "h3": "AJAX·폼 액션"
+   },
+   {
+    "table": {
+     "head": [
+      "액션",
+      "방식",
+      "nonce",
+      "권한",
+      "처리"
+     ],
+     "rows": [
+      [
+       "`oj_network_lab_save_settings`",
+       "`admin-post.php` POST",
+       "`check_admin_referer('oj_network_lab_save_settings')`",
+       "`Settings::canManage()` (settings 애드온 권한), 아니면 403 `wp_die`",
+       "보관 일수(0~3650)·삭제 정책 저장 → 변경 기록 → `…/settings?saved=1`로 리다이렉트"
+      ]
+     ]
+    }
+   },
+   {
+    "p": "admin-ajax 액션은 없습니다. 플러그인 목록의 '설정' 링크(`plugin_action_links_*`)는 `canManage()`일 때만 추가합니다."
+   },
+   {
+    "h3": "훅·필터·플랫폼 계약"
+   },
+   {
+    "table": {
+     "head": [
+      "종류",
+      "이름",
+      "용도"
+     ],
+     "rows": [
+      [
+       "action",
+       "`oj_platform_register_addons`",
+       "`Registration::build`로 매니페스트 등록(id `oj-network-lab`, 키 `oj_network_lab`, 플랫폼 `>=2.18.0 <3.0.0`, API `^1.17`, 설명 '네트워크 구성과 장애 해결 실습', 문서 `oj-network-lab/README.md`)"
+      ],
+      [
+       "action",
+       "`rest_api_init`",
+       "REST 라우트 등록"
+      ],
+      [
+       "action",
+       "`plugins_loaded`(12)",
+       "`Installer::maybeInstall`"
+      ],
+      [
+       "action",
+       "`oj_network_lab_cleanup`",
+       "일일 정리"
+      ],
+      [
+       "action",
+       "`admin_post_oj_network_lab_save_settings`, `admin_init`",
+       "설정 저장, `register_setting`"
+      ],
+      [
+       "action",
+       "`update_option_oj_network_lab_*`",
+       "감사 `settings`"
+      ],
+      [
+       "action",
+       "`delete_user`, `wpmu_delete_user`",
+       "`Privacy::deleteUser`"
+      ],
+      [
+       "action",
+       "`init`",
+       "`oj_lab_design` 포스트 타입"
+      ],
+      [
+       "action(발행)",
+       "`oj_network_lab_audit`",
+       "`(event, {project_id, user_id})`. event = save/delete/settings. `oj_log_audit_event('network_lab.'+event, '네트워크 실습 기록 변경', …, 'info')`도 있으면 호출"
+      ],
+      [
+       "filter",
+       "`oj_platform_unprivileged_addon_capabilities`",
+       "learn 권한을 비특권 목록에 추가"
+      ],
+      [
+       "filter",
+       "`oj_assessment_share_providers_v2`",
+       "실습 템플릿 공유 제공자 추가"
+      ],
+      [
+       "filter",
+       "`wp_privacy_personal_data_exporters/erasers`",
+       "'네트워크 실습 프로젝트'"
+      ],
+      [
+       "filter",
+       "`site_status_tests`",
+       "direct 검사 `oj_network_lab`"
+      ],
+      [
+       "filter",
+       "`plugin_action_links_{basename}`",
+       "설정 링크"
+      ]
+     ]
+    }
+   },
+   {
+    "h4": "Addon API 등록 내용"
+   },
+   {
+    "table": {
+     "head": [
+      "등록",
+      "키/경로",
+      "권한",
+      "비고"
+     ],
+     "rows": [
+      [
+       "capability",
+       "`oj_network_lab_learn` '네트워크 실습 참여'",
+       "learner",
+       "-"
+      ],
+      [
+       "capability",
+       "`oj_network_lab_teach` '네트워크 실습 교사'",
+       "educator",
+       "-"
+      ],
+      [
+       "capability",
+       "`oj_network_lab_settings` '네트워크 실습 설정'",
+       "operator",
+       "-"
+      ],
+      [
+       "assetBundle",
+       "`addon.oj_network_lab.ui` (핸들 `oj-network-lab-ui`)",
+       "-",
+       "CSS `resources/css/network-lab.css`, JS `resources/js/app.js`"
+      ],
+      [
+       "publicPage",
+       "`addon.oj_network_lab.learn` `/oj-addons/oj-network-lab/learn`",
+       "learn",
+       "`PageHandler()`"
+      ],
+      [
+       "publicMenu",
+       "`addon.oj_network_lab.learn_menu` '네트워크 실습'",
+       "learn",
+       "그룹 `practice`, 순서 76, 대상 learner"
+      ],
+      [
+       "consolePage",
+       "`addon.oj_network_lab.teacher` `/oj-console/addons/oj-network-lab`",
+       "teach",
+       "`PageHandler(true)`"
+      ],
+      [
+       "consolePage",
+       "`addon.oj_network_lab.settings` `/oj-console/addons/oj-network-lab/settings`",
+       "settings",
+       "`SettingsPageHandler`"
+      ],
+      [
+       "consoleMenu",
+       "`addon.oj_network_lab.teacher_menu` '네트워크 실습'",
+       "teach",
+       "그룹 `practice`, 순서 76"
+      ],
+      [
+       "consoleLocalNav",
+       "`nav-lab` '실습실'(10), `nav-settings` '설정'(20)",
+       "-",
+       "D-011 마지막 구획 '설정'"
+      ],
+      [
+       "registerLearningWorkspace",
+       "'네트워크 실습'",
+       "-",
+       "템플릿 호스트가 있으면 `workspace(...)`, 없으면 `AddonPracticeWorkspaceV1::page`"
+      ],
+      [
+       "registerParticipationResources",
+       "`ParticipationResources::resolve`",
+       "-",
+       "`AddonParticipationManifestBuilderV1`일 때"
+      ],
+      [
+       "chatContextProvider",
+       "`addon.oj_network_lab.chat` (페이지 learn·teacher)",
+       "-",
+       "필드 topology·configuration·terminal(모두 text)"
+      ],
+      [
+       "privacyData",
+       "`addon.oj_network_lab.projects`",
+       "-",
+       "수집 항목·보관·처리 설명"
+      ],
+      [
+       "onReady",
+       "-",
+       "-",
+       "`Plugin::$runtime`, `ParticipationResources::$runtime` 설정"
+      ]
+     ]
+    }
+   },
+   {
+    "h4": "참여 자원 계약(`resolve`)"
+   },
+   {
+    "ul": [
+     "공통: `actor`가 현재 사용자이고 learn 또는 teach 권한이어야 함(403). 템플릿 호스트 없으면 503.",
+     "`choices`: 교사 권한 필요. 커서(숫자 문자열, ≤6자리)로 20개씩 `{source:'oj-network-lab', kind:'workspace', id, revision, operations:['view','execute','import','export'], title, url:'/oj-addons/oj-network-lab/learn'}` 반환, `nextCursor`.",
+     "자원 해석: `id==='workbench'`는 기본 실습실. 교사의 `resolve`/`open`은 본인 소유 ref만 `pack`. 그 외(학생)는 `authorizedParentResource` 증명이 필요: `classId ≥ 1`, `ref === id`, `parentContext.student === actor`, 자원 5필드 일치, `parentContext.source/assignment/deployment` 존재·scope 일치, URL 경로가 정확히 학습 경로(호스트 없음)이고 쿼리 `lab_ref`·`lab_owner`가 일치, `pageState` 성공.",
+     "revision = `sha256(json{engine: resources 아래 js/json/mjs/wasm 파일별 sha256 정렬 지문, start: 시작 상태})`. 요청의 revision·operations가 다르면 409 '실습의 실행 버전 또는 시작 자료가 바뀌었습니다.'",
+     "`request`: GET 학습 경로는 view, `/oj-network-lab/v1/projects`의 GET/POST는 execute 허용, `/projects/{id}`의 GET/PUT/DELETE는 그 행의 `participation_parent`가 현재 부모 지문과 같을 때만 허용(`requestAllowed`).",
+     "부모 지문 = `sha256(json[[source, assignment, deployment, student, attempt], [resource.source, kind, id, revision, operations]])`. 참여 상태가 `active`가 아니면 409 '부모 평가의 실제 참여를 먼저 시작하세요.'"
+    ]
+   },
+   {
+    "h3": "권한 검사"
+   },
+   {
+    "table": {
+     "head": [
+      "권한 이름",
+      "허용 행동",
+      "검사 위치"
+     ],
+     "rows": [
+      [
+       "로그인 + `wp_rest` nonce",
+       "모든 REST",
+       "`RestController::authorize`"
+      ],
+      [
+       "learn 또는 teach",
+       "REST 프로젝트 CRUD(본인 행만), 참여 자원 해석",
+       "`RestController::authorize`, `ParticipationResources::actor`"
+      ],
+      [
+       "learn",
+       "학생 페이지·메뉴",
+       "플랫폼(`publicPage`/`publicMenu` 권한 인자)"
+      ],
+      [
+       "teach",
+       "콘솔 실습실·메뉴, 공유 실습 자료 컨트롤, `choices`, 템플릿 호스트 `allowed`",
+       "플랫폼 `consolePage`, `PracticeTemplates::host` 콜백"
+      ],
+      [
+       "settings",
+       "설정 페이지·저장, 플러그인 목록 설정 링크",
+       "`Settings::canManage` (페이지에서 403 빈 상태, 저장에서 `wp_die` 403)"
+      ],
+      [
+       "소유권",
+       "모든 SQL에 `user_id = 현재 사용자`",
+       "`Projects`"
+      ],
+      [
+       "참여 가드",
+       "평가 참여 중 허용 화면·요청만",
+       "`PageHandler`(423/403 '평가 참여 제한'), `RestController::dispatch`"
+      ],
+      [
+       "수업 링크(`lab_ref`)",
+       "잘못된 공유 링크는 403 '수업 화면에서 이 실습을 다시 열어 주세요.'",
+       "`PageHandler` → `pageState`"
+      ]
+     ]
+    }
+   },
+   {
+    "p": "WordPress 기본 권한(`manage_options` 등)으로 기능을 여는 검사는 없습니다(D-012)."
+   }
+  ],
+  "flows": [
+   {
+    "h3": "교사 흐름"
+   },
+   {
+    "h4": "실습실 사용과 자료 준비"
+   },
+   {
+    "ol": [
+     "콘솔 사이드바 **실습 › 네트워크 실습**(teach 권한) → 로컬 내비 **실습실** → `/oj-console/addons/oj-network-lab`. 플랫폼 머리말 아래 같은 작업면이 열리고 `is-console` 클래스가 붙습니다.",
+     "작업면은 학생과 동일합니다(장비 추가·연결·CLI·저장). 시작 시 로컬 `current` 초안을 복원하고, 없으면 예제 `lan`을 엽니다.",
+     "학생에게 줄 구성을 만들고 상단 **서버 저장**(`POST /projects`) → 이후 `PUT /projects/{id}`로 갱신.",
+     "**프로젝트** 시트의 **공유 실습 자료**(템플릿 호스트 `controls(userId)`가 렌더, 플랫폼 소유 UI)에서 서버 프로젝트를 선택해 다른 교사에게 보내거나 수업 자료로 씁니다. 자료 ref는 `project:{owner}:{id}:{revision}`이며 선택 후 프로젝트를 다시 저장하면 revision이 달라져 '변경된 실습 프로젝트를 다시 선택하세요.'가 납니다.",
+     "수업 구성·부모 평가의 참여 규칙에서 자료를 고를 때 플랫폼이 `resolve(…, 'choices')`를 호출해 `workbench`와 본인 프로젝트 목록을 20개씩 받습니다.",
+     "실습 문제 제작: **운영 실습 → 실습 문제**에서 문제 ID·제목·힌트·조건(`ping`/`http`/`link`/`power`/`stp`/`sessions`, 대상 장비, 대상 주소, 기대값)을 저장(`labEdit` → `configure`). **예약 장애**에서 `atMs` 시각에 링크·전원·HTTP·DNS·DHCP 중지/복구를 계획합니다. 저장 후 서버 저장하면 프로젝트 `lab`에 포함됩니다."
+    ]
+   },
+   {
+    "h4": "운영자 설정"
+   },
+   {
+    "ol": [
+     "로컬 내비 **설정**(settings 권한) → `/oj-console/addons/oj-network-lab/settings`.",
+     "**서버 프로젝트 보관 일수**(0~3650)와 **플러그인 삭제 시 이 사이트의 서버 프로젝트와 설정도 삭제**를 바꾸고 **설정 저장** → `admin-post.php?action=oj_network_lab_save_settings` → `?saved=1`로 돌아와 '설정을 저장했습니다' 알림."
+    ]
+   },
+   {
+    "h3": "학생 흐름"
+   },
+   {
+    "h4": "진입과 시작 구성 결정"
+   },
+   {
+    "ol": [
+     "학생 메뉴 **실습 › 네트워크 실습** 또는 교재 링크로 `/oj-addons/oj-network-lab/learn` 진입. PHP가 참여 가드·`lab_ref` 검사 후 `data-config`를 넣은 루트를 출력.",
+     "`app.js`가 모듈 15개를 `?ver=` 붙여 병렬 `import()` → `VERSION`이 `engineVersion`과 다르면 '실습 자산 버전이 다릅니다. 캐시를 비우고 새로고침하세요.'",
+     "`resolveLaunch(location.search)`: 같은 키 중복 → invalid. 유효 `exercise` → 그 `scenario`. exercise 없고 `course` 있으면 과정(알 수 없으면 invalid, scenario 대체 없음). 그 외 `scenario`. 알 수 없는 exercise + 유효 scenario는 scenario를 열고 경고.",
+     "시작 순서: course → `courseUI.launch` / lesson → `openLesson`(교재면 단원 제목·목표, '기본 예제 참고' 접기) / `sharedStart` → 공유 시작 설정 / 로컬 `current` 복원 / 없으면 `lan` + '준비되었습니다. PC-A에서 ping 192.168.10.20을 실행해 보세요.'",
+     "문맥(`localContext`): `lesson:{lab_ref}` / `l01`… / `course:{id}` / 일반(''). 문맥이 있으면 모든 로컬 저장은 해당 접두사 복구 사본으로만 하고 일반 `current`를 덮어쓰지 않습니다."
+    ]
+   },
+   {
+    "h4": "실습"
+   },
+   {
+    "ol": [
+     "장비 선택(클릭) → 하단 선택 바 **설정·터미널·연결·해제·삭제**. 두 번 클릭/Enter는 장비 설정 시트.",
+     "터미널 도크에서 명령 입력 → Enter → Worker `command`(autoplay 체크 시 자동 진행). 출력은 장비별 400줄 버퍼.",
+     "**패킷 타임라인** 탭에서 판정 근거 확인, 행 클릭 시 같은 패킷의 사건만 조회(`packet`).",
+     "설정 시트에서 값을 바꾸고 **설정 적용** → `apply(project)` → Worker `configure` → 응답의 `configurationRequest`가 일치하면 반영. CLI로 그사이 바뀌었으면 '설정이 바뀌었습니다' 오류로 막음(`inspectorStamp` 비교).",
+     "자동 저장: 변경 600ms 후 IndexedDB, 30~33초마다 변경이 있고 탭이 보이며 충돌이 아니면 `saveServer(true)`.",
+     "운영 과정: **예제 → 단계별 운영 학습**(또는 운영 실습 시트) → 과정 선택 → **실습 구성 열기** → 단계별 **터미널에 넣기**(명령을 입력창에만 넣음, 실행은 학생이 Enter) → **확인할 결과** 비교 → **다음 단계**. 원격 대상 단계는 먼저 원격 로그인되어 있어야 하며, 직접 콘솔 단계에서 원격 세션 중이면 종료를 요구합니다.",
+     "자기 점검: `lab exercise check 문제ID` 또는 실습 문제 **검증** → 조건별 실제/기대/통과 표. 공식 채점이 아닙니다.",
+     "평가 참여 중이면 같은 부모 응시 지문으로 저장한 사본만 목록·열기·수정 가능하고, 참여가 끝나면 원래 저장본 접근이 복원됩니다."
+    ]
+   },
+   {
+    "h3": "운영자 흐름"
+   },
+   {
+    "ol": [
+     "설치: 릴리스 킷 ZIP 업로드 → 사이트별 활성화(검사 실패 시 `wp_die`) → 테이블·크론 생성.",
+     "콘솔 **사용자 › 역할과 권한 › 애드온 권한**에서 학생=참여, 교사=교사(운영 단계), 설정 담당=설정 권한 배정.",
+     "**도구 › 사이트 건강**에서 '네트워크 실습 저장소'가 정상(good)인지 확인(2.2.0-rc.1 이하는 저장소 형식 비교 결함으로 항상 critical).",
+     "보관 정책 운영: 일일 크론 정리, 개인정보 도구에서 '네트워크 실습 프로젝트' 내보내기.",
+     "삭제: 비활성화는 크론만 해제, 삭제는 정책이 켜진 경우만 데이터 제거."
+    ]
+   },
+   {
+    "h3": "상태 전이"
+   },
+   {
+    "h4": "JS 시뮬레이션 모델: 이산 사건 엔진"
+   },
+   {
+    "p": "`Engine`은 Worker 안에서 하나만 존재합니다. 상태는 `project`(검증된 설정), `now`(가상 ms), `queue`(`EventQueue`: `{at, order, type, data}`의 최소 힙, `at` 같으면 `order`=전역 `sequence` 순), `runtime: Map<nodeId, Runtime>`, `jobs: Map`(통신 작업, 최대 100개 보관·진행 20개), `trace`(최대 1000), `messages`(터미널 출력 최대 500), `busy`(링크·방향별 송신 종료 시각), `seed`(LCG `seed = seed*1664525 + 1013904223 mod 2^32`, `rand() = seed/2^32`), `pausedReason`, `revision`, `workshop`, `faultState`."
+   },
+   {
+    "code": "Runtime(장비별) = {\n  arp: Map('port/ip' → {port, ip, mac, until=now+30000}),\n  nd, ndWaiting,                         // IPv6 이웃\n  fdb: Map('vlan/mac' → {mac, vlan, port, until=now+300000}),\n  waiting: Map('port/nextHop' → {packets[≤32]}),   // ARP 해석 대기\n  conn: Map(tuple → {state:new|established, session, until=now+60000}),  // 용량 미적용 시 256개\n  nat: [{hook, before, after, until}], tcp: Map(소켓, 용량 미적용 시 40개),\n  dns: Map(name → {value, until=now+60000}), leases: Map(mac → {ip, until=now+3600000}),\n  vpn, ipsec, hits, dynamic(OSPF/BGP 경로), ospf{neighbors, database}, bgp{neighbors, paths},\n  capacity(버퍼·예약·카운터), qos, security, remoteSessions, capture(tcpdump 필터)\n}\ntuple(p) = \"protocol/src/sport/dst/dport"
+   },
+   {
+    "h4": "한 단계 처리(`step`)"
+   },
+   {
+    "ol": [
+     "대기 사건이 없거나 `pausedReason`이면 멈춤. 처리 수가 100,000을 넘으면 '실행 사건 한도…L2 루프 여부를 확인하세요.'로 정지.",
+     "남은 사건이 모두 `_maintenance`(배경 유지) 사건이면 진행하지 않음.",
+     "HA 그룹 장비의 상태를 갱신하고 힙에서 하나 꺼내 `now = at`.",
+     "type별 처리: `frame`(수신), `deviceFrame`(용량 모델 처리 완료), `arpRetry`, `ndRetry`, `probe`, `jobTimeout`, `tcpRetry`, `vpnRetry`, `ipsecRetry`, `routingConverge`, `qosDrain`, `bulkTimer`, `loadPacket`, `loadFinish`, `leaseMaintenance`, `auto6Commit/Expire`, `remoteTimeout`, `plannedFault`, `replayAction`, `windowsLocal`, `clock`.",
+     "`schedule(delay)`는 대기 20,000개 초과 시 '대기 사건 한도에 도달했습니다…'로 정지. Worker는 재생 중 60ms마다 `step(8)` 후 상태 게시."
+    ]
+   },
+   {
+    "h4": "프레임 송신(`sendFrame`)"
+   },
+   {
+    "ol": [
+     "전원 꺼짐이면 무시. 서브인터페이스는 부모 포트로 VLAN 태그 붙여 재귀. VLAN SVI는 FDB 학습 위치 또는 VLAN 소속 포트들로 송신.",
+     "스위치면 STP·LACP 허용 검사(차단 시 drop '…STP 차단·수렴 중…'), QoS 큐 사용 시 큐에 넣고 종료, 무선 포트면 무선 전달.",
+     "연결 링크 찾기 → `linkState`(양끝 매체·속도 호환, 유효 속도) 실패 또는 링크 down이면 drop '포트 또는 링크가 내려가 있습니다.'",
+     "손실: `rand()*100 < link.loss` 또는 방향별 `aLoss/bLoss`면 drop '링크 손실 모델'.",
+     "직렬화 시간 = size×8 / (rate×1000) ms, 송신 가능 시각 = max(now, busy[링크/장비]). 용량 적용 시 버퍼 예약, 아니면 대기 바이트 > 48,000이면 drop '링크 송신 큐 초과'.",
+     "PCAP 캡처 기록, `busy` 갱신, trace `tx` 기록, 도착 사건 `frame`을 지연 = 대기 + 직렬화 + `link.delay` + 지터(±jitter) + 재정렬 지연 후 예약. 중복 확률이면 +1ms에 한 번 더."
+    ]
+   },
+   {
+    "h4": "프레임 수신(`processFrame`)"
+   },
+   {
+    "ol": [
+     "포트 down이면 무시. 홉 > 128이면 'L2 프레임이 128회 이상 전달되었습니다…'로 정지.",
+     "허브: 들어온 포트 외 모든 포트로 그대로 송신.",
+     "스위치(switchport): VLAN = 태그 ?? 포트 VLAN. access 포트에 태그, trunk 허용 목록 밖, IOS 미생성 VLAN이면 drop. 포트 보안(MAC 수·스누핑·ARP 검사), STP/LACP 검사 → MAC 학습(`vlan/srcMAC` → 포트, 300초) → SVI 목적지면 L3 처리 → FDB에 목적지가 있으면 그 포트, 없으면 같은 VLAN의 다른 포트로 플러딩(trunk에선 태그 부착).",
+     "그 외: 캡슐화 서브인터페이스 매칭 → 태그 불일치 drop → `receiveEthernet`: ARP 요청이면 발신자 학습 후 내 주소(또는 HA 가상 주소)면 응답, IPv4면 `receiveIP`, IPv6면 `receive6`."
+    ]
+   },
+   {
+    "h4": "IP 처리(`receiveIP`·`transmit`)"
+   },
+   {
+    "ol": [
+     "수신: 조각 재조립 → IOS 입력 ACL → NAT prerouting(기존 binding 역변환 또는 DNAT) → DHCP면 input 필터 후 DHCP 처리 → 내 주소면 input 필터 후 `local` → 아니면 forwarding 꺼짐·L2 스위치면 drop → TTL ≤ 1이면 drop + ICMP time-exceeded → TTL-1, trace `route`, `transmit(forward)`.",
+     "경로 선택(`route`): 후보 = 켜진 포트의 직접 연결 경로(metric 0) + 정적 경로(dev 없으면 via가 속한 포트) + 동적 경로. 목적지를 포함하는 후보 중 **접두사 길이 내림차순 → 관리 거리(직접 0, 기본 1, 동적은 자체 값) → metric(+Windows 어댑터 metric)** 첫 번째. 용량 적용 시 FIB 한도 안의 경로만(`selectFib`).",
+     "송신: 경로·출발 주소 없으면 drop → 출발 주소 채움 → 필터 output/forward → NAT postrouting(masquerade/SNAT) → IPsec/WireGuard 포트면 터널 캡슐화 → MTU 단편화 → 다음 홉(via 또는 목적지)이 포트 서브넷 밖이면 drop → ARP 캐시 있으면 즉시 프레임, 없으면 대기열(32개)에 넣고 ARP 요청을 800ms 간격 최대 3회, 실패 시 'ARP 응답 없음' drop.",
+     "필터(`filter`): conntrack 상태 계산(역방향 항목 유효 → established, ICMP 오류가 기존 흐름 인용 → related, 아니면 new; 60초) → 장비 프로필 필터(IOS ACL·FortiOS 정책·Windows 방화벽) → nft filter 체인을 priority 오름차순으로, 체인마다 처음 일치하는 규칙의 action 또는 체인 policy. accept가 아니면 drop, reject면 ICMP admin-prohibited."
+    ]
+   },
+   {
+    "h4": "통신 작업(job) 상태"
+   },
+   {
+    "table": {
+     "head": [
+      "상태",
+      "뜻",
+      "들어오는 조건",
+      "나가는 전이"
+     ],
+     "rows": [
+      [
+       "pending",
+       "진행 중",
+       "`ping`/`traceroute`/`curl`/`dig`/`dhclient`/부하/원격 명령이 `job()` 생성(진행 중 20개 이하)",
+       "결과 충족·타임아웃 → done, Ctrl+C·통신 중지·장비 재시작 → cancelled"
+      ],
+      [
+       "connected / challenge",
+       "원격 관리 세션 연결·인증 대기",
+       "ssh/telnet/WinRM 핸드셰이크 성공",
+       "로그아웃·유휴 초과·재시작 → done/cancelled"
+      ],
+      [
+       "done",
+       "완료, 터미널에 결과 출력",
+       "`finish(j)`",
+       "-(오래된 것부터 100개 초과 시 삭제)"
+      ],
+      [
+       "cancelled",
+       "중단",
+       "`cancel`, `interrupt`, `cancelLoads`",
+       "-"
+      ]
+     ]
+    }
+   },
+   {
+    "ul": [
+     "ping: count개 probe를 100ms 간격 예약, 4000+count×100ms 타임아웃. 응답 수가 count면 즉시 완료. 출력 `ip: icmp_seq=N time=T ms (가상)` + 'N transmitted, M received, X% packet loss'.",
+     "traceroute: 기본 8홉, probe i의 TTL = i. 첫 성공 응답 이후 probe 중단. 응답 없는 홉은 `* * *`.",
+     "이름 목적지: DNS 캐시(60초) → 없으면 `startDNS`(resolver 또는 Windows 어댑터 DNS)로 A/AAAA 조회 후 원래 작업 시작.",
+     "TCP(curl/tcp): SYN-SENT → SA 수신 시 ESTABLISHED, ACK 송신 → curl은 PA(요청) → 응답 수신 후 FA, 완료 'HTTP/1.1 200 OK' + 본문. RST면 'Connection refused (TCP RST)'. SYN 재전송 1·2·4초(최대 3회), 9초 타임아웃. 서버는 HTTP 서비스 포트 또는 53(DNS)만 SA, 그 외 RA.",
+     "DHCP: discover(브로드캐스트) → 서버가 풀(start~end, 최대 201개)에서 미사용 주소 offer → request → ack(임대 1시간) → 클라이언트가 주소/접두사·resolver·기본 경로 설정. 4초 타임아웃."
+    ]
+   },
+   {
+    "h4": "기타 상태 전이"
+   },
+   {
+    "code": "[프로젝트 로컬/서버]\n new(meta.id=0) --서버 저장 POST--> saved(id, revision=1) --변경--> dirty --PUT--> saved(revision+1)\n saved --다른 창에서 저장(409)--> conflict --서버본 불러오기 / 새 사본으로 저장--> saved\n dirty --600ms--> 로컬 초안 저장 / --30~33초 자동 저장--> saved\n\n[장비 시작 설정(IOS·FortiOS)]\n running == startup --CLI 변경--> running ≠ startup(dirty)\n   --copy running-config startup-config / FortiOS automatic 저장--> running == startup\n   --reload--> running := startup (실행 캐시 초기화)\n\n[실습 계획]\n 계획 저장 --실행 초기화--> 예약 장애가 atMs에 faultState 변경 · 문제 검증 결과(최근 16개)\n[스냅샷] lab checkpoint 이름 → 저장 + 실행 초기화 + 기록 시작(≤50) → lab replay → 같은 seed로 결정적 재생\n\n[엔진 실행]\n idle --명령(autoplay)/실행--> playing --큐 비움--> idle\n playing --일시정지/탭 숨김--> paused --실행/한 단계--> playing\n * --한도 도달--> stopped(pausedReason) --실행 초기화--> idle"
+   }
+  ],
+  "ui": [
+   {
+    "h3": "화면 목록"
+   },
+   {
+    "table": {
+     "head": [
+      "화면",
+      "사용자",
+      "D-015 틀(T1~T9,S1~S3)",
+      "경로/진입점",
+      "근거"
+     ],
+     "rows": [
+      [
+       "네트워크 실습실(학생)",
+       "학생",
+       "T7 실습실 / S3 둘러보기",
+       "`/oj-addons/oj-network-lab/learn` (+`?exercise`,`?course`,`?scenario`,`?lab_ref&lab_owner`)",
+       "`oj-network-lab/src/Addon/PageHandler.php`"
+      ],
+      [
+       "네트워크 실습실(콘솔)",
+       "교사",
+       "T7 실습실",
+       "`/oj-console/addons/oj-network-lab` 로컬 내비 '실습실'",
+       "`oj-network-lab/src/Addon/Registration.php`"
+      ],
+      [
+       "장비 추가 시트",
+       "학생·교사",
+       "T7 안의 시트",
+       "토폴로지 '＋ 장비 추가'",
+       "`oj-network-lab/resources/js/workspace-ui.js`"
+      ],
+      [
+       "장비 설정 시트(장비 설정/링크/상태 탭)",
+       "학생·교사",
+       "T7 안의 시트",
+       "선택 바 '설정', 더블클릭, Enter",
+       "`oj-network-lab/resources/js/app.js`"
+      ],
+      [
+       "케이블 시트",
+       "학생·교사",
+       "T7 안의 시트",
+       "'케이블' 버튼, 연결 모드 완료",
+       "`oj-network-lab/resources/js/workspace-ui.js`"
+      ],
+      [
+       "프로젝트 시트 / 내 프로젝트 시트",
+       "학생·교사",
+       "T7 안의 시트",
+       "머리말 '프로젝트' / '내 프로젝트'",
+       "`oj-network-lab/resources/js/workbench-view.js`"
+      ],
+      [
+       "예제 선택 / 실습 안내 / 도움말 시트",
+       "학생·교사",
+       "S3 둘러보기",
+       "'예제', '실습 안내', '명령어 도움말'",
+       "`oj-network-lab/resources/js/workspace-ui.js`"
+      ],
+      [
+       "운영 실습 시트",
+       "학생·교사",
+       "T7 안의 시트",
+       "장비 설정의 운영 기능 / 예제",
+       "`oj-network-lab/resources/js/operations-ui.js`"
+      ],
+      [
+       "단계별 운영 학습 시트",
+       "학생·교사",
+       "S3 둘러보기",
+       "'단계별 운영 학습', `?course=`",
+       "`oj-network-lab/resources/js/operations-course-ui.js`"
+      ],
+      [
+       "확인 대화상자",
+       "학생·교사",
+       "공통",
+       "삭제·폐기·프로필 교체 등",
+       "`oj-network-lab/resources/js/workbench-view.js`"
+      ],
+      [
+       "네트워크 실습 설정",
+       "운영자",
+       "T9 설정",
+       "`/oj-console/addons/oj-network-lab/settings` 로컬 내비 '설정'",
+       "`oj-network-lab/src/Addon/SettingsPageHandler.php`"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "화면별 구조"
+   },
+   {
+    "h4": "네트워크 실습실(T7)"
+   },
+   {
+    "code": "┌─ 머리말 .nl-header ───────────────────────────────────────────────────────────┐\n│ 프로젝트 [제목 입력 ≤80] [예제]   상태 문구(role=status)   [서버 저장*] [프로젝트]│\n├─ (충돌 시) ⚠ 서버 저장 버전이 바뀌었습니다… [서버본 불러오기] [새 사본으로 저장] ┤\n├─ .nl-studio 2열 grid (1.6fr | minmax(300px,1fr)) ────────────────────────────┤\n│ ┌ 토폴로지 ───────────────────────────┐ ┌ 도크 [터미널|패킷 타임라인] [접기⌄]┐│\n│ │[＋ 장비 추가][여러 선택][연결][케이블]│ │ 장비 터미널 [장비 선택▼][CMD|PS▼]  ││\n│ │[실습 안내]                           │ │ ┌──────────────────────────────┐ ││\n│ │ ↶ ↷        −  100%  ＋  맞춤  ⛶      │ │ │ 출력(pre, role=log, 400줄)   │ ││\n│ │ ┌ SVG 1200×460 ──────────────────┐  │ │ │ pc-1 $ ▌(textarea 자동 높이) │ ││\n│ │ │ [PC]──eth0──[SW]──[R]──[FW]    │  │ │ └──────────────────────────────┘ ││\n│ │ │  장비 기호·이름·포트 라벨·링크 │  │ │ [명령 실행 ↵*][분석 도구][출력 지우기]│\n│ │ └────────────────────────────────┘  │ │ ── 패킷 타임라인 탭 ──            ││\n│ │ 선택 바: pc-1 [설정][터미널][연결]   │ │ [□선택 장비만] [관측 내보내기]     ││\n│ │          [해제][삭제]                │ │ 가상 ms|장비·포트|처리|통신|판정 근거│\n│ │ [실행*][일시정지][한 단계][통신 중지]│ └──────────────────────────────────┘│\n│ │ [실행 초기화] ☑명령 실행 후 자동 진행 │                                       │\n│ │ 가상 시계                             │                                       │\n│ └──────────────────────────────────────┘                                       │\n└─────────────────────────────────────────────────────────────────────────────────┘\n* = 주 행동(ojp-button--primary)"
+   },
+   {
+    "ul": [
+     "로딩: PHP가 '네트워크 실습을 준비하고 있습니다.'(role=status)와 `<noscript>` 'JavaScript가 필요합니다'를 출력. JS 준비 전·Worker 응답 전에는 `controls(false)`로 모든 버튼·입력 비활성.",
+     "오류(초기화 실패): 루트를 비우고 role=alert '네트워크 실습을 준비하지 못했습니다: {메시지}'.",
+     "권한 없음: 플랫폼 페이지 권한 검사. 잘못된 공유 링크는 403 '접근 제한 / 수업 화면에서 이 실습을 다시 열어 주세요.' 평가 참여 위반은 '평가 참여 제한'(403/409/423/503).",
+     "빈 상태: 터미널은 '{프로필} · help 또는 ?로 명령어를 확인하세요.', 허브 선택 시 '허브는 관리 명령을 지원하지 않습니다.'(입력 숨김).",
+     "SVG: 장비 기호는 자체 그림(PC=모니터·키보드, 서버=세로 캐비닛, 스위치=사각 본체+반대 방향 화살표들, 라우터=원통+교차 화살표, 허브=포트 본체+양방향 화살표, 방화벽=벽돌벽). 선택은 `is-selected`, 링크 down·손실은 시각 구분, 연결점 드래그로 케이블 연결."
+    ]
+   },
+   {
+    "h4": "장비 설정 시트"
+   },
+   {
+    "code": "┌ ‹ 뒤로 │ 장비 설정 │ 완료 ┐\n│ [장비 설정][링크][상태]        (탭)\n│ ── 장비 설정: 항목 목록(›) ──\n│  기본 정보 ›  (이름, 종류, IP 전달, resolver, CLI 프로필 교체)\n│  개별 포트 ›  (포트 검색, 8개씩 페이지: 주소/켜짐/VLAN/mode/허용 VLAN/IPv6/MTU/속도/매체)\n│  정적 경로 › · 웹 서비스 › · DNS 서비스 › · DHCP 서비스 ›\n│  장비 관리 ›  (하드웨어와 포트 수, 처리 용량과 버퍼, 테이블과 세션 한도, 가상 부하 실험, 운영 기능)\n│                                   [설정 적용*]\n└──────────────────────────────────────────────┘"
+   },
+   {
+    "p": "프로필별 폼: Linux는 `data-node-form`, IOS/FortiOS는 `data-managed-form`(설명·switchport·VLAN 자동 생성), Windows는 `data-windows-form`(DHCP·DNS 자동·네트워크 범주 Public/Private·metric). 뒤로 가기는 입력을 유지하고, 미적용 상태에서 닫으면 '적용하지 않은 장비 설정을 닫을까요? 변경 내용을 버립니다.' 확인. 상태 탭은 Worker `runtime`의 ARP·ND·FDB·conntrack·NAT·경로·OSPF/BGP·QoS·용량·관리 세션을 표시합니다."
+   },
+   {
+    "h4": "장비 추가 시트"
+   },
+   {
+    "code": "┌ ‹ 뒤로 │ 장비 추가 │ 완료 ┐\n│ [PC][서버][허브]   (기호 갤러리 3열, 휴대폰 2열)\n│ [스위치][라우터][방화벽]\n│ 장비 종류▼  명령 환경▼(권장 CLI/Linux/IOS XE/FortiOS/Windows)\n│ 물리 포트 수[1~52]  스위치 지원 역할▼(L2·L3)\n│ 포트 최대 속도▼  포트 매체▼  처리 용량 사양▼(기존 동작/소형/일반/대용량)\n│ [장비 추가]\n└──────────────────────────────┘"
+   },
+   {
+    "p": "권장 CLI: 방화벽 → FortiOS, 라우터·스위치 → IOS, 그 외 → Linux. 기본 포트 수는 허브·스위치 6, 라우터·방화벽 3, PC·서버 1. 새 ID는 비어 있는 `n{번호}`, 위치는 5열 격자(165×150px 간격)."
+   },
+   {
+    "h4": "케이블 시트"
+   },
+   {
+    "code": "┌ ‹ 뒤로 │ 케이블 │ 완료 ┐\n│ ① 장비 선택: 출발▼ 도착▼ [다음]\n│ ② 포트 선택: 출발 포트▼(빈 Ethernet만) 도착 포트▼  지연ms[0] 손실%[0] 속도Mbps[100]\n│    [연결*]  [장비 다시 선택]\n│ 기존 케이블 목록: l1 pc-1/eth0 ↔ sw-1/eth0  [끊기|복구] [삭제]\n└──────────────────────────┘"
+   },
+   {
+    "h4": "프로젝트·내 프로젝트 시트"
+   },
+   {
+    "code": "┌ 프로젝트 ┐  프로젝트 제목 · (다음에 열 예제는 예제 시트로 이동)\n│ [서버 저장][내 프로젝트][파일 내보내기][파일 가져오기]\n│ 로컬 초안 저장됨 · 10:21:03 | 서버 저장됨 · 버전 3 | [로컬 초안 삭제]\n│ (교사 콘솔) 공유 실습 자료 컨트롤 — 플랫폼 템플릿 호스트 렌더\n│ [명령어 도움말]\n└───────────┘\n┌ 내 프로젝트 ┐ [목록 새로고침][닫기]\n│ 제목 · 버전 N · 2026-12-06 01:02:03 UTC [열기][서버에서 삭제]\n│ ▸ 이 브라우저의 복구 사본(교재/과정 문맥이면 'L05 실습의 복구 사본')\n│    제목 · 날짜 [복구]\n└───────────┘"
+   },
+   {
+    "h4": "운영 실습·단계별 운영 학습 시트"
+   },
+   {
+    "code": "┌ ‹ 뒤로 │ 운영 실습 │ 완료 ┐\n│ 단계별 운영 학습 — SSH부터 장애 복구까지 · 12개 과정 ›\n│ 선택 장비 운영 설정 — 원격 접속·스위치·주소·전원 ›\n│ 예약 장애 — 회선·전원·서비스 중지와 복구 ›\n│ 방향별 회선 품질 — 손실·지터·중복·재정렬 ›\n│ 설정 스냅샷과 재현 — 동일한 설정·seed로 비교 ›\n│ 실습 문제 — 조건·힌트 제작과 통신 검증 ›\n│ 패킷 분석 — 경로·변환·드롭 원인·PCAP ›  [PCAP 다운로드]\n│ 운영 명령 안내 — 지원하는 문법과 가상 모델 ›\n└───────────────────────────┘\n┌ ‹ 과정 목록 │ 01 · SSH로 라우터 관리 │ 완료 ┐\n│ 목표 문단 · [실습 구성 열기] [초기 구성 다시 열기]\n│ 단계 2/4  관리 IP까지 도달하기\n│  1. n1  ipconfig            [터미널에 넣기]\n│  2. n1  ping 192.0.2.1      [터미널에 넣기]\n│ 확인할 결과: …   ▸ 결과가 다를 때: 힌트\n│ [이전 단계] [다음 단계*]\n│ 가상 계정만 사용하세요. 단계 이동은 열람 위치이며 자동 채점·수료 기록이 아닙니다.\n└────────────────────────────────────────────┘"
+   },
+   {
+    "h4": "네트워크 실습 설정(T9)"
+   },
+   {
+    "code": "┌ ojp-workspace--editor ─────────────────────────────┐\n│ 네트워크 실습 설정                                   │\n│ 서버 프로젝트 보관 기간과 삭제 동작을 정합니다.       │\n│ [✓ 설정을 저장했습니다]  (saved=1일 때)              │\n│ 안내: 별도 실습 서버 없이… 프로젝트 20개, 장비 20개…  │\n│ ■ 서버 보관 정책                                     │\n│   서버 프로젝트 보관 일수 (0은 무기한, 최대 3650) [0] │\n│ ■ 플러그인 삭제                                      │\n│   □ 플러그인 삭제 시 이 사이트의 서버 프로젝트와 설정도 삭제 │\n│                          [변경 취소] [설정 저장*]     │\n└──────────────────────────────────────────────────────┘\n권한 없음: ojp-empty-state '설정 권한이 필요합니다' (HTTP 403)"
+   },
+   {
+    "h3": "공통 컴포넌트와 상태"
+   },
+   {
+    "table": {
+     "head": [
+      "컴포넌트",
+      "클래스·토큰",
+      "비고"
+     ],
+     "rows": [
+      [
+       "작업면 루트",
+       "`.oj-network-lab.ojp-workspace.ojp-workspace--lab`, `data-ui-rebuild=20261204`, 콘솔은 `.is-console`",
+       "컨테이너 이름 `network-workbench`"
+      ],
+      [
+       "버튼",
+       "`.ojp-button`, 주 행동 `.ojp-button--primary`, 도크 탭 `.ojp-button--plain` + `aria-pressed`",
+       "주 행동: 서버 저장, 실행, 명령 실행, 설정 적용"
+      ],
+      [
+       "입력",
+       "`.ojp-input`, `.ojp-select`, `.ojp-textarea`, `.ojp-field`, `.ojp-field-help`, `.ojp-toggle-row`",
+       "-"
+      ],
+      [
+       "알림",
+       "`.ojp-notice--warning`(충돌), `.ojp-notice--success`(설정 저장), `.nl-status.is-error`",
+       "상태 문구 `aria-live=polite`"
+      ],
+      [
+       "시트",
+       "`dialog.nl-sheet` (`showModal`), `.nl-sheet-header`(‹ 뒤로 · 제목 · 완료), `.nl-sheet-body`(`overscroll-behavior:contain`)",
+       "너비 `min(860px, 100vw-32px)`, 높이 `100dvh-32px`"
+      ],
+      [
+       "확인 대화상자",
+       "`dialog.nl-dialog` 취소/진행",
+       "`confirmAction(message)` Promise"
+      ],
+      [
+       "표",
+       "`.ojp-table`(패킷 타임라인), `.nl-trace-scroll` tabindex 0",
+       "-"
+      ],
+      [
+       "로컬 토큰",
+       "`--nl-line/surface/subtle/text/muted/primary/symbol/danger/accent` ← `--ojp-color-line/surface/subtle/ink/muted/primary/danger/accent-bg`",
+       "글꼴 `--ojp-font-sans`, `--ojp-font-mono`, 터미널 배경 `--ojp-color-code-bg`(대체값 `#101b2c`), 글자 `--ojp-color-code-text`, 전체 화면 `--ojp-z-fullscreen`, 배경막 `--ojp-color-scrim`"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "넓은 화면·휴대폰"
+   },
+   {
+    "p": "중단점은 뷰포트가 아니라 **컨테이너 쿼리**(`container: network-workbench / inline-size`)입니다. 콘솔 사이드바 폭과 무관하게 작업면 폭으로 판정합니다."
+   },
+   {
+    "table": {
+     "head": [
+      "작업면 폭",
+      "배치",
+      "근거"
+     ],
+     "rows": [
+      [
+       ">1023px",
+       "2열(토폴로지 1.6fr · 관측 minmax(300px,1fr)), 맵 높이 `clamp(400px,58vh,680px)`, 터미널 같은 높이",
+       "`oj-network-lab/resources/css/network-lab.css`"
+      ],
+      [
+       "≤1023px",
+       "1열(토폴로지 위, 관측 아래), 맵 440px, 터미널 360px(최소 280px)",
+       "`oj-network-lab/resources/css/network-lab.css`"
+      ],
+      [
+       "≤600px (390px 휴대폰)",
+       "머리말 제목·상태 각각 한 줄 전체, 맵 360px, 툴바·추가 옵션 1열, 기호 갤러리 2열, 시트 안쪽 여백 16px, 터미널 버튼 균등 폭(`flex:1`), 장비 빠른 버튼 2열",
+       "`oj-network-lab/resources/css/network-lab.css`"
+      ]
+     ]
+    }
+   },
+   {
+    "p": "터치: SVG `touch-action:none`로 빈 캔버스 끌기(팬)·두 손가락 확대를 직접 처리합니다. 전체 화면 API가 없으면 페이지 내 확대 보기로 대체합니다. `prefers-reduced-motion: reduce`에서 전환 애니메이션을 끕니다. 시트 높이는 `100dvh` 기준이라 휴대폰 주소창 변화에도 잘리지 않습니다."
+   },
+   {
+    "h3": "다크 모드"
+   },
+   {
+    "p": "이 애드온 CSS에는 `prefers-color-scheme`나 다크 전용 규칙이 없습니다. 모든 색을 `--nl-*` → `--ojp-color-*` 토큰으로 받으므로 플랫폼이 다크 테마에서 토큰 값을 바꾸면 그대로 따릅니다(라이트·다크 모두 같은 규칙). 하드코딩 색은 터미널 배경 대체값 `#101b2c` 하나뿐이며 `--ojp-color-code-bg`가 정의되면 쓰이지 않습니다. 장비 기호는 `--nl-symbol`(=primary)로 칠해 테마를 따릅니다."
+   },
+   {
+    "note": "실제 다크 모드 대비는 플랫폼 토큰 값에 달려 있어 이 문서에서는 CSS 근거로만 확인했습니다. 화면 대비 측정은 수행하지 않았습니다."
+   }
+  ],
+  "ux": [
+   {
+    "h3": "UX 원칙"
+   },
+   {
+    "ul": [
+     "점진적 공개(AGENT.md 6-1 적용): 첫 화면은 토폴로지·터미널·실행 조작과 저장 상태만. 장비 설정·케이블·프로젝트·예제·도움말·운영 실습은 목적별 시트로 엽니다. 하단 아코디언 대신 시트를 씁니다(`지원 명령어와 재현 범위` details는 도움말 시트 안으로 이동).",
+     "주 행동 한 번: **서버 저장**만 머리말에 남기고 파일·저장소 관리는 프로젝트 시트에 모았습니다(코드 주석 'Saving remains one click away').",
+     "자동 스크롤 금지: 포커스 이동은 `focus({preventScroll:true})`. 터미널은 사용자가 바닥 근처(40px)에 있을 때만 새 출력으로 따라갑니다.",
+     "포커스 복귀: 시트를 닫으면 연 요소 → 선택 장비 → '＋ 장비 추가' 순으로 포커스를 돌려줍니다. Esc·완료·배경 클릭으로 닫습니다.",
+     "되돌릴 수 없는 조작은 확인: 장비·케이블 삭제, 서버 프로젝트 삭제, 로컬 초안 삭제, 프로필 교체, 미적용 설정 폐기, 가상 백업 삭제·복원.",
+     "명령은 자동 실행하지 않음: 교재·과정 링크는 구성만 열고, 운영 학습의 '터미널에 넣기'도 입력창에만 넣습니다.",
+     "현재 상태를 짧게: 로컬 초안·서버 저장 상태를 별도 문구로 구분('로컬 초안 저장됨 · 시각' / '서버 저장됨 · 버전 N' / '서버에 반영하지 않은 변경 있음')."
+    ]
+   },
+   {
+    "h3": "표준 용어 적용"
+   },
+   {
+    "table": {
+     "head": [
+      "표준 용어",
+      "이 제품에서 쓰는 곳",
+      "현재 코드 문구(다르면)"
+     ],
+     "rows": [
+      [
+       "기록",
+       "패킷 타임라인·재현 기록",
+       "'패킷 관측', '패킷 타임라인', '재현 기록'"
+      ],
+      [
+       "새로고침",
+       "내 프로젝트 목록",
+       "'목록 새로고침'(텍스트 버튼, 아이콘 아님)"
+      ],
+      [
+       "설정 구획",
+       "콘솔 로컬 내비 마지막 '설정'",
+       "일치"
+      ],
+      [
+       "애드온 권한",
+       "참여/교사/설정 권한",
+       "'네트워크 실습 참여·교사·설정' (교사 권한은 안내서에서 '운영' 단계로 부름)"
+      ],
+      [
+       "작업본 / 배포본",
+       "해당 없음(자체 배포 없음)",
+       "'로컬 초안', '복구 사본', '서버 프로젝트'"
+      ],
+      [
+       "배포·그룹·결과 공개·보고서·내 결과·제출 현황·평가",
+       "해당 없음. 부모 평가가 소유",
+       "설정 안내에 '학급 배정·공식 성적 채점은 제공하지 않습니다'"
+      ],
+      [
+       "7단계 줄·배포 시트·할 일·제출함·결과",
+       "해당 없음(T2·T3·S1 화면 없음)",
+       "-"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "화면 문구"
+   },
+   {
+    "table": {
+     "head": [
+      "위치",
+      "문구"
+     ],
+     "rows": [
+      [
+       "페이지 제목",
+       "네트워크 실습 / 네트워크 실습 설정"
+      ],
+      [
+       "머리말",
+       "프로젝트(제목 입력), 예제, 서버 저장, 프로젝트, 배지 '구성과 관측'"
+      ],
+      [
+       "토폴로지",
+       "토폴로지, ＋ 장비 추가, 여러 선택, 연결, 케이블, 실습 안내, 힌트 'Shift+클릭으로 여러 선택 · 선택 도구로 영역 선택 · 드래그로 함께 이동'"
+      ],
+      [
+       "선택 바",
+       "설정, 터미널, 연결, 해제, 삭제"
+      ],
+      [
+       "실행",
+       "실행, 일시정지, 한 단계, 통신 중지, 실행 초기화, 명령 실행 후 자동 진행"
+      ],
+      [
+       "도크",
+       "터미널, 패킷 타임라인, 접기 ⌄, 장비 터미널, 명령 실행 ↵, 분석 도구, 출력 지우기"
+      ],
+      [
+       "터미널 힌트(스크린리더)",
+       "Enter 실행, 위·아래 화살표 이력, Tab 완성, Shift+Tab 이전 도구, Ctrl+C 중단, Ctrl+L 화면 지우기. 여러 줄 붙여넣기는 명령을 순서대로 실행합니다."
+      ],
+      [
+       "타임라인",
+       "선택 장비만, 관측 내보내기, '합성 관측 · 시간 단위 ms · 최근 150건. VPN 내부 패킷은 터널 종단에서 확인합니다.', 열: 가상 ms / 장비·포트 / 처리 / 통신 / 판정 근거"
+      ],
+      [
+       "시트 제목",
+       "장비 설정, 케이블, 프로젝트, 예제 선택, 장비 추가, 내 프로젝트, 도움말, 실습 안내, 운영 실습, 단계별 운영 학습"
+      ],
+      [
+       "예제 시트",
+       "'예제를 열면 현재 작업은 복구 사본으로 보관합니다.', 다음에 열 예제, 예제 열기"
+      ],
+      [
+       "프로젝트 시트",
+       "파일 내보내기, 파일 가져오기, 내 프로젝트, 로컬 초안 삭제, 명령어 도움말"
+      ],
+      [
+       "충돌",
+       "서버 저장 버전이 바뀌었습니다. 로컬 초안은 유지합니다. [서버본 불러오기] [새 사본으로 저장]"
+      ],
+      [
+       "준비 완료",
+       "준비되었습니다. PC-A에서 ping 192.168.10.20을 실행해 보세요."
+      ],
+      [
+       "설정 화면",
+       "서버 보관 정책, 서버 프로젝트 보관 일수 (0은 무기한, 최대 3650), 플러그인 삭제, 변경 취소, 설정 저장, 설정을 저장했습니다"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "오류·빈 상태 문구"
+   },
+   {
+    "table": {
+     "head": [
+      "상황",
+      "문구",
+      "위치"
+     ],
+     "rows": [
+      [
+       "버전 불일치",
+       "실습 자산 버전이 다릅니다. 캐시를 비우고 새로고침하세요.",
+       "`app.js`"
+      ],
+      [
+       "IndexedDB 실패",
+       "브라우저 저장소를 열지 못했습니다. 파일로 내보내세요. / 로컬 저장 실패 · 파일로 내보내세요",
+       "`app.js`"
+      ],
+      [
+       "서버 저장 실패",
+       "서버 저장 실패: {메시지} + ' 로컬 초안 또는 파일 내보내기를 이용하세요.'",
+       "`app.js`"
+      ],
+      [
+       "충돌 미해결",
+       "충돌을 먼저 해결하거나 새 사본으로 저장하세요.",
+       "`app.js`"
+      ],
+      [
+       "409",
+       "다른 창에서 저장한 버전이 있습니다. 서버본을 불러오거나 새 사본으로 저장하세요.",
+       "`Projects.php`"
+      ],
+      [
+       "429",
+       "저장 중입니다. 잠시 후 다시 시도하세요. / 저장 간격이 너무 짧습니다… / 서버 프로젝트는 계정당 최대 20개입니다. 기존 프로젝트를 정리하세요.",
+       "`Projects.php`"
+      ],
+      [
+       "검증 실패",
+       "프로젝트 형식·버전·장비 한도를 확인하세요. 등 검증기별 문구",
+       "`ProjectValidator.php`"
+      ],
+      [
+       "빈 목록",
+       "서버에 저장한 프로젝트가 없습니다. / 로컬 복구 사본이 없습니다.",
+       "`app.js`"
+      ],
+      [
+       "장비 한도",
+       "장비는 최대 20개입니다.",
+       "`app.js`"
+      ],
+      [
+       "파일 크기",
+       "가져올 파일은 256 KiB 이내입니다.",
+       "`app.js`"
+      ],
+      [
+       "CLI 동시 변경",
+       "CLI에서 설정이 바뀌었습니다. 장비를 다시 선택해 최신 설정을 확인하세요.",
+       "`app.js`"
+      ],
+      [
+       "붙여넣기",
+       "붙여넣기는 명령 100줄, 한 줄 2048자 이내입니다. / N번째 줄에서 중지했습니다. 앞선 명령은 적용되었습니다.",
+       "`worker.js`"
+      ],
+      [
+       "엔진 한도",
+       "대기 사건 한도에 도달했습니다… / 실행 사건 한도에 도달했습니다… / L2 프레임이 128회 이상 전달되었습니다…",
+       "`engine.js`"
+      ],
+      [
+       "통신 한도",
+       "진행 중인 통신은 최대 20개입니다.",
+       "`engine.js`"
+      ],
+      [
+       "잘못된 링크",
+       "링크에 지정된 실습을 찾지 못해 일반 실습 화면을 열었습니다. / 알 수 없는 실습 번호 대신 링크의 기존 예제를 열었습니다.",
+       "`app.js`"
+      ],
+      [
+       "챗봇 문맥",
+       "네트워크 실습을 불러온 뒤 다시 질문하세요.",
+       "`app.js`"
+      ],
+      [
+       "설정 권한",
+       "설정 권한이 필요합니다 / 사이트 관리자나 [네트워크 실습 설정] 권한을 받은 교사가 정합니다.",
+       "`SettingsPageHandler.php`"
+      ]
+     ]
+    }
+   }
+  ],
+  "lifecycle": [
+   {
+    "h3": "설치"
+   },
+   {
+    "ol": [
+     "`register_activation_hook` → `Plugin::activate(networkWide)`: 네트워크 전체 활성화면 `wp_die('OJ Network Lab은 사이트별로 활성화해 주세요.')`.",
+     "PHP ≥ 8.3, `OJ_PLATFORM_VERSION` ≥ 2.18.0, `OJ_PLATFORM_ADDON_API_VERSION` ≥ 1.17.0이 아니면 `wp_die`한다. 2.2.0-rc.2부터 실패 안내도 실제 검사와 같은 요구 버전을 표시한다.",
+     "`Installer::install()`: `dbDelta`로 테이블 생성 → `SHOW TABLES`·`SHOW COLUMNS`로 9개 열 확인 → `oj_network_lab_schema = '2'`. 실패 시 `wp_die('네트워크 실습 저장소를 만들지 못했습니다. DB 테이블 생성 권한을 확인하세요.')`.",
+     "크론 `oj_network_lab_cleanup`이 없으면 1시간 뒤 시작하는 daily로 예약.",
+     "기본 옵션은 만들지 않습니다(읽을 때 기본값 0/false). 플랫폼 등록은 활성화가 아니라 매 요청의 `oj_platform_register_addons`에서 수행됩니다.",
+     "ZIP은 `_release-kit\\release.cmd package -Plugin oj-network-lab`(generic 빌더, preScript `scripts/verify.ps1`, `tests/`·`scripts/` 제외)로만 만듭니다."
+    ]
+   },
+   {
+    "h3": "서버 준비·설치 스크립트"
+   },
+   {
+    "p": "해당 없음: 이 제품은 전용 서버 설치 스크립트나 서버 프로그램이 없습니다. OJ Platform이 동작하는 서버(`_release-kit/guides/_server.md` A. 공통 필수 단계)에 WordPress 관리자 화면에서 ZIP을 업로드해 설치합니다."
+   },
+   {
+    "h3": "업그레이드·마이그레이션"
+   },
+   {
+    "ul": [
+     "DB: `plugins_loaded`(12)의 `maybeInstall`이 스키마 옵션이 '2'가 아니면 60초 간격으로 `install()`을 재시도합니다. `dbDelta`가 이전 버전 테이블에 `participation_parent` 열을 추가합니다(2.2.0-rc.1 신규 열). 별도 버전 옵션·단계형 마이그레이션은 없습니다.",
+     "프로젝트 데이터: 저장된 JSON은 그대로 두고 브라우저 `validateProject`가 읽을 때 변환합니다. schema 1·옛 엔진 버전(1.0.0-rc.1~2.0.0-rc.4) → schema 2·`2.0.0-rc.5`. 프로필 없는 장비는 `linux`, 하드웨어 없는 장비는 기존 동작 사양(포트 10000Mbps 구리, 용량 한도 미적용), MTU 1500, IPv6 빈 목록. 사용자가 서버 저장하면 같은 번호로 현재 형식이 기록됩니다.",
+     "IndexedDB: DB 버전 1, 스토어 `drafts`만. 형식 변화는 위 정규화로 흡수.",
+     "자산 캐시: 모든 모듈 import에 `?ver={플러그인 버전}`(모듈 내부 import는 `?ver=2.0.0-rc.5`). 엔진 버전 불일치 시 실행을 거부해 혼합 캐시를 막습니다.",
+     "릴리스 원칙: 같은 버전 재패키징 금지, 변경 시 헤더 `Version:`과 `plugin-package.php` 동시 증가(현재 `2.2.0-rc.2`). 2.2.0-rc.2는 PHP만 바꿔 `hardware-ui.js` 캐시 키(`2.2.0-rc.1`)와 실습 실행 버전 지문을 유지합니다(`tests/curriculum.mjs`의 `UI_CACHE_KEY`)."
+    ]
+   },
+   {
+    "h3": "비활성화"
+   },
+   {
+    "p": "`Plugin::deactivate()`가 `wp_clear_scheduled_hook('oj_network_lab_cleanup')`만 수행합니다. 테이블·옵션·브라우저 초안은 보존되며, 플랫폼 등록이 사라지므로 메뉴·페이지·REST(등록은 `rest_api_init` 훅이라 함께 사라짐)가 비활성화됩니다. 다시 켜면 기존 수업 위치에서 열립니다."
+   },
+   {
+    "h3": "삭제"
+   },
+   {
+    "table": {
+     "head": [
+      "조건",
+      "지우는 것",
+      "남기는 것"
+     ],
+     "rows": [
+      [
+       "`oj_network_lab_delete_on_uninstall` = false(기본)",
+       "없음(`uninstall.php`가 즉시 반환)",
+       "테이블, 모든 옵션, 크론 해제 안 함(비활성화 때 이미 해제)"
+      ],
+      [
+       "= true",
+       "`DROP TABLE {prefix}oj_network_lab_projects`, 옵션 4개(`schema`, `install_retry`, `retention_days`, `delete_on_uninstall`), 크론",
+       "`oj_lab_design` 포스트(플랫폼 템플릿 호스트 소유), 감사 기록, 브라우저 IndexedDB 초안(실습 화면의 '로컬 초안 삭제'로 별도)"
+      ]
+     ]
+    }
+   },
+   {
+    "p": "설치 안내서의 자체 프로젝트 테이블만 생성·비활성화 시 예약 작업 해제와 기록 보존·삭제 기본 보존 정책은 코드와 일치한다. 현재 Installer의 DB 옵션 oj_network_lab_schema는 '2'이며 JSON 프로젝트 형식의 schema 2와는 별도 버전이다. README의 'DB 테이블 구조는 schema 1을 유지'는 현 DB 옵션 및 participation_parent 추가 이전의 표현이므로 현재 설치 판정 근거로 사용하지 않는다. 개인정보 내보내기·삭제와 계정 삭제는 플랫폼 등록 해제나 플러그인 삭제와 구분한다."
+   }
+  ],
+  "testing": [
+   {
+    "h3": "자동 테스트"
+   },
+   {
+    "table": {
+     "head": [
+      "파일",
+      "실행",
+      "범위"
+     ],
+     "rows": [
+      [
+       "`oj-network-lab/tests/engine.mjs`",
+       "`node oj-network-lab/tests/engine.mjs`",
+       "엔진 기본 통신·ARP·라우팅·방화벽·NAT·VPN"
+      ],
+      [
+       "`oj-network-lab/tests/devices.mjs`",
+       "`node …/devices.mjs`",
+       "IOS·FortiOS CLI, 시작 설정 저장·재부팅"
+      ],
+      [
+       "`oj-network-lab/tests/tools.mjs`",
+       "`node …/tools.mjs` (`OJNL_GNU_TOOLS`로 GNU 대조)",
+       "출력 분석 도구"
+      ],
+      [
+       "`oj-network-lab/tests/windows.mjs`",
+       "`node …/windows.mjs`",
+       "Windows CMD/PowerShell·방화벽·객체 파이프"
+      ],
+      [
+       "`oj-network-lab/tests/routing.mjs`",
+       "`node …/routing.mjs`",
+       "IPv6·OSPF·BGP"
+      ],
+      [
+       "`oj-network-lab/tests/curriculum.mjs`",
+       "`node …/curriculum.mjs`",
+       "교재 매핑·URL 선택·이전 파일 호환·모듈 버전"
+      ],
+      [
+       "`oj-network-lab/tests/goals.mjs`",
+       "`node …/goals.mjs`",
+       "목표 표시·불러오기 핸들러·복구 문맥"
+      ],
+      [
+       "`oj-network-lab/tests/topology.mjs`",
+       "`node …/topology.mjs`",
+       "토폴로지 편집·이력"
+      ],
+      [
+       "`oj-network-lab/tests/hardware.mjs`, `capacity.mjs`",
+       "`node …`",
+       "하드웨어·물리 링크, 용량·부하"
+      ],
+      [
+       "`oj-network-lab/tests/operations.mjs`, `operations-course.mjs`",
+       "`node …`",
+       "운영 모델, 운영 과정 데이터·안내서 동기화(`scripts/course-guide.mjs --check`)"
+      ],
+      [
+       "`oj-network-lab/tests/backend.php`",
+       "`D:\\php\\php.exe -d extension=pdo_sqlite oj-network-lab/tests/backend.php`",
+       "저장·권한·충돌·검증기·플랫폼 DTO 계약"
+      ],
+      [
+       "`oj-network-lab/tests/participation-resources.php`",
+       "`D:\\php\\php.exe …`",
+       "참여 자원 어댑터"
+      ],
+      [
+       "`oj-network-lab/tests/browser.cjs` 외 *-browser.cjs",
+       "`node …` (Playwright, `PLAYWRIGHT_MODULE`, `PLAYWRIGHT_CHROMIUM_EXECUTABLE`)",
+       "페이지 핸들러 출력 + Worker 실제 브라우저, 작업면·여러 선택·보기·실행·운영·과정·용량·하드웨어·라우팅·뷰포트"
+      ],
+      [
+       "`oj-network-lab/tests/exercises.cjs`",
+       "`node …`",
+       "교재 진입·문맥별 복구·삭제·보관 한도·모바일"
+      ],
+      [
+       "`oj-network-lab/tests/wordpress-real.cjs`",
+       "`node …` (`OJNL_REAL_WP_ZIP`, `OJNL_REAL_MARIA`, `OJNL_REAL_PHP`)",
+       "실제 WordPress·MariaDB·PHP 8.3 일회용 사이트에서 설치·ZIP 업로드·학생 로그인·REST 저장"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "수동 검증 절차"
+   },
+   {
+    "ol": [
+     "학생 권한 계정으로 `/oj-addons/oj-network-lab/learn` → 예제 01 열림, 'PC-A에서 ping…' 안내. 기대: 버튼 활성, 터미널 프롬프트 표시.",
+     "PC-A 터미널에서 `ping -c 2 192.168.10.20` → '2 transmitted, 2 received, 0% packet loss'. 패킷 타임라인에 ARP·tx·rx·local 행.",
+     "케이블 끊기 → 같은 ping → drop '포트 또는 링크가 내려가 있습니다.' 확인 → 복구.",
+     "장비 추가(라우터, 권장 CLI=IOS) → 케이블 연결 → ↶로 되돌리기·↷ 다시 하기.",
+     "서버 저장 → '서버 저장됨 · 버전 1' → 다른 탭에서 같은 프로젝트 수정·저장 → 첫 탭 저장 시 충돌 알림 → 새 사본으로 저장.",
+     "내 프로젝트에서 열기·서버에서 삭제(확인), 파일 내보내기·가져오기.",
+     "`?exercise=l05` 새 탭 → 단원 제목·목표, 변경 후 일반 탭 새로고침 시 일반 초안 유지. `?course=ssh` → 과정 시트, 터미널에 넣기가 자동 실행하지 않음.",
+     "콘솔 교사 화면·설정 화면: 설정 저장 후 '설정을 저장했습니다', settings 권한 없는 계정은 403 빈 상태.",
+     "넓은 화면(>1023px) 2열, 태블릿 1열, 390px 휴대폰: 시트가 잘리지 않고 Esc/완료로 닫힌 뒤 포커스 복귀, 자동 스크롤 없음, 캔버스 팬·두 손가락 확대.",
+     "다크 테마에서 터미널·시트·기호 대비 확인(플랫폼 토큰 전환).",
+     "현재 스키마 2에서 프로젝트가 있는 계정을 WordPress 개인정보 삭제 및 계정 삭제로 각각 정리한다. 기대: 본인 서버 행 삭제, 실제 삭제가 있을 때만 items_removed=true. 사용자·프로젝트 없음과 미설치 상태는 0건이며 다른 사용자 행과 브라우저 로컬 초안은 유지한다. 상태 점검도 같은 Installer::ready 판정을 사용해야 한다."
+    ]
+   },
+   {
+    "h3": "릴리스 검사"
+   },
+   {
+    "ul": [
+     "빌더 품질 게이트 `oj-network-lab/scripts/verify.ps1`: 모든 파일 BOM·`\\u` 이스케이프 금지, PHP `-l`, JS `node --check`, curriculum·goals·topology·hardware·capacity·operations·operations-course·course-guide·engine·devices·tools·windows·routing 테스트, `backend.php`.",
+     "`_release-kit\\release.cmd package -Plugin oj-network-lab` → `_releases/oj-network-lab/2.2.0-rc.2/`.",
+     "`_release-kit\\release.cmd check`: 헤더·`plugin-package.php` 버전 일치, 인코딩, 체크섬, 출력 위치, UI 린트(D-010 P4: 전역 선택자·플랫폼 셸 CSS 금지, wp-admin 메뉴 등록 금지, `add_cap`/`manage_options` 등 금지, hex 색·`!important`·`confirm()` 경고)."
+    ]
+   }
+  ],
+  "evidence": [
+   {
+    "h3": "근거 파일 목록"
+   },
+   {
+    "table": {
+     "head": [
+      "경로",
+      "내용"
+     ],
+     "rows": [
+      [
+       "`oj-network-lab/oj-network-lab.php`",
+       "플러그인 헤더(Version 2.2.0-rc.2)·상수·훅"
+      ],
+      [
+       "`oj-network-lab/plugin-package.php`",
+       "패키지 메타"
+      ],
+      [
+       "`oj-network-lab/uninstall.php`",
+       "삭제 정책"
+      ],
+      [
+       "`oj-network-lab/README.md`",
+       "기능·한도·저장 정책 설명"
+      ],
+      [
+       "`oj-network-lab/CHANGELOG.md`",
+       "버전 기록"
+      ],
+      [
+       "`oj-network-lab/CLI-GUIDE.md`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/TOOLS-GUIDE.md`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/WINDOWS-GUIDE.md`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/TOPOLOGY-GUIDE.md`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/HARDWARE-GUIDE.md`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/CAPACITY-GUIDE.md`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/OPERATIONS-GUIDE.md`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/OPERATIONS-COURSE.md`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/src/Core/Plugin.php`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/src/Core/Autoloader.php`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/src/Addon/Registration.php`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/src/Addon/RestController.php`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/src/Addon/PageHandler.php`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/src/Addon/SettingsPageHandler.php`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/src/Addon/PracticeTemplates.php`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/src/Addon/ParticipationResources.php`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/src/Storage/Installer.php`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/src/Storage/Projects.php`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/src/Storage/ProjectValidator.php`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/src/Storage/OperationsValidator.php`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/src/Storage/RoutingValidator.php`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/src/Storage/WindowsValidator.php`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/src/Storage/HardwareValidator.php`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/src/Storage/CapacityValidator.php`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/src/Support/Settings.php`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/src/Support/Privacy.php`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/resources/css/network-lab.css`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/resources/js/app.js`",
+       "UI 상태·저장·이벤트"
+      ],
+      [
+       "`oj-network-lab/resources/js/workbench-view.js`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/resources/js/workspace-ui.js`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/resources/js/worker.js`",
+       "Worker 메시지 프로토콜"
+      ],
+      [
+       "`oj-network-lab/resources/js/engine.js`",
+       "시뮬레이션 엔진"
+      ],
+      [
+       "`oj-network-lab/resources/js/model.js`",
+       "프로젝트 검증·한도"
+      ],
+      [
+       "`oj-network-lab/resources/js/cli.js`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/resources/js/commands.js`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/resources/js/cli-ios.js`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/resources/js/cli-fortios.js`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/resources/js/cli-windows.js`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/resources/js/output-tools.js`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/resources/js/routing.js`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/resources/js/workshop.js`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/resources/js/lab-config.js`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/resources/js/capacity.js`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/resources/js/capacity-config.js`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/resources/js/hardware.js`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/resources/js/scenarios.js`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/resources/js/operations-scenarios.js`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/resources/js/curriculum.js`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/resources/js/operations-course.js`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/resources/js/operations-course-ui.js`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/resources/js/operations-ui.js`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/resources/js/operations-cli.js`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/resources/js/packet-capture.js`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/resources/js/topology-history.js`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/resources/js/topology-controls.js`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/resources/js/topology-selection.js`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/scripts/verify.ps1`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/tests/backend.php`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/tests/participation-resources.php`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/tests/engine.mjs`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/tests/browser.cjs`",
+       "근거 코드·문서"
+      ],
+      [
+       "`oj-network-lab/tests/wordpress-real.cjs`",
+       "근거 코드·문서"
+      ],
+      [
+       "`_release-kit/plugins.json`",
+       "등록 항목(order 13, generic 빌더, include/forbid, platformRequires)"
+      ],
+      [
+       "`_release-kit/guides/oj-network-lab.md`",
+       "설치 안내서 원본"
+      ],
+      [
+       "`docs/plugin-lifecycle/00-current-state/oj-network-lab.md`",
+       "현재 상태 보조 문서"
+      ],
+      [
+       "`docs/plugin-lifecycle/05-development/oj-network-lab.md`",
+       "개발 단계 보조 문서"
+      ],
+      [
+       "`oj-integration-rebuild/oj-platform/docs/addon-api-1.17.md`",
+       "Addon API 1.17 계약"
+      ],
+      [
+       "`oj-integration-rebuild/oj-platform/docs/addon-ui-kit.md`",
+       "공통 UI 클래스"
+      ],
+      [
+       "`oj-integration-rebuild/oj-platform/docs/d-014-roles.html`",
+       "역할 결정"
+      ],
+      [
+       "`oj-integration-rebuild/oj-platform/docs/d-015-unified-design.html`",
+       "화면 틀 T1~T9/S1~S3"
+      ]
+     ]
+    }
+   }
+  ]
+ }
+}

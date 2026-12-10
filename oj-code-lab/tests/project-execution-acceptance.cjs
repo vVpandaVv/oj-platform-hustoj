@@ -8,7 +8,7 @@ const root = path.resolve(__dirname, '..');
 const port = Number(process.env.OCL_PROJECTS_PORT || 33441);
 const origin = 'http://127.0.0.1:' + port;
 const report = { status: 'running', engine: 'chromium', scope: 'Project notebook (format 3) with real Pyodide in Chromium; in-memory REST fixture only.', checks: [], errors: [], sourceSha256: {} };
-for (const file of ['resources/js/lab.js', 'resources/js/project-lab.js', 'resources/js/project-common.js', 'resources/js/project-verify.js', 'resources/js/projects-admin.js', 'resources/css/projects.css', 'src/Addon/Project_Pages.php']) {
+for (const file of ['resources/js/lab.js', 'resources/js/project-lab.js', 'resources/js/project-common.js', 'resources/js/project-verify.js', 'resources/js/projects-admin.js', 'resources/css/lab.css', 'resources/css/projects.css', 'src/Addon/Notebook_Shell.php', 'src/Addon/Project_Pages.php']) {
     report.sourceSha256[file] = crypto.createHash('sha256').update(fs.readFileSync(path.join(root, file))).digest('hex');
 }
 const pass = label => { report.checks.push(label); console.log('PASS ' + label); };
@@ -28,7 +28,7 @@ let browser;
         if ([projectPath, projectPath + '/submissions'].includes(new URL(response.url()).pathname) && ['PUT', 'POST'].includes(request.method())) writes.push({kind:'response',method:request.method(),response});
     });
     page.on('pageerror', error => report.errors.push(String(error)));
-    await page.goto(origin + '/project?id=00000000-0000-4000-8000-000000000001&real=1');
+    await page.goto(origin + '/project?id=00000000-0000-4000-8000-000000000001&real=1&host=public');
     if (!(await page.evaluate(() => window.crossOriginIsolated))) throw new Error('page is not cross-origin isolated');
     pass('project page is cross-origin isolated for the Python worker');
     await page.waitForFunction(() => document.querySelectorAll('[data-cell-id]').length === 4);
@@ -95,11 +95,39 @@ let browser;
     const saved = await page.locator('[data-cell-id="check-function"] .ocl-output').innerText();
     if (!saved.includes('점검 통과!')) throw new Error('outputs were not saved');
     pass('saved project notebook keeps code and outputs after reload');
+    // Boundary controls may change while Python waits for input; preserve the real live DOM.
+    const liveCell = page.locator('[data-cell-id="work-run"]');
+    await liveCell.locator('textarea').fill('print("입력 전 출력")\nanswer = input("계속: ")\nprint("입력값", answer)');
+    await liveCell.locator('.ocl-btn-run').click();
+    const input = await liveCell.locator('.ocl-input-request input').elementHandle({timeout:90000});
+    await input.fill('유지된 입력');
+    const output = await liveCell.locator('.ocl-output').elementHandle();
+    const originalIds = await page.locator('[data-cell-id]').evaluateAll(nodes=>nodes.map(node=>node.dataset.cellId));
+    await page.locator('[data-action="add-cell"]').click();
+    await page.locator('[data-cell-id="check-function"]').locator('xpath=preceding-sibling::*[1]').locator('.ocl-btn-insert').click();
+    const addedIds = await page.locator('[data-cell-id]').evaluateAll((nodes,ids)=>nodes.map(node=>node.dataset.cellId).filter(id=>!ids.includes(id)),originalIds);
+    for(const id of addedIds) await page.locator('[data-cell-id="'+id+'"] .ocl-btn-danger').click();
+    const notebook = page.locator('[data-ocl-lab]');
+    const normalWidth = await notebook.evaluate(el=>el.getBoundingClientRect().width);
+    for(const expanded of [true,false]){
+      await page.locator('.ocl-workbar-menu>summary').click();
+      await page.locator('[data-action="notebook-width"]').click();
+      const shownWidth=await notebook.evaluate(el=>el.getBoundingClientRect().width);
+      if(expanded?shownWidth<=normalWidth+8:Math.abs(shownWidth-normalWidth)>1)throw new Error('actual public-host width did not follow the notebook toggle');
+      if(await page.locator('.ocl-workbar-menu').getAttribute('open')!==null||!await page.locator('.ocl-workbar-menu>summary').evaluate(el=>el===document.activeElement))throw new Error('width action did not close the menu and return focus');
+    }
+    pass('public-host wide and normal widths switch while real Python is waiting for input without replacing the page');
+    if(!await input.evaluate(el=>el.isConnected&&el===document.querySelector('[data-cell-id="work-run"] .ocl-input-request input')&&el.value==='유지된 입력')
+      ||!await output.evaluate(el=>el.isConnected&&el===document.querySelector('[data-cell-id="work-run"] .ocl-output')&&el.textContent.includes('입력 전 출력'))) throw new Error('cell insertion/removal replaced the live stdin/output DOM');
+    if(await page.locator('[data-cell-id="check-function"] .ocl-btn-danger').count())throw new Error('locked check gained a delete control');
+    await input.press('Enter');
+    await liveCell.locator('.ocl-output').getByText('입력값 유지된 입력',{exact:false}).waitFor({timeout:90000});
+    pass('real Python pending stdin, typed value and prior output survive insertion/deletion and width changes; locked check remains protected');
     // The restored native toolbar keeps its project-list link and optional help.
     await page.goto(origin + '/lab');
     const notebookTools = page.locator('.ocl-workbar-menu > summary');
     await notebookTools.waitFor();
-    const projectListLink = page.locator('.ocl-notebook-identity > a.ojp-back-link');
+    const projectListLink = page.locator('.ocl-notebook-actions > a.ocl-project-link');
     await projectListLink.waitFor();
     if ((await page.locator('.ocl-notebook-identity > h1').innerText()) !== '내 노트북' || new URL(await projectListLink.getAttribute('href'), origin).pathname !== '/oj-addons/oj-code-lab/projects') throw new Error('the original notebook title and project-list destination must remain available');
     await projectListLink.focus();

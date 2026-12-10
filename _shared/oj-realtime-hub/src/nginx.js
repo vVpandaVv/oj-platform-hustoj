@@ -54,13 +54,14 @@ function directives(text) {
     return block().items;
 }
 
-function renderSnippet(env) {
+function renderSnippet(env, app = 'registered-addon') {
     const proxy = `    proxy_pass http://127.0.0.1:${env.PORT};\n    proxy_http_version 1.1;\n    proxy_set_header Upgrade $http_upgrade;\n    proxy_set_header Connection "upgrade";\n    proxy_set_header Host $host;\n    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    proxy_read_timeout 120s;\n    proxy_send_timeout 120s;\n`;
-    return `# OJ Code Arena - managed by game-server/install.sh\nlocation = ${env.WS_PATH} {\n${proxy}}\nlocation ^~ ${env.WS_PATH}/ {\n${proxy}}\n`;
+    return `# OJ Realtime Hub - module: ${app}\nlocation = ${env.WS_PATH} {\n${proxy}}\nlocation ^~ ${env.WS_PATH}/ {\n${proxy}}\n`;
 }
 
-function plan(env, text, snippetFile) {
+function plan(env, text, snippetFile, app = 'registered-addon') {
     const settings = installSettings(env);
+    if (!/^[a-z0-9][a-z0-9-]{0,47}$/.test(app)) throw new Error('Invalid realtime module label.');
     if (!/^\/[A-Za-z0-9/_.-]+$/.test(snippetFile)) throw new Error('Invalid nginx snippet path.');
     const servers = directives(text).filter((item) => item.words[0] === 'server' && item.close !== undefined);
     const candidates = servers.filter((server) => server.children.some((item) => item.words[0] === 'listen'
@@ -73,14 +74,14 @@ function plan(env, text, snippetFile) {
     const target = targets[0];
     const includes = target.children.filter((item) => item.words[0] === 'include'
         && path.posix.resolve('/etc/nginx', item.words[1] || '') === snippetFile);
-    if (includes.length > 1) throw new Error('Duplicate Code Arena nginx includes must be resolved first.');
+    if (includes.length > 1) throw new Error('Duplicate realtime hub nginx includes must be resolved first.');
     if (target.children.some((item) => item.words[0] === 'location'
         && item.words.slice(1).some((word) => word === env.WS_PATH || word === env.WS_PATH + '/'))) {
-        throw new Error('An inline location already uses the arena path. Remove that old location or use manual installation.');
+        throw new Error('An inline location already uses this realtime module path. Resolve that location or use manual installation.');
     }
     return {
         site: includes.length ? text : text.slice(0, target.close) + `    include ${snippetFile};\n` + text.slice(target.close),
-        snippet: renderSnippet(env),
+        snippet: renderSnippet(env, app),
     };
 }
 

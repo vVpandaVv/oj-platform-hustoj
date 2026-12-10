@@ -85,7 +85,9 @@ async function main(){
  await page.screenshot({path:path.join(out,'student-review-390-light.png'),fullPage:true});
  const clockAfter=(await rpc(1,'POST','/fixture/clock.state',{assignment:paced,student:6})).body;check('Server-clock scenario preserves original session start and deadline bytes',JSON.stringify(clockAfter)===JSON.stringify(clockBefore));
  await rpc(1,'POST','/fixture/clock.advance',{assignment:paced,seconds:360});const deadlineResponse=page.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/advance')&&r.request().method()==='POST'&&r.status()===200);await page.clock.fastForward(400000);await deadlineResponse;
- await page.getByRole('heading',{name:'평가 안내',exact:true}).waitFor();
+ const completed=page.locator('[data-ojei-completion="completed"]');
+ await completed.getByRole('heading',{name:'평가 응시 완료',exact:true}).waitFor();
+ check('Student completion shows the whole-session time-limit reason',await completed.getByText('응시 시간이 끝나 문답을 마쳤습니다.',{exact:true}).isVisible());
  const ended=await state(),monitor=await rpc(1,'GET','/assignments/'+paced+'/monitor',{}, {rosterScope:'current',student:6});
  check('Only the whole-session deadline and original final-answer grace finish the assessment',ended.status==='graded'&&ended.closedReason==='time_limit');
  check('Whole-session completion preserves verified score and applies rubric base only to remaining gaps',monitor.body.detail.grade.items[0].score===10&&!monitor.body.detail.grade.items[0].baseScoreApplied&&monitor.body.detail.grade.items.slice(1).every(i=>i.score===2&&i.baseScoreApplied)&&monitor.body.detail.grade.total===14);

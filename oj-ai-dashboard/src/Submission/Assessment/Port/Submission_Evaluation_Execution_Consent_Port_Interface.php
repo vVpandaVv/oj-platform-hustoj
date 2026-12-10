@@ -25,4 +25,12 @@ interface Submission_Evaluation_Execution_Consent_Port_Interface {
 	 * @return bool
 	 */
 	public function allows( Submission_Evaluation_Work_Item $item ): bool;
+
+	/**
+	 * Recheck explicit original-image consent before storing observations.
+	 *
+	 * @param Submission_Evaluation_Work_Item $item Queued source.
+	 * @return bool
+	 */
+	public function allows_images( Submission_Evaluation_Work_Item $item ): bool;
 }

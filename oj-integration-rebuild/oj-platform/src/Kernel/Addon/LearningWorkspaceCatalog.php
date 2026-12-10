@@ -78,10 +78,13 @@ final class LearningWorkspaceCatalog implements WorkspaceCatalog
         $today = !$teacher && $scope === 'assessments' && ($q['view'] ?? null) === 'today';
         $submissions = $teacher && $scope === 'assessments' && ($q['view'] ?? null) === 'submissions';
         $teacherToday = $teacher && $scope === 'assessments' && ($q['view'] ?? null) === 'teacher_today';
+        $gradebookCandidates = $teacher && $scope === 'assessments' && ($q['view'] ?? null) === 'gradebook_candidates';
+        $gradebookSelected = $teacher && $scope === 'assessments' && ($q['view'] ?? null) === 'gradebook_selected';
         if ($today) { $query['view'] = 'today'; }
         if ($teacherToday) { $query['view'] = 'teacher_today'; }
         if ($teacher && $scope === 'resolve' && ($q['view'] ?? null) === 'link_candidate') { $query['view'] = 'link_candidate'; }
         if ($submissions) { $query['view'] = 'submissions'; }
+        if ($gradebookCandidates || $gradebookSelected) { $query['view'] = $q['view']; }
         $rows = $native ? ($this->research)($query) : ($manifest->learningWorkspace()['query'])($query);
         if (!is_array($rows) || !array_is_list($rows) || count($rows) > $query['limit']) {
             throw new UnexpectedValueException('Learning workspace provider returned an invalid page.');
@@ -90,6 +93,7 @@ final class LearningWorkspaceCatalog implements WorkspaceCatalog
         $out = [];
         foreach ($rows as $item) {
             if ($browse && $item === null) { continue; }
+            if (($gradebookCandidates || $gradebookSelected) && $item === null) { continue; }
             if (!is_array($item) || !self::validRef($item['ref'] ?? null) || !is_string($item['title'] ?? null)
                 || trim($item['title']) === '' || !is_string($item['url'] ?? null)) {
                 throw new UnexpectedValueException('Invalid learning workspace item.');
@@ -118,6 +122,25 @@ final class LearningWorkspaceCatalog implements WorkspaceCatalog
                 $result['due_at'] = $item['due_at'];
             }
             if ($scope === 'assessments') {
+                if ($gradebookCandidates) {
+                    if ($group < 1) { continue; }
+                    $default = $item['gradebook_default'] ?? true;
+                    if (!is_bool($default)) { throw new UnexpectedValueException('Invalid gradebook inclusion policy.'); }
+                    $result['gradebook_default'] = $default;
+                    unset($result['context']);
+                    if (isset($item['gradebook_note'])) {
+                        if (!is_string($item['gradebook_note']) || strlen($item['gradebook_note']) > 1200
+                            || preg_match('/[[:cntrl:]]/', $item['gradebook_note'])) {
+                            throw new UnexpectedValueException('Invalid gradebook candidate note.');
+                        }
+                        $result['gradebook_note'] = $item['gradebook_note'];
+                    }
+                    // Legacy providers may still return one row per learner. Keep only an opaque
+                    // cursor identity internally so those pages advance without exposing learners.
+                    $result['_cursor_key'] = hash('sha256', json_encode([$item['ref'], $group, $item['student_id'] ?? 0], JSON_THROW_ON_ERROR));
+                    $out[] = $result;
+                    continue;
+                }
                 $student = (int)($item['student_id'] ?? 0);
                 if ($group < 1 || $student < 1 || (!$teacher && $student !== $actor)) { continue; }
                 $state = $item['state'] ?? '';

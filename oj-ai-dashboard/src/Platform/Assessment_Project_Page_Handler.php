@@ -31,8 +31,9 @@ final class Assessment_Project_Page_Handler implements AddonPageHandlerV1 {
 	 *
 	 * @param Access_Policy_Port_Interface           $policy Policy.
 	 * @param Project_Repository_Port_Interface|null $projects Projects.
+	 * @param Addon_Runtime_Bridge|null              $runtime Runtime bridge whose reason code explains a 503.
 	 */
-	public function __construct( private Access_Policy_Port_Interface $policy, private ?Project_Repository_Port_Interface $projects = null ) {
+	public function __construct( private Access_Policy_Port_Interface $policy, private ?Project_Repository_Port_Interface $projects = null, private ?Addon_Runtime_Bridge $runtime = null ) {
 	}
 	/**
 	 * Handle assessment project page handler.
@@ -45,7 +46,12 @@ final class Assessment_Project_Page_Handler implements AddonPageHandlerV1 {
 		$allowed    = function ( string $capability, string $action = 'assessment_project.view' ) use ( $request ): bool {
 			return $this->policy->authorize( new Access_Policy_Request( $request->actorUserId(), Access_Policy_Request::SHELL_CONSOLE, Access_Policy_Request::SURFACE_PAGE, $action, array( $capability ), null, null, true, $request->correlationId() ) )->is_allowed();
 		};
-		$can_design = $allowed( Addon_Capabilities::MANAGE_WORKSHEETS );
+		$design     = $this->policy->authorize( new Access_Policy_Request( $request->actorUserId(), Access_Policy_Request::SHELL_CONSOLE, Access_Policy_Request::SURFACE_PAGE, 'assessment_project.view', array( Addon_Capabilities::MANAGE_WORKSHEETS ), null, null, true, $request->correlationId() ) );
+		if ( 503 === $design->status() ) {
+			// Every capability check is denied while the runtime is unavailable, so this is not a permission problem.
+			return Addon_Page_Response::html( '평가 목록', $navigation . $this->runtime_unavailable_markup(), 503 );
+		}
+		$can_design = $design->is_allowed();
 		$can_deploy = $allowed( Addon_Capabilities::ASSIGN_WORKSHEETS );
 		if ( ! $can_design && ( ! $can_deploy || '' !== ( $request->query()['project_id'] ?? '' ) ) ) {
 			$available = Worksheet_Workflow::has_other_workspace( $request, $this->policy );
@@ -189,6 +195,22 @@ final class Assessment_Project_Page_Handler implements AddonPageHandlerV1 {
 		$html .= '<div class="ojp-notice" data-project-notice role="status" aria-live="polite" hidden></div>';
 		$html .= '<section class="oj-ai-project-content ojp-workspace__main" data-project-content></section><div class="oj-ai-project-stage" data-project-stage-body>' . $body . '</div><dialog class="ojp-dialog" data-project-dialog aria-labelledby="project-dialog-title"></dialog></section>';
 		return Addon_Page_Response::html( '평가 목록', $html, 200, 'standard' );
+	}
+
+	/**
+	 * Explain an unavailable runtime instead of reporting it as a missing permission.
+	 *
+	 * @return string
+	 */
+	private function runtime_unavailable_markup(): string {
+		$code     = null === $this->runtime ? '' : (string) $this->runtime->code();
+		$code     = 1 === preg_match( '/^[a-z][a-z0-9_]{2,99}$/D', $code ) ? $code : 'addon_runtime_not_ready';
+		$settings = htmlspecialchars( home_url( '/oj-console/addons/oj-ai-dashboard/settings' ), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' );
+
+		return '<section class="ojp-workspace oj-ai-projects" data-ui-rebuild="20261204" data-design-system="clean-workspace-v2" data-runtime-code="' . $code . '">'
+			. '<header class="ojp-workspace__header"><div><h1>평가 목록</h1><p>활동지 평가를 지금 사용할 수 없습니다. 권한 문제가 아니라 시스템 점검이 필요한 상태입니다.</p></div></header>'
+			. '<div class="ojp-notice ojp-notice--warning" role="status"><p>관리 권한이 있으면 <a href="' . $settings . '">설정 › 시스템 상태</a>에서 원인과 복구 방법을 확인하세요. 권한이 없으면 사이트 관리자에게 아래 코드를 알려 주세요.</p>'
+			. '<p>코드 <code>' . $code . '</code></p></div></section>';
 	}
 
 	/**

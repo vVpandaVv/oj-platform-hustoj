@@ -25,7 +25,7 @@ final class Settings
     public static function bytes(): int { return max(32768, min(2097152, (int) get_option('oj_os_lab_project_bytes', 2097152))); }
     public static function health(): array
     {
-        $ok = get_option('oj_os_lab_schema', '') === '1';
+        $ok = \OjOsLab\Storage\Installer::ready();
         return ['label' => $ok ? '운영체제 실습 저장소가 준비되었습니다.' : '운영체제 실습 저장소 준비가 필요합니다.', 'status' => $ok ? 'good' : 'critical', 'badge' => ['label' => 'OJ OS Lab', 'color' => 'blue'], 'description' => '<p>운영체제 계산은 브라우저에서 수행하며 별도 Linux 실습 서버는 필요하지 않습니다.</p>', 'actions' => '', 'test' => 'oj_os_lab'];
     }
     public const PATH = '/oj-console/addons/oj-os-lab/settings';

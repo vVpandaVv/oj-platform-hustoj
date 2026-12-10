@@ -72,7 +72,9 @@ final class GroupsComposition
         ?WorkspaceCatalog $workspace = null,
         ?\Closure $classResults = null,
         ?\CodingPanda\OjPlatform\Modules\AssessmentWorkflow\Application\WorkflowService $workflow = null,
-        array $featureAssets = []
+        array $featureAssets = [],
+        ?\CodingPanda\OjPlatform\Modules\Contests\Application\ContestService $contests = null,
+        ?\Closure $studentAssessmentVisibility = null
     ): GroupsBundle {
         $repository = new WordPressGroupRepository($database);
         $accountErasure = new GroupAccountErasureParticipant($database);
@@ -97,11 +99,19 @@ final class GroupsComposition
         $assessmentSources = $workspace === null ? new class implements \CodingPanda\OjPlatform\Modules\Groups\Contract\AssessmentSourceReader {
             public function group(int $actor,int $group,array $selection):array { throw new \DomainException('평가 자료 연결을 확인할 수 없습니다.'); }
         } : new \CodingPanda\OjPlatform\Modules\Groups\Infrastructure\Assessment\WorkspaceAssessmentSourceReader(
-            $workspace,$service,$accountShell->currentAccounts(),$features,$classResults,$workflowRows === null ? null : $workflowRows->query(...));
+            $workspace,$service,$accountShell->currentAccounts(),$features,$classResults,$workflowRows === null ? null : $workflowRows->query(...),
+            null,$studentAssessmentVisibility);
         $assessmentLedger = new \CodingPanda\OjPlatform\Modules\Groups\Application\AssessmentLedger(
             $database,$service,$accountShell->currentAccounts(),$accountShell->users(),$siteClock);
         $manualAssessments = new \CodingPanda\OjPlatform\Modules\Groups\Application\ManualAssessmentService($assessmentLedger,$assessmentSources);
         $integratedReports = new \CodingPanda\OjPlatform\Modules\Groups\Application\IntegratedReportService($assessmentLedger,$assessmentSources,$manualAssessments);
+        $nativeSources = ['core-manual'=>['label'=>'수기·외부 평가', 'query'=>$manualAssessments->groupRows(...)]];
+        if ($contests !== null && $workflowRows !== null) {
+            $contestRows = new \CodingPanda\OjPlatform\Kernel\Integration\Learning\ContestGradebookRows($contests, $workflowRows);
+            $nativeSources['core-contests'] = ['label'=>'그룹 대회 평가', 'feature'=>'contests', 'query'=>$contestRows->query(...)];
+        }
+        $feed = $workspace === null ? null : new GroupWorkspaceAssessments($workspace, $service, $features, $accountShell->users(), $siteClock, $accountShell->currentAccounts(), $classResults, $nativeSources);
+        $gradebookLayout = $feed === null ? null : new \CodingPanda\OjPlatform\Modules\Groups\Application\GradebookLayoutService($assessmentLedger, $feed);
         $assessmentPages = new \CodingPanda\OjPlatform\Modules\Groups\Presentation\Console\AssessmentWorkspacePageHandler(
             $assessmentLedger,$manualAssessments,$integratedReports,$accountShell->currentAccounts(),$accountShell->consolePages(),$accountShell->publicPages(),
             $accountShell->actionUrls(),$accountShell->actionSecurity(),
@@ -113,7 +123,7 @@ final class GroupsComposition
             $accountShell->routeHandlers()->register($assessmentRoute,$assessmentPages);
         }
         $accountShell->actionHandlers()->register('oj_group_assessment',new \CodingPanda\OjPlatform\Modules\Groups\Presentation\Action\AssessmentWorkspaceAction(
-            $manualAssessments,$integratedReports,$accountShell->actionGuard(),$errors));
+            $manualAssessments,$integratedReports,$accountShell->actionGuard(),$errors,$gradebookLayout));
         $bulkImports = new GroupBulkMemberImportService(
             $service,
             $accountShell->users(),
@@ -133,9 +143,8 @@ final class GroupsComposition
         $requests = new GroupRequestFactory();
         $routes = $accountShell->routeHandlers();
         $assessmentView = null;
-        if ($workspace !== null) {
-            $feed = new GroupWorkspaceAssessments($workspace, $service, $features, $accountShell->users(), $siteClock, $accountShell->currentAccounts(), $classResults);
-            $assessmentView = new WorkspaceAssessmentView($feed);
+        if ($feed !== null) {
+            $assessmentView = new WorkspaceAssessmentView($feed, $gradebookLayout, $accountShell->actionUrls(), $accountShell->actionSecurity());
             $accountShell->dashboardBlocks()->register(new AssessmentTodayDashboardProvider($feed));
         }
 

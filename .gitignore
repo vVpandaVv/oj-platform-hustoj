@@ -59,3 +59,6 @@ oj-code-lab/docs/history/*-release-gates.json
 **/_notes/**/assets/media/
 **/_notes/**/*phpcs*.json
 _release-kit/.local-secrets/
+
+# Independent private AI server checkout; never include it in the public plugin source.
+/oj-ai-manager/

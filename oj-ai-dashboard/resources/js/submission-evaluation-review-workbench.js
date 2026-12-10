@@ -34,6 +34,11 @@
     cancelled: '취소',
   });
   const RUN_FAILURE_LABELS = Object.freeze({
+    image_input_invalid: '문제 또는 제출 이미지의 형식·무결성·접근 상태를 확인해 주세요. 이미지를 제외한 채점은 하지 않았습니다.',
+    image_input_too_large: 'AI 이미지는 최대 4개, 원본 개별 4MiB·합계 8MiB, 개별 2천만·합계 3천2백만 픽셀까지입니다. 이미지를 조정한 뒤 다시 평가해 주세요. 원본 업로드 제한과는 별도입니다.',
+    image_input_unavailable: '비공개 이미지 저장소 또는 이미지 디코더를 확인할 수 없어 평가를 중단했습니다. 관리자에게 작업 확인 ID를 전달해 주세요.',
+    image_unreadable: 'AI가 첨부 이미지를 판독하지 못해 평가를 중단했습니다. 점수는 생성하지 않았습니다. 원본을 확인한 뒤 다시 평가해 주세요.',
+    image_output_invalid: 'AI의 이미지 판독 결과가 실제 첨부 목록과 일치하지 않아 평가를 중단했습니다. 점수는 생성하지 않았습니다.',
     routing_stale: 'AI 연결 설정을 찾을 수 없습니다. 설정 → AI 연결에서 프로필을 확인해 주세요.',
     context_denied: '학생이 이 배포 대상에 더 이상 속하지 않아 평가를 진행할 수 없습니다.',
     source_stale: '평가 도중 제출 내용이 바뀌어 다시 시도해야 합니다.',

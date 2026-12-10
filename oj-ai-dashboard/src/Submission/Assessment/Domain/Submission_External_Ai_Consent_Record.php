@@ -21,14 +21,22 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Exact external AI consent for student submission assessment data.
  */
 final class Submission_External_Ai_Consent_Record {
-	public const WORKFLOW_TASKS  = array( 'assessment_feedback', 'assessment_note', 'assessment_report', 'assessment_rubric_suggest', 'assessment_task_review' );
-	public const SCHEMA          = 'oj_ai.submission_external_ai_processing_consent';
-	public const VERSION         = '1.0.0';
-	public const DATA_CATEGORIES = array(
+	public const WORKFLOW_TASKS         = array( 'assessment_feedback', 'assessment_note', 'assessment_report', 'assessment_rubric_suggest', 'assessment_task_review' );
+	public const SCHEMA                 = 'oj_ai.submission_external_ai_processing_consent';
+	public const VERSION                = '1.0.0';
+	public const LEGACY_DATA_CATEGORIES = array(
 		'student_artifact_text',
 		'student_response_content',
 		'submission_assessment_configuration',
 		'worksheet_grading_content',
+	);
+	public const DATA_CATEGORIES        = array(
+		'student_artifact_text',
+		'student_response_content',
+		'submission_assessment_configuration',
+		'worksheet_grading_content',
+		'student_artifact_images',
+		'worksheet_asset_images',
 	);
 
 	/**
@@ -118,7 +126,7 @@ final class Submission_External_Ai_Consent_Record {
 			|| self::VERSION !== ( $value['schema_version'] ?? null )
 			|| 'approved' !== ( $value['state'] ?? null )
 			|| ! in_array( $value['task_key'] ?? null, array_merge( array( Addon_Manifest::TASK_STUDENT_ASSESSMENT ), self::WORKFLOW_TASKS ), true )
-			|| self::DATA_CATEGORIES !== ( $value['input_categories'] ?? null )
+			|| ! in_array( $value['input_categories'] ?? null, array( self::DATA_CATEGORIES, self::LEGACY_DATA_CATEGORIES ), true )
 			|| ! self::token( $destination['provider_key'] ?? null, 100 )
 			|| ! self::model_token( $destination['model_key'] ?? null, 100 )
 			|| ! is_string( $destination['profile_fingerprint'] ?? null )
@@ -146,6 +154,11 @@ final class Submission_External_Ai_Consent_Record {
 			&& hash_equals( (string) $destination['provider_key'], $routing->provider_key() )
 			&& hash_equals( (string) $destination['model_key'], $routing->model_key() )
 			&& hash_equals( (string) $destination['profile_fingerprint'], $routing->profile_fingerprint() );
+	}
+
+	/** Whether this exact signed approval explicitly covers original image bytes. */
+	public function allows_images(): bool {
+		return self::DATA_CATEGORIES === $this->record['input_categories'];
 	}
 
 	/**

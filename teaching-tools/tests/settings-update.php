@@ -9,7 +9,7 @@ namespace CodingPanda\OjPlatform\AddonApi\V1 {
     }
 }
 namespace TeachingTools\Support { final class Capabilities { public static function can_manage_settings(): bool { return true; } } }
-namespace TeachingTools\Addon\Seating { final class Runtime_Bridge { public static function integrations(): ?object { return null; } } }
+namespace TeachingTools\Addon\Seating { final class Runtime_Bridge { public static function integrations(): ?object { return null; } public static function participation():?object{return null;} } }
 namespace {
     define('TEACHING_TOOLS_PATH', str_replace('\\', '/', dirname(__DIR__)) . '/');
     preg_match('/ \* Version: ([^\r\n]+)/', file_get_contents(dirname(__DIR__) . '/teaching-tools.php'), $version);
@@ -35,7 +35,7 @@ namespace {
         return $key === 'teaching_tools_realtime' ? array('enabled' => true, 'secret' => str_repeat('s', 48), 'public_url' => 'wss://school.test/custom-board') : $default;
     }
     function update_option(mixed ...$values): never { throw new RuntimeException('Viewing the update command must not reset settings'); }
-    foreach (array('Support/Realtime_Settings', 'Support/Realtime_Env', 'Support/Realtime_Versions', 'Addon/Ui', 'Addon/Settings_Page_Handler') as $class) { require dirname(__DIR__) . '/src/' . $class . '.php'; }
+    foreach (array('Support/Realtime_Settings', 'Support/Realtime_Env', 'Support/Realtime_Versions', 'Sessions/Participation', 'Addon/Ui', 'Addon/Settings_Page_Handler') as $class) { require dirname(__DIR__) . '/src/' . $class . '.php'; }
     $handler = new TeachingTools\Addon\Settings_Page_Handler();
     $page = $handler->handle(new CodingPanda\OjPlatform\AddonApi\V1\AddonPageRequestV1());
     if (($argv[1] ?? '') === 'render') {

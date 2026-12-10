@@ -70,7 +70,7 @@ function nginxPlan(stage, siteFile, snippetDirectory) {
         const name = app.id === 'teaching-tools' ? 'oj-realtime-hub.conf' : app.id === 'oj-code-arena' ? 'oj-code-arena.conf' : `oj-realtime-${app.id}.conf`;
         const env = { ...app.env, PORT: String(config.port), HOST: config.host, WS_PATH: app.path,
             ALLOWED_ORIGINS: app.origins[0], WP_API: app.env.WP_API || app.origins[0] };
-        const result = plan(env, site, path.posix.join(snippetDirectory, name));
+        const result = plan(env, site, path.posix.join(snippetDirectory, name), app.id);
         site = result.site;
         snippets.push({ name, text: result.snippet });
     }

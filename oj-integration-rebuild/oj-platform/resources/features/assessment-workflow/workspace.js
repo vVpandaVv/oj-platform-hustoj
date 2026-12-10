@@ -232,19 +232,51 @@
         var control;
         if (criterion.rule === 'range') { control = input('number', fixed ? fixed.score : item.score); control.min = '0'; control.max = criterion.maximum; control.step = criterion.step; }
         else {
-          control = node('select'); control.append(node('option', { value: '', text: '미채점' }));
-          (criterion.levels || []).forEach(function (level) { control.append(node('option', { value: level.id, text: level.label + ' · ' + level.score + '점' })); });
+          // Every level is listed with its criterion so the teacher compares them without opening a menu.
+          // Choosing the selected level again returns the item to 미채점.
+          control = node('div', { class: 'ojp-af__levels', role: 'radiogroup', 'aria-label': criterion.title + ' 수행 등급' });
           control.value = item.level || '';
           if (fixed) { var match = criterion.levels.find(function (level) { return level.score === fixed.score; }); control.value = match ? match.id : ''; }
+          (criterion.levels || []).forEach(function (level) {
+            var choice = node('button', { type: 'button', class: 'ojp-af__level', role: 'radio', 'data-af-level': level.id },
+              text('strong', level.score + '점' + (level.label ? ' · ' + level.label : ''), 'ojp-af__level-score'),
+              level.description ? text('span', level.description, 'ojp-af__level-text') : null);
+            choice.addEventListener('click', function () {
+              if (control.disabled) { return; }
+              control.value = control.value === level.id ? '' : level.id; paintLevels(); changed();
+            });
+            choice.addEventListener('keydown', function (event) {
+              var step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+              if (!step) { return; }
+              event.preventDefault();
+              var all = Array.prototype.slice.call(control.children), next = all[(all.indexOf(choice) + step + all.length) % all.length];
+              next.focus({ preventScroll: true });
+            });
+            control.append(choice);
+          });
         }
+        function paintLevels() {
+          if (criterion.rule === 'range') { return; }
+          var choices = Array.prototype.slice.call(control.children);
+          choices.forEach(function (choice, index) {
+            var on = choice.dataset.afLevel === control.value;
+            choice.setAttribute('aria-checked', String(on)); choice.disabled = busy || control.disabled === true;
+            choice.tabIndex = on || (control.value === '' && index === 0) ? 0 : -1;
+          });
+          levelState.textContent = control.value === '' ? '미채점 · 등급을 고르세요. 고른 등급을 다시 누르면 미채점으로 돌아갑니다.' : '';
+          levelState.hidden = levelState.textContent === '';
+        }
+        var levelState = text('p', '', 'ojp-help');
         var evidence = node('textarea', { rows: '3' }); evidence.value = fixed ? fixed.evidence : (item.evidence || '');
         if (fixed) { control.disabled = true; evidence.readOnly = true; group.append(text('p', '엔진 측정값 · 원본 규칙에 따라 고정', 'ojp-help')); }
+        paintLevels();
         function changed() {
           var value = criterion.rule === 'range' ? { score: control.value === '' ? null : Number(control.value) } : { level: control.value };
           value.evidence = evidence.value; current.items[criterion.id] = control.value === '' ? {} : value; current.mode = 'teacher'; draft.grade = current; preserve();
         }
         control.addEventListener('change', changed); evidence.addEventListener('input', changed);
-        group.append(field(criterion.rule === 'range' ? '허용 범위 점수' : '수행 등급', control), field('채점 근거' + (criterion.evidenceRequired ? ' (필수)' : ''), evidence)); target.append(group);
+        group.append(criterion.rule === 'range' ? field('허용 범위 점수', control) : node('div', { class: 'ojp-af__field' }, text('span', '수행 등급'), control, levelState),
+          field('채점 근거' + (criterion.evidenceRequired ? ' (필수)' : ''), evidence)); target.append(group);
       });
       var reason = node('textarea', { class: 'ojp-af__reason', rows: '2' }); reason.value = draft.gradeReason || '';
       reason.addEventListener('input', function () { draft.gradeReason = reason.value; preserve(); }); target.append(field('확정 점수 변경 사유', reason));

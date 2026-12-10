@@ -122,13 +122,16 @@ $find = static fn (string $id) => $repo->getNode($id);
 $api = static fn (): ContentRoutes => new ContentRoutes($repo, new TopicSharing($find, $gateway));
 $as = static function (int $id) { $GLOBALS['user'] = $id; };
 
-// Old platform: the edit capability edits every topic.
+// Without the school gateway, the recorded author still owns the topic.
 $as(11);
 $legacy = $repo->createNode(['type' => 'topic', 'title' => 'legacy', 'status' => 'published']);
 $legacyLesson = $repo->createNode(['type' => 'chapter', 'title' => 'c', 'parentId' => $legacy->id, 'status' => 'published']);
 $as(12);
 $old = new ContentRoutes($repo, new TopicSharing($find, null, false));
-ok($old->updateNode(new WP_REST_Request(['id' => $legacyLesson->id, 'title' => 'old rule'])));
+check(denied($old->updateNode(new WP_REST_Request(['id' => $legacyLesson->id, 'title' => 'other teacher']))), 'No gateway does not grant editing another teacher\'s topic');
+$as(11);
+ok($old->updateNode(new WP_REST_Request(['id' => $legacyLesson->id, 'title' => 'author without gateway'])));
+$as(12);
 check(! (new TopicSharing($find, null, false))->available(), 'Old platform: no school gateway');
 
 // Legacy topic (never registered): creator = post_author 11.
@@ -142,8 +145,7 @@ $legacyDraft = $repo->createNode(['type' => 'topic', 'title' => 'legacy draft'])
 $as(12);
 check(! in_array($legacyDraft->id, array_column(ok($api()->listTopics(new WP_REST_Request([]))), 'id'), true), 'Legacy draft = 나만');
 $GLOBALS['posts'][(int) $legacy->id]->post_author = 0;
-ok($api()->updateNode(new WP_REST_Request(['id' => $legacyLesson->id, 'title' => 'unknown author'])));
-check(true, 'Unknown author keeps the edit-capability rule');
+check(denied($api()->updateNode(new WP_REST_Request(['id' => $legacyLesson->id, 'title' => 'unknown author']))), 'Unknown author does not grant editing to every teacher');
 
 // New topic through REST: registered, default 학교 내부.
 $as(11);

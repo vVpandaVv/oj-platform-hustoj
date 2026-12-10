@@ -96,6 +96,7 @@ async function noSchedule() {
         'Schedule probes contain identity and page context, never source code.');
     check(await app.page.locator('[data-ftk-check], [data-ftk-check-launcher]').count() === 0, 'No inactive question or launcher is displayed.');
     check(await app.page.locator('[data-ftk-gate-label]').textContent() === '활동 없음', 'No authorized activity has an explicit student state.');
+    check(await app.page.locator('[data-ftk-activity-status]').isHidden(), 'A disabled class or absent observation never occupies student page space.');
     const dismiss = app.page.getByRole('button', { name: '안내 닫기', exact: true });
     if (await dismiss.count()) { await dismiss.click(); }
     check(await app.page.locator('[data-ftk-activity-status]').count() === 1, 'Dismissing the privacy notice never removes live activity status.');
@@ -110,8 +111,9 @@ async function futureEndAndResume() {
     await until(async () => await app.page.locator('[data-ftk-gate-label]').textContent() === '시작 대기', 'A future schedule shows a waiting state.');
     check((await app.page.locator('[data-ftk-gate-time]').textContent()).includes('다음 시작'), 'Waiting students see the scheduled start time.');
     await gate(app, true);
-    check(await app.page.locator('[data-ftk-gate-label]').textContent() === '기록 중'
-        && (await app.page.locator('[data-ftk-gate-time]').textContent()).includes('예정 종료'), 'Authorized recording and its planned end are visible.');
+    check((await app.page.locator('[data-ftk-gate-label]').textContent()).includes('기록 중')
+        && (await app.page.locator('[data-ftk-gate-time]').textContent()).includes('종료')
+        && await app.page.locator('[data-ftk-activity-status]').isVisible(), 'Authorized recording and its compact planned end are visible.');
     await edit(app.page, '# PRIVATE_GATED_DRAFT\nvalue = 7\nif value <= 10:\n    print(value)');
     await app.page.locator('[data-ftk-check]').waitFor();
     check(requestCount(app, /\/checks\/next/) > 0, 'A page already open before the schedule starts can receive a verified question without reloading.');
@@ -237,7 +239,7 @@ async function diagnosticsAndLogout() {
     const page = await context.newPage();
     const gateSource = fs.readFileSync(path.join(__dirname, '../resources/js/activity-gate.js'), 'utf8');
     const statusCss = fs.readFileSync(path.join(__dirname, '../resources/css/activity-status.css'), 'utf8');
-    const screenshots = path.join(root, '_notes/verification/2026-11-23/focus-tracker-connection');
+    const screenshots = process.env.FOCUS_GATE_SCREENSHOTS || path.join(root, '_notes/verification/workspace-navigation-focus-20261206/focus/diagnostics');
     fs.mkdirSync(screenshots, { recursive: true });
     let status = 503; let calls = 0;
     // Only failure responses are synthetic; this phase tests the production
@@ -259,7 +261,7 @@ async function diagnosticsAndLogout() {
             body: JSON.stringify({ code: status === 429 ? 'focus_tracker_rate_limited' : 'focus_tracker_schedule_unavailable', message: 'PRIVATE_DETAIL' }) });
     });
     await page.goto(base + '/__test/diagnostics'); await page.addScriptTag({ content: gateSource });
-    await page.getByText('서버 오류', { exact: false }).waitFor();
+    await page.getByText('서버 오류', { exact: false }).waitFor({ state: 'attached' });
     check((await page.locator('[data-ftk-gate-cause]').textContent()).includes('HTTP 503'), 'A server failure includes its HTTP status.');
     check((await page.locator('[data-ftk-gate-detail]').textContent()).includes('게임 진행·점수 저장 상태와는 별개'), 'Game warnings explicitly scope the interruption to learning records.');
     check(!(await page.locator('[data-ftk-activity-status]').textContent()).includes('PRIVATE_DETAIL'), 'Untrusted server messages are not disclosed.');
@@ -271,19 +273,19 @@ async function diagnosticsAndLogout() {
             const rect = node.getBoundingClientRect(); return { left: rect.left, right: rect.right, width: rect.width,
                 fits: node.scrollWidth <= node.clientWidth, text: getComputedStyle(node).color, background: getComputedStyle(node).backgroundColor };
         });
-        check(geometry.left >= 0 && geometry.right <= width && geometry.width > 0 && geometry.fits, `Status fits ${width}px ${colorScheme}.`);
-        check(geometry.text !== geometry.background, `Status text remains visible in ${colorScheme}.`);
+        check(await page.locator('[data-ftk-activity-status]').isHidden() && geometry.width === 0,
+            `An unconfirmed server failure occupies no page area at ${width}px ${colorScheme}.`);
         await page.screenshot({ path: path.join(screenshots, `activity-status-${width}-${colorScheme}.png`) });
     }
     status = 429;
     await page.reload(); await page.addScriptTag({ content: gateSource });
-    await page.getByText('요청 제한', { exact: false }).waitFor();
+    await page.getByText('요청 제한', { exact: false }).waitFor({ state: 'attached' });
     check((await page.locator('[data-ftk-gate-cause]').textContent()).includes('HTTP 429'), 'A request limit is not called a server error.');
     const count = calls; await delay(1000);
     check(calls === count, 'A rate-limited page does not immediately poll again.');
     status = 'timeout';
     await page.reload(); await page.addScriptTag({ content: gateSource });
-    await page.getByText('응답 지연', { exact: false }).waitFor({ timeout: 10000 });
+    await page.getByText('응답 지연', { exact: false }).waitFor({ state: 'attached', timeout: 10000 });
     check((await page.locator('[data-ftk-gate-cause]').textContent()).includes('5초'), 'A hung request reports its five-second deadline.');
     const started = Date.now();
     await Promise.all([page.waitForURL(url => url.pathname === '/__test/self'), page.getByRole('button', { name: '테스트 로그아웃', exact: true }).click()]);

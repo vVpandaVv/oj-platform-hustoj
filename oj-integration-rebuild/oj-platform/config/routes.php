@@ -180,6 +180,7 @@ $paths = [
     'console.settings.ai_usage' => '/oj-console/settings/ai-usage',
     'console.settings.system' => '/oj-console/settings/system',
     'console.settings.migration' => '/oj-console/settings/migration',
+    'console.backups' => '/oj-console/backups',
     'console.learning.index' => '/oj-console/learning',
     'console.community.index' => '/oj-console/community',
     'console.messaging.index' => '/oj-console/messages',
@@ -254,6 +255,7 @@ $ownerFor = static function (string $name): string {
         return 'admin_console';
     }
 
+    if ($name === 'console.backups') { return 'migration'; }
     if ($name === 'console.system_status' || str_starts_with($name, 'console.settings.')) {
         return $name === 'console.settings.migration' ? 'migration' : 'settings';
     }

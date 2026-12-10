@@ -27,7 +27,9 @@ final class StoredAiTaskRouter implements AiTaskRouter, \CodingPanda\OjPlatform\
         private readonly AiProviderClientRegistry $clients,
         private readonly AiEndpointPolicy $endpoints,
         private readonly AiTaskPromptFactory $prompts,
-        private readonly ?AiUsageRecorder $usage = null
+        private readonly ?AiUsageRecorder $usage = null,
+        private readonly ?AiManagerRequestScope $managerScope = null,
+        private readonly ?AiManagerSettingsService $managerSettings = null
     ) {
     }
 
@@ -236,6 +238,8 @@ final class StoredAiTaskRouter implements AiTaskRouter, \CodingPanda\OjPlatform\
         bool $stream = false,
         ?callable $onDelta = null
     ): AiTaskResponse {
+        $managerFingerprint = $this->managerSettings !== null && $this->managerSettings->matches($profile)
+            ? $this->managerSettings->fingerprint() : null;
         $definition = $this->catalog->get($profile->providerKey());
         $endpoint = $this->endpoints->validate($definition, $profile->baseUrl());
         $currentIps = AiEndpointAddress::canonicalList($endpoint->resolvedIps());
@@ -258,7 +262,9 @@ final class StoredAiTaskRouter implements AiTaskRouter, \CodingPanda\OjPlatform\
             $generateText = fn (): array => $client->generateText($profile, $messages, $maxOutputTokens,
                 $definition->adapterKey() === 'ollama' ? $ollamaOptions : [],
                 $stream ? ($onDelta ?? static function (string $text): void {}) : null);
-            $output = $this->usage !== null ? $this->usage->withTask($request->taskType(), false, $generateText) : $generateText();
+            $generate = fn (): array => $this->usage !== null ? $this->usage->withTask($request->taskType(), false, $generateText) : $generateText();
+            $output = $this->managerScope !== null ? $this->managerScope->run($request, $generate) : $generate();
+            $this->assertManagerUnchanged($managerFingerprint);
             if ($bounded['history_reduced']) { $output['history_reduced'] = true; }
             return new AiTaskResponse($output, $profile->key(), $profile->providerKey(), $profile->model(), $assignmentFingerprint);
         }
@@ -273,9 +279,10 @@ final class StoredAiTaskRouter implements AiTaskRouter, \CodingPanda\OjPlatform\
             : ($client instanceof StructuredAiProviderClient
             ? $client->generateStructured($profile, $messages, $maxOutputTokens, $schema, $options)
             : $client->generate($profile, $messages, $maxOutputTokens));
-        $output = $this->usage !== null
-            ? $this->usage->withTask($request->taskType(), false, $generate)
-            : $generate();
+        $invoke = fn (): array => $this->usage !== null
+            ? $this->usage->withTask($request->taskType(), false, $generate) : $generate();
+        $output = $this->managerScope !== null ? $this->managerScope->run($request, $invoke) : $invoke();
+        $this->assertManagerUnchanged($managerFingerprint);
 
         return new AiTaskResponse(
             $output,
@@ -303,6 +310,13 @@ final class StoredAiTaskRouter implements AiTaskRouter, \CodingPanda\OjPlatform\
         return $profile;
     }
 
+    private function assertManagerUnchanged(?string $expected): void
+    {
+        if ($expected !== null && $expected !== $this->managerSettings?->fingerprint()) {
+            throw new DomainException('AI 응답 중 서명 설정이 변경되어 결과를 적용하지 않았습니다. 최신 설정으로 다시 요청하세요.');
+        }
+    }
+
     private function assignmentFingerprint(
         AiTaskAssignment $assignment,
         AiProviderProfile $primary,
@@ -320,6 +334,10 @@ final class StoredAiTaskRouter implements AiTaskRouter, \CodingPanda\OjPlatform\
             $parts[] = json_encode($assignment->ollamaOptions(), JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);
         }
         if ($assignment->stream()) { $parts[] = 'stream:1'; }
+        if ($this->managerSettings !== null && ($this->managerSettings->matches($primary)
+            || ($fallback !== null && $this->managerSettings->matches($fallback)))) {
+            $parts[] = 'ai-manager:' . $this->managerSettings->fingerprint();
+        }
         return hash('sha256', implode('|', $parts));
     }
 }

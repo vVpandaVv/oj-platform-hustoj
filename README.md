@@ -12,6 +12,10 @@ WordPress 기반 프로그래밍 수업 플랫폼입니다.
 | [developer-kit/](developer-kit/) | 공개 API 명세·애드온 개발 예제 |
 | [docs/](docs/) | 개발 문서 |
 
+## 개발 시 필수 참조
+
+[개발 문서 관리 규칙](docs/dev-specs/README.md)과 [제품별 개발 문서 색인](docs/dev-specs/index.html)을 먼저 확인합니다. 대상 제품의 `spec.json`과 공통 기준을 읽고 개발하며, 구현 변경은 같은 작업에서 개발 문서와 HTML·Word·색인에 반영해야 합니다. 이 의무는 [AGENTS.md](AGENTS.md), [AGENT.md](AGENT.md)와 개발 하네스에 적용되어 있습니다.
+
 ## 설치 환경
 
 Ubuntu 24.04 LTS · HUSTOJ 공식 최신 배포 · WordPress 6.6 이상 · PHP 8.3 이상

@@ -182,7 +182,112 @@ $activityConsoleResolver = new ConsoleMenuResolver(new MenuTree($activityMenus),
 $activityConsole = activityEntriesByKey($activityConsoleResolver->resolve(1));
 activityMenuCheck(count($activityConsole['learning_support']->children()) === 3 && count($activityConsole['practice']->children()) === 6, '콘솔도 같은 기준으로 구분합니다.');
 activityMenuCheck(! isset(activityEntriesByKey($activityConsoleResolver->resolve(2))['practice']), '학습자에게 관리 실습 메뉴를 노출하지 않습니다.');
+
+// D-014 custom roles keep their explicit addon grant; the actual essay menu key
+// goes through the manifest contributor instead of being injected into the tree.
+$essayMenuKey = 'addon.oj_essay_interview.student_menu';
+$essayMenuRoute = 'addon.oj_essay_interview.student';
+$essayMenuCapability = 'oj_addon_oj_essay_interview_learn';
+$essayMenuPath = '/oj-addons/oj-essay-interview/learn';
+$essayRoutes = new DefinitionRegistry('essay-learner-routes', RouteDefinition::class);
+foreach ($routes->all() as $routeDefinition) { $essayRoutes->register($routeDefinition); }
+foreach ([[$essayMenuRoute, $essayMenuPath, 'addon_contribution'], ['fixture.native.learner', '/fixture-native-learner', 'public_ui']] as [$key, $path, $feature]) {
+    $essayRoutes->register(RouteDefinition::fromArray(['name' => $key, 'owner_module' => 'public_ui',
+        'feature_key' => $feature, 'path' => $path, 'area' => 'public', 'methods' => ['GET'],
+        'authentication' => 'authenticated', 'response_type' => 'html']));
+}
+$essayContributions = new AddonPublicMenuContributions();
+$essayContributor = new AddonMenuContributor(new DefinitionRegistry('essay-learner-console-menus', MenuDefinition::class), $essayContributions);
+$essayContributor->contribute(new AddonManifest(namespace: 'oj_essay_interview', version: '1.0.0', pluginFile: __FILE__,
+    requiresPlatform: '^2.18', requiresAddonApi: '^1.17', diagnosticLabel: '논술 문답 평가', supportReference: 'Isolated learner menu regression',
+    capabilities: [], consolePages: [], publicPages: [], consoleMenus: [],
+    publicMenus: [new AddonPublicMenuDefinitionV1($essayMenuKey, '논술 문답 평가', 'classes', $essayMenuRoute,
+        'oj_essay_interview_learn', 75, 'learner')], assetBundles: [], aiTasks: []));
+$essayAuthorization = new class implements Authorization {
+    public array $granted = ['oj_addon_oj_essay_interview_learn' => true];
+    public function can(int $userId, string $capability, ?PermissionContext $context = null): bool { return ($this->granted[$capability] ?? false) === true; }
+    public function canAny(int $userId, array $capabilities): bool { foreach ($capabilities as $capability) { if ($this->can($userId, $capability)) { return true; } } return false; }
+    public function isSuperAdmin(int $userId): bool { return false; }
+};
+$essayFeatures = new class implements \CodingPanda\OjPlatform\Modules\Settings\Contract\FeatureFlags {
+    public array $disabled = [];
+    public function isEnabled(string $featureKey): bool { return ! in_array($featureKey, $this->disabled, true); }
+};
+$essayUrls = new class($essayRoutes) implements \CodingPanda\OjPlatform\Modules\AccessRouter\Contract\RouteUrlProvider {
+    public function __construct(private DefinitionRegistry $routes) {}
+    public function path(string $routeName, array $parameters = []): string {
+        $path = $this->routes->find($routeName)->path();
+        foreach ($parameters as $key => $value) { $path = str_replace('{' . $key . '}', (string) $value, $path); }
+        return $path;
+    }
+};
+$nativeLearnerMenu = new PublicMenuEntry('fixture.native.learner', '기존 학생 전용 메뉴', 2, 'classes', 'fixture.native.learner', null, 'learner', 90, 'more', true);
+$essaySettings = static function (array $overrides = []) use ($essayRoutes, $essayUrls, $essayFeatures, $essayAuthorization, $essayContributions, $nativeLearnerMenu): PublicMenuSettingsService {
+    $storage = new ActivityMenuSettings(['activity_menu_version' => 2, 'items' => array_map(static fn (PublicMenuEntry $entry): array => $entry->toArray(), [$nativeLearnerMenu, ...$overrides])]);
+    return new PublicMenuSettingsService($storage, $essayRoutes, new PublicMenuMigrationHandlers(), $essayUrls, $essayFeatures, $essayAuthorization, $essayContributions);
+};
+$essayCustomLearner = new UserIdentity(2, 'custom-learner', '', '학교 학생', ['school_custom_learner']);
+$essayRegistered = activityEntriesByKey($essayContributions->all())[$essayMenuKey];
+$essayMatches = static function (array $tree) use ($essayMenuKey): array {
+    $children = array_merge(...array_map(static fn ($root): array => $root->children(), $tree));
+    return array_values(array_filter($children, static fn ($entry): bool => $entry->key() === $essayMenuKey));
+};
+$essayCustomTree = $essaySettings()->resolve($essayCustomLearner);
+$essayCustomRoots = activityEntriesByKey($essayCustomTree);
+$essayCustomChildren = activityEntriesByKey($essayCustomRoots['classes']->children());
+activityMenuCheck($essayContributions->capability($essayMenuKey) === $essayMenuCapability
+    && count($essayMatches($essayCustomTree)) === 1 && isset($essayCustomChildren[$essayMenuKey])
+    && $essayCustomChildren[$essayMenuKey]->url() === $essayMenuPath,
+    '사용자 정의 학생 역할도 명시적 권한이 있으면 실제 논술 메뉴를 수업 아래 정확한 주소로 한 번 표시합니다.');
+activityMenuCheck(! isset($essayCustomChildren['fixture.native.learner']), '애드온 권한이 일반 learner 전용 메뉴의 역할 범위를 확대하지 않습니다.');
+activityMenuCheck(isset(activityEntriesByKey(activityEntriesByKey($essaySettings()->resolve($activityLearner))['classes']->children())['fixture.native.learner']), '기존 oj_learner의 일반 learner 메뉴 정책을 유지합니다.');
+$essayBrowserTrees = ['allowed' => $essayCustomTree];
+$essayDefaultLearner = new UserIdentity(2, 'default-learner', '', '기본 학생', ['subscriber']);
+foreach ([$essayDefaultLearner, $activityLearner] as $standardLearner) {
+    $standardEssay = $essayMatches($essaySettings()->resolve($standardLearner));
+    activityMenuCheck(count($standardEssay) === 1 && $standardEssay[0]->url() === $essayMenuPath,
+        '기본 학생·일반 회원 역할도 참여 권한이 있을 때 논술 메뉴를 한 번 표시합니다.');
+}
+$essayBrowserTrees['default_allowed'] = $essaySettings()->resolve($essayDefaultLearner);
+$essayAuthorization->granted = [];
+$essayBrowserTrees['denied'] = $essaySettings()->resolve($essayCustomLearner);
+activityMenuCheck($essayMatches($essayBrowserTrees['denied']) === [] && $essayAuthorization->granted === [], '명시적 애드온 권한이 없는 학생 메뉴를 숨기며 조회 중 권한을 자동 부여하지 않습니다.');
+$essayBrowserTrees['default_denied'] = $essaySettings()->resolve($essayDefaultLearner);
+foreach ([$essayDefaultLearner, $activityLearner] as $standardLearner) {
+    activityMenuCheck($essayMatches($essaySettings()->resolve($standardLearner)) === [],
+        '기본 학생·일반 회원이라는 역할 이름만으로 논술 참여 권한을 자동 부여하지 않습니다.');
+}
+$essayAuthorization->granted[$essayMenuCapability] = true;
+$disabledEssay = activityCopy($essayRegistered, enabled: false);
+$essayBrowserTrees['disabled'] = $essaySettings([$disabledEssay])->resolve($essayCustomLearner);
+activityMenuCheck($essayMatches($essayBrowserTrees['disabled']) === [], '관리자가 꺼둔 논술 메뉴는 권한이 있어도 다시 켜지지 않습니다.');
+foreach (['staff', 'system_admin'] as $scope) {
+    activityMenuCheck($essayMatches($essaySettings([activityCopy($essayRegistered, scope: $scope)])->resolve($essayCustomLearner)) === [], '명시적 애드온 권한이 ' . $scope . ' 표시 범위를 우회하지 않습니다.');
+}
+$customEssay = new PublicMenuEntry($essayMenuKey, '우리 반 논술', 2, 'problems', $essayMenuRoute, null, 'learner', 91, 'more', true);
+$customEssaySettings = $essaySettings([$customEssay]);
+$preservedEssay = activityEntriesByKey($customEssaySettings->entries())[$essayMenuKey];
+$movedTree = activityEntriesByKey($customEssaySettings->resolve($essayCustomLearner));
+activityMenuCheck($preservedEssay->parentKey() === 'problems' && $preservedEssay->label() === '우리 반 논술'
+    && $preservedEssay->order() === 91 && $preservedEssay->mobilePosition() === 'more'
+    && isset(activityEntriesByKey($movedTree['problems']->children())[$essayMenuKey])
+    && ! isset(activityEntriesByKey($movedTree['classes']->children())[$essayMenuKey]),
+    '관리자의 논술 메뉴 부모·이름·순서·모바일 위치를 보존합니다.');
+$essayFeatures->disabled = ['addon_contribution'];
+activityMenuCheck($essayMatches($essaySettings()->resolve($essayCustomLearner)) === [], '비활성 애드온 기능은 명시적 권한만으로 메뉴에 나타나지 않습니다.');
+$essayFeatures->disabled = [];
 echo 'Activity menu grouping: ' . $activityChecks . ' checks passed.' . PHP_EOL;
+
+if (in_array('--render-essay-student-menu', $argv, true)) {
+    require __DIR__ . '/web.php';
+    $essayRendered = [];
+    foreach ($essayBrowserTrees as $scenario => $tree) {
+        $identity = str_starts_with($scenario, 'default_') ? $essayDefaultLearner : $essayCustomLearner;
+        $essayRendered[$scenario] = ['menu' => array_map(static fn ($root): array => ['key' => $root->key(), 'children' => array_map(static fn ($entry): array => ['key' => $entry->key(), 'href' => $entry->url()], $root->children())], $tree),
+            'html' => $shell->authenticated('학생 논술 메뉴', '<h1>학생 논술 메뉴</h1>', $identity, $tree, false, '/classes')];
+    }
+    echo 'ESSAY_STUDENT_MENU:' . json_encode($essayRendered, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+}
 
 if (in_array('--render-activity-public', $argv, true) || in_array('--render-activity-console', $argv, true)) {
     $publicMenuForRender = array_values($activityPublic);

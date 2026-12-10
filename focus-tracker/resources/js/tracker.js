@@ -457,6 +457,9 @@
     }
 
     function showNotice() {
+        // Scheduled tracking exposes its privacy information in the active
+        // server-authorized status only, never as a second unconditional banner.
+        if (config.activityGate) { return; }
         if (!config.noticeText || document.querySelector('[data-ftk-notice]')) {
             return;
         }

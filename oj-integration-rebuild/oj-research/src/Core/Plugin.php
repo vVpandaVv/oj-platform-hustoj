@@ -22,7 +22,7 @@ final class Plugin
     public function compatible(): bool
     {
         return defined('OJ_PLATFORM_VERSION')
-            && version_compare((string) constant('OJ_PLATFORM_VERSION'), '2.17.1', '>=')
+            && version_compare((string) constant('OJ_PLATFORM_VERSION'), '2.18.4', '>=')
             && version_compare((string) constant('OJ_PLATFORM_VERSION'), '3.0.0', '<')
             && defined('OJ_PLATFORM_ADDON_API_VERSION')
             && version_compare((string) constant('OJ_PLATFORM_ADDON_API_VERSION'), '1.16.0', '>=')
@@ -42,7 +42,7 @@ final class Plugin
     public function activate(): void
     {
         if (! $this->compatible()) {
-            wp_die('OJ Research에는 공통 애드온 API 1.16.0 이상(2.0 미만)을 제공하는 OJ Platform 2.18.0 이상(3.0 미만)이 필요합니다. OJ Platform을 먼저 업데이트해 주세요.');
+            wp_die('OJ Research에는 공통 애드온 API 1.16.0 이상(2.0 미만)을 제공하는 OJ Platform 2.18.4 이상(3.0 미만)이 필요합니다. OJ Platform을 먼저 업데이트해 주세요.');
         }
     }
 
@@ -60,7 +60,7 @@ final class Plugin
     public function notice(): void
     {
         if (! $this->compatible()) {
-            echo '<div class="notice notice-error"><p>OJ Research 연결에 필요한 OJ Platform 2.18.0 이상(3.0 미만) 및 공통 애드온 API 1.16 이상(2.0 미만)이 없습니다. 호환 플랫폼을 활성화해 주세요.</p></div>';
+            echo '<div class="notice notice-error"><p>OJ Research 연결에 필요한 OJ Platform 2.18.4 이상(3.0 미만) 및 공통 애드온 API 1.16 이상(2.0 미만)이 없습니다. 호환 플랫폼을 활성화해 주세요.</p></div>';
         }
     }
 

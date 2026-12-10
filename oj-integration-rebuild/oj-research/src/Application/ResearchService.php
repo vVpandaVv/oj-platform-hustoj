@@ -19,7 +19,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 use DomainException;
 
-final class ResearchService implements FeedbackResearchPolicy, ActorAiAccessPolicy
+final class ResearchService implements FeedbackResearchPolicy, ActorAiAccessPolicy, \CodingPanda\OjPlatform\Modules\Submissions\Contract\SubmissionArchiveVisibility
 {
     private ?PilotService $pilot = null;
     public function attachPilot(PilotService $pilot): void
@@ -35,7 +35,8 @@ final class ResearchService implements FeedbackResearchPolicy, ActorAiAccessPoli
         private readonly Authorization $permissions,
         private readonly FeatureFlags $features,
         private readonly AiTaskRouter $ai,
-        private readonly Clock $clock
+        private readonly Clock $clock,
+        private readonly ?\CodingPanda\OjResearch\Contract\StudyArchiveStore $archive = null
     ) {}
 
     public function managedGroups(int $actor): array
@@ -85,7 +86,7 @@ final class ResearchService implements FeedbackResearchPolicy, ActorAiAccessPoli
         if (!$p || $p['consent']!=='granted' || !in_array($p['group_id'],$groups,true)
             || !$this->groups->isActiveMember($p['group_id'],$student)) { return null; }
         $s=$this->store->study($p['study_id']);
-        if (!$s || !in_array($p['group_id'],$s['data']['protocol']['groups'],true)) { return null; }
+        if (!$s || $this->studentHidden((int)$s['id']) || !in_array($p['group_id'],$s['data']['protocol']['groups'],true)) { return null; }
         return ['study'=>$s,'group'=>$p['group_id']];
     }
 
@@ -121,6 +122,32 @@ final class ResearchService implements FeedbackResearchPolicy, ActorAiAccessPoli
         $study = $this->requireStudy($id);
         $this->assertManager($actor, $study);
         return $study;
+    }
+
+    public function archiveSupported(): bool {return $this->archive!==null;}
+    public function archiveState(int $actor,int $id): array
+    {
+        $this->managed($actor,$id);
+        return $this->archive?->read($id)??['revision'=>0,'archived'=>false];
+    }
+    public function setArchived(int $actor,int $id,int $revision,bool $archived,string $command): array
+    {
+        $this->assertEnabled();$study=$this->managed($actor,$id);
+        if(!$this->archive)throw new DomainException('연구 보관 저장소를 확인하세요.',503);
+        if(in_array($study['status'],['archived','cancelled'],true))throw new DomainException('종료·익명화된 연구는 학생 참여를 복원하지 않습니다.',409);
+        return ['studyId'=>$id]+$this->archive->change($actor,$id,$revision,$archived,$command);
+    }
+    public function studentHidden(int $id): bool {return $this->archive?->read($id)['archived']??false;}
+    public function studentMayViewSubmission(int $actorUserId,int $submissionId): bool
+    {
+        if($actorUserId<1||$submissionId<1)return false;
+        if(!$this->store instanceof \CodingPanda\OjResearch\Contract\ResearchSubmissionIndex)return true;
+        foreach($this->store->boundStudiesForSubmission($actorUserId,$submissionId)as$binding){
+            if(!$this->features->isEnabled('research')||$binding['consent']!=='granted'||$binding['originalUserId']!==$actorUserId||$binding['activeUserId']!==$actorUserId
+                ||in_array($binding['status'],['archived','cancelled'],true)||$this->studentHidden($binding['studyId'])
+                ||!$this->groups->isActiveMember($binding['groupId'],$actorUserId))return false;
+        }
+        return true;
     }
 
     public function roster(int $actor, int $studyId): array
@@ -262,6 +289,7 @@ final class ResearchService implements FeedbackResearchPolicy, ActorAiAccessPoli
         $participant = $this->store->activeForUser($userId);
         if ($participant === null || $participant['consent'] !== 'granted') { return null; }
         $study = $this->requireStudy($participant['study_id']);
+        if($this->studentHidden((int)$study['id']))return null;
         $this->assertMember($participant);
         $phase = $study['status'];
         $lesson = $study['data']['protocol']['lessons'][max(0, $study['data']['lesson'] - 1)] ?? null;
@@ -282,6 +310,7 @@ final class ResearchService implements FeedbackResearchPolicy, ActorAiAccessPoli
         $this->store->transaction(function () use ($actor, $studyId, $revision, $code, $explanation): void {
             $study = $this->requireStudy($studyId, true);
             $participant = $this->store->activeForUser($actor);
+            if($this->studentHidden($studyId))throw new DomainException('보관한 연구 평가는 학생에게 표시되지 않습니다.',403);
             if ($participant === null || $participant['study_id'] !== $studyId || $participant['consent'] !== 'granted') { throw new DomainException('현재 연구에 응시할 수 없습니다.'); }
             $this->assertMember($participant);
             $assessment = $this->assessmentKey($study);
@@ -411,6 +440,7 @@ final class ResearchService implements FeedbackResearchPolicy, ActorAiAccessPoli
         if (! in_array($event, ['generated', 'delivered'], true)) { throw new DomainException('연구 사건 종류가 올바르지 않습니다.'); }
         $this->store->transaction(function () use ($context, $event, $data): void {
             $study = $this->requireStudy($context['study_id'], true);
+            if($this->studentHidden((int)$study['id']))throw new DomainException('보관한 연구에는 학생 피드백을 전달하지 않습니다.',403);
             if ($study['revision'] !== $context['revision'] || $study['status'] !== 'feedback') { throw new DomainException('연구 단계가 바뀌어 피드백을 전달하지 않습니다.'); }
             $participants = array_column($this->store->participants($study['id']), null, 'id');
             $p = $participants[$context['participant_id']] ?? null;
@@ -434,6 +464,7 @@ final class ResearchService implements FeedbackResearchPolicy, ActorAiAccessPoli
 
     public function assertFeedbackQuota(array $context, int $submissionId): void
     {
+        if($this->studentHidden((int)($context['study_id']??0)))throw new DomainException('보관한 연구에는 학생 피드백을 전달하지 않습니다.',403);
         $seen = [];
         foreach ($this->store->records($context['study_id']) as $record) {
             if ($record['participant_id'] === $context['participant_id'] && $record['kind'] === 'feedback.generated'

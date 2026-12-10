@@ -17,12 +17,14 @@ use CodingPanda\OjPlatform\AddonApi\V1\AddonRuntimeContextV1;
 use EduGames\Addon\AiModelLab\Runtime_Bridge;
 use EduGames\Blocks\AI_Model_Lab_Renderer;
 use EduGames\Blocks\Binary_Arcade_Renderer;
+use EduGames\Blocks\Character_Code_Renderer;
 use EduGames\Blocks\Code_Typing_Renderer;
 use EduGames\Blocks\Device_Matching_Renderer;
 use EduGames\Blocks\Image_Data_Renderer;
 use EduGames\Blocks\Keyword_Rain_Renderer;
 use EduGames\Games\Modules\AI_Model_Lab\AI_Model_Lab_Module;
 use EduGames\Games\Modules\Binary_Conversion\Binary_Conversion_Module;
+use EduGames\Games\Modules\Character_Code\Character_Code_Module;
 use EduGames\Games\Modules\Code_Typing\Code_Typing_Module;
 use EduGames\Games\Modules\Device_Matching\Device_Matching_Module;
 use EduGames\Games\Modules\Image_Data\Image_Data_Module;
@@ -50,7 +52,7 @@ final class Oj_Platform_Registration {
             namespace: 'edu_games',
             version: EDU_GAMES_VERSION,
             pluginFile: EDU_GAMES_FILE,
-            requiresPlatform: '>=2.18.0 <3.0.0',
+            requiresPlatform: '>=2.18.4 <3.0.0',
             requiresAddonApi: '^1.17',
             diagnosticLabel: '교육 게임 애드온',
             supportReference: 'edu-games/addon-api-v1'
@@ -274,7 +276,9 @@ final class Oj_Platform_Registration {
     }
 
     private static function register_game_pages(AddonManifestBuilderV1 $addon): void {
-        $games = function_exists('edu_games_registry') ? \edu_games_registry()->catalog(false) : array();
+        // all() rather than catalog(): the cipher vault links its practice page
+        // (character-code), which stays out of the hub and the material list.
+        $games = function_exists('edu_games_registry') ? \edu_games_registry()->all(false) : array();
         $chatPages=[];
 
         foreach (self::renderer_map() as $game_id => $renderer) {
@@ -296,7 +300,7 @@ final class Oj_Platform_Registration {
             $scripts = array('assets/rankings/pager.js', 'assets/learning/progress.js', 'blocks/' . $block_folder . '/view.js');
             if (in_array($game_id,['cipher-vault','dance-bot'],true)) {$styles=['assets/rankings/pager.css','assets/arcade/style.css'];$scripts=['assets/rankings/pager.js','assets/arcade/vault-board.js','assets/arcade/view.js'];}
             if($game_id===Code_Typing_Module::ID){$styles[]='assets/typing/entry.css';$styles[]='assets/typing/verified.css';array_splice($scripts,2,0,array('assets/typing/entry.js','assets/typing/verified.js'));}
-            if ($game_id==='typing-rhythm') {$styles=['blocks/code-typing/style.css','assets/typing/rhythm-text.css'];$scripts=['assets/typing/rhythm-text.js','assets/typing/rhythm.js'];}
+            if ($game_id==='typing-rhythm') {$styles=['blocks/code-typing/style.css','assets/typing/rhythm-text.css','assets/typing/rhythm-focus.css'];$scripts=['assets/typing/rhythm-text.js','assets/typing/rhythm-focus.js','assets/typing/rhythm.js'];}
             if (isset(\EduGames\Play\Catalog::GAMES[$game_id])) {
                 $scripts[] = 'assets/vendor/chartjs/chart.umd.min.js';
             }
@@ -350,6 +354,7 @@ final class Oj_Platform_Registration {
             Device_Matching_Module::ID => array(Device_Matching_Renderer::class, 'render'),
             Image_Data_Module::ID => array(Image_Data_Renderer::class, 'render'),
             Keyword_Rain_Module::ID => array(Keyword_Rain_Renderer::class, 'render'),
+            Character_Code_Module::ID => array(Character_Code_Renderer::class, 'render'),
             'cipher-vault' => [\EduGames\Blocks\Arcade_Renderer::class,'vault'],
             'dance-bot' => [\EduGames\Blocks\Arcade_Renderer::class,'dance'],
         );

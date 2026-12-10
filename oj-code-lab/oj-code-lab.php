@@ -2,7 +2,7 @@
 /**
  * Plugin Name: OJ Code Lab
  * Description: A Colab-style code practice notebook, isolated per student, with teacher review and a unified Kaggle/공공데이터포털/GitHub/upload dataset import interface, as an oj-platform addon.
- * Version: 1.14.0-rc.2
+ * Version: 1.14.0-rc.7
  * Requires at least: 6.6
  * Requires PHP: 8.1
  * Author: CodingPanda
@@ -30,7 +30,7 @@ if (! defined('ABSPATH')) {
     exit;
 }
 
-define('OJ_CODE_LAB_VERSION', '1.14.0-rc.2');
+define('OJ_CODE_LAB_VERSION', '1.14.0-rc.7');
 define('OJ_CODE_LAB_FILE', __FILE__);
 define('OJ_CODE_LAB_PATH', plugin_dir_path(__FILE__));
 define('OJ_CODE_LAB_URL', plugin_dir_url(__FILE__));
@@ -47,7 +47,7 @@ if (! function_exists('oj_code_lab_activate')) {
         }
         if (
             ! defined('OJ_PLATFORM_VERSION')
-            || version_compare(OJ_PLATFORM_VERSION, '2.18.0', '<')
+            || version_compare(OJ_PLATFORM_VERSION, '2.18.5', '<')
             || version_compare(OJ_PLATFORM_VERSION, '3.0.0', '>=')
             || ! defined('OJ_PLATFORM_ADDON_API_VERSION')
             || version_compare(OJ_PLATFORM_ADDON_API_VERSION, '1.17.0', '<')
@@ -55,7 +55,7 @@ if (! function_exists('oj_code_lab_activate')) {
             || ! class_exists(\CodingPanda\OjPlatform\AddonApi\V1\AddonCapabilityKeyV1::class)
         ) {
             wp_die(
-                esc_html__('OJ Code Lab requires OJ Platform 2.0.0-dev.30 or newer.', 'oj-code-lab'),
+                esc_html__('OJ Code Lab requires OJ Platform 2.18.5 or newer (below 3.0.0) and Addon API 1.17.', 'oj-code-lab'),
                 esc_html__('Plugin dependency check failed', 'oj-code-lab'),
                 array('response' => 500)
             );

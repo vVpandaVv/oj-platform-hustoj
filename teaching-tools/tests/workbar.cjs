@@ -10,12 +10,14 @@ const assert = require('node:assert/strict');
     try {
         for (const width of [1440, 768, 390, 320]) {
             const page = await browser.newPage({viewport: {width, height: 900}});
+            const starts = [];
             const home = 'http://tools.test/oj-console/addons/teaching-tools';
             await page.route('**/*', route => {
                 const url = new URL(route.request().url());
                 if (url.origin !== 'http://tools.test') return route.abort();
                 if (url.pathname === '/api/sessions' && route.request().method() === 'POST') {
                     const payload = route.request().postDataJSON();
+                    starts.push(payload);
                     assert.equal(payload.mode, 'solo');
                     assert.equal(payload.toolType, 'timer');
                     assert.equal(payload.state.running, true);
@@ -44,7 +46,10 @@ const assert = require('node:assert/strict');
             assert.equal(await page.locator('.htt-app-tile:visible').count(), 11);
             await page.locator('a[href$="/timer"]').click();
             assert.equal(await bar.locator('h1').innerText(), '타이머');
+            await page.waitForLoadState('networkidle');
             await page.locator('[data-action=start]').click();
+            await page.waitForFunction(() => !document.querySelector('[data-field=display]').hidden);
+            assert.equal(starts.length, 1, 'start must send the original session request before pause');
             await page.locator('[data-action=toggle]').click();
             assert.equal(await page.locator('[data-action=toggle]').innerText(), '계속');
             assert.equal(await bar.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);

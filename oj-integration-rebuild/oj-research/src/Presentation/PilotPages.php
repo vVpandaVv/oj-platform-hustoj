@@ -80,6 +80,7 @@ final class PilotPages
         if(!in_array($tab,['overview','materials','students','settings'],true)){$tab='overview';}
         $classroom=ClassroomProtocol::is($s);
         $html=ResearchWorkbar::study($s,$classroom?ClassroomProtocol::phase($s):P::PHASES[$s['status']],$tab);
+        $html.=ResearchWorkbar::archiveControls($this->research,$this->urls,$this->security,$actor,$s);
         if($tab==='settings'){return $html.($s['status']==='draft'?$this->edit($actor,$s,false,0,false):'<section class="ojp-research-card"><h2>연구 조건이 고정되었습니다</h2><p>수집 도중 처치의 의미가 바뀌지 않도록 시작 조건을 보관합니다. 연결한 조건과 버전은 연구 보고서에서 확인할 수 있습니다.</p><a class="ojp-button" href="/oj-console/research/'.$id.'/report">저장한 조건 확인</a></section>');}
         if($tab==='materials'){return $html.$this->materials($actor,$s);}
         if($tab==='students'){return $html.$this->students($actor,$s,$people,$roster);}
@@ -89,7 +90,7 @@ final class PilotPages
         $html.='<div class="ojp-workspace__body ojr-classroom-operation"><main class="ojp-workspace__main"><section class="ojp-workspace__section"><h2>'.$this->e(P::PHASES[$phase]).'</h2>';
         $next=['baseline'=>['pretest','사전 평가 시작'],'pretest'=>['allocation_ready','사전 평가 종료'],'allocated'=>['practice','1차시 시작'],
             'practice'=>['between_lessons','현재 차시 마치기'],'between_lessons'=>$s['data']['lesson']<$p['lessons_count']?['practice','다음 차시 시작']:['posttest','사후 평가 시작'],
-            'posttest'=>['completed','사후 평가 종료'],'completed'=>['archived','연구 보관하기'],'cancelled'=>['archived','중단 기록 보관']];
+            'posttest'=>['completed','사후 평가 종료'],'completed'=>['archived','연구 종료·익명화 보관'],'cancelled'=>['archived','중단 기록 익명화 보관']];
         if($phase==='draft'){$html.='<p>문제 자료를 준비하고, 동의가 확인된 학생의 초기 수준을 저장하세요.</p><a class="ojp-button ojp-button--primary" href="?tab=students">학생 명단 확인</a> <a class="ojp-button" href="?tab=materials">자료 준비</a>';}
         elseif($phase==='allocation_ready'){$html.='<p>사전 평가 결과를 수집한 뒤 두 집단을 배정하세요.</p><a class="ojp-button ojp-button--primary" href="?tab=students">두 집단 배정</a>';}
         elseif(isset($next[$phase])){[$to,$label]=$next[$phase];$html.='<p>'.($phase==='practice'?'학생은 기존 OJ에서 문제를 풀고 배정된 조건에 따라 AI를 사용합니다.':'학생에게 현재 활동을 안내한 뒤 다음 단계로 진행하세요.').'</p>'.$this->form('pilot.transition',$s).'<input type="hidden" name="next_phase" value="'.$to.'">'.$this->button($label).'</form>';}

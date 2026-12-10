@@ -500,7 +500,8 @@ final class Rest
 
     public static function finalize(WP_REST_Request $request): mixed
     {
-        return Grading::finalize(self::assignment($request), get_current_user_id(), self::body($request)['students'] ?? null);
+        $body = self::body($request);
+        return Grading::finalize(self::assignment($request), get_current_user_id(), $body['students'] ?? null, ($body['close'] ?? false) === true);
     }
 
     public static function retake(WP_REST_Request $request): mixed

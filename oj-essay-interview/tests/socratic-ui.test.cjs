@@ -58,8 +58,12 @@ test('socratic ignores inherited automatic publication without silently saving s
 test('40 minutes and three criteria show a soft 12 minute topic guide and 4 minute review',async t=>{
  const f=fixture(t);f.assignment.rubric=Array.from({length:3},(_,i)=>({...f.assignment.rubric[0],label:'주제 '+(i+1)}));
  f.assignment.blueprint.criteria=Array.from({length:3},()=>({...f.assignment.blueprint.criteria[0]}));await tick();
- assert.match(f.d.querySelector('[data-topic-pacing-description]').textContent,/주제별 권장 약 12분 · 마지막 재확인 약 4분/);
- assert.match(f.d.querySelector('[data-topic-pacing-description]').textContent,/현재 답변을 마무리한 뒤 이동/);
+ const guide=f.d.querySelector('[data-topic-pacing-description]').textContent;
+ assert.match(guide,/주제별 권장 약 12분 · 마지막 재확인 약 4분/);
+ assert.match(guide,/질문이 나온 뒤 답을 제출할 때까지/);
+ assert.match(guide,/전체 마감 전에는 주제 권장시간이 지나도 작성 중인 답변을 끊지 않습니다/);
+ assert.match(guide,/답변을 받은 뒤 다음 주제로 넘어갈지 정합니다/);
+ assert.match(guide,/AI 응답을 기다리는 동안에도 전체 마감 시각은 유지/);
  const timed=[...f.d.querySelectorAll('label')].find(n=>n.textContent==='응시 시간 제한 사용').querySelector('input');timed.click();
  assert.match(f.d.querySelector('[data-topic-pacing-description]').textContent,/시간 제한 없이 근거를 따라/);
  assert.doesNotMatch(f.d.querySelector('[data-topic-pacing-description]').textContent,/12분|4분/);

@@ -82,6 +82,7 @@ final class ClassroomPages
         $groups = $this->research->managedGroups($actor);
         $r = R::build($s, $people, $this->pilot->reportRecords($actor, $id)); $t = $r['total'];
         $h = ResearchWorkbar::study($s, C::phase($s), 'overview');
+        $h .= ResearchWorkbar::archiveControls($this->research,$this->urls,$this->security,$actor,$s);
         $h .= '<div class="ojp-workspace__body ojr-classroom-operation"><div class="ojp-workspace__main"><section class="ojp-workspace__section ojp-research-next"><p class="ojp-eyebrow">지금 할 일</p>';
         if ($s['status'] === 'draft') {
             $h .= '<h2>동의를 확인한 학생에게 설문을 열어 주세요</h2><p>기존 수준과 AI 설정을 보관합니다. 등록 후에는 수업 조건이 고정됩니다.</p>'.$this->form('pilot.enroll', $s);
@@ -94,6 +95,7 @@ final class ClassroomPages
         } else {
             $h .= '<h2>'.$this->e(C::phase($s)).'</h2>';
             $next = C::next($s);
+            if($next&&$next[0]==='archived')$next[1]='수업 종료·익명화 보관';
             if ($next) {
                 $h .= '<p>'.($s['status'] === 'baseline' ? '시작 설문 '.$t['before_responded'].' / '.$t['n'].'명 응답. 미응답은 결측으로 남기고 진행할 수 있습니다.' : '현재 활동을 마치면 다음 단계로 진행하세요. 제출 판정과 설문은 결과 화면에 반영됩니다.').'</p>'.$this->form('pilot.transition', $s).'<input type="hidden" name="next_phase" value="'.$next[0].'">'.$this->button($next[1]).'</form>';
             } elseif ($s['status'] === 'completed') {

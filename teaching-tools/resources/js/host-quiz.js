@@ -139,7 +139,7 @@
                 var input = document.createElement('input');
                 input.type = 'text';
                 input.maxLength = 100;
-                input.className = 'htt-quiz-option-input';
+                input.className = 'ojp-input htt-quiz-option-input';
                 input.placeholder = '선택지 ' + (index + 1);
                 input.value = value;
                 input.addEventListener('input', function () { optionValues[index] = input.value; });

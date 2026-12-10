@@ -584,7 +584,7 @@
 				button.classList.toggle( 'is-active', active );
 				button.disabled = this.state.playType !== 'practice';
 				button.setAttribute(
-					'aria-selected',
+					'aria-pressed',
 					active ? 'true' : 'false'
 				);
 			} );

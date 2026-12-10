@@ -33,6 +33,15 @@
 .ojp-af .ojp-af__criterion { display:grid; gap:12px; min-width:0; margin:0; padding:20px 0; border:0; border-top:1px solid var(--ojp-color-line); }
 .ojp-af .ojp-af__criterion legend { max-width:100%; padding:0 4px 0 0; font-weight:600; line-height:1.5; }
 .ojp-af .ojp-af__criterion textarea { min-height:80px; }
+.ojp-af .ojp-af__levels { display:grid; gap:6px; min-width:0; }
+.ojp-af .ojp-af__level { display:grid; grid-template-columns:minmax(5em,auto) minmax(0,1fr); align-items:start; gap:4px 12px; width:100%; min-height:44px; padding:10px 12px; text-align:start; font:inherit; color:var(--ojp-color-ink); background:var(--ojp-color-surface); border:1px solid var(--ojp-color-line); border-radius:8px; cursor:pointer; }
+.ojp-af .ojp-af__level:hover:not(:disabled) { border-color:var(--ojp-color-primary); }
+.ojp-af .ojp-af__level:focus-visible { outline:2px solid var(--ojp-color-focus); outline-offset:2px; }
+.ojp-af .ojp-af__level[aria-checked="true"] { border-color:var(--ojp-color-primary); background:var(--ojp-color-subtle); box-shadow:inset 3px 0 0 var(--ojp-color-primary); }
+.ojp-af .ojp-af__level:disabled { cursor:default; opacity:.7; }
+.ojp-af .ojp-af__level-score { font-variant-numeric:tabular-nums; }
+.ojp-af .ojp-af__level-text { min-width:0; overflow-wrap:anywhere; line-height:1.5; }
+@media (max-width:640px) { .ojp-af .ojp-af__level { grid-template-columns:minmax(0,1fr); } }
 .ojp-af .ojp-af__actions { display:flex; flex-wrap:wrap; gap:8px; padding-top:16px; border-top:1px solid var(--ojp-color-line); }
 .ojp-af .ojp-af__review textarea { width:100%; resize:vertical; }
 .ojp-af .ojp-af__document { min-height:360px; }

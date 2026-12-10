@@ -15,7 +15,7 @@ final class Assessment_Designs
     {
         $sharing=function_exists('has_action')&&has_action('oj_assessment_share_upload_button');
         if (!$sharing&&!Participation::gateway()) return;
-        echo '<div class="ojp-field" data-assessment-designs><label>내 평가 <select class="ojp-select" aria-label="저장된 평가"></select></label>'
+        echo '<div class="htt-assessment-designs" role="group" aria-label="평가 불러오기와 저장" data-assessment-designs><label>내 평가 <select class="ojp-select" aria-label="저장된 평가"></select></label>'
             .'<label>평가 제목 <input class="ojp-input" maxlength="200" type="text"></label>'
             .'<button type="button" class="ojp-button" data-design-save>새 평가로 저장</button>'
             .'<button type="button" class="ojp-button" data-design-download disabled'.(!$sharing?' hidden':'').'>평가 다운로드</button>';

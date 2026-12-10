@@ -76,7 +76,7 @@ $registry=new SourceRegistry();
 $registry->register('fixture',function(int $actor,array $context,string $operation)use(&$revision,&$allowed):array {
     if (!$allowed || !in_array($context['student'],[0,20,21],true) || ($actor!==10 && ($actor!==$context['student'] || $operation!=='read'))) { throw new DomainException('원문 권한 없음',403); }
     return ['teacher'=>$actor===10,'sourceRevision'=>$revision,'rubricRevision'=>'rubric-1','rubric'=>['version'=>'1','criteria'=>[
-        ['id'=>'logic','title'=>'조건 분기 설명','maximum'=>10,'rule'=>'fixed','required'=>true,'evidenceRequired'=>true,'levels'=>[['id'=>'zero','label'=>'미도달','score'=>0],['id'=>'met','label'=>'도달','score'=>10]]],
+        ['id'=>'logic','title'=>'조건 분기 설명','maximum'=>10,'rule'=>'fixed','required'=>true,'evidenceRequired'=>true,'levels'=>[['id'=>'zero','label'=>'미도달','score'=>0,'description'=>'조건에 따라 실행 흐름이 바뀌는 이유를 설명하지 못한다.'],['id'=>'met','label'=>'도달','score'=>10,'description'=>'조건식의 참·거짓에 따라 실행되는 문장을 근거와 함께 설명한다.']]],
         ['id'=>'reflection','title'=>'실행 결과 해석','maximum'=>5,'rule'=>'range','step'=>0.5,'required'=>true,'evidenceRequired'=>true],
     ]],'metadata'=>['title'=>'조건 분기와 실행 결과 평가','sourceUrl'=>'/fixture-original','canonicalRef'=>'fixture:one','groupIds'=>[7],
         'students'=>[['id'=>20,'name'=>'김가람'],['id'=>21,'name'=>'이하늘']]],

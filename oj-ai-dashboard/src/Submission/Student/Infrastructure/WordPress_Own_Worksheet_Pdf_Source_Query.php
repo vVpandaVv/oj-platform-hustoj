@@ -54,7 +54,7 @@ final class WordPress_Own_Worksheet_Pdf_Source_Query implements Own_Worksheet_Pd
 			. 'a.worksheet_publication_public_id, a.publication_hash, a.opens_at_utc, a.due_at_utc, a.closes_at_utc, '
 			. 't.public_id AS target_id, t.state AS target_state FROM ' . self::TABLE_ASSIGNMENTS . ' a '
 			. 'INNER JOIN ' . self::TABLE_TARGETS . ' t ON t.assignment_id = a.id '
-			. 'WHERE a.public_id = %s AND t.learner_user_id = %d LIMIT 1';
+			. 'WHERE a.public_id = %s AND t.learner_user_id = %d AND ' . Student_Assessment_Visibility::sql() . ' LIMIT 1';
 		$row = $this->row( $this->prepare( $sql, array( $assignment_id, $actor_user_id ) ) );
 		if ( null === $row ) {
 			return null;

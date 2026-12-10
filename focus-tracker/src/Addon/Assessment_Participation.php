@@ -31,6 +31,7 @@ final class Assessment_Participation
         if(!is_string($assignment)||!preg_match('/^activity:([1-9][0-9]*)$/D',$assignment,$m)||($context['deployment']??null)!==$assignment)throw new DomainException('평가 활동 범위를 확인하세요.',403);
         $activity=Activity_Repository::find((int)$m[1]);if(!$activity)throw new DomainException('평가 활동을 확인하세요.',403);
         $teacher=Capabilities::can_manage()&&(int)$activity['owner_user_id']===$actor;$student=$context['student']??($teacher?0:$actor);
+        if(!$teacher&&\FocusTracker\Database\Assessment_Archive::hidden((int)$activity['id']))throw new DomainException('현재 관찰 활동을 찾을 수 없습니다.',403);
         if(!is_int($student)||$student<0||(!$teacher&&($student!==$actor||!Capabilities::can_participate())))throw new DomainException('본인 또는 담당 교사의 평가만 확인할 수 있습니다.',403);
         $revision=Context_Resolver::authorize($actor,$activity['context_type'],$activity['context_id'],$teacher?'report':'participate',$teacher&&$student?$student:null);
         if(!$revision)throw new DomainException('현재 그룹의 평가 권한을 확인하세요.',403);
@@ -89,7 +90,7 @@ final class Assessment_Participation
         try{
             $actor=get_current_user_id();$success=false;$contexts=Context_Resolver::list_learning_contexts($actor,$success);if(!$success)throw new DomainException('현재 그룹을 읽지 못했습니다.',503);$items=[];
             foreach($contexts as $context)foreach(Activity_Repository::find_active_for_context($context['type'],$context['id'],gmdate('Y-m-d H:i:s')) as $activity){
-                if(!self::required($activity))continue;
+                if(!self::required($activity)||\FocusTracker\Database\Assessment_Archive::hidden((int)$activity['id']))continue;
                 self::authorize($actor,self::scope((int)$activity['id'])+['student'=>$actor],'resume');$record=self::working($actor,(int)$activity['id']);
                 $items[$activity['id']]=['id'=>(int)$activity['id'],'title'=>$activity['name'],'scope'=>self::scope((int)$activity['id']),'status'=>$record['status']??'not_started'];
             }
@@ -106,7 +107,7 @@ final class Assessment_Participation
                 global $wpdb;if(false===$wpdb->query('START TRANSACTION'))throw new DomainException('평가 시작을 저장하지 못했습니다.',503);
                 try{
                     if(!Privacy_Guard::lock($actor))throw new DomainException('개인정보 처리 상태를 확인하세요.',423);
-                    $activity=Activity_Repository::find($id,true);if(!$activity||!self::required($activity)||in_array($activity['status'],['closed','deleted'],true)||$activity['starts_at']>gmdate('Y-m-d H:i:s')||$activity['ends_at']<=gmdate('Y-m-d H:i:s'))throw new DomainException('평가 활동 기간이 바뀌었습니다.',409);
+                    $activity=Activity_Repository::find($id,true);if(!$activity||\FocusTracker\Database\Assessment_Archive::hidden($id)||!self::required($activity)||in_array($activity['status'],['closed','deleted'],true)||$activity['starts_at']>gmdate('Y-m-d H:i:s')||$activity['ends_at']<=gmdate('Y-m-d H:i:s'))throw new DomainException('평가 활동 기간이 바뀌었습니다.',409);
                     $record=self::working($actor,$id);
                     if(!$record){$record=['activity'=>$id,'student'=>$actor,'generation'=>bin2hex(random_bytes(16)),'reservationId'=>$prepared['reservationId']??null,'status'=>'active','startedAt'=>gmdate('c'),'endedAt'=>null];
                         if(false===$wpdb->insert($wpdb->options,['option_name'=>self::key($actor,$id),'option_value'=>wp_json_encode($record),'autoload'=>'no']))throw new DomainException('평가 활동 시작을 저장하지 못했습니다.',503);}

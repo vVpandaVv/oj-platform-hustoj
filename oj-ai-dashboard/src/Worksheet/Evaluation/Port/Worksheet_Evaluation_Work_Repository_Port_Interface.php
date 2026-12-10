@@ -8,6 +8,8 @@
 declare(strict_types=1);
 namespace OJAI\Dashboard\Worksheet\Evaluation\Port;
 
+use OJAI\Dashboard\Platform\Evaluation_Image_Review;
+
 use OJAI\Dashboard\Worksheet\Evaluation\Domain\Worksheet_Evaluation_Gateway_Result;
 use OJAI\Dashboard\Worksheet\Evaluation\Domain\Worksheet_Evaluation_Normalized_Result;
 use OJAI\Dashboard\Worksheet\Evaluation\Domain\Worksheet_Evaluation_Routing_Snapshot;
@@ -76,19 +78,20 @@ interface Worksheet_Evaluation_Work_Repository_Port_Interface {
 	/**
 	 * Complete failure.
 	 *
-	 * @param Worksheet_Evaluation_Work_Item             $item Item.
-	 * @param string                                     $attempt_state Attempt state.
-	 * @param string                                     $error_code Error code.
-	 * @param string|null                                $gateway_correlation_id Gateway correlation id.
-	 * @param string|null                                $provider_output_digest Provider output digest.
-	 * @param int|null                                   $duration_ms Duration ms.
-	 * @param Worksheet_Evaluation_Routing_Snapshot|null $actual_routing Actual routing.
-	 * @param bool                                       $retry Retry.
-	 * @param string                                     $available_at_utc Available at utc.
-	 * @param string                                     $audit_public_id Audit public id.
-	 * @param string                                     $outbox_public_id Outbox public id.
-	 * @param string                                     $finished_at_utc Finished at utc.
-	 * @param string|null                                $error_message Error message.
+	 * @param Worksheet_Evaluation_Work_Item                        $item Item.
+	 * @param string                                                $attempt_state Attempt state.
+	 * @param string                                                $error_code Error code.
+	 * @param string|null                                           $gateway_correlation_id Gateway correlation id.
+	 * @param string|null                                           $provider_output_digest Provider output digest.
+	 * @param int|null                                              $duration_ms Duration ms.
+	 * @param Worksheet_Evaluation_Routing_Snapshot|null            $actual_routing Actual routing.
+	 * @param bool                                                  $retry Retry.
+	 * @param string                                                $available_at_utc Available at utc.
+	 * @param string                                                $audit_public_id Audit public id.
+	 * @param string                                                $outbox_public_id Outbox public id.
+	 * @param string                                                $finished_at_utc Finished at utc.
+	 * @param string|null                                           $error_message Error message.
+	 * @param \OJAI\Dashboard\Platform\Evaluation_Image_Review|null $image_review Private validated observations.
 	 * @return bool
 	 */
 	public function complete_failure(
@@ -104,6 +107,7 @@ interface Worksheet_Evaluation_Work_Repository_Port_Interface {
 		string $audit_public_id,
 		string $outbox_public_id,
 		string $finished_at_utc,
-		?string $error_message = null
+		?string $error_message = null,
+		?Evaluation_Image_Review $image_review = null
 	): bool;
 }

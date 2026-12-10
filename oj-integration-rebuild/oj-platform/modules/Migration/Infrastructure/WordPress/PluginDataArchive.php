@@ -113,14 +113,14 @@ final class PluginDataArchive
                 $sizes = $this->statement("SELECT $length FROM $table WHERE $where ORDER BY $order LIMIT 100 OFFSET $offset".($lock ? ' FOR UPDATE' : ''))->get_result()->fetch_all();
                 $cells += count($sizes)*count($columns);
                 if ($cells > 120000 || $bytes + array_sum(array_column($sizes,0))*4/3 > self::MAX_BYTES - 65536) {
-                    throw new DomainException('데이터가 개별 복구의 메모리 한도를 넘습니다. 범위를 줄이거나 전체 백업을 사용하세요.');
+                    throw new DomainException('데이터가 개별 복구의 메모리 한도를 넘습니다. 콘솔의 자료 백업(/oj-console/backups)에서 범위별로 내려받거나 전체 사이트 백업을 사용하세요.');
                 }
                 $result = $this->statement("SELECT $names FROM $table WHERE $where ORDER BY $order LIMIT 100 OFFSET $offset".($lock ? ' FOR UPDATE' : ''))->get_result();
                 while ($raw = $result->fetch_row()) {
                     $row = array_map(static fn($v) => $v === null ? null : base64_encode((string)$v), $raw);
                     $bytes += strlen(json_encode($row, JSON_THROW_ON_ERROR));
                     if (++$count > self::MAX_ROWS || $bytes > self::MAX_BYTES - 65536) {
-                        throw new DomainException('선택 범위가 개별 백업 한도(파일 8 MiB·2만 행)를 넘습니다. 플러그인을 하나씩 선택하거나 전체 사이트 백업을 사용하세요.');
+                        throw new DomainException('선택 범위가 개별 백업 한도(파일 8 MiB·2만 행)를 넘습니다. 콘솔의 자료 백업(/oj-console/backups)에서 범위별로 내려받거나 전체 사이트 백업을 사용하세요.');
                     }
                     $rows[] = $row;
                 }

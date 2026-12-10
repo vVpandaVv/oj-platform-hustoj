@@ -74,7 +74,23 @@ learningAccessThrows(fn()=>$assessment->save(10,1,0,$bad,'','',true), 'Fractiona
 learningAccessThrows(fn()=>$assessment->save(30,1,0,$groups,'','',true), 'Students cannot change rubrics.');
 $assessment->save(10,1,0,$groups,'','',false);
 learningAccessAssert($assessment->student(30,1)===[], 'Prepared rubric did not assign students.');
+$candidateQuery=$groupQuery(10,true)+['scope'=>'assessments','view'=>'gradebook_candidates'];
+learningAccessAssert($assessment->groupRows($candidateQuery,$candidateCount)===[] && $candidateCount===0,
+    'An authored class rubric without a deployment is not a group gradebook candidate.');
 $assessment->save(10,1,1,$groups,'','',true);
+$beforeCandidateRead=$pdo->query('SELECT * FROM class_assessment_results ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+$classCandidates=$assessment->groupRows($candidateQuery,$candidateCount);
+learningAccessAssert(count($classCandidates)===1 && $candidateCount===1 && $classCandidates[0]['ref']==='class-assessment:1'
+    && !array_intersect(['score','student_id','confirmed','rubric','state'],array_keys($classCandidates[0])),
+    'An actually deployed class evaluation appears before any submission or confirmed mark, as metadata only.');
+learningAccessAssert($assessment->groupRows($groupQuery(10,true))===[]
+    && $beforeCandidateRead===$pdo->query('SELECT * FROM class_assessment_results ORDER BY id')->fetchAll(PDO::FETCH_ASSOC),
+    'Teacher candidate discovery neither changes ordinary result selection nor writes a grade.');
+learningAccessAssert($assessment->groupRows($groupQuery(30,true)+['view'=>'gradebook_candidates'])===[]
+    && $assessment->groupRows(array_replace($candidateQuery,['group_ids'=>[8]]))===[],
+    'Candidate hint cannot grant class management or a foreign group association.');
+learningAccessAssert($assessment->groupRows($groupQuery(30,false)+['view'=>'gradebook_candidates'])===[],
+    'A learner cannot use candidate discovery to obtain an unpublic class result.');
 learningAccessThrows(fn()=>$assessment->save(10,1,1,$groups,'','',true), 'Stale deployment must fail.');
 learningAccessAssert($assessment->teacher(10,1)['rows'][30]['status']==='미제출', 'No default score for unsubmitted work.');
 $submit = static fn(int $sid,int $pid,int $result=4,bool $processing=false,?int $class=1): SubmissionProjection =>
@@ -363,5 +379,22 @@ $assessment->save(10,1,7,$corrected,'','',true,'특기사항 보존 확인',[30]
 $rows = $assessment->teacher(10,1)['rows'];
 learningAccessAssert($rows[30]['note']['text'] === '고친 문장임.' && ClassProblemAssessment::noteState($rows[30]) === 'draft',
     'A new version keeps written 특기사항 as an unapproved draft.');
+$activeClassBeforeArchive=$repository->items[1];
+$teacherBeforeArchive=$assessment->teacher(10,1);
+$studentBeforeArchive=$assessment->student(60,1);
+$storedBeforeArchive=$pdo->query('SELECT * FROM class_assessment_results ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+$classes->setArchived(10,1,true);
+// The repository fixture records lifecycle commands; persist that boundary state without rewriting evidence.
+$classReflection=new ReflectionClass($activeClassBeforeArchive);
+$archivedClass=$classReflection->newInstanceWithoutConstructor();
+foreach($classReflection->getProperties() as $property){$property->setValue($archivedClass,$property->getName()==='deletedAt'?'2026-12-06 10:00:00':$property->getValue($activeClassBeforeArchive));}
+$repository->items[1]=$archivedClass;$pdo->exec("UPDATE classes SET deleted_at='2026-12-06 10:00:00' WHERE id=1");
+learningAccessAssert($assessment->student(60,1)===[]&&!$classes->isActiveLearner(1,60),'Archived class hides learner assessment and published result.');
+learningAccessAssert($assessment->teacher(10,1)['rows']===$teacherBeforeArchive['rows'],'Authorized teacher keeps archived class marks, original submissions and publication choices.');
+learningAccessAssert($classes->isAssignedLearner(1,60),'Archive retains the teacher historical roster.');
+learningAccessAssert($classes->classProblemsForUser(1,60)===[],'Archived class student problem body is hidden.');
+$classes->setArchived(10,1,false);$repository->items[1]=$activeClassBeforeArchive;$pdo->exec('UPDATE classes SET deleted_at=NULL WHERE id=1');
+learningAccessAssert($assessment->student(60,1)===$studentBeforeArchive,'Restoring the same class restores the original learner publication.');
+learningAccessAssert($pdo->query('SELECT * FROM class_assessment_results ORDER BY id')->fetchAll(PDO::FETCH_ASSOC)===$storedBeforeArchive,'Archive and restore leave class submissions, marks and publication storage byte-identical.');
 if (in_array('--report-html', $argv, true)) { file_put_contents($argv[array_search('--report-html',$argv,true)+1], $reportHtml); }
 echo "Class problem assessment round-trip, 1,024 patterns, confirmation, publication, feedback approval, D-016 bulk actions, report sheets and D-017 특기사항 steps passed.\n";

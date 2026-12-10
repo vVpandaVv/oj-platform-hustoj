@@ -160,7 +160,7 @@ final class PilotService implements SubmissionResearchRecorder, RecommendationPo
         $person=$this->store->activeForUser($actor);
         if($person===null) {return null;}
         $s=$this->store->study($person['study_id']);
-        if($s===null || !P::is($s)) {return null;}
+        if($s===null || !P::is($s)||$this->management->studentHidden((int)$s['id'])) {return null;}
         $this->enabled();
         if($person['consent']!=='granted' || !isset($this->management->roster($s['owner_id'],$s['id'])[$actor])) {throw new DomainException('현재 연구 참여 권한이 없습니다.');}
         return ['study'=>$s,'participant'=>$person];
@@ -366,6 +366,7 @@ final class PilotService implements SubmissionResearchRecorder, RecommendationPo
     {
         $this->store->transaction(function()use($context,$event,$data):void {
             $s=$this->store->study($context['study_id'],true);$p=array_column($this->store->participants($context['study_id']),null,'id')[$context['participant_id']]??null;
+            if($s!==null&&$this->management->studentHidden((int)$s['id']))throw new DomainException('보관한 연구에는 학생 피드백을 전달하지 않습니다.',403);
             if(!in_array($event,['generated','delivered'],true)||$s===null||$s['revision']!==$context['revision']||$p===null||$p['consent']!=='granted'||$this->aiMode($s,$p)==='off'||$this->assessmentFinished($s,$p)){throw new DomainException('연구 조건이 변경되어 피드백 제공을 중단했습니다.');}
             $this->learner($p['user_id']);$this->quota($context,(int)$data['submission_id']);
             $this->event($s['id'],$p['id'],$event.':'.$context['token'].':'.$data['submission_id'].':'.$data['input_hash'],'feedback.'.$event,

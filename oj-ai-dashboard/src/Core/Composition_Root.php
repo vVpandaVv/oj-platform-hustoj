@@ -606,18 +606,20 @@ final class Composition_Root {
 				'assessment_workflow_publication'      => $workflow_publication,
 				'assessment_workflow_source'           => $workflow_source,
 				'participation_source'                 => $participation,
-				Addon_Manifest::CONSOLE_PROJECTS       => new \OJAI\Dashboard\Platform\Assessment_Project_Page_Handler( $policy, $projects ),
+				Addon_Manifest::CONSOLE_PROJECTS       => new \OJAI\Dashboard\Platform\Assessment_Project_Page_Handler( $policy, $projects, $runtime ),
 				Addon_Manifest::CONSOLE_SETTINGS       => new External_Ai_Consent_Settings_Page_Handler(
 					$policy,
 					Addon_Manifest::CONSOLE_SETTINGS,
 					$recovery_policy,
-					$schema_repair_state
+					$schema_repair_state,
+					$runtime
 				),
 				Addon_Manifest::CONSOLE_CRITERIA       => new External_Ai_Consent_Settings_Page_Handler(
 					$policy,
 					Addon_Manifest::CONSOLE_CRITERIA,
 					$recovery_policy,
-					$schema_repair_state
+					$schema_repair_state,
+					$runtime
 				),
 				Addon_Manifest::CONSOLE_STORAGE_DETAIL => new Storage_Operations_Detail_Page_Handler(
 					$policy,
@@ -1514,14 +1516,21 @@ final class Composition_Root {
 			),
 			$evaluation_dispatcher
 		);
+		$submission_execution_consent                 = new WordPress_Submission_Evaluation_Execution_Consent(
+			$canonical,
+			static fn () => $submission_external_ai_consent_repository->current_record()
+		);
 		$submission_evaluation_worker                 = new Submission_Evaluation_Worker_Module(
 			new Run_Next_Submission_Evaluation(
 				new WordPress_Submission_Evaluation_Work_Repository( $canonical ),
-				new Platform_Submission_Evaluation_Execution( $runtime ),
-				new WordPress_Submission_Evaluation_Execution_Consent(
-					$canonical,
-					static fn () => $submission_external_ai_consent_repository->current_record()
+				new Platform_Submission_Evaluation_Execution(
+					$runtime,
+					$submission_evaluation_sources,
+					$submission_score_inputs,
+					new \OJAI\Dashboard\Platform\Evaluation_Images( $private_files, $asset_repository, $policy, new \OJAI\Dashboard\Submission\Assessment\Infrastructure\WordPress_Evaluation_Image_Metadata() ),
+					$submission_execution_consent->allows_images( ... )
 				),
+				$submission_execution_consent,
 				$submission_evaluation_sources,
 				$policy,
 				new Submission_Evaluation_Output_Normalizer( $canonical ),
@@ -1936,11 +1945,17 @@ final class Composition_Root {
 			$envelopes,
 			$correlations
 		);
+		$worksheet_execution_consent    = new WordPress_Worksheet_Evaluation_Execution_Consent( $canonical, static fn () => $external_ai_consent_repository->current_record() );
 		$evaluation_worker              = new Worksheet_Evaluation_Worker_Module(
 			new Run_Next_Worksheet_Evaluation(
 				new WordPress_Worksheet_Evaluation_Work_Repository( $canonical ),
-				new Platform_Worksheet_Evaluation_Execution( $runtime ),
-				new WordPress_Worksheet_Evaluation_Execution_Consent( $canonical, static fn () => $external_ai_consent_repository->current_record() ),
+				new Platform_Worksheet_Evaluation_Execution(
+					$runtime,
+					$evaluation_sources,
+					new \OJAI\Dashboard\Platform\Evaluation_Images( $private_files, $asset_repository, $policy, new \OJAI\Dashboard\Submission\Assessment\Infrastructure\WordPress_Evaluation_Image_Metadata() ),
+					$worksheet_execution_consent->allows_images( ... )
+				),
+				$worksheet_execution_consent,
 				$evaluation_sources,
 				$policy,
 				new Worksheet_Evaluation_Output_Normalizer( $canonical ),

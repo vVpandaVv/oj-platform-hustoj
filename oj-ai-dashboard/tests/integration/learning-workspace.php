@@ -273,7 +273,7 @@ $update( 'oj_ai_worksheets', array( 'state' => 'archived' ) );
 ensure_record( $ask() === $rows && 1 === count( $ask( array( 'scope' => 'choices' ) ) ), 'Archived graded source retains the same historical teacher scores' );
 $GLOBALS['g4_note_revision_rest_actor'] = 1;
 ensure_record(
-	1 === count(
+	0 === count(
 		$ask(
 			array(
 				'actor_id' => 1,
@@ -283,13 +283,85 @@ ensure_record(
 			)
 		)
 	),
-	'Archiving does not revoke a previously assigned student link'
+	'Archived worksheet hides the existing student link without changing teacher history'
 );
 $GLOBALS['g4_note_revision_rest_actor'] = 42;
 $update( 'oj_ai_worksheets', array( 'state' => 'active' ) );
 ensure_record( 'graded' === Mode::save( $sheet, 'graded' ) && 'not_submitted' === $ask( array( 'limit' => 1 ) )[0]['state'] && ! isset( $ask( array( 'limit' => 1 ) )[0]['score'] ), 'Explicitly graded assessment with no submissions or marks' );
 Mode::save( $id( 100 ), 'writing' );
 ensure_record( 1 === count( $ask() ) && $ask()[0]['ref'] === 'worksheet:' . $id( 10 ), 'Writing override excludes all targets even with existing confirmed marks' );
+$columnQuery   = array( 'view' => 'gradebook_candidates' );
+$selectedQuery = array( 'view' => 'gradebook_selected' );
+$columns       = $ask( $columnQuery );
+ensure_record(
+	array_column( $columns, 'ref' ) === array( 'worksheet:' . $id( 10 ), 'worksheet:' . $aid )
+	&& array_column( $columns, 'gradebook_default' ) === array( true, false ),
+	'Teacher column candidates include graded and writing deployments with separate automatic defaults'
+);
+foreach ( $columns as $column ) {
+	ensure_record(
+		! array_diff( array_keys( $column ), array( 'ref', 'title', 'kind', 'group_id', 'url', 'due_at', 'gradebook_default' ) )
+		&& is_bool( $column['gradebook_default'] ) && str_contains( $column['url'], '/reports?' ),
+		'Column candidates contain only teacher metadata, never student states or grades'
+	);
+}
+ensure_record(
+	! preg_match( '/assignment_targets|oj_ai_submissions|submission_evaluation|release_revisions|non_submission_grade/i', $db->last_select ),
+	'Column candidate query does not read student targets, submissions, marks or releases'
+);
+$selectedRows = $ask( $selectedQuery );
+ensure_record(
+	5 === count( $selectedRows ) && ! isset( $selectedRows[0]['score'] )
+	&& array_values( array_filter( $selectedRows, static fn( $row ) => 'worksheet:' . $aid === $row['ref'] ) ) === $rows
+	&& 'writing' === Mode::read( $id( 100 ) ) && 'graded' === Mode::read( $sheet ),
+	'Explicit selection reads the original writing-mode confirmed zero and rubric without changing modes or inventing blank scores'
+);
+ensure_record(
+	$ask( array( 'scope' => 'choices' ) + $columnQuery ) === $ask( array( 'scope' => 'choices' ) )
+	&& $ask( array( 'scope' => 'choices' ) + $selectedQuery ) === $ask( array( 'scope' => 'choices' ) ),
+	'Gradebook hints do not alter the class-material choices contract'
+);
+Mode::save( $sheet, 'auto' );
+ensure_record( array( false, false ) === array_column( $ask( $columnQuery ), 'gradebook_default' ), 'Automatic writing-only schema remains optional in the column list' );
+$grading = $db->pdo->query( 'SELECT grading_schema_json FROM oj_ai_worksheet_publications WHERE id=2' )->fetchColumn();
+foreach ( array(
+	array( null, false ),
+	array( '{"payload":{"bindings":[],"rubric":{"total_points":"2.0000"}}}', true ),
+	array( '{"payload":{"bindings":[{"criterion_id":"c"}],"rubric":{"total_points":"0.0000"}}}', true ),
+) as [ $schema, $default ] ) {
+	$update( 'oj_ai_worksheet_publications', array( 'grading_schema_json' => $schema ), 2 );
+	ensure_record( $default === $ask( $columnQuery )[0]['gradebook_default'], 'Candidate automatic default follows the original binding or positive-points classification' );
+}
+$update( 'oj_ai_worksheet_publications', array( 'grading_schema_json' => $grading ), 2 );
+Mode::save( $sheet, 'graded' );
+$db->pdo->exec( "UPDATE oj_ai_assignment_targets SET state='removed' WHERE assignment_id=2" );
+ensure_record(
+	2 === count( $ask( $columnQuery ) ) && 1 === count( $ask( $columnQuery + array( 'limit' => 1 ) ) )
+	&& $ask(
+		$columnQuery + array(
+			'offset' => 1,
+			'limit'  => 1,
+		)
+	)[0]['ref'] === 'worksheet:' . $aid
+	&& $ask( $selectedQuery ) === $rows,
+	'A deployment with no active targets remains selectable and paginates by assignment; it creates no student score rows'
+);
+$update( 'oj_ai_worksheets', array( 'state' => 'archived' ), 2 );
+$update( 'oj_ai_assessment_projects', array( 'state' => 'archived' ) );
+ensure_record( 2 === count( $ask( $columnQuery ) ) && ! $ask( $candidate ), 'Already deployed archived source remains a gradebook column while new class links stay blocked' );
+foreach ( array(
+	array( 'oj_ai_assignments', 'state', 'withdrawn', 'closed' ),
+	array( 'oj_ai_assignments', 'context_revision', 'old-revision', 'context-r7' ),
+	array( 'oj_ai_assignments', 'publication_hash', 'mismatched-hash', 'wh' ),
+	array( 'oj_ai_worksheet_publications', 'state', 'retired', 'active' ),
+) as [ $table, $field, $bad, $good ] ) {
+	$update( $table, array( $field => $bad ), 2 );
+	ensure_record( array_column( $ask( $columnQuery ), 'ref' ) === array( 'worksheet:' . $aid ), 'Candidate preserves native deployment, publication hash and group revision checks' );
+	$update( $table, array( $field => $good ), 2 );
+}
+$update( 'oj_ai_worksheets', array( 'state' => 'active' ), 2 );
+$update( 'oj_ai_assessment_projects', array( 'state' => 'draft' ) );
+$db->pdo->exec( "UPDATE oj_ai_assignment_targets SET state='active' WHERE assignment_id=2" );
 ensure_record( 5 === count( $ask( array( 'view' => 'teacher_today' ) ) ) && 5 === count( $ask( array( 'view' => 'submissions' ) ) ), 'Deadlines and submission tracking retain all worksheets' );
 $GLOBALS['g4_note_revision_rest_actor'] = 1;
 $learner                                = array(
@@ -297,7 +369,18 @@ $learner                                = array(
 	'actor_id' => 1,
 );
 ensure_record( 1 === count( $ask( $learner ) ) && 2 === count( $ask( $learner + array( 'view' => 'today' ) ) ), 'Student grades filtered but tasks preserved' );
+ensure_record(
+	$ask( $learner + $columnQuery ) === $ask( $learner ) && $ask( $learner + $selectedQuery ) === $ask( $learner ),
+	'Learners cannot use teacher gradebook hints to expose writing-mode results or private fields'
+);
 $GLOBALS['g4_note_revision_rest_actor'] = 42;
+foreach ( array( $columnQuery, $selectedQuery ) as $hint ) {
+	$before = $db->selects;
+	ensure_record( ! $ask( $hint + array( 'group_ids' => array( 6 ) ) ) && $before === $db->selects, 'Gradebook hints cannot bypass the current group report permission' );
+	$GLOBALS['g4_note_revision_rest_actor'] = 43;
+	ensure_record( ! $ask( $hint ) && ! $ask( $hint + array( 'actor_id' => 43 ) ) && $before === $db->selects, 'Gradebook hints cannot spoof the signed-in actor or grant report access' );
+	$GLOBALS['g4_note_revision_rest_actor'] = 42;
+}
 Mode::save( $sheet, 'auto' );
 Mode::save( $id( 100 ), 'graded' );
 ensure_record( 'graded' === Mode::read( $id( 100 ) ) && $ask() === $rows, 'Restoring grading restores original confirmed zero, rubric and targets' );

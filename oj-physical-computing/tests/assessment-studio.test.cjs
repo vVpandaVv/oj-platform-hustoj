@@ -1,6 +1,16 @@
 'use strict';
 const test=require('node:test'), assert=require('node:assert/strict'),path=require('node:path');
 const {studio}=require('./lib/studio-dom.cjs');
+test('deployment archive and same-ID restore keep CAS and publication choices explicit',async t=>{
+    const {w,d,click}=studio(t,path.resolve(__dirname,'../resources/js/physical-assessment.js'),'<div id="root"><header class="ojp-page-header"><h1></h1></header><p data-pc-status></p><main data-pc-content></main></div>');
+    const root=d.querySelector('#root');root.dataset.config=JSON.stringify({mode:'teacher'});const page=new w.OJPhysicalAssessment.Page(root),log=[];let refreshed=0;
+    page.api=async(route,data)=>{log.push([route,{...data}]);return{id:42,revision:8,state:data.archived?'archived':'closed'};};
+    await page.archiveDeployment({id:42,title:'센서 평가',revision:7,state:'closed'},async()=>{refreshed++;});
+    let dialog=d.querySelector('dialog[open]');assert.match(dialog.textContent,/학생 목록·원문·공개 결과/);assert.equal(log.length,0);await click('보관 확인',dialog);
+    assert.deepEqual(log[0],['teacher/assessments/deployments/42/archive',{revision:7,archived:true}]);assert.equal(refreshed,1);assert.equal(dialog.open,false);
+    await page.archiveDeployment({id:42,title:'센서 평가',revision:8,state:'archived'},async()=>{refreshed++;});dialog=d.querySelector('dialog[open]');assert.match(dialog.textContent,/미공개 결과는 계속 숨겨/);await click('보관 해제 확인',dialog);
+    assert.deepEqual(log[1],['teacher/assessments/deployments/42/archive',{revision:8,archived:false}]);assert.equal(refreshed,2);assert.equal(page.schedule({state:'archived'}),'학생에게 숨김');
+});
 test('teacher checks one roster, goes back, confirms the same revision, then reads only receipts',async t=>{
     const {w,d,nav,click}=studio(t,path.resolve(__dirname,'../resources/js/physical-assessment.js'),
         '<div id="root"><header class="ojp-page-header"><div><h1></h1></div></header><p data-pc-status></p><main data-pc-content></main></div>');

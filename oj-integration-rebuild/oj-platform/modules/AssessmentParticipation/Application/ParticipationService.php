@@ -10,6 +10,7 @@ final class ParticipationService
 {
     private \Closure $clock;
     private ?\Closure $actorGuard;
+    private ?\Closure $aiActorGuard;
     private ?\Closure $parentResourceAuthorizer=null;
     private array $lastRequest=[];
     private bool $aiSupportTransport=false;
@@ -28,8 +29,8 @@ final class ParticipationService
     }
     public function attachParentResourceAuthorizer(callable $authorizer):void
     {if($this->parentResourceAuthorizer!==null){throw new \LogicException('Parent resource authorizer already attached.');}$this->parentResourceAuthorizer=\Closure::fromCallable($authorizer);}
-    public function __construct(private readonly ParticipationRepository $store,private readonly SourceRegistry $sources,?callable $clock=null,?callable $actorGuard=null)
-    {$this->clock=$clock===null?static fn():int=>time():\Closure::fromCallable($clock);$this->actorGuard=$actorGuard===null?null:\Closure::fromCallable($actorGuard);}
+    public function __construct(private readonly ParticipationRepository $store,private readonly SourceRegistry $sources,?callable $clock=null,?callable $actorGuard=null,?callable $aiActorGuard=null)
+    {$this->clock=$clock===null?static fn():int=>time():\Closure::fromCallable($clock);$this->actorGuard=$actorGuard===null?null:\Closure::fromCallable($actorGuard);$this->aiActorGuard=$aiActorGuard===null?$this->actorGuard:\Closure::fromCallable($aiActorGuard);}
     private function now():int{return ($this->clock)();}
     private function actor(int $actor):void{if($actor<1){throw new DomainException('로그인이 필요합니다.',403);}if($this->actorGuard!==null){($this->actorGuard)($actor);}}
     private static function uuid():string{$s=bin2hex(random_bytes(16));return substr($s,0,8).'-'.substr($s,8,4).'-4'.substr($s,13,3).'-a'.substr($s,17,3).'-'.substr($s,20);}
@@ -316,7 +317,7 @@ final class ParticipationService
     }
     public function assertAiTask(int $actor,string $taskKey,?string $mode=null):void
     {
-        $this->actor($actor);$l=$this->store->actorLease($actor);if($l===null){return;}$l=$this->expire($l);
+        if($actor<1){throw new DomainException('로그인이 필요합니다.',403);}if($this->aiActorGuard!==null){($this->aiActorGuard)($actor);}$l=$this->store->actorLease($actor);if($l===null){return;}$l=$this->expire($l);
         if(!in_array($l['status'],['prepared','active'],true)||$l['policy']['aiHelp']){return;}
         $a=$this->sources->load($actor,$l['context']??($l['scope']+['student'=>$actor]),'ai.authorize',['taskKey'=>$taskKey,'mode'=>$mode,'reservation'=>self::reservation($l),'request'=>$this->lastRequest]);
         if(($a['aiTaskAllowed']??null)!==true||($a['requestPurpose']??null)!=='assessment_task'){

@@ -105,6 +105,7 @@ const server = http.createServer( async ( req, res ) => {
 			'blocks/character-code/style.css',
 			'assets/rankings/pager.css',
 			'assets/shell/shell.css',
+			'assets/shell/layouts.css',
 		];
 		const js = [
 			'assets/rankings/pager.js',
@@ -471,115 +472,37 @@ async function main() {
 			path: path.join( out, 'dark.png' ),
 			fullPage: true,
 		} );
-		await page.locator( '[data-action="start-ranked"]' ).click();
-		await page.waitForSelector( '.eg-focus-dialog' );
-		const mode = await page
-			.locator( '[data-character-code]' )
-			.evaluate( ( r ) => r.__CharacterCode.state.currentMode );
-		await solve( mode, await target() );
-		await page.waitForFunction(
-			() =>
-				document.querySelector( '[data-character-code]' )
-					.__CharacterCode.state.round === 2
+		// The retired ranked mode is hidden: practice only, nothing scored.
+		check(
+			( await page
+				.locator(
+					'[data-action="start-ranked"],[data-play-type="ranked"],.oj-code-rank-panel,[data-field="leaderboard"]'
+				)
+				.count() ) === 0,
+			'legacy ranked controls and rankings are hidden'
+		);
+		check(
+			( await page.locator( '[data-eg-panel-open=records]' ).count() ) ===
+				0,
+			'no empty records panel on the practice page'
 		);
 		check(
 			await page
-				.locator( '[data-answer-input],[data-rebuild-index]' )
-				.first()
+				.locator( '[data-character-code]' )
 				.evaluate(
-					( el ) =>
-						el ===
-						document.documentElement.ownerDocument.activeElement
+					( r ) => r.__CharacterCode.state.playType === 'practice'
 				),
-			'ranked advances with focus'
+			'practice is the only play type'
 		);
-		await page
-			.locator( '[data-answer-input],[data-rebuild-index]' )
-			.first()
-			.fill( '1' );
-		const pendingAnswer = await page
-			.locator( '[data-character-code]' )
-			.evaluate( ( r ) => r.__CharacterCode.captureAnswer() );
-		await page.waitForTimeout( 1000 );
-		await page.locator( '[data-character-code]' ).evaluate( ( r ) => {
-			const g = r.__CharacterCode;
-			g.state.roundStartedAt =
-				performance.now() - g.state.timeLimitSeconds * 1000 - 100;
-			g.updateTimeLeft();
-		} );
-		await page.waitForFunction(
-			() =>
-				document.querySelector( '[data-character-code]' )
-					.__CharacterCode.state.status === 'finished'
-		);
-		await page.waitForFunction( () =>
-			document
-				.querySelector( '[data-field="feedback"]' )
-				.textContent.includes( '저장되었습니다' )
-		);
-		check(
-			posts.length === 1 && posts[ 0 ].correctCount === 1,
-			'score saves through validator once'
-		);
-		check(
-			await page.locator( '.oj-code-last-answer' ).isVisible(),
-			'finished attempt retained'
-		);
-		check(
-			( await page
-				.locator( '.oj-code-last-answer code' )
-				.first()
-				.textContent() ) === pendingAnswer,
-			'timeout review keeps current partial answer, not previous round'
-		);
-		check(
-			( await page
-				.locator( 'dialog[data-eg-panel=records]' )
-				.getAttribute( 'open' ) ) === null,
-			'rankings folded'
-		);
-		await page
-			.locator( '.edu-game' )
-			.evaluate( ( r ) => r.__GameViewport.close() );
 		await page.setViewportSize( {
 			width: 390,
 			height: 844,
 		} );
-		await page.route( '**/leaderboards/game/character-code?*', ( route ) =>
-			route.fulfill( {
-				json: {
-					leaderboard: [
-						{
-							rank: 1,
-							userId: 7,
-							playerName: '검증 학생',
-							score: 1200,
-							deleteUrl:
-								'/edu-games/v1/leaderboards/game/character-code/records/score/91',
-						},
-					],
-					pagination: {
-						page: 1,
-						perPage: 20,
-						total: 1,
-					},
-				},
-			} )
-		);
-		await page
-			.locator( '.edu-game' )
-			.evaluate( ( r ) => r.__CharacterCode.loadLeaderboard() );
-		await page.locator( '[data-eg-panel-open=records]' ).click();
-		check(
-			await page.locator( '.edu-rank-delete' ).evaluate( ( button ) => {
-				const row = button.closest( '[data-rank-row]' ),
-					b = button.getBoundingClientRect(),
-					r = row.getBoundingClientRect(),
-					score = row.querySelector( 'b' ).getBoundingClientRect();
-				return b.right <= r.right && b.left >= score.right;
-			} ),
-			'admin deletion remains separate from score on mobile'
-		);
+		const mobileMode = await page
+			.locator( '[data-character-code]' )
+			.evaluate( ( r ) => r.__CharacterCode.state.currentMode );
+		await solve( mobileMode, await target() );
+		check( posts.length === 0, 'practice posts no score' );
 		check( errors.length === 0, errors.join( '\n' ) );
 		console.log(
 			JSON.stringify(

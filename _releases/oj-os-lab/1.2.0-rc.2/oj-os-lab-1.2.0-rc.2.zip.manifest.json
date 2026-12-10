@@ -1,0 +1,290 @@
+{
+    "plugin":  "oj-os-lab",
+    "version":  "1.2.0-rc.2",
+    "builder":  "_release-kit generic",
+    "archive":  "oj-os-lab-1.2.0-rc.2.zip",
+    "sha256":  "b7553dbcb509f4ba241f6a2a94e4387765d01e677e9b82a8030ebfb118343db5",
+    "fileCount":  56,
+    "files":  [
+                  {
+                      "path":  "oj-os-lab/CHANGELOG.md",
+                      "bytes":  17564,
+                      "sha256":  "ee8678eb071b1a52c19d3ee6b1e23bcb95ea6a9a439eede2a33edec0772df06a"
+                  },
+                  {
+                      "path":  "oj-os-lab/docs/EXERCISES.md",
+                      "bytes":  18344,
+                      "sha256":  "86fe9606d4c39cee85078797b736d9a73b38332a3143b5dffd70c6d70d0eb523"
+                  },
+                  {
+                      "path":  "oj-os-lab/docs/IMPLEMENTATION.md",
+                      "bytes":  26418,
+                      "sha256":  "e7365c67010565008825aab9d55a11c28452f3da28a393f75d510e2933391cd3"
+                  },
+                  {
+                      "path":  "oj-os-lab/docs/MODEL.md",
+                      "bytes":  43699,
+                      "sha256":  "6b1fa559a4f906f91d7e8b472326b1ab7e840b1d93219a821a3fd2d60ee8aa03"
+                  },
+                  {
+                      "path":  "oj-os-lab/LICENSE.txt",
+                      "bytes":  35149,
+                      "sha256":  "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+                  },
+                  {
+                      "path":  "oj-os-lab/oj-os-lab.php",
+                      "bytes":  711,
+                      "sha256":  "f661d3fa3435fe3aa960babfcfdb42eea6f03b40d7adbc5813bcd428c09bba11"
+                  },
+                  {
+                      "path":  "oj-os-lab/plugin-package.php",
+                      "bytes":  246,
+                      "sha256":  "68e6c5a354540af62402be66b003986228915e05e5510ccff7f2c6fd7f583a23"
+                  },
+                  {
+                      "path":  "oj-os-lab/README.md",
+                      "bytes":  19249,
+                      "sha256":  "9a0a5a76e637f9bb48eca6fa4c0924d9f69ec69945c2b2320d2bad7227d32ce3"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/css/hardware.css",
+                      "bytes":  42930,
+                      "sha256":  "9d8548fbc25ae3ae5d7b9252abac8520594c34ba7e3cd0e8bcb69efa814336f1"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/css/intro.css",
+                      "bytes":  41608,
+                      "sha256":  "abc802e43f3b367600236d4ae3320a889630f380861f0ebed2ee77622ce64495"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/css/os-lab.css",
+                      "bytes":  10992,
+                      "sha256":  "c736db15f988d5cbbe234cb4d5d26ff785b77514f20f53a30f094cb1f05da587"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/css/visuals.css",
+                      "bytes":  46553,
+                      "sha256":  "aee53b0bd6c2c2de53bd69308bd9fbf545d64175024be5207fe555656f4ee172"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/js/algorithms.js",
+                      "bytes":  9698,
+                      "sha256":  "8046355d463470681d358f621edcc730d5e0442851c68f282d949f639414ff72"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/js/app.js",
+                      "bytes":  123188,
+                      "sha256":  "ec737d37395186b341cd118e2d71d8e4a30e37d814a2021b2e313abf5f839055"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/js/beginner-scenes.js",
+                      "bytes":  17819,
+                      "sha256":  "1d91a6a9ba6cd77de173e672b5b29f10055193f9ae042718c3ce60a317bea8ce"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/js/bootstrap.js",
+                      "bytes":  321,
+                      "sha256":  "591483c37c304e96608d52801617c360782a7a18aace32e4897afa2e7a29c454"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/js/concurrency.js",
+                      "bytes":  11087,
+                      "sha256":  "dd4b146af3f34ba63bcf074ec23c912af141bddc914fb788c5c11a8a7212c598"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/js/expression-plan.js",
+                      "bytes":  22103,
+                      "sha256":  "0a29d226a894e6791462af19c24f6c28a575794bf828b3f04f582cae0c184257"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/js/filesystem.js",
+                      "bytes":  11100,
+                      "sha256":  "15ee7c956ff881badb028671baea3037a312ee332f38f6e6f7858c0cacce7569"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/js/hardware.js",
+                      "bytes":  33623,
+                      "sha256":  "bdd67f89b45ef30069e71891fc07c1972183c04781020627b5bd7004334b862d"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/js/hardware-visuals.js",
+                      "bytes":  43091,
+                      "sha256":  "d8e05510e4d92cd8fd8b96f33f3c97509867cb4d9b5d4a23d72d11c7465517d5"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/js/intro-comparison.js",
+                      "bytes":  6042,
+                      "sha256":  "3ae534c60ab802a2ce4a5a5145577047f133782037820505515c5f3456786402"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/js/intro-model.js",
+                      "bytes":  32778,
+                      "sha256":  "2eddce66474a791ab919f9b9bd4995b415aaecbb95e7b09506754e5febe0d27d"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/js/intro-procedural.js",
+                      "bytes":  38342,
+                      "sha256":  "cc83d63d39b232eed7e82643c8262c8617f889dac138f87190fc65b202f4e0bf"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/js/intro-structured.js",
+                      "bytes":  24337,
+                      "sha256":  "a58200d70a1aecb0b25591ff12b42fd739929148c8f8ec7552be44a506dbcd86"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/js/intro-visuals.js",
+                      "bytes":  87068,
+                      "sha256":  "671e3d880d3b10c317fed682129d48299c76711b7a9b62cf447a14d306a6bff8"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/js/kernel.js",
+                      "bytes":  28499,
+                      "sha256":  "5543fe517e639bb80db587f53ec92e3e6df97a151f0d267240ecb3da200da44e"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/js/memory.js",
+                      "bytes":  6809,
+                      "sha256":  "ebc1ce900e8044890a891221d0efebf31bff9d727bdb678eee35ff18ae2d292f"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/js/playback.js",
+                      "bytes":  543,
+                      "sha256":  "43808818a4cb7ac361d6ece35346f7a2bfb70ecbc2762f2d2e33bcc27a1147a5"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/js/procedural-plan.js",
+                      "bytes":  22355,
+                      "sha256":  "f35e3f1c82af2a1de207511526de004b23cdc29a7940fb0cc8236d3e659fc72d"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/js/programs.js",
+                      "bytes":  4438,
+                      "sha256":  "b109eda0699cd0e70cd2ba4690421a6d4c986896534a373d1b482fad9bcd3979"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/js/replay.js",
+                      "bytes":  5813,
+                      "sha256":  "27eca6e1e9f3b905fb8b16cfc07ff1bb1f9559b942e6feec5594668e309e1880"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/js/scenarios.js",
+                      "bytes":  17960,
+                      "sha256":  "ba1a21461a549d6da5398be0cff3d6bad511dd950b105d8a731bb600f3d19c8c"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/js/scene-motion.js",
+                      "bytes":  6539,
+                      "sha256":  "f0e850b96bf4e260f49d374958309b3399f9ea7a8c849a428a3497f5f12147a4"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/js/shell.js",
+                      "bytes":  4600,
+                      "sha256":  "cd2c038f3ae497df44f21b3a94092c666e145d26e59d52636bd4b576e9b29159"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/js/storage.js",
+                      "bytes":  2226,
+                      "sha256":  "61d4a734fbcf0821c168afcbbd1db3af0dd6c5075dacbafdb72328d66e8fc531"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/js/structured-plan.js",
+                      "bytes":  16385,
+                      "sha256":  "6d874a469ada7d1abafddd82f8c169e0398713febaf559315712e3b14f96d608"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/js/system-demo.js",
+                      "bytes":  1577,
+                      "sha256":  "382a24a16fdd003975a4db8a2e0c5b682194b57db08bfb24b695f3fa6bb09e34"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/js/visuals.js",
+                      "bytes":  62902,
+                      "sha256":  "a25dead717d08319eac0810187907b51041d75af5fa988d966e534cd018d2880"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/js/workbench-view.js",
+                      "bytes":  3460,
+                      "sha256":  "5bacea2594ef243a4e5ffc154c7f08e31a27117e5cd234866380aac8b2e79533"
+                  },
+                  {
+                      "path":  "oj-os-lab/resources/js/worker.js",
+                      "bytes":  2543,
+                      "sha256":  "8adc9f1fea9c4a38f2d1d1f7178f37c0208fd18d836baf41761ecee69fb1f4a7"
+                  },
+                  {
+                      "path":  "oj-os-lab/src/Addon/PageHandler.php",
+                      "bytes":  2274,
+                      "sha256":  "2aace8005b1b60c18e25ad7cccd211b24029ddec6bf5a3a1edcde6177a0cb2aa"
+                  },
+                  {
+                      "path":  "oj-os-lab/src/Addon/ParticipationResources.php",
+                      "bytes":  8719,
+                      "sha256":  "89dcad9f378c8aa41cb56eb36d094f93a5f47bbf0cc2059a9ebd3318c363e704"
+                  },
+                  {
+                      "path":  "oj-os-lab/src/Addon/PracticeTemplates.php",
+                      "bytes":  3006,
+                      "sha256":  "b1772e3e006beaaef361b13b55509df0fbbc8ed741cb2e772990170181bd77d4"
+                  },
+                  {
+                      "path":  "oj-os-lab/src/Addon/Registration.php",
+                      "bytes":  7181,
+                      "sha256":  "de35a6e1ec301b9eb0e028d3d5de8a8326f3f9168102aaefe9442ecd71190ad7"
+                  },
+                  {
+                      "path":  "oj-os-lab/src/Addon/RestController.php",
+                      "bytes":  12288,
+                      "sha256":  "1611270399b2c4640342e50dfa736749cc14241f22d12dd31798ac9ef2621a2c"
+                  },
+                  {
+                      "path":  "oj-os-lab/src/Addon/SettingsPageHandler.php",
+                      "bytes":  1414,
+                      "sha256":  "dc97adf5540e34795eb9deff447fdd52d05c20d74f7c591ff007ce5b7f7574b6"
+                  },
+                  {
+                      "path":  "oj-os-lab/src/Core/Autoloader.php",
+                      "bytes":  485,
+                      "sha256":  "94bd66fbbb191886e8006898bda791e39e090b9139f3fba84ec08a969786372c"
+                  },
+                  {
+                      "path":  "oj-os-lab/src/Core/Plugin.php",
+                      "bytes":  3545,
+                      "sha256":  "d57d0b59dea4185a38322cbd23c3ecf978ed23f31f12bcc11b1a6ec305fc7ab4"
+                  },
+                  {
+                      "path":  "oj-os-lab/src/Storage/ExpressionValidator.php",
+                      "bytes":  77840,
+                      "sha256":  "dfa26bb9e3cbf488af741fa84e2fc25a78a1767edb62f8d429965f30061bf3ad"
+                  },
+                  {
+                      "path":  "oj-os-lab/src/Storage/Installer.php",
+                      "bytes":  2191,
+                      "sha256":  "47e30c298951e452c4257a51ae80d5acd9bccf667484eec388f74ad2f955f1b7"
+                  },
+                  {
+                      "path":  "oj-os-lab/src/Storage/Projects.php",
+                      "bytes":  6677,
+                      "sha256":  "691e0400d42a3cb68c096eef29c8424714a1dc22af44f25a888642e0d993a1f0"
+                  },
+                  {
+                      "path":  "oj-os-lab/src/Storage/ProjectValidator.php",
+                      "bytes":  15495,
+                      "sha256":  "7aa87d1fd0911f3a6cb4f043e68f9652a359a328117d68f984226ad7d3dd035e"
+                  },
+                  {
+                      "path":  "oj-os-lab/src/Support/Privacy.php",
+                      "bytes":  2471,
+                      "sha256":  "0c47225c67352360e12f1cb471bb799edb8f74cfc3f496203ee10ae47d42aa0a"
+                  },
+                  {
+                      "path":  "oj-os-lab/src/Support/Settings.php",
+                      "bytes":  8082,
+                      "sha256":  "cb5eb3b5d2e73532f8c7d11dac07e8b64264028b0c7149d694c2363f59398b58"
+                  },
+                  {
+                      "path":  "oj-os-lab/uninstall.php",
+                      "bytes":  566,
+                      "sha256":  "1718673b06e1a1a001837c4c9617db9dcd74fd3097eab26ca42fdf73caac4db6"
+                  }
+              ]
+}

@@ -164,7 +164,7 @@ final class MigrationComposition
             'oj_migration_deactivate_legacy_plugins' => 'deactivate',
         ];
         $actionHandlers = [];
-        foreach (['oj_plugin_backup_download','oj_plugin_backup_preview','oj_plugin_backup_restore'] as $key) {
+        foreach (['oj_plugin_backup_download','oj_plugin_backup_preview','oj_plugin_backup_restore','oj_plugin_backup_approve_ownership'] as $key) {
             $handler = new PluginBackupAction($key,$accountShell->actionGuard(),$backups,$accountShell->consolePages(),$panel);
             $accountShell->actionHandlers()->register($key,$handler);
             $actionHandlers[$key] = $handler;

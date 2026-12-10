@@ -24,6 +24,7 @@ import {
   Save,
   Search,
   ShieldCheck,
+  Users,
   Trash2,
   X,
   RotateCcw,
@@ -64,6 +65,7 @@ import type {
   LessonDocument,
   PackageImportPreviewResult,
   PackageImportResult,
+  TopicPermissions,
 } from "./types";
 
 const nodeLabels: Record<ContentNodeType, string> = {
@@ -192,7 +194,7 @@ const packageScopeLabels: Record<ContentPackageScope, string> = {
 };
 
 type WorkspaceView = "library" | "outline" | "lesson";
-type WorkspaceDrawerView = "archive" | "package" | "publish" | "quality" | "source";
+type WorkspaceDrawerView = "archive" | "package" | "publish" | "quality" | "source" | "permissions";
 
 const workspaceViewLabels: Record<WorkspaceView, string> = {
   lesson: "레슨 작성",
@@ -206,7 +208,32 @@ const workspaceDrawerLabels: Record<WorkspaceDrawerView, string> = {
   publish: "공개 설정",
   quality: "작성 및 품질 확인",
   source: "레슨 소스",
+  permissions: "편집 권한",
 };
+
+function canEditContentNode(node: ContentNode | null | undefined): boolean {
+  return !hasWordPressRest() || (
+    window.contentsEditorAdmin?.canEdit === true && node?.permissions?.canEdit === true
+  );
+}
+
+const permissionReturnKey = "readcontents-editor-permission-return";
+
+function readPermissionReturn(): (ContentSelection & { view: WorkspaceView }) | null {
+  try {
+    const raw = sessionStorage.getItem(permissionReturnKey);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as Record<string, unknown>;
+    if (typeof value.topicId !== "string" || !["outline", "lesson"].includes(String(value.view))) return null;
+    return {
+      topicId: value.topicId,
+      lessonId: typeof value.lessonId === "string" ? value.lessonId : null,
+      view: value.view as WorkspaceView,
+    };
+  } catch {
+    return null;
+  }
+}
 
 type ImportResultSummary = {
   assetsImported: number | null;
@@ -607,6 +634,7 @@ function requirePackageImportResult(
 }
 
 export function ContentWorkspace() {
+  const canCreate = !hasWordPressRest() || window.contentsEditorAdmin?.canEdit === true;
   const canPublish = !hasWordPressRest() || window.contentsEditorAdmin?.canPublish === true;
   const canReimportJson = canPublish && window.contentsEditorAdmin?.canReimportJson === true;
   const [initialContentTrees] = React.useState<ContentTree[]>(() =>
@@ -634,6 +662,9 @@ export function ContentWorkspace() {
   );
   const [workspaceView, setWorkspaceView] = React.useState<WorkspaceView>("library");
   const [workspaceDrawer, setWorkspaceDrawer] = React.useState<WorkspaceDrawerView | null>(null);
+  const [topicPermissions, setTopicPermissions] = React.useState<TopicPermissions | null>(null);
+  const [permissionError, setPermissionError] = React.useState<string | null>(null);
+  const permissionRequestRef = React.useRef(0);
   const [addTarget, setAddTarget] = React.useState<AddTarget | null>(null);
   const [dirty, setDirty] = React.useState(false);
   const dirtyRef = React.useRef(false);
@@ -708,6 +739,8 @@ export function ContentWorkspace() {
     ? archivedNodes
     : archivedTrees.flatMap(flattenContentTreeNodes).filter((node) => node.status === "archived");
   const selectedTopic = selectedTopicTree?.topic ?? null;
+  const canEditSelectedTopic = Boolean(selectedTopic && canEditContentNode(selectedTopic));
+  const canManageEditors = Boolean(canCreate && selectedTopic?.permissions?.canManageEditors);
   const publicBaseUrl = (window.contentsEditorAdmin?.publicBaseUrl ?? "").replace(/\/+$/, "");
   const selectedTopicPublicUrl = selectedTopic && publicBaseUrl ? publicBaseUrl : "";
   const selectedLessonPublicUrl =
@@ -747,7 +780,12 @@ export function ContentWorkspace() {
       return;
     }
 
-    void refreshTree();
+    const permissionReturn = readPermissionReturn();
+    if (permissionReturn) setWorkspaceView(permissionReturn.view);
+    void refreshTree(permissionReturn ?? {}).then(() => {
+      if (!permissionReturn) return;
+      try { sessionStorage.removeItem(permissionReturnKey); } catch { /* The selected book remains usable without browser storage. */ }
+    });
   }, []);
 
   React.useEffect(() => {
@@ -898,7 +936,7 @@ export function ContentWorkspace() {
         const document = await contentApi.getLessonDocument(lesson.id);
 
         if (!cancelled) {
-          const result = applyDocumentToEditor(document);
+          const result = applyDocumentToEditor(document, { allowRecovery: canEditContentNode(lesson) });
 
           if (result === "recovered") {
             setNotice("저장되지 않은 로컬 복구본을 불러왔습니다. 자동 저장을 다시 시도합니다.");
@@ -910,7 +948,7 @@ export function ContentWorkspace() {
         }
       } catch (error) {
         if (!cancelled) {
-          const recovery = readLessonRecovery(lesson.id);
+          const recovery = canEditContentNode(lesson) ? readLessonRecovery(lesson.id) : null;
           const fallbackValue = recovery?.plateValue ?? createLessonValue(lesson.title);
           const fallbackAssets = recovery?.assets ?? [];
           const fallbackVisuals = recovery?.visuals ?? [];
@@ -940,7 +978,7 @@ export function ContentWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [localDocuments, reloadRequestId, selectedLesson?.id]);
+  }, [canEditSelectedTopic, localDocuments, reloadRequestId, selectedLesson?.id]);
 
   function applyContentSelection(selection: ContentSelection) {
     selectedTopicIdRef.current = selection.topicId;
@@ -1039,12 +1077,48 @@ export function ContentWorkspace() {
     }
   }
 
+  function requireContentEdit(node: ContentNode | null | undefined): boolean {
+    if (canEditContentNode(node)) return true;
+    setNotice("읽기 전용 자료입니다. 작성자에게 편집 권한을 요청하세요.");
+    return false;
+  }
+
+  async function openPermissions() {
+    if (!selectedTopic || !canManageEditors) return;
+    if (!await persistActiveLesson("navigation")) return;
+    const requestId = ++permissionRequestRef.current;
+    setTopicPermissions(null);
+    setPermissionError(null);
+    setWorkspaceDrawer("permissions");
+    try {
+      const result = await contentApi.getTopicPermissions(selectedTopic.id);
+      if (permissionRequestRef.current === requestId) setTopicPermissions(result);
+    } catch (error) {
+      if (permissionRequestRef.current === requestId) {
+        setPermissionError(error instanceof Error ? error.message : "편집 권한을 불러오지 못했습니다.");
+      }
+    }
+  }
+
+  function rememberPermissionReturn() {
+    try {
+      sessionStorage.setItem(permissionReturnKey, JSON.stringify({
+        topicId: selectedTopicId,
+        lessonId: selectedLessonId,
+        view: workspaceView === "lesson" ? "lesson" : "outline",
+      }));
+    } catch {
+      // A disabled browser store must not block the platform permission form.
+    }
+  }
+
   async function createOutlineNode(input: {
     insertIndex: number;
     parentId: string;
     title: string;
     type: Exclude<ContentNodeType, "topic">;
   }): Promise<ContentNode | null> {
+    if (!requireContentEdit(findContentNodeById(treesRef.current, input.parentId))) return null;
     const title = input.title.trim();
 
     if (!title) {
@@ -1116,6 +1190,7 @@ export function ContentWorkspace() {
   }
 
   async function renameOutlineNode(node: ContentNode, nextTitle: string): Promise<boolean> {
+    if (!requireContentEdit(node)) return false;
     const title = nextTitle.trim();
 
     if (!title) {
@@ -1156,6 +1231,7 @@ export function ContentWorkspace() {
     targetParentId: string,
     targetIndex: number,
   ): Promise<boolean> {
+    if (!requireContentEdit(node) || !requireContentEdit(findContentNodeById(treesRef.current, targetParentId))) return false;
     const nextTrees = moveNodeInTrees(
       treesRef.current,
       node.id,
@@ -1206,6 +1282,7 @@ export function ContentWorkspace() {
     node: ContentNode,
     status: ContentStatus,
   ): Promise<boolean> {
+    if (!requireContentEdit(node)) return false;
     if (
       !canPublish
       && node.status !== status
@@ -1264,6 +1341,7 @@ export function ContentWorkspace() {
   }
 
   async function duplicateOutlineNode(node: ContentNode): Promise<ContentNode | null> {
+    if (!requireContentEdit(node)) return null;
     const path = findNodeSelectionPath(treesRef.current, node.id);
 
     if (!path) {
@@ -1365,6 +1443,8 @@ export function ContentWorkspace() {
       return;
     }
 
+    if (!canCreate || (addTarget.parentId && !requireContentEdit(findContentNodeById(treesRef.current, addTarget.parentId)))) return;
+
     const title = newTitle.trim();
 
     try {
@@ -1409,6 +1489,7 @@ export function ContentWorkspace() {
   }
 
   function startEditNode(node: ContentNode) {
+    if (!requireContentEdit(node)) return;
     setEditingNode(node);
     setEditTitle(node.title);
     setEditStatus(node.status === "archived" ? "draft" : node.status);
@@ -1421,6 +1502,8 @@ export function ContentWorkspace() {
     if (!editingNode || !editTitle.trim()) {
       return;
     }
+
+    if (!requireContentEdit(editingNode)) return;
 
     const title = editTitle.trim();
 
@@ -1502,6 +1585,7 @@ export function ContentWorkspace() {
   }
 
   async function applyBulkStatus() {
+    if (!requireContentEdit(selectedTopic)) return;
     const nodeIds = Array.from(bulkSelectedNodeIds);
 
     if (!nodeIds.length) {
@@ -1552,6 +1636,7 @@ export function ContentWorkspace() {
   }
 
   async function publishSelectedTopicTree() {
+    if (!requireContentEdit(selectedTopic)) return;
     if (!selectedTopicTree) {
       setNotice("공개할 주제를 먼저 선택하세요.");
       return;
@@ -1593,6 +1678,7 @@ export function ContentWorkspace() {
   }
 
   async function archiveContentNode(node: ContentNode) {
+    if (!requireContentEdit(node)) return;
     if (nodeActionRef.current) return;
     if (!canPublish && node.status === "published") {
       setNotice("공개 콘텐츠를 보관하려면 읽기자료 공개 권한이 필요합니다.");
@@ -1640,6 +1726,7 @@ export function ContentWorkspace() {
   }
 
   async function deleteContentNode(node: ContentNode) {
+    if (!requireContentEdit(node)) return;
     if (nodeActionRef.current) return;
     if (!canPublish && node.status === "published") {
       setNotice("공개 콘텐츠를 삭제하려면 읽기자료 공개 권한이 필요합니다.");
@@ -1687,6 +1774,7 @@ export function ContentWorkspace() {
   }
 
   async function restoreArchivedNode(node: ContentNode) {
+    if (!requireContentEdit(node)) return;
     if (nodeActionRef.current) return;
     nodeActionRef.current = true;
     setIsNodeActionPending(true);
@@ -1747,6 +1835,22 @@ export function ContentWorkspace() {
 
         if (!lesson || !lessonId) {
           return true;
+        }
+
+        if (!canEditContentNode(activeSelection?.tree.topic)) {
+          writeLessonRecovery({
+            assets: collectDocumentAssets(editorValueRef.current, assetsRef.current),
+            lessonId,
+            plateValue: editorValueRef.current,
+            revision: documentRevisionRef.current ?? 0,
+            savedAt: Date.now(),
+            schemaVersion: "1.0.0",
+            visuals: visualsRef.current,
+          });
+          setDocumentDirty(false);
+          setSaveStatus("blocked");
+          setNotice("편집 권한이 없어 저장하지 않았습니다. 작성 중인 내용은 이 브라우저의 복구본으로 보존했습니다.");
+          return reason === "navigation";
         }
 
         const currentPlateValue = editorValueRef.current;
@@ -1867,6 +1971,7 @@ export function ContentWorkspace() {
             return true;
           } catch (error) {
             writeLessonRecovery(recoveryDraft);
+            if (error instanceof ContentApiError && error.status === 403) void refreshTree();
             const isConflict =
               error instanceof ContentApiError
               && (error.status === 409 || error.code === "contents_editor_revision_conflict");
@@ -2011,6 +2116,8 @@ export function ContentWorkspace() {
     const file = event.target.files?.[0];
     event.target.value = "";
 
+    if (!canCreate) return;
+
     if (!file) {
       return;
     }
@@ -2138,6 +2245,7 @@ export function ContentWorkspace() {
   }
 
   async function confirmPendingImport() {
+    if (!canCreate) return;
     if (isServerImportActive) {
       setNotice("진행 중인 서버 ZIP 가져오기를 먼저 완료하거나 취소해 주세요.");
       return;
@@ -2230,11 +2338,13 @@ export function ContentWorkspace() {
   }
 
   function handleEditorValueChange(nextValue: PlateValue) {
+    if (!canEditSelectedTopic) return;
     editorValueRef.current = nextValue;
     updateDirtyFromCurrentDocument();
   }
 
   function restorePendingRecovery() {
+    if (!requireContentEdit(selectedLesson)) return;
     if (!pendingRecovery || !selectedLessonId) {
       return;
     }
@@ -2280,6 +2390,7 @@ export function ContentWorkspace() {
   }
 
   async function resetCurrentLessonToBaseline() {
+    if (!requireContentEdit(selectedLesson)) return;
     if (!selectedLesson || selectedLesson.type !== "lesson") {
       setNotice("레슨을 먼저 선택하세요.");
       return;
@@ -2328,6 +2439,7 @@ export function ContentWorkspace() {
   }
 
   async function reimportCurrentLessonFromJson() {
+    if (!requireContentEdit(selectedLesson)) return;
     if (!canReimportJson) {
       setWorkspaceDrawer("package");
       return;
@@ -2423,6 +2535,7 @@ export function ContentWorkspace() {
   }
 
   function applyWorkflowTemplate(template: WorkflowTemplate) {
+    if (!requireContentEdit(selectedLesson)) return;
     if (!selectedLesson || selectedLesson.type !== "lesson") {
       setNotice("템플릿을 적용할 레슨을 먼저 선택하세요.");
       return;
@@ -2439,6 +2552,8 @@ export function ContentWorkspace() {
   }
 
   function startLessonFromWorkflow() {
+    if (selectedTopic && !requireContentEdit(selectedTopic)) return;
+    if (!canCreate) return;
     const section = selectedTopicTree
       ? findFirstSectionNode([selectedTopicTree])
       : null;
@@ -2467,6 +2582,7 @@ export function ContentWorkspace() {
   }
 
   function applySourceText() {
+    if (!requireContentEdit(selectedLesson)) return;
     try {
       const parsed = JSON.parse(sourceText) as unknown;
       const nextValue = Array.isArray(parsed)
@@ -2708,9 +2824,17 @@ export function ContentWorkspace() {
   );
 
   const qualityIssueCount = qualityChecks.filter((check) => !check.passed).length;
-  const drawerContent = workspaceDrawer === "package" ? (
+  const drawerContent = workspaceDrawer === "permissions" ? (
+    <section className="rcis-permission-panel" aria-label="교재 편집 권한 관리">
+      <p>이 교재의 챕터·장·레슨에는 같은 편집 권한이 적용됩니다. 작성자만 편집자를 추가하거나 권한을 회수할 수 있습니다.</p>
+      <p>편집자로 지정해도 콘솔 역할과 권한의 읽기자료 콘텐츠 편집 권한이 필요합니다. 학생 공개 여부와 편집 권한은 별도로 적용됩니다.</p>
+      {permissionError ? <div role="alert"><p>{permissionError}</p><button type="button" className="ojp-button" onClick={() => void openPermissions()}>다시 불러오기</button></div> : !topicPermissions ? <p role="status">편집 권한을 불러오는 중입니다.</p> : topicPermissions.sharingHtml ? (
+        <div onSubmitCapture={rememberPermissionReturn} dangerouslySetInnerHTML={{ __html: topicPermissions.sharingHtml }} />
+      ) : <p role="status">{topicPermissions.available ? "이 자료의 작성자를 확인해야 편집 권한을 관리할 수 있습니다." : "편집 권한 관리에 필요한 플랫폼 연결을 확인해 주세요. 작성자의 기존 편집 권한은 유지됩니다."}</p>}
+    </section>
+  ) : workspaceDrawer === "package" ? (
     <div className="space-y-4">
-      {window.contentsEditorAdmin?.canImportServer ? <ServerImportPanel
+      {canCreate && window.contentsEditorAdmin?.canImportServer ? <ServerImportPanel
         disabled={isImportingPackage}
         onActiveChange={setIsServerImportActive}
         onBeforeStart={() => persistActiveLesson("navigation")}
@@ -2720,7 +2844,7 @@ export function ContentWorkspace() {
         }}
       /> : null}
       {packageManagementPanels}
-      <PackageWorkspacePage
+      <fieldset disabled={!canCreate} className="rcis-permission-fieldset"><PackageWorkspacePage
         availablePackageScopes={availablePackageScopes}
         importConflictPolicy={importConflictPolicy}
         isImportingPackage={isImportingPackage}
@@ -2735,11 +2859,11 @@ export function ContentWorkspace() {
         onPolicyChange={setImportConflictPolicy}
         onScopeChange={setPackageExportScope}
         onReimportAllFromJson={canReimportJson ? reimportAllLessonsFromJson : undefined}
-      />
+      /></fieldset>
     </div>
   ) : workspaceDrawer === "publish" ? (
     <PublishWorkspacePage
-      canPublish={canPublish}
+      canPublish={canPublish && canEditSelectedTopic}
       selectedLesson={selectedLesson}
       selectedLessonPublicUrl={selectedLessonPublicUrl}
       selectedTopic={selectedTopic}
@@ -2756,7 +2880,7 @@ export function ContentWorkspace() {
       onRefresh={hasWordPressRest() ? refreshTree : undefined}
       onRestore={restoreArchivedNode}
     />
-  ) : workspaceDrawer === "quality" ? (
+  ) : workspaceDrawer === "quality" && canEditSelectedTopic ? (
     <div className="space-y-4">
       <AuthoringWorkflow
         dirty={dirty}
@@ -2770,7 +2894,7 @@ export function ContentWorkspace() {
       />
       <QualityChecklist checks={qualityChecks} />
     </div>
-  ) : workspaceDrawer === "source" ? (
+  ) : workspaceDrawer === "source" && canEditSelectedTopic ? (
     <SourcePanel
       error={sourceError}
       sourceText={sourceText}
@@ -2793,6 +2917,9 @@ export function ContentWorkspace() {
   ) : null;
 
   const shellProps = {
+    canEdit: canEditSelectedTopic,
+    canManageEditors,
+    ownerName: selectedTopic?.permissions?.owner?.name ?? null,
     canReload: hasWordPressRest() && (saveStatus === "conflict" || saveStatus === "error"),
     collapsedNodeIds,
     dirty,
@@ -2810,6 +2937,10 @@ export function ContentWorkspace() {
     view: workspaceView,
     onCloseDrawer: () => setWorkspaceDrawer(null),
     onOpenDrawer: (drawer: WorkspaceDrawerView) => {
+      if (drawer === "permissions") {
+        void openPermissions();
+        return;
+      }
       if (drawer === "publish" && dirty) {
         void persistActiveLesson("navigation").then((saved) => {
           if (saved) {
@@ -2837,6 +2968,7 @@ export function ContentWorkspace() {
       <ContentManagementShell {...shellProps}>
         {managementBanners}
         <TopicLibraryPage
+          canCreate={canCreate}
           trees={trees}
           canPublish={canPublish}
           busy={isNodeActionPending}
@@ -2854,7 +2986,14 @@ export function ContentWorkspace() {
     return (
       <ContentManagementShell {...shellProps}>
         {managementBanners}
-        {selectedTopicTree ? (
+        {selectedTopicTree && !canEditSelectedTopic ? (
+          <section className="rcis-readonly-outline" aria-label="교재 목차 읽기">
+            <h2>{selectedTopicTree.topic.title}</h2>
+            <TopicTree tree={selectedTopicTree} collapsedNodeIds={collapsedNodeIds} selectedLessonId={selectedLessonId} showActions={false}
+              onAdd={() => undefined} onArchive={() => undefined} onDelete={() => undefined} onEdit={() => undefined}
+              onSelectLesson={openLessonEditor} onSelectTopic={() => undefined} onToggle={toggleCollapsedNode} />
+          </section>
+        ) : selectedTopicTree ? (
           <OutlineWorkspacePage
             bulkSelectedNodeIds={bulkSelectedNodeIds}
             isNodeActionPending={isNodeActionPending}
@@ -2934,7 +3073,7 @@ export function ContentWorkspace() {
             ) : null}
 
             <section
-              aria-label={`레슨 편집: ${selectedLesson.title}`}
+              aria-label={`${canEditSelectedTopic ? "레슨 편집" : "레슨 읽기"}: ${selectedLesson.title}`}
               className="rcis-lesson-editor"
             >
               <EditorErrorBoundary key={`${selectedLesson.id}:${editorResetKey}:boundary`}>
@@ -2942,6 +3081,7 @@ export function ContentWorkspace() {
                   key={`${selectedLesson.id}:${editorResetKey}`}
                   initialValue={editorValue}
                   onValueChange={handleEditorValueChange}
+                  readOnly={!canEditSelectedTopic}
                 />
               </EditorErrorBoundary>
             </section>
@@ -4551,6 +4691,9 @@ function ImportResultPanel({
 
 function ContentManagementShell({
   children,
+  canEdit,
+  canManageEditors,
+  ownerName,
   canReload,
   collapsedNodeIds,
   dirty,
@@ -4579,6 +4722,9 @@ function ContentManagementShell({
   onViewChange,
 }: {
   children: React.ReactNode;
+  canEdit: boolean;
+  canManageEditors: boolean;
+  ownerName: string | null;
   canReload: boolean;
   collapsedNodeIds: Set<string>;
   dirty: boolean;
@@ -4627,7 +4773,7 @@ function ContentManagementShell({
   const isOverlayOpen = isMobileOutlineOpen || Boolean(drawerContent && drawerTitle);
   const heading = view === "lesson" && selectedLessonTitle
     ? selectedLessonTitle
-    : workspaceViewLabels[view];
+    : view === "outline" && !canEdit ? "목차 보기" : workspaceViewLabels[view];
 
   const workspaceRef = React.useRef<HTMLDivElement>(null);
   const contentPaneRef = React.useRef<HTMLElement>(null);
@@ -4743,9 +4889,10 @@ function ContentManagementShell({
           <div><h1>{heading}</h1>{view !== "library" ? <p>{selectedContextLabel}</p> : null}</div>
         </div>
         <div className="ojp-workspace__actions rcis-workspace-actions">
-          {showOutline ? <><span className="rcis-save-state" data-save-state={saveStatus} role="status">{lessonSaveStatusLabel(saveStatus, dirty)}</span>
+          {showOutline && canEdit ? <><span className="rcis-save-state" data-save-state={saveStatus} role="status">{lessonSaveStatusLabel(saveStatus, dirty)}</span>
             <button type="button" className="ojp-button ojp-button--primary" aria-label="현재 레슨 저장" disabled={!dirty || saveStatus === "saving"} onClick={onSave}><Save aria-hidden="true" />저장</button></> : null}
           {view !== "library" ? <button type="button" className="ojp-button" onClick={() => onOpenDrawer("publish")}><Eye aria-hidden="true" />공개 설정</button> : null}
+          {view !== "library" && canManageEditors ? <button type="button" className="ojp-button" onClick={() => onOpenDrawer("permissions")}><Users aria-hidden="true" />편집 권한</button> : null}
                       <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
                 <button
@@ -4758,7 +4905,7 @@ function ContentManagementShell({
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="z-[2147483000] w-56" sideOffset={6}>
-                {view === "lesson" ? (
+                {view === "lesson" && canEdit ? (
                   <>
                     <DropdownMenuItem onSelect={() => onOpenDrawer("quality")}>
                       <ShieldCheck aria-hidden="true" className="mr-2 size-4" />
@@ -4822,15 +4969,16 @@ function ContentManagementShell({
         {showOutline ? <>
           <button type="button" className="ojp-button rcis-outline-desktop-toggle" aria-controls="rcis-desktop-outline" aria-expanded={isOutlineVisible} onClick={() => { if (!isOutlineVisible && (workspaceRef.current?.clientWidth ?? 0) < 1120) setIsPreviewOpen(false); setIsOutlineVisible(value => !value); }}><Menu aria-hidden="true" />목차</button>
           <button type="button" className="ojp-button rcis-outline-mobile-toggle" aria-label="목차 열기" aria-expanded={isMobileOutlineOpen} aria-controls="rcis-mobile-outline" onClick={() => setIsMobileOutlineOpen(true)}><Menu aria-hidden="true" />목차</button>
-          <button type="button" className="ojp-button ojp-button--plain" onClick={() => onViewChange("outline")}>목차 편집</button>
+          <button type="button" className="ojp-button ojp-button--plain" onClick={() => onViewChange("outline")}>{canEdit ? "목차 편집" : "목차 보기"}</button>
           <button type="button" className="ojp-button" aria-expanded={isPreviewOpen} aria-controls="rcis-inline-preview" disabled={!previewUrl} onClick={() => { if (!isPreviewOpen && (workspaceRef.current?.clientWidth ?? 0) < 1120) setIsOutlineVisible(false); setIsPreviewOpen(value => !value); }}><Eye aria-hidden="true" />미리보기</button>
-        </> : selectedLessonId ? <button type="button" className="ojp-button" onClick={() => onViewChange("lesson")}><BookOpen aria-hidden="true" />레슨 작성</button> : null}
+        </> : selectedLessonId ? <button type="button" className="ojp-button" onClick={() => onViewChange("lesson")}><BookOpen aria-hidden="true" />{canEdit ? "레슨 작성" : "레슨 읽기"}</button> : null}
         <label className="rcis-topic-picker"><span>작업할 주제</span><select className="ojp-select" aria-label="작업할 주제 선택" value={selectedTopicId ?? ""} onChange={(event) => {
           const nextTree = trees.find((tree) => tree.topic.id === event.target.value); if (nextTree) onSelectTopic(nextTree);
         }}>{trees.map(tree => <option key={tree.topic.id} value={tree.topic.id}>{tree.topic.title}</option>)}</select></label>
-        {showOutline && qualityIssueCount > 0 ? <button type="button" className="ojp-button ojp-button--plain" aria-label={`확인 필요 ${qualityIssueCount}개`} onClick={() => onOpenDrawer("quality")}><ShieldCheck aria-hidden="true" />확인 필요 {qualityIssueCount}</button> : null}
+        {showOutline && canEdit && qualityIssueCount > 0 ? <button type="button" className="ojp-button ojp-button--plain" aria-label={`확인 필요 ${qualityIssueCount}개`} onClick={() => onOpenDrawer("quality")}><ShieldCheck aria-hidden="true" />확인 필요 {qualityIssueCount}</button> : null}
         {showOutline && canReload ? <button type="button" className="ojp-button" onClick={onReload}><RefreshCw aria-hidden="true" />서버 최신본 확인</button> : null}
       </nav> : null}
+      {view !== "library" && selectedTree && !canEdit ? <div className="rcis-readonly-notice" role="status" data-contents-readonly="true"><strong>읽기 전용</strong><span>{ownerName ? `작성자 ${ownerName}에게 편집 권한을 요청하세요.` : "작성자 정보와 편집 권한을 확인하세요."}</span></div> : null}
       {notice ? <div className={notice === "레슨 문서를 불러왔습니다." ? "ojp-visually-hidden" : "rcis-workspace-notice"} role="status">{notice}</div> : null}
       <div className={`ojp-workspace__body rcis-workspace-body ${showOutline ? "rcis-workspace-body--authoring" : ""}`}
         data-contents-workspace-split={showOutline ? "" : undefined}
@@ -4843,7 +4991,7 @@ function ContentManagementShell({
         </section>
         {showOutline ? <>
           <aside id="rcis-desktop-outline" className="ojp-workspace__sidebar rcis-workspace-outline" hidden={!isOutlineVisible}>
-            <header><h2>목차</h2><button type="button" className="ojp-button ojp-button--plain" onClick={() => onViewChange("outline")}>편집</button></header>
+            <header><h2>목차</h2><button type="button" className="ojp-button ojp-button--plain" onClick={() => onViewChange("outline")}>{canEdit ? "편집" : "전체 보기"}</button></header>
             <div aria-label="레슨 목차" className="rcis-outline-scroll" data-contents-outline-scroll role="region" tabIndex={0}>{outlineTree}</div>
           </aside>
           {isOutlineVisible ? <OutlineResizeHandle reservedWidth={isPreviewOpen ? previewWidth : 0} /> : null}
@@ -4859,7 +5007,7 @@ function ContentManagementShell({
       {showOutline ? <dialog ref={outlineDialogRef} id="rcis-mobile-outline" className="rcis-workspace-dialog rcis-outline-dialog" aria-labelledby="rcis-mobile-outline-heading" onCancel={() => setIsMobileOutlineOpen(false)} onClose={() => setIsMobileOutlineOpen(false)}>
         <header><div><h2 id="rcis-mobile-outline-heading">레슨 목차</h2><p>{selectedTree?.topic.title ?? "주제 선택 필요"}</p></div><button type="button" className="ojp-button ojp-button--plain" aria-label="목차 닫기" onClick={() => setIsMobileOutlineOpen(false)}><X aria-hidden="true" /></button></header>
         <div className="rcis-workspace-dialog__body" data-contents-mobile-outline-scroll>{outlineTree}</div>
-        <footer><button type="button" className="ojp-button" onClick={() => { setIsMobileOutlineOpen(false); onViewChange("outline"); }}>목차 편집</button></footer>
+        <footer><button type="button" className="ojp-button" onClick={() => { setIsMobileOutlineOpen(false); onViewChange("outline"); }}>{canEdit ? "목차 편집" : "목차 보기"}</button></footer>
       </dialog> : null}
       <dialog ref={drawerDialogRef} className="rcis-workspace-dialog" aria-labelledby="content-workspace-drawer-title" onCancel={onCloseDrawer} onClose={onCloseDrawer}>
         <header><h2 id="content-workspace-drawer-title">{drawerTitle}</h2><button type="button" className="ojp-button ojp-button--plain" aria-label={`${drawerTitle ?? "보조 작업"} 닫기`} onClick={onCloseDrawer}><X aria-hidden="true" /></button></header>
@@ -4899,6 +5047,7 @@ function ContentRemovalButtons({ node, disabled = false, onArchive, onDelete }: 
   onArchive: (node: ContentNode) => void;
   onDelete: (node: ContentNode) => void;
 }) {
+  if (!canEditContentNode(node)) return null;
   return <div className="flex shrink-0 items-center gap-1" role="group" aria-label={`${node.title} 관리`}>
     <button type="button" title="보관함으로 이동" aria-label={`${node.title} 보관함으로 이동`} disabled={disabled}
       className="ojp-icon-button ojp-button--plain"
@@ -4911,6 +5060,7 @@ function ContentRemovalButtons({ node, disabled = false, onArchive, onDelete }: 
 
 function TopicLibraryPage({
   trees,
+  canCreate,
   canPublish,
   busy,
   onArchive,
@@ -4920,6 +5070,7 @@ function TopicLibraryPage({
   onOpenTopic,
 }: {
   trees: ContentTree[];
+  canCreate: boolean;
   canPublish: boolean;
   busy: boolean;
   onArchive: (node: ContentNode) => void;
@@ -4930,16 +5081,17 @@ function TopicLibraryPage({
 }) {
   return (
     <section className="rcis-library" aria-label="콘텐츠 라이브러리">
-      <div className="rcis-library-toolbar"><p>{trees.length}개 주제 · 목차를 열어 교재를 제작하세요.</p>
+      <div className="rcis-library-toolbar"><p>{trees.length}개 주제 · {canCreate ? "목차를 열어 교재를 제작하세요." : "공유된 교재를 열어 읽으세요."}</p>
         <div><button type="button" onClick={onOpenArchive} className="ojp-button"><Archive aria-hidden="true" />보관함</button>
-        <button type="button" onClick={onCreateTopic} className="ojp-button ojp-button--primary"><Plus aria-hidden="true" />새 주제</button></div>
+        {canCreate ? <button type="button" onClick={onCreateTopic} className="ojp-button ojp-button--primary"><Plus aria-hidden="true" />새 주제</button> : null}</div>
       </div>
-      {trees.length === 0 ? <EmptyWorkspaceNotice title="아직 주제가 없습니다." description="새 주제를 만든 뒤 챕터, 장, 레슨을 추가하세요." actionLabel="주제 만들기" onAction={onCreateTopic} /> :
+      {trees.length === 0 ? <EmptyWorkspaceNotice title="아직 주제가 없습니다." description={canCreate ? "새 주제를 만든 뒤 챕터, 장, 레슨을 추가하세요." : "공유된 읽기자료가 없습니다."} actionLabel={canCreate ? "주제 만들기" : undefined} onAction={canCreate ? onCreateTopic : undefined} /> :
         <div className="rcis-library-list">{trees.map(tree => {
           const stats = topicTreeStats(tree);
           return <article key={tree.topic.id} aria-label={tree.topic.title} className="rcis-library-resource">
             <BookOpen aria-hidden="true" className="rcis-library-resource__icon" />
             <div className="rcis-library-resource__body"><span className={statusBadgeClass(tree.topic.status)}>{contentStatusLabels[tree.topic.status]}</span><h2>{tree.topic.title}</h2>
+              <p className="rcis-library-permission">{tree.topic.permissions?.owner?.name ? `작성자 ${tree.topic.permissions.owner.name} · ` : ""}{canEditContentNode(tree.topic) ? "편집 가능" : "읽기 전용"}</p>
               <dl className="rcis-library-resource__counts"><div><dt>챕터</dt><dd>{stats.chapters}</dd></div><div><dt>장</dt><dd>{stats.sections}</dd></div><div><dt>레슨</dt><dd>{stats.lessons}</dd></div></dl>
             </div>
             <div className="rcis-library-resource__actions"><button type="button" className="ojp-button" onClick={() => onOpenTopic(tree)}>열기</button><ContentRemovalButtons node={tree.topic} disabled={busy || (!canPublish && tree.topic.status === "published")} onArchive={onArchive} onDelete={onDelete} /></div>
@@ -6599,7 +6751,7 @@ function PublishWorkspacePage({
           </button>
         ) : (
           <p className="mt-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800">
-            공개 상태 확인은 가능하지만 상태 변경에는 읽기자료 공개 권한이 필요합니다.
+            공개 상태를 변경하려면 이 교재의 편집 권한과 읽기자료 공개 권한이 필요합니다.
           </p>
         )
       ) : null}
@@ -6890,7 +7042,7 @@ function ArchivedNodesPanel({
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <button
                   className="ojp-button ojp-button--plain gap-2"
-                  disabled={busy}
+                  disabled={busy || !canEditContentNode(node)}
                   type="button"
                   onClick={() => onRestore(node)}
                 >
@@ -6898,7 +7050,7 @@ function ArchivedNodesPanel({
                 </button>
                 <button
                   className="ojp-button ojp-button--danger gap-2"
-                  disabled={busy}
+                  disabled={busy || !canEditContentNode(node)}
                   type="button"
                   onClick={() => onDelete(node)}
                 >

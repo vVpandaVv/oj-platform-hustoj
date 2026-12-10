@@ -60,13 +60,59 @@ function Select-Plugins($Registry, [string[]]$Ids) {
     return $picked
 }
 
-# Reads the WordPress header and plugin-package.php so docs and packages never
-# carry a hand-typed version.
+# Read structured Python metadata without interpreting TOML as a plugin header.
+function Get-PythonProject([string]$MainPath, [string]$PythonBinary = '') {
+    $sourceDir = Split-Path -Parent $MainPath
+    $python = Find-Tool 'python' $PythonBinary 'PYTHON_BINARY' @(
+        (Join-Path $sourceDir '.venv/Scripts/python.exe'),
+        (Join-Path $sourceDir '.venv/bin/python')
+    )
+    $reader = @'
+import json, pathlib, re, sys, tomllib
+project = tomllib.loads(pathlib.Path(sys.argv[1]).read_text(encoding='utf-8'))['project']
+name, version = project.get('name'), project.get('version')
+if not isinstance(name, str) or not name.strip():
+    raise SystemExit('Python project.name must be a nonempty string')
+if not isinstance(version, str) or not re.fullmatch(r'[0-9]+(?:\.[0-9]+){2}(?:(?:a|b|rc)[0-9]+)?', version):
+    raise SystemExit('Python project.version must be X.Y.Z or X.Y.ZrcN (a/b prereleases also supported)')
+requires = project.get('requires-python', '')
+if not isinstance(requires, str):
+    raise SystemExit('Python project.requires-python must be a string')
+print(json.dumps({'name': name, 'version': version, 'requiresPython': requires}))
+'@
+    $result = & $python -c $reader $MainPath
+    if ($LASTEXITCODE -ne 0) { throw "Python project metadata failed: $MainPath (exit $LASTEXITCODE)" }
+    return ($result | ConvertFrom-Json)
+}
+
+# Read the native product metadata so docs and packages never hand-type versions.
 function Get-PluginInfo($Plugin) {
     $sourceDir = Resolve-KitPath $Plugin.source
     $mainPath = Join-Path $sourceDir $Plugin.mainFile
     if (-not (Test-Path -LiteralPath $mainPath)) { throw "Main file missing for $($Plugin.id): $mainPath" }
     $main = Read-Utf8 $mainPath
+    $metadataFormat = Get-Prop $Plugin 'metadataFormat' 'wordpress'
+    if ($metadataFormat -eq 'python-project') {
+        if ((Get-Prop $Plugin 'kind') -ne 'server' -or -not (Get-Prop $Plugin 'server' $false)) {
+            throw "$($Plugin.id): python-project metadata requires kind=server and server=true."
+        }
+        $project = Get-PythonProject $mainPath
+        $registry = Get-Registry
+        $version = $project.version
+        $packages = @("$($Plugin.id)-$version.zip")
+        foreach ($extra in @(Get-Prop $Plugin 'extraPackages' @())) { $packages += $extra.Replace('{version}', $version) }
+        return [pscustomobject]@{
+            Id = $Plugin.id; Name = [string](Get-Prop $Plugin 'name' $project.name)
+            Version = $version; RequiresWp = ''; RequiresPhp = ''; TextDomain = ''
+            PackageVersion = ''; PlatformRequires = [string](Get-Prop $Plugin 'platformRequires' '')
+            RequiresPython = $project.requiresPython; ProjectName = $project.name
+            Kind = 'server'; IsServer = $true; MetadataFormat = $metadataFormat
+            SourceDir = $sourceDir
+            OutDir = (Join-Path (Join-Path $registry.releasesRoot $Plugin.id) $version)
+            Packages = $packages; Plugin = $Plugin
+        }
+    }
+    if ($metadataFormat -ne 'wordpress') { throw "Unsupported metadata format: $metadataFormat" }
     $header = @{}
     foreach ($field in @('Plugin Name', 'Version', 'Requires at least', 'Requires PHP', 'Text Domain', 'Description')) {
         $m = [regex]::Match($main, '(?m)^[ \t/*#@]*' + [regex]::Escape($field) + ':\s*(.+?)\s*$')
@@ -122,7 +168,15 @@ function Find-Tool([string]$Name, [string]$Explicit, [string]$EnvName, [string[]
     if ($fromEnv) { return $fromEnv }
     $cmd = Get-Command $Name -ErrorAction SilentlyContinue
     if ($cmd) { return $cmd.Source }
-    foreach ($f in $Fallbacks) { if (Test-Path -LiteralPath $f) { return $f } }
+    if ($Name -eq 'python') {
+        $Fallbacks += @(
+            (Join-Path $script:PluginsRoot '.venv/Scripts/python.exe'),
+            (Join-Path $script:PluginsRoot '.venv/bin/python'),
+            (Join-Path $script:PluginsRoot 'oj-ai-manager/.venv/Scripts/python.exe'),
+            (Join-Path $script:PluginsRoot 'oj-ai-manager/.venv/bin/python')
+        )
+    }
+    foreach ($f in $Fallbacks) { if (Test-Path -LiteralPath $f -PathType Leaf) { return $f } }
     throw "$Name not found. Pass it explicitly or set $EnvName."
 }
 
@@ -230,6 +284,12 @@ function Invoke-PluginBuild($Info, $Tools) {
     $plugin = $Info.Plugin
     $builder = $plugin.builder
     $out = $Info.OutDir
+    if ($builder.type -eq 'python-project') {
+        $expected = Join-Path (Join-Path (Resolve-KitPath '_releases') $Info.Id) $Info.Version
+        if ([IO.Path]::GetFullPath($out).TrimEnd('\') -ine [IO.Path]::GetFullPath($expected).TrimEnd('\')) {
+            throw "Python server output must be _releases/<id>/<version>: $out"
+        }
+    }
     $mainZip = Join-Path $out $Info.Packages[0]
     if (Test-Path -LiteralPath $mainZip) {
         Write-Host "[skip] $($Info.Id) $($Info.Version): already packaged (released files are immutable; bump the version to rebuild)"
@@ -247,7 +307,12 @@ function Invoke-PluginBuild($Info, $Tools) {
     }
     [IO.Directory]::CreateDirectory($out) | Out-Null
     Write-Host "[build] $($Info.Id) $($Info.Version) -> $out"
-    $expand = { param($s) $s.Replace('{out}', $out).Replace('{version}', $Info.Version).Replace('{php}', $Tools.Php) }
+    $expand = {
+        param($s)
+        $value = $s.Replace('{out}', $out).Replace('{version}', $Info.Version).Replace('{php}', $Tools.Php)
+        if ($value.Contains('{python}')) { $value = $value.Replace('{python}', $Tools.Python) }
+        return $value
+    }
     $args2 = @(@(Get-Prop $builder 'args' @()) | ForEach-Object { & $expand $_ })
     $scriptPath = ''
     if (Get-Prop $builder 'script') { $scriptPath = Join-Path $Info.SourceDir $builder.script }
@@ -273,6 +338,7 @@ function Invoke-PluginBuild($Info, $Tools) {
         switch ($builder.type) {
             'generic'    { Invoke-GenericPackage $Info $out }
             'powershell' { Invoke-Checked "$($Info.Id) build" { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $scriptPath @args2 } }
+            'python-project' { Invoke-Checked "$($Info.Id) build" { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $scriptPath @args2 } }
             'python'     { Invoke-Checked "$($Info.Id) build" { & $Tools.Python $scriptPath @args2 } }
             'php'        { Invoke-Checked "$($Info.Id) build" { & $Tools.Php $scriptPath @args2 } }
             'prebuilt'   { Write-Host '  using the package built by the plugin release folder' }

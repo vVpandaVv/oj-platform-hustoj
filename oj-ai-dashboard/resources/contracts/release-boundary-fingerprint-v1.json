@@ -1,11 +1,11 @@
 {
   "contract": "oj_ai.release_boundary_fingerprint@1",
   "algorithm": "sha256-path-nul-bytes-nul-v1",
-  "addon_version": "1.12.0",
+  "addon_version": "1.13.0",
   "platform_addon_api_version": "1.17.0",
   "groups": {
     "addon_api": {
-      "file_count": 32,
+      "file_count": 35,
       "files": [
         "oj-ai-dashboard.php",
         "src/Platform/Addon_Icon.php",
@@ -25,6 +25,9 @@
         "src/Platform/Assessment_Workflow_Source.php",
         "src/Platform/Assignment_Workbench_Page_Handler.php",
         "src/Platform/Class_Assignment_Preview_Page_Handler.php",
+        "src/Platform/Evaluation_Image_Failure.php",
+        "src/Platform/Evaluation_Image_Review.php",
+        "src/Platform/Evaluation_Images.php",
         "src/Platform/External_Ai_Consent_Settings_Page_Handler.php",
         "src/Platform/Learning_Workspace.php",
         "src/Platform/Participation_Source.php",
@@ -40,7 +43,7 @@
         "src/Platform/Worksheet_Workflow.php",
         "src/Security/Addon_Capabilities.php"
       ],
-      "sha256": "2ada8ce6b262304e7289cec0fa28c84ee1738f6131ee73cb9f8f4278208d8f4f"
+      "sha256": "ac6e9b9098e3ea17f309562156a74da41bcf7f316fac8766a5744723479cf022"
     },
     "database_schema": {
       "file_count": 36,
@@ -303,7 +306,7 @@
         "src/AddonApi/V1/Research/ResearchLearningDataV1.php",
         "src/AddonApi/V1/Research/ResearchRuntimeV1.php"
       ],
-      "sha256": "d4f24b775c2ffeb97aa9580e764f4ff856cd6c7d3d500ea97d9d3fcf30306991"
+      "sha256": "f8adf52469e7e114d2669d78a79afe0251bb32c31da20fb93b387b395d6968ae"
     }
   }
 }

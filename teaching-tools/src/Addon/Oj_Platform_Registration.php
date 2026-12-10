@@ -61,7 +61,7 @@ final class Oj_Platform_Registration {
             namespace: 'teaching_tools',
             version: TEACHING_TOOLS_VERSION,
             pluginFile: TEACHING_TOOLS_FILE,
-            requiresPlatform: '>=2.18.0 <3.0.0',
+            requiresPlatform: '>=2.18.4 <3.0.0',
             requiresAddonApi: '^1.17',
             diagnosticLabel: '교실 도구 애드온',
             supportReference: 'teaching-tools/addon-api-v1'

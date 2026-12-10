@@ -162,7 +162,9 @@
         stale: ['다시 승인 필요', 'AI 연결이 바뀌었습니다.', 'attention'],
         missing: ['승인 필요', 'AI 처리를 시작하려면 승인해 주세요.', 'missing'],
       };
-      const label = labels[consent.state] || ['확인 필요', '상태를 다시 확인해 주세요.', 'attention'];
+      const label = consent.state === 'stale' && consent.effective
+        ? ['이미지 승인 필요', '기존 텍스트 승인은 유지됩니다. 이미지 원본 전송 항목을 확인하고 다시 승인해 주세요.', 'attention']
+        : labels[consent.state] || ['확인 필요', '상태를 다시 확인해 주세요.', 'attention'];
       elements.badge.textContent = label[0];
       elements.badge.dataset.tone = label[2];
       elements.title.textContent = '외부 AI 처리';

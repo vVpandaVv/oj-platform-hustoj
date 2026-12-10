@@ -56,9 +56,9 @@ $ledger = new class implements AddonNamespaceLedger {
 $incompatible = (new AddonManifestValidator('2.17.7', '1.17.0', $core, $ledger))->validate($candidates);
 check(count($incompatible) === 1 && !$incompatible[0]->isAccepted()
     && $incompatible[0]->code() === 'addon_platform_incompatible', 'Older platform must be rejected');
-$apiIncompatible = (new AddonManifestValidator('2.18.0', '1.16.0', $core, $ledger))->validate($candidates);
+$apiIncompatible = (new AddonManifestValidator('2.18.4', '1.16.0', $core, $ledger))->validate($candidates);
 check(count($apiIncompatible) === 1 && !$apiIncompatible[0]->isAccepted() && $apiIncompatible[0]->code() === 'addon_api_incompatible', 'The new participation API is required');
-$entries = (new AddonManifestValidator('2.18.0', '1.17.0', $core, $ledger))->validate($candidates);
+$entries = (new AddonManifestValidator('2.18.4', '1.17.0', $core, $ledger))->validate($candidates);
 check(count($entries) === 1 && $entries[0]->isAccepted(), 'Catalog acceptance: ' . ($entries[0]->code() ?? 'no entry'));
 $manifest = $entries[0]->manifest();
 check($manifest->namespace() === 'oj_essay_interview' && is_callable($entries[0]->onReadyCallback()), 'Runtime registration');

@@ -219,6 +219,7 @@ final class Privacy_Tools {
 
         foreach ($owned_ids as $session_id) {
             Whiteboard_Image_Repository::delete_for_session($session_id);
+            delete_option(\TeachingTools\Sessions\Assessment_Archive::PREFIX.$session_id);
         }
 
         return $removed;

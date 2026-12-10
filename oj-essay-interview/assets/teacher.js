@@ -18,7 +18,7 @@
     const KINDS = {concept: '개념', principle: '원리·인과', process: '과정', example: '사례', term: '용어', misconception: '흔한 오개념'};
     const SESSION = {assigned: '시작 전', missed: '미응시', active: '응시 중', pending: '처리 대기', processing: 'AI 처리 중', graded: '응시 완료'};
     const RELEASE = {none: '', proposed: 'AI 제안', saved: '저장됨', published: '공개됨', stale: '재공개 필요'};
-    const FLAGS = {deadline: '마감 종료', time_limit: '응시 시간 종료', short: '짧은 응시', signals: '응시 신호', evidence: '근거 부족', support: '단서 반영 감점', offtask: '무관한 응답', grade_review: '채점 근거 확인'};
+    const FLAGS = {deadline: '마감 종료', time_limit: '응시 시간 종료', short: '짧은 응시', signals: '응시 신호', evidence: '근거 부족', support: '단서 반영 감점', offtask: '무관한 응답', grade_review: '채점 근거 확인', teacher_stop: '교사 종료'};
     const RESPONSES = {correct: '정확한 이해', no_reason: '근거 부족', partial: '부분적 이해', misconception: '오개념', no_prior: '아직 설명하지 못함', unclear: '응답 불명확', slip: '단순 실수', asks_back: '질문을 되물음', off_task: '질문과 무관한 응답'};
     const QTYPES = {clarify: '명료화', assumption: '가정 탐색', evidence: '근거 탐색', perspective: '관점 탐색', consequence: '결과·영향 탐색', meta: '자기 점검', transfer: '전이', reconstruct: '재구성'};
     const STAGES = {explore: '사전 지식 탐색', clarify: '사고 명료화', verify: '사고 검증', conflict: '인지적 갈등', reconstruct: '지식 재구성', transfer: '전이·성찰'};
@@ -513,7 +513,7 @@
         // ---------------- List ----------------
         function labelArchiveButton(control, archived) {
             control.textContent = archived ? '복원' : '평가 보관';
-            control.title = archived ? '현재 평가 목록으로 복원합니다.' : '문답과 점수를 보관하고 새 응시를 중지합니다.';
+            control.title = archived ? '같은 평가를 복원하고 기존 학생 공개 설정을 다시 적용합니다.' : '학생에게 평가·제출물·공개 결과를 숨깁니다. 교사 문답과 점수는 유지됩니다.';
         }
         function archiveButton(item, saved) {
             const control = button('', async () => {
@@ -746,7 +746,7 @@
                 const control = actions.querySelector('[data-ojei-archive]');
                 if (control) labelArchiveButton(control, saved.archived);
                 for (const action of panel.querySelectorAll('[data-ojei-active-only]')) action.disabled = saved.archived;
-                say(saved.archived ? '평가를 보관했습니다. 진행 중인 응시와 기존 기록은 유지됩니다.' : '평가를 현재 목록으로 복원했습니다.');
+                say(saved.archived ? '평가를 보관했습니다. 학생의 평가·제출물·공개 결과를 숨기고 교사 기록은 유지합니다.' : '같은 평가를 복원했습니다. 기존 학생 공개 설정이 다시 적용됩니다.');
             }), button('설정', () => noteSettings(generation)));
             options.querySelectorAll('button,a').forEach(control => control.classList.add('ojp-menu-item'));
             more.append(trigger, options);
@@ -1441,7 +1441,7 @@
             if (!minutes || !criteria) return '시간 제한 없이 근거를 따라 이어 묻고, 필요한 주제를 다시 확인합니다.';
             const number = value => new Intl.NumberFormat('ko-KR',{maximumFractionDigits:1}).format(value);
             return '주제별 권장 약 ' + number(minutes * .9 / criteria) + '분 · 마지막 재확인 약 ' + number(minutes * .1)
-                + '분. 충분히 확인하면 일찍 이동해 시간을 나누고, 권장 시간 근처에는 현재 답변을 마무리한 뒤 이동합니다.';
+                + '분. 주제 시간은 질문이 나온 뒤 답을 제출할 때까지 셉니다. 전체 마감 전에는 주제 권장시간이 지나도 작성 중인 답변을 끊지 않습니다. 답변을 받은 뒤 다음 주제로 넘어갈지 정합니다. AI 응답을 기다리는 동안에도 전체 마감 시각은 유지됩니다.';
         }
         function stepSocraticDesign() {
             const ro = locked();
@@ -3033,13 +3033,15 @@
             }
             async function finalize(ids) {
                 say('마감 채점을 진행하고 있습니다.');
-                let remaining = ids;
+                let remaining = ids, rounds = 0;
                 let failed = 0;
                 try {
                     while (remaining.length) {
                         const result = await api(endpoint('finalize'), {students: remaining});
-                        failed += result.results.filter(r => r.result === 'failed').length;
-                        remaining = result.remaining;
+                        const queued = result.results.filter(r => r.result === 'queued').map(r => r.studentId);
+                        failed += result.results.filter(r => r.result === 'failed').length + (rounds >= 8 ? queued.length : 0);
+                        if (queued.length) rounds++;
+                        remaining = [...(rounds > 8 ? [] : queued), ...result.remaining];
                     }
                     say(failed ? '일부(' + failed + '명)는 AI 채점에 실패했습니다. 채점 단계에서 직접 채점하세요.' : '마감 채점을 마쳤습니다.', failed > 0);
                 } catch (err) { say(err.message, true); }
@@ -3099,7 +3101,9 @@
             search.addEventListener('input', () => renderList());
             filters.bar.append(search, filterSelect);
             const scoreBulk = button('점수 일괄 승인', event => bulkScores(event.currentTarget));
-            const {bar, count: bulkCount} = bulkBar(scoreBulk, button('점수 다운로드', downloadDialog), filters.refresh);
+            const aiBulk = button('AI 채점 요청', event => requestAi(event.currentTarget, picked.size ? scope().filter(s => picked.has(s.studentId)) : scope()));
+            aiBulk.dataset.ojeiActiveOnly = '';
+            const {bar, count: bulkCount} = bulkBar(aiBulk, scoreBulk, button('점수 다운로드', downloadDialog), filters.refresh);
             const meta = el('p', 'ojei-meta');
             panel.append(group('ojei-section-head', group('ojei-section-title', el('h3', '', '학생 제출 평가'), meta), bar),
                 group('ojei-grading-tools',rosterToggle,el('span','ojei-meta','학생 선택 → 원문 확인 → 루브릭 점수 승인')),panes,gradingBody);
@@ -3168,6 +3172,54 @@
                 } catch (err) { say(err.message, true); }
                 finally { control.disabled = false; }
             }
+            // AI grading on request: closed attempts are graded as they are; unfinished ones only after the teacher
+            // explicitly ends them, so an assessment without a deadline can still be graded.
+            function aiState(s) {
+                if (s.status === 'graded' || s.status === 'assigned' || s.status === 'missed') return null;
+                return s.needsFinalize || s.window === 'closed' ? 'closed' : 'open';
+            }
+            function requestAi(control, rows) {
+                const title = 'AI 채점 요청';
+                const {targets, skipText} = partition(rows, s => s.status === 'graded' ? '이미 채점됨' : ['assigned', 'missed'].includes(s.status) ? '응시 기록 없음' : '');
+                if (!targets.length) { say(title + ' 대상이 없습니다. ' + skipText, true); return; }
+                const open = targets.filter(s => aiState(s) === 'open');
+                const closeBox = open.length ? check('응시 중인 학생 ' + open.length + '명의 응시를 종료하고 지금까지의 대화로 채점합니다.', false) : null;
+                const error = el('p', 'ojei-meta ojei-error');
+                const lines = [el('p', '', '대상 ' + targets.length + '명, ' + skipText + '.'),
+                    el('p', 'ojei-meta', 'AI 채점 결과는 교사에게만 보이는 제안입니다. 점수 승인과 학생 공개는 따로 합니다.'),
+                    el('p', 'ojei-meta', rows.length === 1 ? '이 학생만 처리합니다.' : picked.size ? '체크한 학생만 처리합니다.' : '체크한 학생이 없어 현재 범위의 전체 학생을 처리합니다.')];
+                if (closeBox) lines.push(closeBox.label, el('p', 'ojei-meta', '종료한 응시는 학생이 이어서 답할 수 없습니다. 필요하면 재응시를 열어 주세요. 체크하지 않으면 응시 중인 학생은 건너뜁니다.'));
+                openDialog(title, group('ojei-stack', ...lines, error), [button('취소', closeDialog), button('AI 채점 시작', async () => {
+                    const close = closeBox?.box.checked === true;
+                    const ids = targets.filter(s => close || aiState(s) === 'closed').map(s => s.studentId);
+                    if (!ids.length) { error.textContent = '바로 채점할 학생이 없습니다. 응시 중인 학생을 종료하려면 체크하세요.'; return; }
+                    closeDialog(); control.disabled = true; say('AI 채점을 진행하고 있습니다. 학생 ' + ids.length + '명');
+                    const results = targets.filter(s => !ids.includes(s.studentId)).map(s => ({studentId: s.studentId, result: 'skipped', reason: '응시 중'}));
+                    try {
+                        // A grading that needs more than one server slice comes back as queued and is resumed.
+                        let remaining = ids, rounds = 0;
+                        while (remaining.length) {
+                            const data = await api(endpoint('finalize'), {students: remaining, close});
+                            const queued = [];
+                            for (const r of data.results) {
+                                if (r.result === 'queued' && rounds < 8) { queued.push(r.studentId); continue; }
+                                results.push(r.result === 'graded' ? {studentId: r.studentId, result: 'done'}
+                                    : r.result === 'failed' ? {studentId: r.studentId, result: 'failed', reason: 'AI 채점 실패 · 다시 요청하거나 직접 채점'}
+                                    : {studentId: r.studentId, result: 'skipped', reason: r.result === 'busy' ? '처리 중 · 잠시 뒤 다시 요청' : r.result === 'queued' ? '처리가 길어짐 · 다시 요청하면 이어서 채점' : '채점할 응시 아님'});
+                            }
+                            if (queued.length) rounds++;
+                            remaining = [...queued, ...data.remaining];
+                            say('AI 채점을 진행하고 있습니다. 남은 학생 ' + remaining.length + '명');
+                        }
+                        picked.clear();
+                        await loadProgress();
+                        if (generation !== ticket) return;
+                        renderList(); if (selected) loadDetail();
+                        bulkReport(title, results, new Map(progress.students.map(s => [s.studentId, s.name])));
+                    } catch (err) { say(err.message, true); }
+                    finally { control.disabled = false; }
+                }, 'primary')]);
+            }
             async function loadDetail(attempt) {
                 const request=++detailRequest,student=selected;
                 activeDraftSave=null;
@@ -3206,8 +3258,14 @@
                 retake.dataset.ojeiActiveOnly = '';
                 retake.disabled = current.archived === true;
                 retake.title = '현재 평가에서 재응시를 열 수 있습니다.';
-                middle.replaceChildren(group('ojei-toolbar', head, group('ojei-actions', detail.attempts.length > 1 ? attemptPick : null, detail.latest ? retake : null)),
+                const aiOne = detail.latest && aiState(s) ? button('AI 채점 요청', event => requestAi(event.currentTarget, [s])) : null;
+                if (aiOne) { aiOne.dataset.ojeiActiveOnly = ''; aiOne.disabled = current.archived === true; }
+                middle.replaceChildren(group('ojei-toolbar', head, group('ojei-actions', detail.attempts.length > 1 ? attemptPick : null, aiOne, detail.latest ? retake : null)),
                     el('p', 'ojei-meta', [s.target, s.departures ? '이탈 ' + s.departures + '회' : '', s.pastes ? '붙여넣기 ' + s.pastes + '회 (' + s.pastedChars + '자)' : ''].filter(Boolean).join(' · ')),
+                    ...(detail.engineIssue ? [group('ojei-intro', el('strong', '', 'AI 처리 멈춤'),
+                        el('p', 'ojei-meta', [detail.engineIssue.state === 'recoverable' ? 'AI 답변이 검증을 통과하지 못함' : 'AI 연결 오류',
+                            '단계 ' + (detail.engineIssue.operation || '-'), '원인 ' + (detail.engineIssue.stage || '-'),
+                            detail.engineIssue.providerCode ? '응답 코드 ' + detail.engineIssue.providerCode : ''].filter(Boolean).join(' · ')))] : []),
                     transcriptView(detail), ledgerView(detail), eventsView(detail));
                 if (!detail.latest) {
                     side.replaceChildren(group('ojei-intro', el('p', '', '지난 회차 기록입니다. 채점은 마지막 회차에서 합니다.')));
@@ -3225,18 +3283,30 @@
                     const ai = detail.grade?.items?.find(i => i.label === criterion.label);
                     const review = gradeReviewView(detail, index);
                     let value = item ? item.score : null;
-                    const buttons = group('ojei-score-buttons');
+                    const buttons = group('ojei-score-levels');
                     buttons.setAttribute('role', 'radiogroup'); buttons.setAttribute('aria-label', criterion.label + ' 점수');
                     const description = el('p', 'ojei-meta');
                     const reason=el('textarea');reason.rows=2;reason.value=detail.teacherGrade ? item?.reason || '' : '';reason.setAttribute('aria-label',criterion.label+' 판단 근거');reason.addEventListener('input',()=>{dirty=true;});
+                    // Every level shows its criterion so the teacher compares them without clicking each score.
                     function paint() {
-                        buttons.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.score) === value)));
-                        const level = criterion.levels.find(l => l.score === value);
-                        description.textContent = level ? level.description : current.mode === 'socratic' ? '판정 유보 · 학생 원문을 확인하고 루브릭 점수를 선택하세요.' : '점수를 고르세요.';
+                        buttons.querySelectorAll('button').forEach(b => { const on = Number(b.dataset.score) === value; b.setAttribute('aria-checked', String(on)); b.tabIndex = on || (value === null && b === buttons.firstElementChild) ? 0 : -1; });
+                        description.textContent = criterion.levels.some(l => l.score === value) ? '' : current.mode === 'socratic' ? '판정 유보 · 학생 원문을 확인하고 루브릭 점수를 선택하세요.' : '점수를 고르세요.';
+                        description.hidden = description.textContent === '';
                     }
                     for (const level of [...criterion.levels].sort((a, b) => b.score - a.score)) {
-                        const b = button(String(level.score), () => { value = level.score; paint(); dirty = true; });
-                        b.dataset.score = String(level.score); b.setAttribute('role', 'radio'); b.title = level.description;
+                        const b = button('', () => { value = level.score; paint(); dirty = true; });
+                        b.className = 'ojei-score-level'; b.dataset.score = String(level.score); b.setAttribute('role', 'radio');
+                        const marks = [];
+                        if (ai && ai.score === level.score) marks.push(el('span', 'ojei-score-level__mark', ai.baseScoreApplied ? '기본점수' : 'AI 제안'));
+                        b.append(el('strong', 'ojei-score-level__score', level.score + '점'),
+                            el('span', 'ojei-score-level__text', (level.achievementLevel ? level.achievementLevel + ' · ' : '') + level.description), ...marks);
+                        b.addEventListener('keydown', event => {
+                            const step = {ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1}[event.key];
+                            if (!step) return;
+                            event.preventDefault();
+                            const all = [...buttons.children], next = all[(all.indexOf(b) + step + all.length) % all.length];
+                            next.focus({preventScroll: true}); next.click();
+                        });
                         buttons.append(b);
                     }
                     paint();

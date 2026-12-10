@@ -120,7 +120,37 @@ foreach(['/oj-addons/other/lesson/4','//foreign.example/lesson','/oj-addons/read
 $fixtures['reader']=new RuntimeException('offline');
 try{$both->query('reader',$q);verify(false,'source error hidden');}catch(RuntimeException $e){verify($e->getMessage()==='offline','source error');}
 verify($both->query('other',['scope'=>'resolve','ref'=>'lesson:8'])!==[],'one failure does not disable another plugin');
+$fixtures['reader']=[$r,array_replace($r,['student_id'=>8])];
+$candidateQuery=$q+['teacher'=>true,'view'=>'gradebook_candidates'];
+$candidateRows=$both->query('reader',$candidateQuery,$consumed);
+verify(end($calls)['view']==='gradebook_candidates' && $consumed===2 && count($candidateRows)===2, 'Teacher candidate hint reaches only its assessment source and preserves source cursor slots.');
+verify(!array_intersect(['student_id','state','score','max_score','rubric','metrics','context','approved_feedback'],array_keys($candidateRows[0])), 'Candidate projection never exposes student result, private evidence or grade fields.');
+verify($candidateRows[0]['_cursor_key']!==$candidateRows[1]['_cursor_key'], 'Legacy per-student source pages have distinct opaque cursor identities.');
+$fixtures['reader']=[array_replace($r,['student_id'=>0,'gradebook_default'=>false])];
+$newCandidate=$both->query('reader',$candidateQuery)[0];
+verify($newCandidate['gradebook_default']===false && !isset($newCandidate['student_id']), 'Deployment metadata can be explicitly selectable without a learner or automatic inclusion.');
+$fixtures['reader']=[array_replace($r,['group_id'=>0]),array_replace($r,['group_id'=>5])];
+verify($both->query('reader',$candidateQuery)===[], 'Candidate hint never admits personal bank items or another group.');
+$fixtures['reader']=[array_replace($r,['gradebook_default'=>'false'])];
+try {$both->query('reader',$candidateQuery);verify(false,'invalid default accepted');} catch(UnexpectedValueException) {verify(true,'Candidate inclusion flag is an actual boolean.');}
+$fixtures['reader']=[$r];
+$selectedQuery=$q+['teacher'=>true,'view'=>'gradebook_selected'];
+$selectedRows=$both->query('reader',$selectedQuery);
+verify(end($calls)['view']==='gradebook_selected' && $selectedRows[0]['score']===0 && $selectedRows[0]['rubric'][0]['score']===0, 'Explicit teacher selection reads the original rubric and actual zero score.');
+$fixtures['reader']=[null,$r];
+$selectedSlots=$both->query('reader',$selectedQuery,$consumed);
+verify($consumed===2 && count($selectedSlots)===1 && $selectedSlots[0]['score']===0, 'Ineligible teacher result slots still advance the raw source cursor.');
+$candidateSlots=$both->query('reader',$candidateQuery,$consumed);
+verify($consumed===2 && count($candidateSlots)===1 && !isset($candidateSlots[0]['score']), 'Candidate cursor slots carry no learner or score even when removed.');
+try {$both->query('reader',$q+['view'=>'gradebook_selected']);verify(false,'public null slot accepted');}
+catch(UnexpectedValueException) {verify(!isset(end($calls)['view']),'Teacher cursor slots never relax the learner source schema.');}
+$fixtures['reader']=[$r];
+foreach (['gradebook_candidates','gradebook_selected'] as $hint) {
+    $public=$both->query('reader',$q+['view'=>$hint]);
+    verify(!isset(end($calls)['view']) && !isset($public[0]['score']) && $public[0]['state']==='submitted', 'Learner cannot promote either teacher-only hint into a private result query.');
+}
 $permission->denied=['oj_addon_reader_read'];verify(!isset($both->providers(false)['reader']),'role capability');
+verify($both->query('reader',$candidateQuery)===[] && $both->query('reader',$selectedQuery)===[], 'Both new teacher views recheck the registered source route capability.');
 verify($both->query('reader',$today)===[], 'today cannot bypass provider permission');
 $flags->on=false;verify($both->providers(true)===[],'feature off');
 echo "Learning workspace catalog: $checks checks passed.\n";

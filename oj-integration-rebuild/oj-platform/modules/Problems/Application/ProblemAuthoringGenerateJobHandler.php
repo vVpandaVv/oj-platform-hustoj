@@ -92,7 +92,8 @@ final class ProblemAuthoringGenerateJobHandler implements JobHandler
             $response = $this->support->execute(
                 $context['assignment'],
                 ProblemAiInputFactory::AUTHORING_CONTRACT_VERSION,
-                $providerInput
+                $providerInput,
+                $item->claim()->createdByUserId()
             );
             $draftPayload = [
                 'mode' => $mode,

@@ -1021,6 +1021,7 @@
 			}
 			ui.sound.textContent = music.on ? '소리 켜짐' : '소리 꺼짐';
 			ui.sound.setAttribute( 'aria-pressed', String( music.on ) );
+			focusUI?.sync();
 		}
 		function stopPreview() {
 			clearTimeout( previewTimer );
@@ -1154,6 +1155,7 @@
 			ui.back.textContent = '← 곡 선택';
 			ui.notice.textContent = '';
 			reset();
+			focusUI?.song( item.id );
 			ui.play.focus( {
 				preventScroll: true,
 			} );
@@ -1267,6 +1269,7 @@
 			ui.feedback.dataset.tone = grade.weight ? 'hit' : 'miss';
 			ui.score.textContent = round.total.toLocaleString( 'ko-KR' );
 			ui.combo.textContent = String( round.combo );
+			focusUI.score( round.peak );
 		}
 		let ticket = null;
 		const eligible = () =>
@@ -1372,6 +1375,7 @@
 			ui.flash.hidden = true;
 			flashUntil = 0;
 			ui.score.textContent = ui.combo.textContent = '0';
+			focusUI.score( 0 );
 			counts.forEach( ( c ) => ( c.textContent = '0' ) );
 			ui.grade.textContent = 'READY';
 			delete ui.readout.dataset.rank;
@@ -2092,6 +2096,7 @@
 		}
 		function exit( navigate = false ) {
 			root.__GameViewport?.close();
+			focusUI?.destroy();
 			state = 'ready';
 			job?.abort();
 			job = null;
@@ -2250,6 +2255,7 @@
 		ui.level.onchange = ui.rate.onchange = reset;
 		function changeSpeed() {
 			readSpeed();
+			focusUI.layout();
 			paint(
 				( () => {
 					if ( state === 'playing' ) {
@@ -2264,6 +2270,13 @@
 		}
 		ui.scroll.oninput = changeSpeed;
 		ui.scroll.onchange = saveSpeed;
+		const focusUI = window.EduKeybeatFocus.mount( {
+			root,
+			panel,
+			ui,
+			icons,
+			pause,
+		} );
 		root.append( panel );
 		root.dataset.rhythmActive = '';
 		document.addEventListener( 'visibilitychange', visibility );

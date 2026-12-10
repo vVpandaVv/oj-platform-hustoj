@@ -28,4 +28,27 @@ $denied=false;try{WorkflowCommands::student(6,$id,['action'=>'report.read','cont
 $runtime=(new ReflectionProperty(OJ\EssayInterview\Core\Plugin::class,'runtime'));$saved=$runtime->getValue();$runtime->setValue(null,null);
 $denied=false;try{WorkflowPublication::one(['assignment_id'=>$id,'target_id'=>$target],2);}catch(DomainException $e){$denied=$e->getCode()===503;}check($denied,'Missing publication gateway does not revive a legacy score');
 $denied=false;try{WorkflowCommands::student(6,$id,null);}catch(DomainException $e){$denied=$e->getCode()===503;}check($denied,'Missing Command gateway closes the PDF/result proxy with 503');$runtime->setValue(null,$saved);
-echo "Essay native source, shared documents, snapshots, proxy and downgrade regression passed.\n";
+$actor=1;$admin=true;$workflow=$journey['workflow'];$gateway=$journey['gateway'];
+$state=$workflow->read(1,$context);
+$workflow->execute(1,['action'=>'publication.save','context'=>$context,'expectedRevision'=>$state['revision'],
+    'sourceRevision'=>$state['source']['sourceRevision'],'rubricRevision'=>$state['source']['rubricRevision'],
+    'commandId'=>'essay-archive-published-fixture','payload'=>['fields'=>['score','report']]]);
+$actor=6;$admin=false;$beforeArchive=$gateway->publishedResult(6,$context);
+$snapshot=$gateway->reportSnapshot(6,$context,'published');
+$nativeBefore=$wpdb->db->query('SELECT * FROM wp_oj_essay_sessions WHERE assignment_id='.$id.' ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+$actor=1;$admin=true;$teacherBefore=$workflow->read(1,$context);
+check(!is_wp_error(OJ\EssayInterview\Authoring::archive($id,1,true)),'Native archive command succeeds without revoking published output');
+$teacherArchived=$workflow->read(1,$context);
+check($teacherArchived['confirmedGrade']===$teacherBefore['confirmedGrade']&&$teacherArchived['outputs']===$teacherBefore['outputs']&&$teacherArchived['publication']===$teacherBefore['publication'],'Teacher retains original confirmed grade and approved/published documents in archive');
+$actor=6;$admin=false;
+check(is_wp_error(Store::session($id,6))&&!in_array($id,array_column(Store::studentListing(6),'id'),true),'Archived direct session and student list hide completed transcript and grade');
+foreach([fn()=>$gateway->publishedResult(6,$context),fn()=>$gateway->publishedResults(6,[$context]),fn()=>$gateway->reportSnapshot(6,$context,'published'),fn()=>WorkflowCommands::student(6,$id,null)]as$read){
+    $denied=false;try{$read();}catch(DomainException $error){$denied=in_array($error->getCode(),[403,404],true);}check($denied,'Archived source blocks direct result, batch, PDF snapshot and native student proxy');
+}
+check(is_wp_error(Store::rephrase($id,6,1))&&is_wp_error(Store::help($id,6,1,'도움이 필요해요.','archived-help-001'))&&is_wp_error(Store::reflect($id,6,'성찰')),'Student helper and reflection routes cannot expose or alter archived work');
+check($wpdb->db->query('SELECT * FROM wp_oj_essay_sessions WHERE assignment_id='.$id.' ORDER BY id')->fetchAll(PDO::FETCH_ASSOC)===$nativeBefore,'Student denial and archive preserve every original answer, grade, approval and publication byte');
+$actor=1;$admin=true;OJ\EssayInterview\Authoring::archive($id,1,false);$actor=6;$admin=false;
+check($gateway->publishedResult(6,$context)===$beforeArchive&&$gateway->reportSnapshot(6,$context,'published')===$snapshot,'Restore reveals precisely the original published document and selected score');
+$actor=7;$admin=false;$unpublished=WorkflowPublication::context($id,$target,7);
+check($gateway->publishedResult(7,$unpublished)['publication']===null,'Restore does not publish the other student without an existing publication');
+echo "Essay native source, shared documents, snapshots, proxy and archive visibility regression passed.\n";

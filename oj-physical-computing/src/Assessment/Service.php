@@ -133,14 +133,43 @@ final class Service
     private function context(int $id,bool $open=true,bool $detail=true): array
     {
         $this->access->requireLearner();$row=$this->store->metadata($id,'deployment');$this->requireTarget($row,false);
+        if($row['state']==='archived')throw new OperationError('assessment_archived',404,'보관한 평가는 학생에게 표시되지 않습니다.');
         if($open&&$row['state']!=='open')throw new OperationError('assessment_closed',409,'제출이 마감된 평가입니다.');return $detail?$this->store->get($id,'deployment'):$row;
+    }
+    /** Internal source adapter: full data after the same live learner gate; never an HTTP response. */
+    public function learnerSource(int $id): array { return $this->context($id,false); }
+    public static function contentRevision(array $row): int
+    {
+        $offset=$row['data']['_lifecycleRevisionOffset']??0;
+        if(!is_int($offset)||$offset<0||$offset>=$row['revision'])throw new OperationError('assessment_metadata',409,'평가의 원본 판을 확인할 수 없습니다.');
+        return $row['revision']-$offset;
+    }
+    /** Archive visibility only. The original open/closed state and content basis survive restoration. */
+    public function archiveDeployment(int $id,array $input): array
+    {
+        $row=$this->owned($id,'deployment');$this->version($row,$input);
+        if(!is_bool($input['archived']??null))throw new InvalidArgumentException('보관 여부를 확인하세요.');
+        $archive=$input['archived'];
+        if(($row['state']==='archived')===$archive)return $this->deployment($id,true);
+        $revision=self::contentRevision($row);$data=$row['data'];
+        if($archive){
+            if(!in_array($row['state'],['open','closed'],true))throw new OperationError('assessment_state',409,'배포 상태를 확인하세요.');
+            $data['_archivePreviousState']=$row['state'];$state='archived';
+        }else{
+            $state=$data['_archivePreviousState']??null;
+            if(!in_array($state,['open','closed'],true))throw new OperationError('assessment_state',409,'원래 배포 상태를 확인할 수 없습니다.');
+            unset($data['_archivePreviousState']);
+        }
+        $data['_lifecycleRevisionOffset']=$row['revision']-$revision+1;
+        $this->store->update($row,$state,$data,$row['score']);
+        return $this->deployment($id,true);
     }
     public function startParticipation(int $id,array $options=[]): array
     {$row=$this->context($id);return Participation::start($row,$this->access->actorId(),$options);}
     public function deployment(int $id,bool $teacher=false): array
     { $row=$teacher?$this->owned($id,'deployment'):$this->context($id,false);$row['participationRequired']=Participation::required($row);if(!$teacher&&$row['participationRequired'])$row['participationStarted']=($this->store->participation($id,$this->access->actorId())['state']??'')==='active';$row['participationScope']=Participation::scope($row);$row['data']=['sheet'=>Schema::publicSheet($row['data']['sheet']),'sheetRevision'=>$row['data']['sheetRevision']];unset($row['source_hash'],$row['token']);return $row; }
     public function close(int $id,array $input): array
-    { $row=$this->owned($id,'deployment');$this->version($row,$input);return $this->store->update($row,'closed',$row['data']); }
+    { $row=$this->owned($id,'deployment');$this->version($row,$input);if($row['state']==='archived')throw new OperationError('assessment_archived',409,'보관을 해제한 뒤 제출을 마감하세요.');return $this->store->update($row,'closed',$row['data']); }
     public function compile(int $id,array $input): array
     {
         $row=$this->context($id);Participation::requireStarted($row,$this->access->actorId());$project=ProjectSchema::normalize($input['project']??[]);BoardProfile::assertProject($project,$row['board']);

@@ -26,6 +26,7 @@ final class Participation
         if(!is_string($assignment)||!preg_match('/^session:([1-9][0-9]*)$/D',$assignment,$m)||($context['deployment']??null)!==$assignment)throw new DomainException('평가 세션 범위를 확인하세요.',403);
         $session=Tool_Session_Repository::find((int)$m[1]);if(!$session)throw new DomainException('평가 세션을 확인하세요.',403);
         $id=(int)$session['id'];$teacher=Capabilities::can_host()&&(int)$session['owner_user_id']===$actor;
+        if(!$teacher&&Assessment_Archive::archived($id))throw new DomainException('보관한 평가는 학생에게 표시되지 않습니다.',403);
         $student=$context['student']??($teacher?0:$actor);
         if(!is_int($student)||$student<0||(!$teacher&&($student!==$actor||!Capabilities::can_join())))throw new DomainException('본인 또는 담당 교사의 평가만 확인할 수 있습니다.',403);
         if($student>0){

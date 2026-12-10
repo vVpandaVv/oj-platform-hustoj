@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OJAI\Dashboard\Worksheet\Evaluation\Domain;
 
 use InvalidArgumentException;
+use OJAI\Dashboard\Platform\Evaluation_Image_Review;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -22,14 +23,15 @@ final class Worksheet_Evaluation_Gateway_Result {
 	/**
 	 * Initialize worksheet evaluation gateway result dependencies and state.
 	 *
-	 * @param bool                                       $successful Successful.
-	 * @param array<array-key,mixed>                     $output Output.
-	 * @param Worksheet_Evaluation_Routing_Snapshot|null $routing Routing.
-	 * @param string                                     $correlation_id Request correlation identifier for diagnostics.
-	 * @param string|null                                $error_code Error code.
-	 * @param string|null                                $error_message Error message.
-	 * @param bool                                       $retryable Retryable.
-	 * @param int                                        $duration_ms Duration ms.
+	 * @param bool                                                  $successful Successful.
+	 * @param array<array-key,mixed>                                $output Output.
+	 * @param Worksheet_Evaluation_Routing_Snapshot|null            $routing Routing.
+	 * @param string                                                $correlation_id Request correlation identifier for diagnostics.
+	 * @param string|null                                           $error_code Error code.
+	 * @param string|null                                           $error_message Error message.
+	 * @param bool                                                  $retryable Retryable.
+	 * @param int                                                   $duration_ms Duration ms.
+	 * @param \OJAI\Dashboard\Platform\Evaluation_Image_Review|null $image_review Private validated observations.
 	 * @throws \Throwable Propagates validation or dependency failures.
 	 */
 	private function __construct(
@@ -40,7 +42,8 @@ final class Worksheet_Evaluation_Gateway_Result {
 		private ?string $error_code,
 		private ?string $error_message,
 		private bool $retryable,
-		private int $duration_ms
+		private int $duration_ms,
+		private ?Evaluation_Image_Review $image_review = null
 	) {
 		if (
 			1 !== preg_match( '/^[A-Za-z0-9._:-]{8,100}$/D', $correlation_id )
@@ -51,6 +54,7 @@ final class Worksheet_Evaluation_Gateway_Result {
 			|| ( null !== $error_code && 1 !== preg_match( '/^[a-z][a-z0-9_]{2,99}$/D', $error_code ) )
 			|| ( null !== $error_message && ( '' === trim( $error_message ) || strlen( $error_message ) > 500 ) )
 			|| ( array() !== $output && array_is_list( $output ) )
+			|| ( $successful && null !== $image_review && ( ! $image_review->readable() || $output !== $image_review->evaluation() ) )
 		) {
 			throw new InvalidArgumentException( 'Worksheet evaluation gateway result is invalid.' );
 		}
@@ -59,29 +63,32 @@ final class Worksheet_Evaluation_Gateway_Result {
 	/**
 	 * Success.
 	 *
-	 * @param array<string,mixed>                   $output Output.
-	 * @param Worksheet_Evaluation_Routing_Snapshot $routing Routing.
-	 * @param string                                $correlation_id Request correlation identifier for diagnostics.
-	 * @param int                                   $duration_ms Duration ms.
+	 * @param array<string,mixed>                                   $output Output.
+	 * @param Worksheet_Evaluation_Routing_Snapshot                 $routing Routing.
+	 * @param string                                                $correlation_id Request correlation identifier for diagnostics.
+	 * @param int                                                   $duration_ms Duration ms.
+	 * @param \OJAI\Dashboard\Platform\Evaluation_Image_Review|null $image_review Private validated observations.
 	 * @return self
 	 */
 	public static function success(
 		array $output,
 		Worksheet_Evaluation_Routing_Snapshot $routing,
 		string $correlation_id,
-		int $duration_ms
+		int $duration_ms,
+		?Evaluation_Image_Review $image_review = null
 	): self {
-		return new self( true, $output, $routing, $correlation_id, null, null, false, $duration_ms );
+		return new self( true, $output, $routing, $correlation_id, null, null, false, $duration_ms, $image_review );
 	}
 
 	/**
 	 * Failure.
 	 *
-	 * @param string      $error_code Error code.
-	 * @param bool        $retryable Retryable.
-	 * @param string      $correlation_id Request correlation identifier for diagnostics.
-	 * @param int         $duration_ms Duration ms.
-	 * @param string|null $error_message Error message.
+	 * @param string                                                $error_code Error code.
+	 * @param bool                                                  $retryable Retryable.
+	 * @param string                                                $correlation_id Request correlation identifier for diagnostics.
+	 * @param int                                                   $duration_ms Duration ms.
+	 * @param string|null                                           $error_message Error message.
+	 * @param \OJAI\Dashboard\Platform\Evaluation_Image_Review|null $image_review Private validated observations.
 	 * @return self
 	 */
 	public static function failure(
@@ -89,9 +96,15 @@ final class Worksheet_Evaluation_Gateway_Result {
 		bool $retryable,
 		string $correlation_id,
 		int $duration_ms,
-		?string $error_message = null
+		?string $error_message = null,
+		?Evaluation_Image_Review $image_review = null
 	): self {
-		return new self( false, array(), null, $correlation_id, $error_code, $error_message, $retryable, $duration_ms );
+		return new self( false, array(), null, $correlation_id, $error_code, $error_message, $retryable, $duration_ms, $image_review );
+	}
+
+	/** Return private image observations separately from the evaluation result. */
+	public function image_review(): ?Evaluation_Image_Review {
+		return $this->image_review;
 	}
 
 	/**

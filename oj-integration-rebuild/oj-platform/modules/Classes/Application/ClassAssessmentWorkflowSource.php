@@ -24,8 +24,9 @@ final class ClassAssessmentWorkflowSource
         foreach(['evaluation','assignment'] as $key){if(!preg_match('/^[1-9]\d{0,9}$/D',(string)($context[$key]??''))){throw new DomainException('수업과 배포 판을 확인하세요.');}}
         $id=(int)$context['evaluation'];$version=(int)$context['assignment'];$student=(int)($context['student']??0);
         $class=$this->classes->findById($id);
-        if(!$class||!$class->isEnabled()||$class->isDeleted()){throw new DomainException('사용할 수 없는 수업입니다.',403);}
+        if(!$class){throw new DomainException('사용할 수 없는 수업입니다.',403);}
         $teacher=$this->classes->canManage($actor,$class);
+        if((!$class->isEnabled()||$class->isDeleted())&&(!$teacher||$operation!=='read')){throw new DomainException('사용할 수 없는 수업입니다.',403);}
         if(!$teacher&&($operation!=='read'||$student!==$actor||!$this->classes->isActiveLearner($id,$actor))){throw new DomainException('이 학생의 평가를 확인할 권한이 없습니다.',403);}
         $event=$this->db->row('SELECT payload FROM class_assessment_history WHERE class_id = %d AND assessment_revision = %d AND event = %s ORDER BY id DESC LIMIT 1',[$id,$version,'version']);
         if($event){$frozen=ClassTeacherAssessment::data($event['payload']);}
@@ -41,7 +42,7 @@ final class ClassAssessmentWorkflowSource
             'rubric'=>$rubric,'evidence'=>[],'metadata'=>$metadata,'gradingMode'=>'native'];
         if(!$teacher){return $base;}
         $state=$this->assessment->teacher($actor,$id);$rows=array_filter($state['rows'],static fn($row)=>$row['version']===$version);
-        $students=[];foreach($rows as $sid=>$row){if($this->classes->isActiveLearner($id,(int)$sid)){$students[]=['id'=>(int)$sid,'name'=>$row['name']];}}
+        $students=[];foreach($rows as $sid=>$row){if($this->classes->isAssignedLearner($id,(int)$sid)){$students[]=['id'=>(int)$sid,'name'=>$row['name']];}}
         usort($students,static fn($a,$b)=>$a['id']<=>$b['id']);$rosterRevision=R::hash($students);
         if(isset($context['rosterRevision'])&&$context['rosterRevision']!==null&&!hash_equals($rosterRevision,$context['rosterRevision'])){throw new DomainException('배포 학생 명단이 바뀌었습니다. 다시 조회하세요.',409);}
         $cursor=$context['rosterCursor']??'';
@@ -51,7 +52,7 @@ final class ClassAssessmentWorkflowSource
         $base['metadata']+=['students'=>$page,'nextRosterCursor'=>$hasMore?(string)$page[array_key_last($page)]['id']:'','rosterRevision'=>$rosterRevision];
         if($student===0){$base['evidence']=['definition'=>$frozen['definition'],'start'=>$frozen['start'],'end'=>$frozen['end']];$base['aiEvidence']=$base['evidence'];return $base;}
         $row=$rows[$student]??null;
-        if(!$row||!$this->classes->isActiveLearner($id,$student)){
+        if(!$row||!$this->classes->isAssignedLearner($id,$student)){
             if($operation==='read'){return $base;}
             throw new DomainException('이 학생에게 현재 배정된 평가 판을 선택하세요.');}
         $confirmed=ClassProblemAssessment::scoreApproved($row);

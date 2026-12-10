@@ -112,7 +112,7 @@ $_GET = array();
 $_SERVER['REQUEST_URI'] = '/problems/123';
 $manifest = platform_fixture_manifest();
 platform_check(count($manifest->siteAssets()) === 1, 'Manifest must register the platform document extension.');
-platform_check($manifest->requiresAddonApi() === '^1.16', 'Unsupported Addon APIs must be rejected explicitly.');
+platform_check($manifest->requiresAddonApi() === '^1.17', 'Unsupported Addon APIs must be rejected explicitly.');
 $core = new class implements \CodingPanda\OjPlatform\Kernel\Addon\CoreContributionSnapshotProvider {
     public function snapshot(): \CodingPanda\OjPlatform\Kernel\Addon\CoreContributionSnapshot {
         return new \CodingPanda\OjPlatform\Kernel\Addon\CoreContributionSnapshot(array(), array(), array(), array('classes'), array('classes'), array(), array(), array());
@@ -123,17 +123,21 @@ $ledger = new class implements \CodingPanda\OjPlatform\Kernel\Addon\AddonNamespa
     public function bind(string $namespace, string $addonId): void {}
 };
 $candidate = \CodingPanda\OjPlatform\Kernel\Addon\AddonCandidate::manifest('focus-tracker', $manifest);
-$validated = (new \CodingPanda\OjPlatform\Kernel\Addon\AddonManifestValidator('2.17.1', '1.16.0', $core, $ledger))->validate(array($candidate));
+$floor = (new \CodingPanda\OjPlatform\Kernel\Addon\AddonManifestValidator('2.18.4', '1.17.0', $core, $ledger))->validate(array($candidate));
+platform_check($floor[0]->isAccepted(), 'The declared minimum core and API accept the unchanged published manifest.');
+$before_visibility = (new \CodingPanda\OjPlatform\Kernel\Addon\AddonManifestValidator('2.18.3', '1.17.0', $core, $ledger))->validate(array($candidate));
+platform_check($before_visibility[0]->status() === 'incompatible', 'Core before 2.18.4 lacks student report visibility guards.');
+$validated = (new \CodingPanda\OjPlatform\Kernel\Addon\AddonManifestValidator('2.18.4', '1.17.0', $core, $ledger))->validate(array($candidate));
 platform_check($validated[0]->isAccepted(), 'The actual current platform manifest validator must accept all tracking contributions.');
-$older = (new \CodingPanda\OjPlatform\Kernel\Addon\AddonManifestValidator('2.17.1', '1.15.99', $core, $ledger))->validate(array($candidate));
+$older = (new \CodingPanda\OjPlatform\Kernel\Addon\AddonManifestValidator('2.18.3', '1.16.99', $core, $ledger))->validate(array($candidate));
 platform_check($older[0]->status() === 'incompatible', 'The actual platform validator rejects runtimes without site assets.');
-$old_platform = (new \CodingPanda\OjPlatform\Kernel\Addon\AddonManifestValidator('2.15.99', '1.16.0', $core, $ledger))->validate(array($candidate));
+$old_platform = (new \CodingPanda\OjPlatform\Kernel\Addon\AddonManifestValidator('2.17.99', '1.17.0', $core, $ledger))->validate(array($candidate));
 platform_check($old_platform[0]->status() === 'incompatible', 'The actual platform validator rejects an older core even with the current API.');
-$previous_design = (new \CodingPanda\OjPlatform\Kernel\Addon\AddonManifestValidator('2.16.99', '1.16.0', $core, $ledger))->validate(array($candidate));
-platform_check($previous_design[0]->status() === 'incompatible', 'The new workspace requires the declared 2.17 components.');
+$previous_design = (new \CodingPanda\OjPlatform\Kernel\Addon\AddonManifestValidator('2.16.99', '1.17.0', $core, $ledger))->validate(array($candidate));
+platform_check($previous_design[0]->status() === 'incompatible', 'The current workspace requires the declared 2.18 components.');
 
-$before_bridge = (new \CodingPanda\OjPlatform\Kernel\Addon\AddonManifestValidator('2.17.0', '1.16.0', $core, $ledger))->validate(array($candidate));
-platform_check($before_bridge[0]->status() === 'incompatible', 'Public surfaces require the declared 2.17.1 bridge.');
+$before_bridge = (new \CodingPanda\OjPlatform\Kernel\Addon\AddonManifestValidator('2.18.0', '1.16.0', $core, $ledger))->validate(array($candidate));
+platform_check($before_bridge[0]->status() === 'incompatible', 'Assessment source and participation require the declared API 1.17 bridge.');
 
 foreach (array('code', 'completion', 'blockly') as $mode) {
     $html = platform_fixture_document($mode);

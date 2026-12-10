@@ -45,7 +45,7 @@ final class Result_Report_Sql_Database {
 		$this->connection = new PDO( 'sqlite::memory:' );
 		$this->connection->setAttribute( PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION );
 		$catalog = new Schema_Catalog();
-		foreach ( array( 'oj_ai_submission_release_revisions', 'oj_ai_submission_evaluations', 'oj_ai_submission_revisions', 'oj_ai_submissions', 'oj_ai_assignments', 'oj_ai_assignment_targets', 'oj_ai_submission_evaluation_reviews', 'oj_ai_submission_feedback_revisions', 'oj_ai_submission_evaluation_results' ) as $name ) {
+		foreach ( array( 'oj_ai_submission_release_revisions', 'oj_ai_submission_evaluations', 'oj_ai_submission_revisions', 'oj_ai_submissions', 'oj_ai_assignments', 'oj_ai_assignment_targets', 'oj_ai_submission_evaluation_reviews', 'oj_ai_submission_feedback_revisions', 'oj_ai_submission_evaluation_results', 'oj_ai_worksheet_publications', 'oj_ai_worksheets', 'oj_ai_assessment_project_worksheets', 'oj_ai_assessment_projects' ) as $name ) {
 			$columns = array();
 			foreach ( $catalog->table( $name )->columns() as $column => $type ) {
 				$columns[] = $column . ( str_contains( $type, 'INT' ) ? ' INTEGER' : ' TEXT' );
@@ -120,18 +120,55 @@ try {
 	throw new RuntimeException( $sql_db->last_error, 0, $error );
 }
 
-$source        = $q33_fixture['source'];
-$record        = $q33_record;
-$revision_id   = ( new \OJAI\Dashboard\Worksheet\Authoring\Domain\Public_Id_Generator() )->create()->value();
-$revision_hash = str_repeat( 'a', 64 );
+$source                    = $q33_fixture['source'];
+$record                    = $q33_record;
+$revision_id               = ( new \OJAI\Dashboard\Worksheet\Authoring\Domain\Public_Id_Generator() )->create()->value();
+$revision_hash             = str_repeat( 'a', 64 );
+$visibility_publication_id = ( new \OJAI\Dashboard\Worksheet\Authoring\Domain\Public_Id_Generator() )->create()->value();
+$visibility_hash           = str_repeat( 'c', 64 );
+// The production visibility predicate requires an active exact publication and unarchived roots.
+$sql_db->insert(
+	'oj_ai_worksheets',
+	array(
+		'id'    => 1,
+		'state' => 'published',
+	)
+);
+$sql_db->insert(
+	'oj_ai_worksheet_publications',
+	array(
+		'id'               => 1,
+		'public_id'        => $visibility_publication_id,
+		'publication_hash' => $visibility_hash,
+		'worksheet_id'     => 1,
+		'state'            => 'active',
+	)
+);
+$sql_db->insert(
+	'oj_ai_assessment_projects',
+	array(
+		'id'    => 1,
+		'state' => 'active',
+	)
+);
+$sql_db->insert(
+	'oj_ai_assessment_project_worksheets',
+	array(
+		'id'           => 1,
+		'project_id'   => 1,
+		'worksheet_id' => 1,
+	)
+);
 $sql_db->insert(
 	'oj_ai_assignments',
 	array(
-		'id'               => 1,
-		'context_type'     => $source['context_type'],
-		'context_id'       => $source['context_id'],
-		'context_revision' => $source['context_revision'],
-		'state'            => 'open',
+		'id'                              => 1,
+		'context_type'                    => $source['context_type'],
+		'context_id'                      => $source['context_id'],
+		'context_revision'                => $source['context_revision'],
+		'state'                           => 'open',
+		'worksheet_publication_public_id' => $visibility_publication_id,
+		'publication_hash'                => $visibility_hash,
 	)
 );
 $sql_db->insert(
@@ -225,6 +262,17 @@ try {
 	throw new RuntimeException( $message ? $message : $error->getMessage(), 0, $error );
 }
 g4_release_same( null, $sql_query->authorization_snapshot( $record['release_public_id'], 99 ), 'Another learner must not read the result.' );
+foreach ( array(
+	array( 'oj_ai_worksheet_publications', 'state', 'withdrawn', 'active' ),
+	array( 'oj_ai_worksheet_publications', 'publication_hash', str_repeat( '0', 64 ), $visibility_hash ),
+	array( 'oj_ai_worksheets', 'state', 'archived', 'published' ),
+	array( 'oj_ai_assessment_projects', 'state', 'archived', 'active' ),
+) as list( $table, $column, $blocked, $restored ) ) {
+	$sql_db->connection->prepare( 'UPDATE ' . $table . ' SET ' . $column . ' = ? WHERE id = 1' )->execute( array( $blocked ) );
+	g4_release_same( null, $sql_query->authorization_snapshot( $record['release_public_id'], 42 ), 'Archived or mismatched publication must hide the result: ' . $table . '.' . $column );
+	$sql_db->connection->prepare( 'UPDATE ' . $table . ' SET ' . $column . ' = ? WHERE id = 1' )->execute( array( $restored ) );
+	g4_release_same( $record['release_public_id'], $sql_query->authorization_snapshot( $record['release_public_id'], 42 )['release_id'] ?? null, 'Restored authorized publication must be readable.' );
+}
 $sql_db->connection->exec( "UPDATE oj_ai_submission_release_revisions SET state = 'withdrawn'" );
 $withdrawn = $sql_query->authorization_snapshot( $record['release_public_id'], 42 );
 g4_release_same( 'withdrawn', $withdrawn['release_state'], 'The policy must receive the withdrawn state.' );

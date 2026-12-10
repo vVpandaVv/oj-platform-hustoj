@@ -131,6 +131,30 @@ final class Student_Result_Navigation_Database {
 g3_assert( in_array( 'sqlite', PDO::getAvailableDrivers(), true ), 'Run with -d extension=pdo_sqlite.' );
 $db = new Student_Result_Navigation_Database();
 $db->insert( 'oj_ai_assignments', $assignment );
+// Student reads only list assignments whose publication is active and whose worksheet is not archived.
+$db->insert(
+	'oj_ai_worksheets',
+	array(
+		'id'    => 1,
+		'state' => 'active',
+	)
+);
+$db->insert(
+	'oj_ai_worksheet_publications',
+	array_intersect_key(
+		array_replace(
+			$publication,
+			array(
+				'id'               => 1,
+				'public_id'        => $assignment['worksheet_publication_public_id'],
+				'worksheet_id'     => 1,
+				'state'            => 'active',
+				'publication_hash' => $assignment['publication_hash'],
+			)
+		),
+		( new Schema_Catalog() )->tables()['oj_ai_worksheet_publications']->columns()
+	)
+);
 foreach ( $targets as $target ) {
 	$db->insert( 'oj_ai_assignment_targets', $target );
 }

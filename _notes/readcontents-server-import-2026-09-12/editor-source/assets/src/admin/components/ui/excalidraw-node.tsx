@@ -38,7 +38,7 @@ export function ExcalidrawElement(
         </div>
         <div className="h-[520px] min-h-[360px] w-full">
           {Excalidraw ? (
-            <Excalidraw {...excalidrawProps} />
+            <Excalidraw {...excalidrawProps} viewModeEnabled={readOnly} />
           ) : (
             <div className="flex h-full items-center justify-center text-muted-foreground text-sm">
               Drawing editor is loading...

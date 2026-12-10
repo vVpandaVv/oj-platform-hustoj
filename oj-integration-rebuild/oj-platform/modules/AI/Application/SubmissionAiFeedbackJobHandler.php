@@ -159,7 +159,9 @@ final class SubmissionAiFeedbackJobHandler implements JobHandler
                 new AiTaskRequest(
                     'submission_feedback',
                     FeedbackInputFactory::CONTRACT_VERSION,
-                    $input
+                    $input,
+                    [],
+                    $actor->userId()
                 )
             );
             $content = $this->outputs->validate($response->output());

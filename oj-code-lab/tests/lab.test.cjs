@@ -57,6 +57,9 @@ function app(options={}) {
   class Worker { constructor(){this.sent=[];workers.push(this);} postMessage(data){this.sent.push(data);if(data.type==='init' && options.autoReady!==false)queueMicrotask(()=>this.emit({type:'ready'}));} terminate(){this.terminated=true;} emit(data){this.onmessage({data});} }
   const document={querySelector:()=>root,createElement:tag=>Object.assign(new Element(tag),{ownerDocument:document}),createTextNode:text=>Object.assign(new Element('text'),{textContent:text,ownerDocument:document}),addEventListener:(_,cb)=>{document.ready=cb;}};
   root.ownerDocument=document;
+  for (const [action,label] of [['add-cell','여기에 코드 셀 추가'],['add-text-cell','여기에 텍스트 셀 추가']]) {
+    const button=root.querySelector(`[data-action="${action}"]`);button.tag='button';button.type='button';button.setAttribute('aria-label',label);
+  }
   const window={crossOriginIsolated:true,addEventListener:(type,fn)=>events[type]=fn,setInterval:fn=>timers.push(fn),setTimeout:()=>0};
   const context={document,window,Worker,SharedArrayBuffer,Atomics,TextEncoder,TextDecoder,setTimeout,clearTimeout,console,fetch:(url,options)=>new Promise((resolve,reject)=>requests.push({url,options,resolve,reject}))};
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../resources/js/worker-runtime.js'),'utf8'),context);
@@ -126,7 +129,10 @@ test('manual width preserves the pending run, unsaved code and original editor',
   assert.equal(run.code,'print(42)');
   for(const expected of ['wide',null]){
     a.action('notebook-width');
-    assert.equal(control.getAttribute('data-ojp-layout'),expected);
+    assert.equal(a.root.getAttribute('data-ojp-layout'),expected);
+    assert.equal(a.root.getAttribute('data-ojp-content-layout'),expected?'':null);
+    assert.equal(control.getAttribute('aria-pressed'),expected?'true':'false');
+    assert.equal(control.textContent,expected?'기본 폭으로':'넓게 보기');
     assert.equal(a.workers.length,1);assert.ok(!worker.terminated);assert.equal(worker.sent.length,2);
     assert.equal(a.requests.length,1);assert.equal(cellRows(a)[0].querySelector('.ocl-code'),editor);assert.ok(isDirty(a));
   }
@@ -239,11 +245,11 @@ test('a superseded run cannot remove the newest running indicator or append stal
 
 
 function cellRows(a) { return a.field('cells').querySelectorAll('[data-cell-id]'); }
-function insertControls(a) { return a.field('cells').querySelectorAll('.ocl-btn-insert'); }
+function insertControls(a) { return [...a.field('cells').querySelectorAll('.ocl-btn-insert'), a.root.querySelector('[data-action="add-cell"]')]; }
 function setCode(row,code) { const textarea=row.querySelector('.ocl-code'); textarea.value=code; textarea.fire('input'); }
 function assertInsertionLayout(a) {
   const rows=cellRows(a), children=a.field('cells').children;
-  assert.equal(children.length,rows.length*2+1);
+  assert.equal(children.length,rows.length*2);
   children.forEach((child,index)=>assert.ok(child.classList.contains(index%2?'ocl-cell':'ocl-cell-insert')));
   assert.equal(insertControls(a).length,rows.length+1);
 }

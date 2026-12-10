@@ -13,7 +13,11 @@ use JsonException;
 
 final class AiHttpJson
 {
-    public function __construct(private readonly AiHttpTransport $transport, private readonly ?AiUsageRecorder $usage = null)
+    private array $registeredCatalogs = [];
+
+    public function __construct(private readonly AiHttpTransport $transport, private readonly ?AiUsageRecorder $usage = null,
+        private readonly ?\CodingPanda\OjPlatform\Modules\Settings\Application\AiManagerSigner $managerSigner = null,
+        private readonly ?\CodingPanda\OjPlatform\Modules\Settings\Contract\AiManagerCatalogReceiptStore $managerReceipts = null)
     {
     }
 
@@ -43,6 +47,8 @@ final class AiHttpJson
         array $body,
         bool $geminiAuthentication = false
     ): array {
+        $this->registerCatalog($profile, $path === '/v1/connection-test');
+        $body = $this->managerSigner?->prepareBody($profile, $path, $body) ?? $body;
         try {
             $encoded = json_encode(
                 $body,
@@ -60,6 +66,7 @@ final class AiHttpJson
         $headers = $geminiAuthentication
             ? $this->geminiHeaders($profile)
             : $this->headers($profile);
+        $headers = $this->managerSigner?->headers($profile, $path, $encoded, $headers) ?? $headers;
 
         $this->usage?->sending($headers['X-OJ-Request-Id']);
         $response = $this->transport->request(
@@ -74,7 +81,7 @@ final class AiHttpJson
         if (($body['stream'] ?? false) === true && $path === '/api/chat') {
             $response = $this->assembleOllamaStream($response);
         }
-        return $this->decode($response, true, $path === '/api/chat' && ($body['truncate'] ?? null) === false);
+        return $this->decode($response, true, $path === '/api/chat' && ($body['truncate'] ?? null) === false, isset($headers['X-OJ-Delegation']));
     }
 
     public function postEvents(AiProviderProfile $profile, string $path, array $body, bool $sse, callable $receive, bool $gemini = false): void
@@ -82,8 +89,12 @@ final class AiHttpJson
         if (! $this->transport instanceof \CodingPanda\OjPlatform\Modules\Settings\Contract\StreamingAiHttpTransport) {
             throw new AiProviderException('transport_unavailable', '이 HTTP 전송기는 실시간 AI 수신을 지원하지 않습니다.', false);
         }
+        $this->registerCatalog($profile);
+        $body = $this->managerSigner?->prepareBody($profile, $path, $body) ?? $body;
         $headers = $gemini ? $this->geminiHeaders($profile) : $this->headers($profile);
         $headers['Accept'] = $sse ? 'text/event-stream' : 'application/x-ndjson';
+        $encoded = json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $headers = $this->managerSigner?->headers($profile, $path, $encoded, $headers) ?? $headers;
         $this->usage?->sending($headers['X-OJ-Request-Id']);
         $metadata = [];
         $decoder = new AiEventStreamDecoder($sse, static function (array $event) use ($receive, &$metadata): void {
@@ -92,13 +103,36 @@ final class AiHttpJson
             $receive($event);
         });
         $response = $this->transport->requestStream('POST', $this->url($profile->baseUrl(), $path), $headers,
-            json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            $encoded,
             3, $profile->timeoutSeconds(), $profile->resolvedIps(), [$decoder, 'push']);
         if ($response->statusCode() < 200 || $response->statusCode() >= 300) {
-            $this->decode($response, true, $path === '/api/chat' && ($body['truncate'] ?? null) === false);
+            $this->decode($response, true, $path === '/api/chat' && ($body['truncate'] ?? null) === false, isset($headers['X-OJ-Delegation']));
         }
         try { $decoder->finish(); }
         finally { $this->usage?->received($response->statusCode(), $metadata); }
+    }
+
+    private function registerCatalog(AiProviderProfile $profile, bool $force = false): void
+    {
+        $payload = $this->managerSigner?->catalogPayload($profile);
+        if ($payload === null) { return; }
+        $key = $this->managerSigner->catalogCacheKey($profile);
+        $hash = $payload['catalog_hash'];
+        $cached = $this->registeredCatalogs[$key] ?? null;
+        if (!$force && ((is_array($cached) && $cached['hash'] === $hash && $cached['expires'] > time())
+            || $this->managerReceipts?->has($key, $hash))) { return; }
+        $body = json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $headers = $this->managerSigner->headers($profile, '/v1/task-catalog', $body, $this->headers($profile));
+        $response = $this->transport->request('POST', $this->url($profile->baseUrl(), '/v1/task-catalog'),
+            $headers, $body, 3, min(30, $profile->timeoutSeconds()), $profile->resolvedIps());
+        if ($response->statusCode() === 404) { throw new \DomainException('AI Manager가 업무 자동 등록을 지원하지 않습니다. 서버를 호환 버전으로 업데이트하세요.'); }
+        $reply = $this->decode($response, false, false, true);
+        if (($reply['registered'] ?? null) !== true || ($reply['catalog_hash'] ?? null) !== $hash
+            || ($reply['task_count'] ?? null) !== count($payload['tasks']) || ($reply['protocol_version'] ?? null) !== 1) {
+            throw new \DomainException('AI Manager 업무 자동 등록 응답을 확인하지 못했습니다. 서버를 호환 버전으로 업데이트하세요.');
+        }
+        $this->registeredCatalogs[$key] = ['hash' => $hash, 'expires' => time() + 300];
+        $this->managerReceipts?->remember($key, $hash);
     }
 
     private function assembleOllamaStream(AiHttpResponse $response): AiHttpResponse
@@ -191,7 +225,7 @@ final class AiHttpJson
     /**
      * @return array<string, mixed>
      */
-    private function decode(AiHttpResponse $response, bool $recordUsage = false, bool $wholeContextRequired = false): array
+    private function decode(AiHttpResponse $response, bool $recordUsage = false, bool $wholeContextRequired = false, bool $managerSigned = false): array
     {
         $status = $response->statusCode();
         $decoded = null;
@@ -203,6 +237,34 @@ final class AiHttpJson
         }
         if ($recordUsage) { $this->usage?->received($status, is_array($decoded) ? $decoded : []); }
         if ($status < 200 || $status >= 300) {
+            if ($managerSigned && is_array($decoded)) {
+                $code = $decoded['detail']['code'] ?? $decoded['error']['code'] ?? null;
+                $message = match ($code) {
+                    'invalid_delegation', 'delegation_required' => 'AI Manager 서명 검증 실패: 서명자·공개키·연결 키 ID와 서버 시각을 확인하세요.',
+                    'delegation_replayed' => 'AI Manager가 이미 사용한 서명을 거부했습니다. 새 요청으로 다시 검사하세요.',
+                    'authorization_revoked' => 'AI Manager 요청 권한이나 서명자가 회수·만료되었습니다.',
+                    'task_forbidden' => 'AI Manager에서 현재 역할의 업무 분류를 허용하지 않았습니다. 서버의 요청 권한을 확인하세요.',
+                    'task_catalog_required', 'task_not_registered', 'task_catalog_changed', 'task_contract_mismatch', 'task_category_mismatch', 'task_disabled' => 'AI Manager의 자동 등록 업무·계약이 현재 요청과 다릅니다. 공통 AI 연결에서 후보 연결 검사를 다시 실행하세요.',
+                    'task_catalog_invalid', 'task_catalog_conflict' => 'AI Manager 업무 등록 목록을 확인하지 못했습니다. 코어와 서버를 호환 버전으로 업데이트하세요.',
+                    'role_model_forbidden' => 'AI Manager에서 현재 역할에 이 모델을 허용하지 않았습니다.',
+                    'role_output_limit', 'role_context_limit' => 'AI Manager의 역할별 토큰 한도를 넘었습니다. 작업 배정과 서버 정책을 확인하세요.',
+                    'server_limit_exceeded', 'omlx_options_limit', 'model_context_limit' => 'AI Manager의 선택 모델·실행기 토큰 한도를 넘었습니다. 모델 옵션과 실행기 한도를 확인하세요.',
+                    'model_options_invalid', 'model_capabilities_unsupported' => 'AI Manager의 선택 모델 옵션·입력 형식 등록을 확인할 수 없습니다. 모델 설정을 확인하세요.',
+                    'runtime_capabilities_unsupported', 'runtime_capabilities_unavailable' => 'AI Manager 실행기의 현재 한도 협상을 지원하지 않거나 읽지 못했습니다. 서버 개발본과 실행기 설정을 확인하세요.',
+                    'model_changed', 'runtime_changed' => 'AI Manager 모델·실행기 설정이 검사 중 변경되었습니다. 새로 검사하세요.',
+                    'role_images_forbidden', 'role_image_limit' => 'AI Manager의 역할별 이미지 권한·개수 한도를 확인하세요. 이미지를 제외한 채점은 하지 않았습니다.',
+                    'model_images_unsupported' => 'AI Manager의 선택 모델이 이미지 입력을 지원하지 않습니다. 비전 모델을 선택하세요.',
+                    'invalid_image', 'image_mime_mismatch', 'image_hash_mismatch', 'image_metadata_invalid', 'image_attachment_mismatch' => 'AI Manager가 이미지 바이트·형식·문항 연결을 검증하지 못했습니다. 원본 첨부를 확인하세요.',
+                    'image_too_large', 'images_too_large', 'image_dimensions_exceeded', 'too_many_images' => 'AI Manager의 이미지 크기·해상도·개수 한도를 넘었습니다. 텍스트만으로 채점하지 않고 중단했습니다.',
+                    'mixed_content_order_unsupported' => '선택 모델의 대화 형식이 텍스트·이미지 연결 순서를 보존하지 못했습니다. 지원되는 비전 모델·실행기를 확인하세요.',
+                    'output_validation_failed' => 'AI Manager의 생성 응답이 요청한 출력 계약을 통과하지 못했습니다. 평가를 확정하지 않았습니다.',
+                    'role_stream_forbidden' => 'AI Manager에서 현재 역할의 스트리밍을 허용하지 않았습니다.',
+                    'stream_policy_conflict' => 'AI Manager의 저장된 스트리밍 정책과 요청 옵션이 다릅니다. 양쪽 설정을 확인하세요.',
+                    'public_gate_not_ready' => 'AI Manager 공개 API의 서명·인증·프록시 준비 상태를 확인하세요.',
+                    default => null,
+                };
+                if ($message !== null) { throw new AiProviderException('manager_' . $code, $message, false); }
+            }
             $providerError = is_array($decoded) ? ($decoded['error'] ?? null) : null;
             if (is_array($providerError)) { $providerError = $providerError['message'] ?? null; }
             if ($wholeContextRequired && in_array($status, [400, 413, 500], true)
@@ -286,4 +348,6 @@ final class AiHttpJson
     {
         return bin2hex(random_bytes(16));
     }
+
+    public function usesManager(AiProviderProfile $profile): bool { return $this->managerSigner?->usesProfile($profile) ?? false; }
 }

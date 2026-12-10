@@ -33,19 +33,24 @@ final class Check_Repository {
         // no-match range UPDATE still locks an InnoDB index gap under RR and
         // deadlocks with an unrelated learner's first question INSERT. Observe
         // expired candidates without a write lock, then update only exact rows.
-        $expired = $wpdb->get_results($wpdb->prepare('SELECT id FROM ' . Installer::checks_table() . ' WHERE user_id = %d AND status = %s AND expires_at_ms <= %d ORDER BY id ASC', $user_id, 'pending', $now_ms), ARRAY_A);
+        $expired = $wpdb->get_results($wpdb->prepare('SELECT id,activity_ids_json FROM ' . Installer::checks_table() . ' WHERE user_id = %d AND status = %s AND expires_at_ms <= %d ORDER BY id ASC', $user_id, 'pending', $now_ms), ARRAY_A);
         if (! is_array($expired) || '' !== (string) $wpdb->last_error) { return null; }
+        $hidden=Assessment_Archive::hidden_checks($expired);
         foreach ($expired as $candidate) {
+            if ($hidden[$candidate['id']]) continue;
             if (false === $wpdb->query($wpdb->prepare(
                 'UPDATE ' . Installer::checks_table() . ' SET status = CASE WHEN window_end_ms IS NOT NULL AND expires_at_ms >= window_end_ms THEN %s ELSE %s END WHERE id = %d AND user_id = %d AND status = %s AND expires_at_ms <= %d',
                 'invalidated', 'unanswered', (int) $candidate['id'], $user_id, 'pending', $now_ms
             ))) { return null; }
         }
-        $row = $wpdb->get_row($wpdb->prepare(
-            'SELECT * FROM ' . Installer::checks_table() . ' WHERE user_id = %d AND status = %s ORDER BY id DESC LIMIT 1',
+        $rows = $wpdb->get_results($wpdb->prepare(
+            'SELECT * FROM ' . Installer::checks_table() . ' WHERE user_id = %d AND status = %s ORDER BY id DESC',
             $user_id, 'pending'
         ), ARRAY_A);
-        return is_array($row) ? self::decode($row) : null;
+        if (!is_array($rows) || '' !== (string)$wpdb->last_error) return null;
+        $hidden=Assessment_Archive::hidden_checks($rows);
+        foreach ($rows as $row) if (!$hidden[$row['id']]) return self::decode($row);
+        return null;
     }
 
     /** Does not classify expiry before the caller rechecks the schedule. */

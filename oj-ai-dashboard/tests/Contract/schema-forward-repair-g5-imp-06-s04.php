@@ -976,6 +976,19 @@ foreach ( array( '평가 정책', '기본 루브릭', '학생 제출 평가', 'A
 	g5_s04_assert( ! str_contains( $page_body, $forbidden ), 'C75 recovery Page exposed an unrelated settings workflow: ' . $forbidden );
 }
 g5_s04_same( 'operations.schema.repair.view', $page_recovery_policy->request?->action_key(), 'C75 recovery Page action drifted.' );
+$cause_bridge = new \OJAI\Dashboard\Platform\Addon_Runtime_Bridge();
+$cause_bridge->mark_unavailable( 'schema_not_installed' );
+$cause_body = (string) ( new External_Ai_Consent_Settings_Page_Handler(
+	$page_policy,
+	Addon_Manifest::CONSOLE_SETTINGS,
+	$page_recovery_policy,
+	new G5_S04_State( Schema_Repair_State::not_required() ),
+	$cause_bridge
+) )->handle( new AddonPageRequestV1( Addon_Manifest::CONSOLE_SETTINGS, 77, array(), array(), 'ko_KR', 'g5-s04-page-correlation-0002' ) )->body();
+foreach ( array( 'data-runtime-code="schema_not_installed"', '<strong>원인</strong>', '다시 활성화', '<code>schema_not_installed</code>' ) as $marker ) {
+	g5_s04_assert( str_contains( $cause_body, $marker ), 'Recovery Page must name the runtime cause: ' . $marker );
+}
+g5_s04_assert( ! str_contains( $page_body, 'data-runtime-code=' ), 'Recovery Page without a runtime bridge must not invent a cause.' );
 g5_s04_same( array( Addon_Capabilities::MANAGE_MIGRATIONS ), $page_recovery_policy->request?->required_capabilities(), 'C75 recovery Page capability drifted.' );
 
 /**

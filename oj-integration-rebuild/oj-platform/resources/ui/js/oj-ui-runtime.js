@@ -12,14 +12,241 @@
     }
   });
 
-  document.addEventListener('click', function (event) {
-    if (!(event.target instanceof Element)) { return; }
-    var choice = event.target.closest('.ojp-matrix-tools details[open] a[href^="#assessment-column-"]');
-    if (choice) { choice.closest('details').open = false; }
-  });
-
   function byId(id) {
     return id ? document.getElementById(id) : null;
+  }
+
+  function initializeAuthoringNavigation(nav) {
+    var editor = nav.closest('[data-ojp-problem-editor]');
+    if (!editor) { return; }
+    var items = Array.from(nav.querySelectorAll('a[href^="#"]')).map(function (link) {
+      var section = byId(link.getAttribute('href').slice(1));
+      return section && editor.contains(section) ? { link: link, section: section } : null;
+    }).filter(Boolean);
+    if (!items.length) { return; }
+    var savebar = editor.querySelector('.ojp-authoring-savebar');
+    var scrollRoot = document.scrollingElement || document.documentElement;
+    for (var parent = editor.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+      if (/(auto|scroll)/.test(window.getComputedStyle(parent).overflowY) && parent.scrollHeight > parent.clientHeight) {
+        scrollRoot = parent;
+        break;
+      }
+    }
+    var scheduled = false;
+    function update() {
+      if (savebar) {
+        var reserved = (parseFloat(window.getComputedStyle(savebar).top) || 0) + savebar.offsetHeight + 12;
+        if (editor.style.getPropertyValue('--ojp-authoring-offset') !== reserved + 'px') {
+          editor.style.setProperty('--ojp-authoring-offset', reserved + 'px');
+        }
+      }
+      var offset = parseFloat(window.getComputedStyle(items[0].section).scrollMarginTop) || 0;
+      var viewportBottom = window.innerHeight;
+      if (scrollRoot !== document.scrollingElement && scrollRoot !== document.documentElement) {
+        var rootRect = scrollRoot.getBoundingClientRect();
+        offset = Math.max(offset, rootRect.top + scrollRoot.clientTop);
+        viewportBottom = Math.min(viewportBottom, rootRect.bottom);
+      }
+      if (savebar) {
+        var barRect = savebar.getBoundingClientRect();
+        if (barRect.top < viewportBottom && barRect.bottom > 0) { offset = Math.max(offset, barRect.bottom + 12); }
+      }
+      var current = items[0];
+      items.forEach(function (item) {
+        if (item.section.getBoundingClientRect().top <= offset + 1) { current = item; }
+      });
+      var last = items[items.length - 1];
+      var lastRect = last.section.getBoundingClientRect();
+      if (scrollRoot.scrollTop > 0 && scrollRoot.scrollTop + scrollRoot.clientHeight >= scrollRoot.scrollHeight - 2
+          && lastRect.top < viewportBottom && lastRect.bottom > offset) { current = last; }
+      items.forEach(function (item) {
+        if (item === current) { item.link.setAttribute('aria-current', 'location'); }
+        else { item.link.removeAttribute('aria-current'); }
+      });
+    }
+    function schedule() {
+      if (scheduled) { return; }
+      scheduled = true;
+      window.requestAnimationFrame(function () { scheduled = false; update(); });
+    }
+    document.addEventListener('scroll', schedule, { capture: true, passive: true });
+    document.addEventListener('load', schedule, true);
+    window.addEventListener('resize', schedule);
+    window.addEventListener('hashchange', schedule);
+    window.addEventListener('pageshow', schedule);
+    if (typeof ResizeObserver === 'function') {
+      var observer = new ResizeObserver(schedule);
+      items.forEach(function (item) { observer.observe(item.section); });
+      if (savebar) { observer.observe(savebar); }
+    }
+    update();
+  }
+
+  function initializeGradebookLayout(root) {
+    var dialog = root.querySelector('[data-layout-dialog]');
+    var opener = root.querySelector('[data-layout-open]');
+    var form = root.querySelector('[data-layout-form]');
+    if (!dialog || !opener || !form || typeof dialog.showModal !== 'function' || !window.fetch || !window.crypto) { return; }
+    var list = form.querySelector('[data-layout-list]');
+    var mode = form.querySelector('[data-layout-mode]');
+    var search = form.querySelector('[data-layout-search]');
+    var provider = form.querySelector('[data-layout-provider]');
+    var providerStatus = form.querySelector('[data-layout-provider-status]');
+    var counter = form.querySelector('[data-layout-count]');
+    var empty = form.querySelector('[data-layout-empty]');
+    var status = form.querySelector('[data-layout-status]');
+    var originalRows = Array.from(list.children);
+    var originalChecks = originalRows.map(function (row) { return row.querySelector('input').checked; });
+    var originalMode = mode.value;
+    var busy = false;
+    var request = null;
+
+    function rows() { return Array.from(list.children); }
+    function message(text, error) {
+      status.textContent = text;
+      status.hidden = !text;
+      status.className = error ? 'ojp-notice ojp-notice--danger' : 'ojp-form-note';
+    }
+    function update() {
+      var query = search.value.trim().toLocaleLowerCase();
+      var providerId = provider ? provider.value : '';
+      var selectedProvider = provider && providerId ? provider.selectedOptions[0] : null;
+      var providerState = selectedProvider ? selectedProvider.getAttribute('data-status') : '';
+      var filtering = !!query || !!providerId;
+      var items = rows();
+      var visible = 0;
+      var selected = 0;
+      items.forEach(function (row, index) {
+        row.hidden = (!!query && !row.textContent.toLocaleLowerCase().includes(query))
+          || (!!providerId && row.getAttribute('data-provider') !== providerId);
+        if (!row.hidden) { visible++; }
+        if (row.querySelector('input').checked) { selected++; }
+        row.querySelector('[data-layout-move="up"]').disabled = busy || filtering || index === 0;
+        row.querySelector('[data-layout-move="down"]').disabled = busy || filtering || index === items.length - 1;
+      });
+      counter.textContent = '선택 ' + selected + ' / 전체 ' + items.length + '개 · 현재 목록 ' + visible + '개';
+      form.querySelectorAll('[data-layout-select]').forEach(function (button) { button.disabled = busy || visible === 0; });
+      empty.hidden = !filtering || visible > 0 || (!query && ['empty','unavailable'].includes(providerState));
+      if (providerStatus) {
+        providerStatus.textContent = providerState === 'unavailable'
+          ? '선택한 도구의 평가 목록을 확인하지 못했습니다. 기존 선택은 유지됩니다.'
+          : providerState === 'empty' ? '선택한 도구에서 추가할 수 있는 평가가 없습니다.' : '';
+        providerStatus.hidden = !providerStatus.textContent;
+      }
+    }
+    function reset() {
+      originalRows.forEach(function (row, index) {
+        list.append(row);
+        row.querySelector('input').checked = originalChecks[index];
+      });
+      mode.value = originalMode;
+      search.value = '';
+      if (provider) { provider.value = ''; }
+      message('');
+      update();
+    }
+    function close() { if (!busy) { dialog.close(); } }
+    opener.hidden = false;
+    opener.addEventListener('click', function () {
+      reset();
+      dialog.showModal();
+      search.focus({preventScroll:true});
+    });
+    root.querySelectorAll('[data-layout-close]').forEach(function (button) { button.addEventListener('click', close); });
+    dialog.addEventListener('close', function () { opener.focus({preventScroll:true}); });
+    dialog.addEventListener('cancel', function (event) { if (busy) { event.preventDefault(); } });
+    dialog.addEventListener('click', function (event) {
+      if (event.target !== dialog || busy) { return; }
+      var bounds = dialog.getBoundingClientRect();
+      if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) { close(); }
+    });
+    search.addEventListener('input', update);
+    if (provider) { provider.addEventListener('change', update); }
+    search.addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); } });
+    mode.addEventListener('change', function () {
+      if (mode.value === 'all') { rows().forEach(function (row) { row.querySelector('input').checked = row.getAttribute('data-default-included') !== '0'; }); }
+      update();
+    });
+    list.addEventListener('change', function (event) {
+      if (event.target.matches('input[type="checkbox"]')) { mode.value = 'selected'; update(); }
+    });
+    form.addEventListener('click', function (event) {
+      var bulk = event.target.closest('[data-layout-select]');
+      var move = event.target.closest('[data-layout-move]');
+      if (bulk) {
+        mode.value = 'selected';
+        rows().forEach(function (row) {
+          if (!row.hidden) { row.querySelector('input').checked = bulk.getAttribute('data-layout-select') === 'all'; }
+        });
+        update();
+      }
+      if (move && !move.disabled) {
+        var row = move.closest('[data-layout-item]');
+        var adjacent = move.getAttribute('data-layout-move') === 'up' ? row.previousElementSibling : row.nextElementSibling;
+        if (adjacent) {
+          if (move.getAttribute('data-layout-move') === 'up') { list.insertBefore(row, adjacent); }
+          else { list.insertBefore(adjacent, row); }
+          mode.value = 'selected';
+          update();
+          var focus = move.disabled ? row.querySelector('[data-layout-move]:not(:disabled)') || row.querySelector('input') : move;
+          focus.focus({preventScroll:true});
+          // Adjust only this list to keep the moved control visible, never the page.
+          var bounds = list.getBoundingClientRect();
+          var target = row.getBoundingClientRect();
+          if (target.height > bounds.height) { target = focus.getBoundingClientRect(); }
+          if (target.top < bounds.top) { list.scrollTop -= bounds.top - target.top; }
+          else if (target.bottom > bounds.bottom) { list.scrollTop += target.bottom - bounds.bottom; }
+        }
+      }
+    });
+    form.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      if (busy || form.getAttribute('data-complete') !== '1') { return; }
+      var columns = rows().filter(function (row) { return row.querySelector('input').checked; })
+        .map(function (row) { return row.getAttribute('data-key'); });
+      var content = JSON.stringify({group:Number(form.getAttribute('data-group')), revision:Number(form.getAttribute('data-revision')),
+        input:{mode:mode.value, columns:mode.value === 'all' ? [] : columns}});
+      if (!request || request.content !== content) {
+        var identifier = window.crypto.randomUUID ? window.crypto.randomUUID() : Array.from(window.crypto.getRandomValues(new Uint8Array(16)))
+          .map(function (byte) { return byte.toString(16).padStart(2, '0'); }).join('');
+        request = {content:content, payload:JSON.stringify(Object.assign({commandId:identifier}, JSON.parse(content)))};
+      }
+      var data = new FormData(form);
+      data.set('payload', request.payload);
+      var controls = Array.from(form.querySelectorAll('button,input,select'));
+      var disabled = controls.map(function (control) { return control.disabled; });
+      busy = true;
+      controls.forEach(function (control) { control.disabled = true; });
+      form.setAttribute('aria-busy', 'true');
+      message('구성을 저장하고 있습니다.');
+      var controller = new AbortController();
+      var timeout = window.setTimeout(function () { controller.abort(); }, 20000);
+      try {
+        var response = await window.fetch(form.getAttribute('action'), {method:'POST', credentials:'same-origin', cache:'no-store', body:data,
+          signal:controller.signal, headers:{Accept:'application/json'}});
+        var unconfirmed = '저장 결과를 확인하지 못했습니다. 선택 내용은 유지됩니다. 로그인 상태를 확인하고 다시 저장하세요.';
+        if (response.redirected) { throw new Error(unconfirmed); }
+        var result;
+        try { result = await response.json(); } catch (error) { throw new Error(unconfirmed); }
+        if (!result || typeof result !== 'object' || Array.isArray(result)) { throw new Error(unconfirmed); }
+        if (!response.ok || result.ok !== true) {
+          throw new Error(result.ok === false && [400,403,409].includes(response.status) && typeof result.message === 'string' ? result.message : unconfirmed);
+        }
+        message('성적표 구성을 저장했습니다.');
+        window.location.reload();
+      } catch (error) {
+        message(error.name === 'AbortError' || error instanceof TypeError
+          ? '저장 결과를 확인하지 못했습니다. 선택 내용은 유지됩니다. 다시 저장하면 같은 요청의 결과를 확인합니다.'
+          : error.message || '저장하지 못했습니다. 선택 내용을 유지하고 다시 시도하세요.', true);
+      } finally {
+        window.clearTimeout(timeout);
+        busy = false;
+        form.removeAttribute('aria-busy');
+        controls.forEach(function (control, index) { control.disabled = disabled[index]; });
+        update();
+      }
+    });
+    update();
   }
 
   function initializeMessageNotifications() {
@@ -4146,6 +4373,8 @@
     // problem statement's rich-text render, or an unrelated dashboard card —
     // can never prevent critical forms (like code submission) from wiring up.
     safeEach('[data-ojp-assessment-width]', initializeAssessmentWidth);
+    safeEach('[data-ojp-authoring-nav]', initializeAuthoringNavigation);
+    safeEach('[data-ojp-gradebook-layout]', initializeGradebookLayout);
     safeEach('[data-ojp-tabs]', initializeTabs);
     safeEach('[data-ojp-task-filters]', initializeTaskFilter);
     safeEach('[data-ojp-bulk-select]', initializeBulkSelection);

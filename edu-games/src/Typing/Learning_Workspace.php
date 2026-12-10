@@ -19,6 +19,7 @@ final class Learning_Workspace {
     private static function authorizedPage(array $q): array {
         $actor=get_current_user_id();
         $teacher=$q['teacher']??null;
+        if (!$teacher && in_array($q['view']??null,['gradebook_candidates','gradebook_selected'],true)) return [];
         if (!$actor || ($q['actor_id']??null)!==$actor || !is_bool($teacher) || !is_array($q['group_ids']??null)
             || !in_array($q['scope']??null,['choices','resolve','assessments'],true)
             || !($teacher ? Capabilities::can_manage() : Capabilities::can_play())) return [];
@@ -59,8 +60,35 @@ final class Learning_Workspace {
         return $groups ? self::page($q,$groups) : [];
     }
 
+    /** Group deployments, independently of whether a target has started a typing run. */
+    private static function candidates(array $q,array $groups): array {
+        global $wpdb;
+        $args=[];$authorized=[];
+        foreach ($groups as $group=>$ctx) { $authorized[]='SELECT %d AS gid,%s AS ctx';array_push($args,$group,$ctx); }
+        $slots=implode(' UNION ALL ',array_map(static fn($n)=>'SELECT '.$n.' AS n',range(0,11)));
+        $table=Repository::table('evaluations');
+        $where="e.status IN ('open','closed')";
+        if (!Capabilities::can_admin()) { $where.=' AND e.owner_id=%d';$args[]=$q['actor_id']; }
+        if (!empty($q['ref'])) {
+            if (!preg_match('/^typing:([1-9][0-9]{0,17}):([1-9][0-9]{0,17})$/D',$q['ref'],$m)) return [];
+            $where.=' AND e.id=%d AND g.gid=%d';array_push($args,(int)$m[1],(int)$m[2]);
+        }
+        $sql="SELECT DISTINCT e.id,e.title,e.status,g.gid FROM $table e CROSS JOIN ($slots) slot JOIN (".implode(' UNION ALL ',$authorized).") g
+            ON g.ctx=JSON_UNQUOTE(JSON_EXTRACT(e.config_json,CONCAT('$.contexts[',slot.n,'].id')))
+            AND JSON_UNQUOTE(JSON_EXTRACT(e.config_json,CONCAT('$.contexts[',slot.n,'].type')))='group'
+            WHERE $where ORDER BY e.id,g.gid LIMIT %d OFFSET %d";
+        array_push($args,min(100,max(0,(int)($q['limit']??0))),max(0,(int)($q['offset']??0)));
+        $rows=$wpdb->get_results($wpdb->prepare($sql,...$args),ARRAY_A);
+        if (!is_array($rows)||$wpdb->last_error!=='') throw new \RuntimeException('Typing deployment query failed.');
+        return array_map(static fn(array $r):array=>['ref'=>'typing:'.$r['id'].':'.$r['gid'],'title'=>$r['title'],
+            'group_id'=>(int)$r['gid'],'kind'=>'타이핑 평가','gradebook_default'=>$r['status']==='open',
+            'url'=>'/oj-console/addons/edu-games/typing-evaluations?evaluation='.$r['id']]
+            +($r['status']==='closed'?['gradebook_note'=>'보관한 평가입니다. 전체 자동 표시에서는 제외되며 직접 선택할 수 있습니다.']:[]),$rows);
+    }
+
     private static function page(array $q,array $groups): array {
         global $wpdb;
+        if ($q['teacher'] && $q['scope']==='assessments' && ($q['view']??null)==='gradebook_candidates') return self::candidates($q,$groups);
         $assessment=$q['scope']==='assessments';
         $statusOnly=$assessment&&in_array($q['view']??null,['today','submissions','teacher_today'],true);
         $args=[];$authorized=[];
@@ -81,6 +109,7 @@ final class Learning_Workspace {
             (JSON_TYPE(t.groups_json)='ARRAY' AND JSON_CONTAINS(t.groups_json,$label)
             AND NOT EXISTS (SELECT 1 FROM ($slots) other WHERE other.n<>slot.n AND ".$field('other','label')."=$label)))"];
         if (!$q['teacher']) {
+            $where[]="e.status='open'";
             $where[]='t.user_id=%d';$args[]=$q['actor_id'];
         } elseif (!Capabilities::can_admin()) {
             $where[]='e.owner_id=%d';$args[]=$q['actor_id'];

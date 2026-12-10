@@ -233,31 +233,6 @@
 	stroke-width: 2;
 }
 
-.code-typing-block.eg-focused .et-rhythm {
-	max-width: none;
-}
-
-.code-typing-block.eg-focused {
-	width: 100%;
-	max-width: 1440px;
-}
-
-.code-typing-block.eg-focused .et-rhythm > header {
-	padding-block: 0 10px;
-}
-
-.code-typing-block.eg-focused .et-rhythm > header :is(h3,[data-r="back"],[data-r="expand"]) {
-	display: none;
-}
-
-.code-typing-block.eg-focused .et-r-actions {
-	margin-inline-start: auto;
-}
-
-.code-typing-block.eg-focused .et-r-deck {
-	height: var(--keybeat-deck-height, 40dvh);
-}
-
 .et-r-runsetup {
 	padding: 10px 0 6px;
 	font: 550 13px / 1.4 system-ui;

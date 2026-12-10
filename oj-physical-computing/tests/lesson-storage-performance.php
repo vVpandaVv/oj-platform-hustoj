@@ -20,15 +20,22 @@ $db->pdo->exec('DELETE FROM wp_oj_physical_computing_exercises WHERE id=19999');
 $db->queries = []; $rows = $repo->publicExercises(0, 21);
 verify(count($rows) === 21 && !isset($rows[0]['starterProject']), 'Public problem page reads metadata with a large invalid JSON source');
 verify(count($db->queries) === 1 && !preg_match('/json|COUNT\(|OFFSET/i', $db->queries[0]) && str_contains(lessonPlan($db, $db->queries[0]), 'site_recent'), 'Public library uses one bounded site index query without membership or payload scans');
-$db->queries = []; $rows = $repo->assignments(range(1, 100), 0, 21);
+$db->queries = []; $rows = $repo->assignments(range(1, 100), 0, 21, false);
 verify(count($rows) === 21 && $rows[0]['id'] === 20000 && $rows[1]['id'] === 19999, 'Mixed active/withdrawn/missing-source assignment snapshots do not create pagination holes');
 verify(!$rows[1]['sourceAvailable'] && !$rows[1]['workAvailable'], 'A missing source is retained as a read-only course-history snapshot');
 $sql = $db->queries[0]; $joinAt = strpos($sql, ' LEFT JOIN ');
 verify(count($db->queries) === 1 && substr_count($sql, 'ORDER BY id DESC LIMIT 21') === 100 && $joinAt !== false && strpos($sql, 'eligible ON eligible.id=a.id') < $joinAt, 'Each of 100 courses bounds 21 candidate keys before the one source-metadata join');
 verify(!preg_match('/data_json|project_json|result_json|COUNT\(|OFFSET/i', $sql) && str_contains(lessonPlan($db, $sql), 'assignment_class_records'), 'Assignment listing uses covering class/id candidates without payload hydration or row-by-row database calls');
 $seen = []; $before = 0;
-for ($page = 0; $page < 7; $page++) { $batch = $repo->assignments(range(1, 100), $before, 50); foreach ($batch as $row) { $seen[] = $row['id']; } $before = end($batch)['id']; }
+for ($page = 0; $page < 7; $page++) { $batch = $repo->assignments(range(1, 100), $before, 50, false); foreach ($batch as $row) { $seen[] = $row['id']; } $before = end($batch)['id']; }
 verify(count($seen) === 350 && count(array_unique($seen)) === 350 && $seen === range(20000, 19651), 'Assignment cursors traverse 350 mixed lifecycle rows exactly once');
+$db->queries=[];$studentRows=$repo->assignments(range(1,100),0,21);$studentSql=$db->queries[0];
+verify(count($studentRows)===21&&!array_filter($studentRows,static fn($r)=>$r['archived'])&&count($db->queries)===1&&substr_count($studentSql,'AND archived=0')===100,'Student metadata candidate queries filter archive before each of 100 bounded course cursors');
+verify(!preg_match('/data_json|project_json|result_json|COUNT\(|OFFSET/i',$studentSql)&&str_contains(lessonPlan($db,$studentSql),'assignment_class_recent'),'Student archive filter uses the existing class/archive/id index without JSON, counts, offsets or per-row reads');
+$seen=[];$before=0;
+for($page=0;$page<7;++$page){$batch=$repo->assignments(range(1,100),$before,50);array_push($seen,...array_column($batch,'id'));$before=end($batch)['id'];}
+$expected=array_slice(array_values(array_filter(range(20000,1),static fn($id)=>$id%3!==0)),0,350);
+verify($seen===$expected&&count(array_unique($seen))===350,'350 visible student assignments traverse heavy archived history without duplication or pagination starvation');
 $db->queries = []; throws(fn () => $repo->assignments(range(1, 101)), InvalidArgumentException::class, 'Course membership projection cannot exceed 100 branches');
 throws(fn () => $repo->assignments([1, 1]), InvalidArgumentException::class, 'Duplicate course scope is rejected'); verify($db->queries === [], 'Invalid course scopes do not query storage');
 $exercise->execute([50001, '동일 공개 문제', 'published', 'site', '{}', '2020-01-01', '2026-11-03']);

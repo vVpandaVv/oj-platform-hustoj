@@ -21,7 +21,7 @@ final class Settings
     public static function retention(): int { return max(0, min(3650, (int) get_option('oj_network_lab_retention_days', 0))); }
     public static function health(): array
     {
-        $ok = get_option('oj_network_lab_schema', '') === '1';
+        $ok = \OjNetworkLab\Storage\Installer::ready();
         return ['label' => $ok ? '네트워크 실습 저장소가 준비되었습니다.' : '네트워크 실습 저장소 준비가 필요합니다.', 'status' => $ok ? 'good' : 'critical', 'badge' => ['label' => 'OJ Network Lab', 'color' => 'blue'], 'description' => '<p>패킷 계산은 브라우저에서 수행하며 별도 Linux 실습 서버는 필요하지 않습니다.</p>', 'actions' => '', 'test' => 'oj_network_lab'];
     }
     public const PATH = '/oj-console/addons/oj-network-lab/settings';

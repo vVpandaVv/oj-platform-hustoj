@@ -21,7 +21,7 @@ final class Quiz_Host_Page_Handler implements AddonPageHandlerV1 {
         ob_start();
         ?>
         <div class="htt-quiz-host htt-workspace ojp-workspace ojp-workspace--lab" data-htt-quiz-host data-htt-host data-config="<?php echo esc_attr((string) wp_json_encode($config)); ?>">
-            <?php echo Ui::tool_header(__('빠른 응답', 'teaching-tools'), __('객관식, 척도, 한줄 응답, 워드클라우드와 익명 질문을 바로 받습니다.', 'teaching-tools')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?>
+            <?php echo Ui::tool_header(__('빠른 응답', 'teaching-tools'), __('객관식, 척도, 한줄 응답, 워드클라우드와 익명 질문을 바로 받습니다.', 'teaching-tools'), true, true); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?>
 
             <div class="htt-quiz-setup ojp-workspace__body" data-field="setup">
                 <?php \TeachingTools\Sessions\Assessment_Designs::controls('quiz'); ?>

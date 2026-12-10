@@ -108,7 +108,12 @@ $GLOBALS['oj_platform_test_options']['oj_platform_installation_id'] = ['revision
 $GLOBALS['oj_platform_test_options']['oj_platform_install_state'] = ['revision'=>1, 'value'=>['status'=>'complete']];
 $schemaFiles = [...glob($platformRoot . '/config/*-schema.php'), dirname($file) . '/config/schema.php'];
 $bundledSchema = json_decode(file_get_contents(dirname(__DIR__) . '/Fixtures/bundled-schema-2.0.4.json'), true, 512, JSON_THROW_ON_ERROR);
-$assert((require dirname($file) . '/config/schema.php') === $bundledSchema, 'Plugin schema exactly matches the independently captured OJ Platform 2.0.4 schema');
+$archiveSchema=require dirname($file).'/config/schema.php';$compatibleSchema=$archiveSchema;
+foreach($compatibleSchema as&$table){if($table['name']==='research_records'){
+    $assert($table['schema_version']==='2'&&in_array(['name'=>'ix_research_submission_binding','columns'=>['event_key','kind','study_id']],$table['indexes'],true),'Archive visibility adds the exact global binding lookup index');
+    $table['schema_version']='1';$table['indexes']=array_values(array_filter($table['indexes'],static fn($index)=>($index['name']??'')!=='ix_research_submission_binding'));
+}}unset($table);
+$assert($compatibleSchema === $bundledSchema, 'All 2.0.4 research columns, original indexes and source data contracts remain unchanged beside the one additive archive lookup index');
 foreach ($schemaFiles as $path) {
     foreach (require $path as $definition) {
         $schema = SchemaTableDefinition::fromArray($definition);

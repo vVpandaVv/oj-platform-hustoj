@@ -219,7 +219,7 @@ final class ProblemAdminListPageHandler implements RouteHandler
                 . '<td class="ojp-cell-nowrap"><span class="ojp-status-badge ojp-status-badge--'
                 . ($problem->visibility() === ProblemVisibility::Published ? 'success' : 'neutral')
                 . '">' . ($problem->visibility() === ProblemVisibility::Published ? '공개' : '보관')
-                . '</span></td><td><div class="ojp-command-group">'
+                . '</span></td><td class="ojp-cell-actions"><div class="ojp-command-group">'
                 . ($canEdit && $this->access->canManageTestData($userId, $problem->id())
                     ? \CodingPanda\OjPlatform\Shared\AssessmentShareButtons::download('oj-problem', $id) : '')
                 . '<a class="ojp-button ojp-button--small" href="/problems/' . $id
@@ -254,7 +254,7 @@ final class ProblemAdminListPageHandler implements RouteHandler
 
         return '<div class="ojp-table-wrap"><table class="ojp-table ojp-table--problems">'
             . '<thead><tr><th><input type="checkbox" data-ojp-select-all aria-label="전체 선택"></th>'
-            . '<th>번호</th><th>제목</th><th>난이도</th><th>주제</th><th>상태</th><th>작업</th>'
+            . '<th>번호</th><th>제목</th><th>난이도</th><th>주제</th><th>상태</th><th class="ojp-cell-actions">작업</th>'
             . '</tr></thead><tbody>' . $rows . '</tbody></table></div>';
     }
 

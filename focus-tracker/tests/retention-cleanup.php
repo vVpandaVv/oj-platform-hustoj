@@ -267,6 +267,9 @@ $wpdb->query('START TRANSACTION');
 $safeBoundaryArchive = Statistics::archive_participation($freshAfterErase);
 $wpdb->query($safeBoundaryArchive ? 'COMMIT' : 'ROLLBACK');
 retention_assert($safeBoundaryArchive, 'Known intentional erasure gaps do not permanently block post-erasure daily archiving');
+// The self timeline now rechecks its current group membership before reading erasure-aware evidence.
+require_once __DIR__ . '/platform-fixture.php';
+platform_fixture_connect_runtime(1, array(940));
 $GLOBALS['focus_test_user_id'] = 940;
 $timeline = Scores_Controller::timeline(new WP_REST_Request(array(), array('id' => $oldActivityId, 'user_id' => 940)));
 retention_expect('unavailable', $timeline->data['dataStatus'], 'The timeline shares erasure-aware score quality');

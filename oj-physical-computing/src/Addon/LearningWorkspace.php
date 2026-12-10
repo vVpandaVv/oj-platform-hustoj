@@ -14,6 +14,7 @@ final class LearningWorkspace
     {
         try {
             $actor = get_current_user_id();
+            if (($q['teacher']??null)!==true && in_array($q['view']??null,['gradebook_candidates','gradebook_selected'],true)) return [];
             if (!$actor || $actor !== ($q['actor_id'] ?? null) || !is_bool($q['teacher'] ?? null)
                 || !in_array($q['scope'] ?? null, ['choices','resolve','assessments'], true)
                 || ($q['scope'] === 'choices' && !$q['teacher'])) { return []; }
@@ -64,7 +65,8 @@ final class LearningWorkspace
             if (!$decision->isAllowed() || !$snapshot || $snapshot->type() !== 'group' || $snapshot->id() !== $context
                 || $snapshot->lifecycleState() !== 'active' || ($snapshot->attributes()['enabled'] ?? null) !== true) { continue; }
             $table = $wpdb->prefix . 'oj_physical_computing_pc_records';
-            $from = "FROM {$table} WHERE kind='deployment' AND state IN ('open','closed') AND group_id=%d";
+            $history = $teacher && in_array($q['view']??null,['gradebook_candidates','gradebook_selected'],true);
+            $from = "FROM {$table} WHERE kind='deployment' AND state IN (".($history?"'open','closed','archived'":"'open','closed'").") AND group_id=%d";
             $args = [$group];
             if ($teacher) { $from .= ' AND teacher_id=%d'; $args[] = $actor; }
             $key = 'id';
@@ -74,6 +76,19 @@ final class LearningWorkspace
             if ($wpdb->last_error || !is_numeric($count)) { throw new \UnexpectedValueException(); }
             $count = (int) $count;
             if (!$count) { continue; }
+            if ($assess && $teacher && ($q['view']??null)==='gradebook_candidates') {
+                if ($offset >= $count) { $offset-=$count;continue; }
+                $take=min($limit-count($out),$count-$offset);
+                $items=$wpdb->get_results($wpdb->prepare("SELECT id,title,state {$from} ORDER BY {$key} DESC LIMIT %d OFFSET %d",...[...$args,$take,$offset]),ARRAY_A);
+                if (!is_array($items)||$wpdb->last_error) throw new \UnexpectedValueException();
+                foreach ($items as $item) $out[]=['ref'=>'physical.deployment:'.$item['id'],'group_id'=>$group,'kind'=>'피지컬 평가',
+                    'title'=>$item['title'],'gradebook_default'=>$item['state']!=='archived',
+                    'gradebook_note'=>$item['state']==='archived'?'보관한 평가입니다. 직접 선택한 교사 성적표에서만 표시합니다.':'',
+                    'url'=>'/oj-console/addons/oj-physical-computing/assessments?deployment_id='.$item['id']];
+                $offset=0;
+                if (count($out)===$limit) return $out;
+                continue;
+            }
             // Member-major ordering lets an offset skip whole activity sets without reading evidence.
             $revision = null;
             $members = $assess && $teacher ? self::members($access, $group, $revision) : [$actor];

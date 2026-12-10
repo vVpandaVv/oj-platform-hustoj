@@ -16,7 +16,8 @@ final class AssessmentWorkspaceAction implements ActionHandler
 {
     public const NAME='oj_group_assessment';
     public function __construct(private readonly ManualAssessmentService $manual,private readonly IntegratedReportService $reports,
-        private readonly ActionAccessGuard $guard,private readonly ErrorReporter $errors) {}
+        private readonly ActionAccessGuard $guard,private readonly ErrorReporter $errors,
+        private readonly ?\CodingPanda\OjPlatform\Modules\Groups\Application\GradebookLayoutService $gradebook = null) {}
 
     private static function integer(array $data,string $key,int $default=0):int
     {
@@ -44,7 +45,11 @@ final class AssessmentWorkspaceAction implements ActionHandler
             $id=self::integer($p,'id');$student=self::integer($p,'student');$revision=self::integer($p,'revision');
             $definitionRevision=self::integer($p,'definitionRevision');$input=self::array($p,'input');$selection=self::array($p,'selection');
             $result=match($op){
+                'gradebook.save'=>$this->gradebook?->save($actor,$group,$revision,$input,$command)
+                    ?? throw new DomainException('성적표 구성 연결을 확인할 수 없습니다.'),
                 'manual.definition'=>$this->manual->saveActivity($actor,$group,$id,$revision,$input,$command),
+                'manual.archive'=>$this->manual->setArchived($actor,$id,$revision,true,$command),
+                'manual.restore'=>$this->manual->setArchived($actor,$id,$revision,false,$command),
                 'manual.save'=>$this->manual->saveMark($actor,$id,$student,$definitionRevision,$revision,$input,$command),
                 'manual.confirm'=>$this->manual->confirmMark($actor,$id,$student,$revision,self::text($p,'draftHash'),$command),
                 'manual.csv.preview'=>$this->manual->previewCsv($actor,$id,self::text($p,'csv')),

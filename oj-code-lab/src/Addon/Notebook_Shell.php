@@ -86,9 +86,9 @@ final class Notebook_Shell {
     public static function toolbar(bool $project = false): void {
         ?>
             <header class="ocl-toolbar ocl-workbar ojp-workspace__header" data-ojp-workbar aria-label="<?php esc_attr_e('노트북 작업줄', 'oj-code-lab'); ?>">
-                <div class="ojp-workspace__identity ocl-notebook-identity"><a class="ojp-back-link ojp-action-link" href="<?php echo esc_url(home_url('/oj-addons/oj-code-lab/projects')); ?>"><?php esc_html_e('‹ 프로젝트', 'oj-code-lab'); ?></a><?php if ($project) : ?><h1 data-field="project-title">프로젝트</h1><?php else : ?><h1>내 노트북</h1><?php endif; ?></div>
-                <div class="ojp-workspace__actions ocl-notebook-actions"><button type="button" class="ojp-button" data-action="save">저장</button><?php if ($project) : ?><button type="button" class="ojp-button ojp-button--primary" data-sheet-open="submit">제출</button><?php endif; ?>
-                <details class="ocl-workbar-menu"><summary>노트북 도구</summary><div>
+                <div class="ojp-workspace__identity ocl-notebook-identity"><?php if ($project) : ?><h1 data-field="project-title">프로젝트</h1><?php else : ?><h1>내 노트북</h1><?php endif; ?></div>
+                <div class="ojp-workspace__actions ocl-notebook-actions"><a class="ojp-button ocl-project-link" href="<?php echo esc_url(home_url('/oj-addons/oj-code-lab/projects')); ?>"><?php esc_html_e('‹ 프로젝트', 'oj-code-lab'); ?></a><button type="button" class="ojp-button" data-action="save">저장</button><?php if ($project) : ?><button type="button" class="ojp-button ojp-button--primary" data-sheet-open="submit">제출</button><?php endif; ?>
+                <details class="ocl-workbar-menu"><summary class="ojp-button" aria-label="노트북 도구"><span class="ocl-tool-label--full">노트북 도구</span><span class="ocl-tool-label--compact" aria-hidden="true">도구</span></summary><div>
                     <button type="button" class="ojp-button ojp-button--plain" data-action="notebook-width" aria-pressed="false">넓게 보기</button><button type="button" class="ojp-button ojp-button--plain" data-action="toggle-datasets">데이터 가져오기</button><button type="button" class="ojp-button ojp-button--plain" data-action="download">노트북 다운로드</button><button type="button" class="ojp-button ojp-button--plain" data-action="reload">최신 노트북 불러오기</button><button type="button" class="ojp-button ojp-button--plain" data-action="restart">런타임 재시작</button>
                     <?php if ($project) : ?><button type="button" class="ojp-button ojp-button--plain" data-action="toggle-guide" aria-controls="ocl-project-guide" aria-expanded="true">가이드 숨기기</button><button type="button" class="ojp-button ojp-button--plain" data-sheet-open="history">제출 기록</button><a class="ojp-button ojp-button--plain" href="<?php echo esc_url(home_url('/oj-addons/oj-code-lab/lab')); ?>">내 노트북</a><?php endif; ?>
                     <button type="button" class="ojp-button ojp-button--plain" data-help-open aria-haspopup="dialog">도움말</button>
@@ -127,8 +127,8 @@ final class Notebook_Shell {
                 <p class="ocl-empty" data-field="loading"><?php esc_html_e('불러오는 중…', 'oj-code-lab'); ?></p>
             </main>
             <footer class="ocl-toolbar-group ocl-cell-insert" aria-label="셀 추가">
-                <button type="button" class="ojp-button ojp-button--small" data-action="add-cell"><?php echo self::ICON_PLUS; ?>코드 셀</button>
-                <button type="button" class="ojp-button ojp-button--small" data-action="add-text-cell"><?php echo self::ICON_PLUS; ?>텍스트 셀</button>
+                <button type="button" class="ojp-button ojp-button--small" data-action="add-cell" aria-label="여기에 코드 셀 추가"><?php echo self::ICON_PLUS; ?>코드 셀</button>
+                <button type="button" class="ojp-button ojp-button--small" data-action="add-text-cell" aria-label="여기에 텍스트 셀 추가"><?php echo self::ICON_PLUS; ?>텍스트 셀</button>
             </footer>
         <?php
     }

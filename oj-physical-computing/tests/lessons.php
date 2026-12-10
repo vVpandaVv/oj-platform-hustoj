@@ -119,6 +119,27 @@ throws(fn () => $teach->results($a['id'], 77), OperationError::class, 'Teachers 
 throws(fn () => $authorLessons->results($a['id'], 5), OperationError::class, 'Group roster access alone does not open another lesson problem results');
 verify($teach->results($a['id'], 9)['items'] === [['userId' => 24, 'displayName' => '학생 24', 'managementName' => '번호 24', 'latest' => null]], 'A group member without a submission for this lesson problem is shown as not submitted');
 $runner->score = 0; $latest7 = $learn->run($a['id'], ['project' => $p7]);
+if(in_array('--archive-bridge',$argv??[],true)){
+    while(($line=fgets(STDIN))!==false){
+        try{
+            $request=json_decode($line,true,32,JSON_THROW_ON_ERROR);$params=$request['params']??[];$id=(int)($params['id']??$a['id']);$asTeacher=($request['teacher']??true)===true;$service=$asTeacher?$teach:$learn;
+            $data=match($request['op']??''){
+                'classes'=>['available'=>true,'items'=>[['id'=>7,'title'=>'실습 수업 7']],'nextCursor'=>null],
+                'assignments'=>$asTeacher?$teach->teacherAssignments(7,(int)($params['beforeId']??0)):$learn->classAssignments(7,(int)($params['beforeId']??0)),
+                'assignment'=>$service->assignment($id,$asTeacher),
+                'archive'=>$teach->archiveAssignment($id,$params['input']??[]),
+                'restore'=>$teach->restoreAssignment($id,$params['input']??[]),
+                'attempts'=>$service->attempts($id,$asTeacher),
+                'attempt'=>$service->attempt($id,(int)($params['attemptId']??$latest7['id']),$asTeacher),
+                'state'=>['assignment'=>$lessons->assignment($a['id']),'attempt'=>$latest7['id']],
+                default=>throw new InvalidArgumentException('지원하지 않는 로컬 검사 요청입니다.'),
+            };
+            echo json_encode(['status'=>200,'data'=>$data],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)."\n";
+        }catch(Throwable $error){echo json_encode(['status'=>$error instanceof OperationError?$error->httpStatus:500,'message'=>$error->getMessage()],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)."\n";}
+        flush();
+    }
+    return;
+}
 verify($teach->results($a['id'], 5)['items'][0]['latest']['result']['score'] === 0.0 && $teach->results($b['id'], 6)['items'][0]['latest']['result']['score'] === 40.0, 'Latest result projection is problem-specific and reports the latest score rather than a historical best');
 $oldCount = (int) $db->pdo->query('SELECT COUNT(*) FROM wp_oj_physical_computing_attempts')->fetchColumn(); $db->fail = 'INSERT INTO ' . chr(96) . 'wp_oj_physical_computing_lesson_results';
 throws(fn () => $learn->run($a['id'], ['project' => $p7]), RuntimeException::class, 'Projection failure rolls back its attempt in the same transaction'); $db->fail = null;
@@ -133,10 +154,24 @@ verify((int) $db->pdo->query('SELECT COUNT(*) FROM wp_oj_physical_computing_atte
 $runner->after = static function () use ($lessons, $a): void { $lessons->archiveAssignment($a['id'], $a['revision']); };
 throws(fn () => $learn->run($a['id'], ['project' => $p7]), OperationError::class, 'Removing a lesson assignment while grading prevents result persistence'); $runner->after = null;
 verify($teach->assignment($a['id'], true)['workAvailable'] === false && $teach->results($a['id'], 5)['items'][0]['latest']['id'] === $latest7['id'], 'Unassigning a problem retains report attribution and latest results');
-verify(count($learn->attempts($a['id'])['items']) === 2 && $learn->attempt($a['id'], $r7['id'])['project'] === $p7, 'Current participants can read their prior lesson submissions after unassignment');
+verify(!in_array($a['id'],array_column($learn->assignments()['items'],'id'),true)&&!$learn->classAssignments(7)['items'],'Archived assignments disappear from both student assignment lists');
+foreach([fn()=>$learn->assignment($a['id']),fn()=>$learn->attempts($a['id']),fn()=>$learn->attempt($a['id'],$r7['id']),fn()=>$learn->project($a['id']),fn()=>$learn->compile($a['id'],['project'=>$p7])]as$read){throws($read,OperationError::class,'Archived lesson denies direct student problem, submission, result and work routes');}
 throws(fn () => $learn->saveProject($a['id'], ['project' => $p7, 'revision' => 1]), OperationError::class, 'Unassigned lessons no longer accept new saved work');
-$again = $teach->saveAssignment(7, ['exerciseId' => $problemId]);
-verify($again['id'] === $a['id'] && $again['revision'] > $a['revision'] && $teach->results($a['id'], 5)['items'][0]['latest']['id'] === $latest7['id'], 'Reapplying the same course problem preserves its explicit context and old report while increasing the revision');
+$archived=$lessons->assignment($a['id']);$revision=$archived['revision'];
+$preserved=static function()use($db,$a):array{$rows=[];foreach(['lesson_projects','attempts','lesson_results']as$table)$rows[$table]=$db->pdo->query('SELECT * FROM wp_oj_physical_computing_'.$table.' WHERE assignment_id='.$a['id'])->fetchAll(PDO::FETCH_ASSOC);return $rows;};
+$beforeRestore=$preserved();
+throws(fn()=>$teach->restoreAssignment($a['id'],['revision'=>$revision-1]),OperationError::class,'Restore rejects a stale assignment revision');
+throws(fn()=>$authorLessons->restoreAssignment($a['id'],['revision'=>$revision]),OperationError::class,'Source authors without current lesson authority cannot restore another manager assignment');
+$teacher->disabled=[7];throws(fn()=>$teach->restoreAssignment($a['id'],['revision'=>$revision]),OperationError::class,'Inactive course management permits history but cannot restore active assignment');$teacher->disabled=[];
+$db->fail='SET archived=0';throws(fn()=>$teach->restoreAssignment($a['id'],['revision'=>$revision]),RuntimeException::class,'Failed native restore does not report success');$db->fail=null;
+verify($lessons->assignment($a['id'])===$archived&&$preserved()===$beforeRestore,'Rejected restores preserve assignment revision and every draft, submitted project and result');
+$db->pdo->exec("UPDATE wp_oj_physical_computing_exercises SET status='draft' WHERE id=".$problemId);
+$again = $teach->restoreAssignment($a['id'], ['revision'=>$revision]);
+verify($again['id'] === $a['id'] && $again['revision'] === $revision+1 && !$again['archived'] && $teach->results($a['id'], 5)['items'][0]['latest']['id'] === $latest7['id'], 'Real restore command reopens the same native assignment ID and original zero-score report');
+verify(array_intersect_key($again,array_flip(['ownerId','exerciseRevision','title','classId','exerciseId']))===array_intersect_key($archived,array_flip(['ownerId','exerciseRevision','title','classId','exerciseId']))&&$preserved()===$beforeRestore,'Restore changes only lifecycle revision and timestamp, never owner, frozen exercise version, source title or submissions');
+verify(!$learn->assignment($a['id'])['sourceAvailable']&&count($learn->attempts($a['id'])['items'])===2&&$learn->attempt($a['id'],$r7['id'])['project']===$p7,'Restore keeps withdrawn source private while revealing the originally readable own submission history');
+$db->pdo->exec("UPDATE wp_oj_physical_computing_exercises SET status='published' WHERE id=".$problemId);
+verify($learn->assignment($a['id'])['workAvailable']&&in_array($a['id'],array_column($learn->classAssignments(7)['items'],'id'),true),'Source publication and current lesson membership are rechecked after same-ID restore');
 $staleAssignment = $a; throws(fn () => $lessons->saveLessonProject($staleAssignment, 20, $p7, 1), OperationError::class, 'A stale assignment cannot save a project after unassign/reapply');
 throws(fn () => $lessons->saveLessonAttempt($staleAssignment, 1, 20, $p7, fixtureResult($p7, $source)), OperationError::class, 'Storage transaction rejects an old assignment revision even after unassign/reapply');
 $db->pdo->exec("UPDATE wp_oj_physical_computing_exercises SET status='draft' WHERE id=" . $problemId);

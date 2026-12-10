@@ -27,6 +27,12 @@ final class SubmissionVisibilityPolicy
         SubmissionSummary $submission
     ): SubmissionAccessLevel {
         if ($submission->belongsTo($actorUserLogin)) {
+            $staff = $this->staffScopes->canView($actorUserId, $submission)
+                || ($this->permissions->can($actorUserId, 'oj_manage_submissions')
+                    && ($this->schools === null || $this->schools->outside($actorUserId, [$submission]) === []));
+            if (!$staff && !$this->staffScopes->learnerCanView($actorUserId, $submission)) {
+                return SubmissionAccessLevel::Denied;
+            }
             return $this->performanceMode->restrictsOwnSubmissionDetails(
                 $actorUserId
             )

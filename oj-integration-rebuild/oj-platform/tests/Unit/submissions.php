@@ -2445,6 +2445,96 @@ foreach (['not-an-array', ['named' => $orderingIds[0]], [[$orderingIds[0]]], arr
     );
 }
 
+$archiveGateway = new SubmissionTestGateway();
+for ($n = 1; $n <= 202; ++$n) {
+    $archiveGateway->summaries[$n] = new SubmissionSummary(new SubmissionId($n), 1000, 'student01', '학생 1', 6, 4, 1, 1,
+        '2026-12-06 10:00:00', '', 0, -1, $n > 2 ? 5 : null, null, true);
+}
+$archiveScopes = new SubmissionStaffScopeRegistry();
+$archiveClosed = true;
+$archiveScopes->attachLearnerVisibility(static function (int $actor, SubmissionSummary $row) use (&$archiveClosed): bool {
+    return $actor === 10 && (!$archiveClosed || $row->classId() !== 5);
+});
+$archivePolicy = new SubmissionVisibilityPolicy(new SubmissionTestAuthorization([]), new PerformanceModePolicyRegistry(), $archiveScopes);
+$archiveAccounts = new class implements \CodingPanda\OjPlatform\Modules\Auth\Contract\CurrentAccountProvider {
+    public function current(): \CodingPanda\OjPlatform\Modules\Auth\Contract\CurrentAccount {
+        return new \CodingPanda\OjPlatform\Modules\Auth\Contract\CurrentAccount(
+            new UserIdentity(10, 'student01', '', '학생 1'),
+            new \CodingPanda\OjPlatform\Modules\Auth\Domain\UserProfile(10, null, null, \CodingPanda\OjPlatform\Modules\Auth\Contract\AccessStatus::Active, false));
+    }
+};
+$archiveQuery = new SubmissionQueryService($archiveGateway, new SubmissionTestContexts(), new SubmissionTestEvents(), $archivePolicy,
+    new SubmissionSettingsProvider(new SubmissionTestSettings()), new JudgeResultCatalog(), new SubmissionTestErrors(), $archiveAccounts);
+$sourceBeforeArchive = serialize($archiveGateway->summaries);
+$archivePage = $archiveQuery->ownPage('student01', null, 1);
+submissionSame(2, $archivePage['total'], '보관된 수업 제출 200개는 학생 목록의 전체 건수에서도 숨겨야 합니다.');
+submissionSame([2, 1], array_map(static fn(SubmissionSummary $row): int => $row->submissionId()->value(), $archivePage['rows']), '학생 목록은 보관 원본 페이지를 넘겨 현재 보이는 제출로 채워야 합니다.');
+submissionSame(2, count($archiveQuery->recentOwn('student01')), '학생 홈 최근 기록은 보관된 제출을 숨겨야 합니다.');
+submissionSame(2, $archiveQuery->latestOwnForProblem('student01', 1000)?->submissionId()->value(), '최근 제출 바로가기도 보관한 기록을 건너뛰어야 합니다.');
+submissionSame(null, $archiveQuery->view(10, 'student01', new SubmissionId(202)), '보관한 제출 상세 직접 주소를 차단해야 합니다.');
+submissionSame(null, $archiveQuery->poll(10, 'student01', new SubmissionId(202)), '보관한 제출의 기존 폴링 주소를 차단해야 합니다.');
+submissionSame([], $archiveQuery->reviewSummaries(10, 'student01', [new SubmissionId(202)]), '보관한 제출은 원문 일괄 조회에서도 숨겨야 합니다.');
+$archiveClosed = false;
+submissionSame(202, $archiveQuery->ownPage('student01', null, 1)['total'], '보관 해제 후 같은 학생 제출 기록이 원래 상태로 복원되어야 합니다.');
+submissionSame(6, count($archiveQuery->recentOwn('student01')), '복원 후 원래 최근 기록 슬롯을 채워야 합니다.');
+submissionSame(202, $archiveQuery->latestOwnForProblem('student01', 1000)?->submissionId()->value(), '복원 후 최신 제출 ID는 바뀌지 않아야 합니다.');
+submissionSame($sourceBeforeArchive, serialize($archiveGateway->summaries), '보관·복원 인가는 원래 제출·점수 객체를 변경하지 않습니다.');
+$archiveClosed = true;
+$archiveTeacherPolicy = new SubmissionVisibilityPolicy(new SubmissionTestAuthorization(['oj_manage_submissions']), new PerformanceModePolicyRegistry(), $archiveScopes);
+submissionSame(SubmissionAccessLevel::Full, $archiveTeacherPolicy->decide(10, 'student01', $archiveGateway->summaries[202]), '관리 권한이 있는 교사는 보관한 자신의 제출 기록도 유지해야 합니다.');
+
+$researchArchiveGate = new class implements \CodingPanda\OjPlatform\Modules\Submissions\Contract\SubmissionArchiveVisibility {
+    public bool $archived = true;
+    public bool $unavailable = false;
+    public function studentMayViewSubmission(int $actorUserId, int $submissionId): bool {
+        if ($this->unavailable) { throw new DomainException('연구 연결 확인 불가'); }
+        return !$this->archived || $actorUserId !== 10 || $submissionId !== 2;
+    }
+};
+$archiveScopes->registerArchiveVisibility($researchArchiveGate);
+submissionSame([1], array_map(static fn(SubmissionSummary $row): int => $row->submissionId()->value(), $archiveQuery->ownPage('student01', null, 1)['rows']), '같은 공개 문제라도 연구에 연결한 제출 ID만 숨겨야 합니다.');
+submissionSame(null, $archiveQuery->view(10, 'student01', new SubmissionId(2)), '연구 보관 제출의 직접 조회를 차단해야 합니다.');
+submissionSame(null, $archiveQuery->poll(10, 'student01', new SubmissionId(2)), '연구 보관 제출의 폴링을 차단해야 합니다.');
+submissionSame(SubmissionAccessLevel::Full, $archiveTeacherPolicy->decide(10, 'student01', $archiveGateway->summaries[2]), '교사의 연구 제출 열람 권한은 유지해야 합니다.');
+$researchArchiveGate->archived = false;
+submissionSame(2, $archiveQuery->ownPage('student01', null, 1)['total'], '연구 보관 해제는 같은 제출 ID의 원래 공개 설정을 복원해야 합니다.');
+$researchArchiveGate->unavailable = true;
+submissionSame(0, $archiveQuery->ownPage('student01', null, 1)['total'], '평가 연결 상태 확인 실패는 학생 원문을 노출하면 안 됩니다.');
+submissionSame($sourceBeforeArchive, serialize($archiveGateway->summaries), '연구 연결 검사는 제출물·점수 데이터를 변경하지 않아야 합니다.');
+
+$researchDb = new class implements \CodingPanda\OjPlatform\Modules\PlatformDb\Contract\ApplicationDatabase {
+    public PDO $pdo;
+    public bool $offline = false;
+    public function __construct() { $this->pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]); }
+    private function query(string $sql,array $values): PDOStatement { $s=$this->pdo->prepare(preg_replace('/%[dsf]/','?',$sql));$s->execute($values);return $s; }
+    public function value(string $sql,array $values=[]): mixed {
+        if ($this->offline) { throw new DomainException('연구 저장소 연결 불가'); }
+        if (str_contains($sql,'information_schema.tables')) { $sql="SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?"; }
+        return $this->query($sql,$values)->fetchColumn();
+    }
+    public function row(string $sql,array $values=[]): ?array { return $this->query($sql,$values)->fetch(PDO::FETCH_ASSOC)?:null; }
+    public function rows(string $sql,array $values=[]): array { return $this->query($sql,$values)->fetchAll(PDO::FETCH_ASSOC); }
+    public function insert(string $table,array $data,array $formats=[]): int { throw new LogicException('Read-only archive check'); }
+    public function update(string $table,array $data,array $where,array $formats=[],array $whereFormats=[]): int { throw new LogicException('Read-only archive check'); }
+    public function delete(string $table,array $where,array $whereFormats=[]): int { throw new LogicException('Read-only archive check'); }
+    public function beginTransaction(): void { throw new LogicException('Read-only archive check'); }
+    public function commit(): void { throw new LogicException('Read-only archive check'); }
+    public function rollBack(): void { throw new LogicException('Read-only archive check'); }
+};
+$missingResearch = new \CodingPanda\OjPlatform\Kernel\Integration\Learning\UnavailableResearchPolicy($researchDb);
+submissionSame(true, $missingResearch->studentMayViewSubmission(10,2), '연구 저장소가 설치되지 않은 사이트의 일반 제출은 유지해야 합니다.');
+$researchDb->pdo->exec('CREATE TABLE research_participants (id INTEGER,study_id INTEGER,user_id INTEGER); CREATE TABLE research_records (study_id INTEGER,participant_id INTEGER,kind TEXT,event_key TEXT)');
+$researchDb->pdo->exec('INSERT INTO research_participants VALUES (7,9,10)');
+$researchDb->pdo->prepare('INSERT INTO research_records VALUES (9,7,?,?)')->execute(['pilot.submission',hash('sha256','binding:2')]);
+submissionSame(false, $missingResearch->studentMayViewSubmission(10,2), '연구 플러그인이 없을 때도 정확히 연결된 제출은 학생에게 표시하지 않습니다.');
+submissionSame(true, $missingResearch->studentMayViewSubmission(10,1), '연구 플러그인이 없어도 같은 문제의 연결되지 않은 연습 제출은 유지해야 합니다.');
+$researchDb->pdo->exec('UPDATE research_participants SET user_id=0');
+submissionSame(false,$missingResearch->studentMayViewSubmission(10,2),'기존 익명화 보관도 학생 제출 원문을 다시 공개하면 안 됩니다.');
+$fallbackScopes = new SubmissionStaffScopeRegistry();
+$fallbackScopes->registerArchiveVisibility($missingResearch);
+$researchDb->offline = true;
+submissionSame(false,$fallbackScopes->learnerCanView(10,$archiveGateway->summaries[2]),'연구 보관 상태 확인 실패 시 원문 접근을 허용하면 안 됩니다.');
+
 fwrite(
     STDOUT,
     sprintf(

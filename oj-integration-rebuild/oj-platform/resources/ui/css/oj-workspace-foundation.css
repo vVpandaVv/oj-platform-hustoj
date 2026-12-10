@@ -62,14 +62,48 @@
 .ojp-app :is(.ojp-form,.ojp-form-stack) { display:grid; gap:24px; }
 .ojp-app :is(.ojp-form-grid,.ojp-description-grid,.ojp-check-grid) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px 24px; }
 .ojp-app :is(.ojp-field--full,.ojp-field--wide,.ojp-description-grid__wide) { grid-column:1/-1; }
+.ojp-app .ojp-description-grid dt { color:var(--ojp-color-muted); font-size:.875rem; line-height:1.25rem; }
+.ojp-app .ojp-description-grid dd { min-width:0; margin:4px 0 0; overflow-wrap:anywhere; }
 .ojp-app :is(.ojp-field-error,.ojp-error-state) { color:var(--ojp-color-danger); }
 .ojp-app :is(.ojp-field-help,.ojp-form-note) { color:var(--ojp-color-muted); font-size:.875rem; line-height:1.25rem; }
 .ojp-app :is(.ojp-check,.ojp-switch,.ojp-choice) { display:inline-flex; align-items:center; gap:8px; min-height:40px; }
 .ojp-app :is(.ojp-check,.ojp-switch,.ojp-choice) input { width:18px; height:18px; margin:0; flex:0 0 18px; accent-color:var(--ojp-color-primary); }
 .ojp-app :is(.ojp-form-actions,.ojp-inline-actions,.ojp-heading-actions,.ojp-page-actions,.ojp-action-bar) { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.ojp-app .ojp-command-group:not([hidden]) { display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-width:0; padding:12px 0; }
+.ojp-app .ojp-command-group--stack:not([hidden]) { display:grid; align-items:stretch; }
+.ojp-app .ojp-command-group>.ojp-field { flex:1 1 180px; min-width:0; }
+.ojp-app .ojp-command-group>:is(.ojp-field--full,.ojp-field--wide) { flex-basis:100%; }
+.ojp-app .ojp-command-group>form { min-width:0; margin:0; }
+.ojp-app :is(.ojp-page-header,.ojp-table) .ojp-command-group { padding:0; }
+.ojp-app .ojp-table .ojp-command-group { max-width:340px; }
+.ojp-app .ojp-table .ojp-cell-actions { width:372px; }
+.ojp-app .ojp-table .ojp-command-group+.ojp-command-group { margin-top:8px; }
 .ojp-app .ojp-form-actions { justify-content:flex-end; padding-top:20px; border-top:1px solid var(--ojp-color-line); }
 .ojp-app :is(.ojp-form-section,.ojp-section) { min-width:0; }
 .ojp-app .ojp-form-section+.ojp-form-section { margin-top:32px; }
+/* Console layout system: one rule set for every console screen. Sections get a shared rhythm; on wide
+   main areas a plain section becomes a settings row (title and description on the left, content on the
+   right), text controls keep a readable width and buttons keep their natural width. */
+.ojp-app .ojp-console-main { container:ojp-main / inline-size; --ojp-control-max:560px; --ojp-section-aside:240px; --ojp-section-gap:48px; }
+.ojp-app .ojp-console-main [class="ojp-section"]:not(:first-child):not(:is(.ojp-page-header,.ojp-workbar,.ojp-workspace__header)+*):not(:is(.ojp-two-column,.ojp-split-layout,.ojp-role-editor,.ojp-layout-with-aside,.ojp-class-workspace,.ojp-dashboard-layout,.ojp-home-grid,.ojp-form-grid,.ojp-card,.ojp-dialog)>*) { margin-top:16px; padding-top:32px; border-top:1px solid var(--ojp-color-line); }
+.ojp-app .ojp-console-main [class="ojp-section"]>h2:first-child { margin-bottom:12px; }
+.ojp-app .ojp-console-main [class="ojp-section"]>h2:first-child+p { margin-bottom:16px; color:var(--ojp-color-muted); font-size:.875rem; line-height:1.25rem; }
+.ojp-app .ojp-console-main :is(.ojp-form,.ojp-form-stack,.ojp-field,.ojp-stack,[class="ojp-section"])>.ojp-button { justify-self:start; }
+.ojp-app .ojp-console-main progress:not([hidden]) { display:block; width:100%; max-width:var(--ojp-control-max); height:8px; accent-color:var(--ojp-color-primary); }
+.ojp-app .ojp-console-main :is(form,[class="ojp-section"],.ojp-shell,.ojp-form-stack)>details:not([class]) { padding-block:16px; }
+.ojp-app .ojp-console-main :is(form,[class="ojp-section"],.ojp-shell,.ojp-form-stack)>details:not([class]):not(:first-of-type) { border-top:1px solid var(--ojp-color-line); }
+.ojp-app .ojp-console-main :is(form,[class="ojp-section"],.ojp-shell,.ojp-form-stack)>details:not([class]):first-of-type { padding-top:0; }
+.ojp-app .ojp-console-main :is(form,[class="ojp-section"],.ojp-shell,.ojp-form-stack)>details:not([class])>summary { padding-block:8px; font-weight:600; cursor:pointer; }
+.ojp-app .ojp-console-main :is(form,[class="ojp-section"],.ojp-shell,.ojp-form-stack)>details:not([class])[open]>summary { margin-bottom:16px; }
+.ojp-app .ojp-console-main :is(form,[class="ojp-section"],.ojp-shell,.ojp-form-stack)>details:not([class])>:not(summary)+:not(summary) { margin-top:20px; }
+@container ojp-main (min-width:880px) {
+  .ojp-app .ojp-console-main :is(input.ojp-input,select.ojp-select) { max-width:var(--ojp-control-max); }
+  .ojp-app .ojp-console-main [class="ojp-section"]:has(>h2:first-child):not(:has(table,.ojp-table-wrap,.ojp-section,[data-ojp-layout=wide])):not(:is(.ojp-two-column,.ojp-split-layout,.ojp-role-editor,.ojp-layout-with-aside,.ojp-class-workspace,.ojp-dashboard-layout,.ojp-home-grid,.ojp-form-grid,.ojp-card,.ojp-dialog) *) { display:flow-root; }
+  .ojp-app .ojp-console-main [class="ojp-section"]:has(>h2:first-child):not(:has(table,.ojp-table-wrap,.ojp-section,[data-ojp-layout=wide])):not(:is(.ojp-two-column,.ojp-split-layout,.ojp-role-editor,.ojp-layout-with-aside,.ojp-class-workspace,.ojp-dashboard-layout,.ojp-home-grid,.ojp-form-grid,.ojp-card,.ojp-dialog) *)>:is(h2:first-child,h2:first-child+p) { float:inline-start; clear:inline-start; width:var(--ojp-section-aside); margin:0 0 8px; }
+  .ojp-app .ojp-console-main [class="ojp-section"]:has(>h2:first-child):not(:has(table,.ojp-table-wrap,.ojp-section,[data-ojp-layout=wide])):not(:is(.ojp-two-column,.ojp-split-layout,.ojp-role-editor,.ojp-layout-with-aside,.ojp-class-workspace,.ojp-dashboard-layout,.ojp-home-grid,.ojp-form-grid,.ojp-card,.ojp-dialog) *)>:not(h2:first-child,h2:first-child+p) { margin-inline-start:calc(var(--ojp-section-aside) + var(--ojp-section-gap)); }
+  .ojp-app .ojp-console-main [class="ojp-section"]:has(>h2:first-child):not(:has(table,.ojp-table-wrap,.ojp-section,[data-ojp-layout=wide])):not(:is(.ojp-two-column,.ojp-split-layout,.ojp-role-editor,.ojp-layout-with-aside,.ojp-class-workspace,.ojp-dashboard-layout,.ojp-home-grid,.ojp-form-grid,.ojp-card,.ojp-dialog) *)>:is(span,a,small,strong,em,b,i,time,code,img,output) { display:block; width:fit-content; }
+  .ojp-app .ojp-console-main [class="ojp-section"]:has(>h2:first-child):not(:has(table,.ojp-table-wrap,.ojp-section,[data-ojp-layout=wide])):not(:is(.ojp-two-column,.ojp-split-layout,.ojp-role-editor,.ojp-layout-with-aside,.ojp-class-workspace,.ojp-dashboard-layout,.ojp-home-grid,.ojp-form-grid,.ojp-card,.ojp-dialog) *)>.ojp-button { display:flex; width:fit-content; }
+}
 
 /* Workspaces are primitives for task-specific layouts, not one reusable finished page. */
 .ojp-app .ojp-shell { width:100%; max-width:var(--ojp-content-width); margin:0 auto; }
@@ -80,6 +114,15 @@
 .ojp-app .ojp-workspace__actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
 .ojp-app :is(.ojp-workspace__toolbar,.ojp-filter-bar) { display:flex; align-items:flex-end; flex-wrap:wrap; gap:12px; min-width:0; margin-bottom:20px; }
 .ojp-app .ojp-filter-bar__primary { flex:1 1 240px; min-width:0; }
+.ojp-app div.ojp-filter-bar__primary:not([hidden]) { display:flex; align-items:flex-end; flex-wrap:wrap; flex:0 1 auto; gap:12px; }
+.ojp-app div.ojp-filter-bar__primary:has(input[type=search]):not([hidden]) { flex:1 1 240px; }
+.ojp-app div.ojp-filter-bar__primary>.ojp-field { flex:0 1 160px; min-width:0; margin:0; }
+.ojp-app div.ojp-filter-bar__primary>.ojp-field:has(input[type=search]) { flex:1 1 280px; max-width:400px; }
+.ojp-app div.ojp-filter-bar__primary>.ojp-field:has(select[name=category]) { flex:1 1 180px; max-width:240px; }
+@media (max-width:700px) {
+  .ojp-app div.ojp-filter-bar__primary>.ojp-field { flex:1 1 120px; }
+  .ojp-app div.ojp-filter-bar__primary>.ojp-field:has(input[type=search]) { flex-basis:100%; max-width:none; }
+}
 .ojp-app .ojp-workspace__body { display:grid; min-width:0; gap:24px; align-items:start; }
 .ojp-app :is(.ojp-workspace__main,.ojp-workspace__sidebar,.ojp-workspace__inspector) { min-width:0; }
 .ojp-app .ojp-workspace__section { min-width:0; padding-block:24px; border-bottom:1px solid var(--ojp-color-line); }

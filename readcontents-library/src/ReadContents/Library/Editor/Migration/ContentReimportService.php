@@ -29,7 +29,10 @@ use ReadContents\Library\Editor\Storage\ContentRepository;
 
 final class ContentReimportService
 {
-    public function __construct(private readonly ContentRepository $repository)
+    public function __construct(
+        private readonly ContentRepository $repository,
+        private readonly ?\Closure $lessonGuard = null
+    )
     {
     }
 
@@ -54,6 +57,7 @@ final class ContentReimportService
     {
         $this->assertLegacySources();
         $lesson = $this->requireLesson($lessonId);
+        if ($this->lessonGuard) ($this->lessonGuard)($lesson);
         $topicId = $this->requireLegacyTopicId($lesson);
         $blocks = $this->readLegacyBlocks($topicId);
 
@@ -78,7 +82,16 @@ final class ContentReimportService
             'failed' => [],
         ];
 
-        foreach ($this->repository->listNodes(['type' => ContentNodeType::LESSON->value]) as $lesson) {
+        $lessons = $this->repository->listNodes(['type' => ContentNodeType::LESSON->value]);
+        // Check the entire write set first: a foreign lesson must not cause
+        // earlier lessons to be changed before this bulk request is refused.
+        if ($this->lessonGuard) {
+            foreach ($lessons as $lesson) {
+                if ('' !== (string) ($lesson->metadata['legacyTopicId'] ?? '')) ($this->lessonGuard)($lesson);
+            }
+        }
+
+        foreach ($lessons as $lesson) {
             $topicId = (string) ($lesson->metadata['legacyTopicId'] ?? '');
 
             if ('' === $topicId) {

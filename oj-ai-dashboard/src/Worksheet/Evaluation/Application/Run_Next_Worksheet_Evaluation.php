@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OJAI\Dashboard\Worksheet\Evaluation\Application;
 
 use Closure;
+use OJAI\Dashboard\Platform\Evaluation_Image_Review;
 use DateTimeImmutable;
 use DateTimeZone;
 use OJAI\Dashboard\Security\Addon_Capabilities;
@@ -148,7 +149,8 @@ final class Run_Next_Worksheet_Evaluation {
 				null,
 				$retry,
 				$available,
-				$gateway->error_message()
+				$gateway->error_message(),
+				$gateway->image_review()
 			);
 		}
 
@@ -165,7 +167,8 @@ final class Run_Next_Worksheet_Evaluation {
 				$gateway->routing(),
 				false,
 				$now,
-				$failure->context()
+				$failure->context(),
+				$gateway->image_review()
 			);
 		}
 
@@ -216,6 +219,9 @@ final class Run_Next_Worksheet_Evaluation {
 			);
 		}
 
+		if ( null !== $gateway->image_review() && ! $this->image_review_allowed( $item ) ) {
+			return $this->fail( $item, 'gateway_succeeded', 'context_denied', $gateway->correlation_id(), $normalized->provider_output_digest(), $gateway->duration_ms(), $gateway->routing(), false, $now );
+		}
 		$committed = $this->repository->complete_success(
 			$item,
 			$gateway,
@@ -235,6 +241,20 @@ final class Run_Next_Worksheet_Evaluation {
 	 * Authorized.
 	 *
 	 * @param Worksheet_Evaluation_Work_Item $item Item.
+	 * @return bool
+	 */
+	private function image_review_allowed( Worksheet_Evaluation_Work_Item $item ): bool {
+		try {
+			return $this->authorized( $item ) && $this->source_matches( $item ) && $this->consent->allows( $item ) && $this->consent->allows_images( $item );
+		} catch ( Throwable ) {
+			return false;
+		}
+	}
+
+	/**
+	 * Recheck current authorization.
+	 *
+	 * @param Worksheet_Evaluation_Work_Item $item Queued source.
 	 * @return bool
 	 */
 	private function authorized( Worksheet_Evaluation_Work_Item $item ): bool {
@@ -303,16 +323,17 @@ final class Run_Next_Worksheet_Evaluation {
 	/**
 	 * Fail.
 	 *
-	 * @param Worksheet_Evaluation_Work_Item             $item Item.
-	 * @param string                                     $attempt_state Attempt state.
-	 * @param string                                     $error_code Error code.
-	 * @param string|null                                $gateway_correlation_id Gateway correlation id.
-	 * @param string|null                                $provider_output_digest Provider output digest.
-	 * @param int|null                                   $duration_ms Duration ms.
-	 * @param Worksheet_Evaluation_Routing_Snapshot|null $actual_routing Actual routing.
-	 * @param bool                                       $retry Retry.
-	 * @param string                                     $available_at_utc Available at utc.
-	 * @param string|null                                $error_message Error message.
+	 * @param Worksheet_Evaluation_Work_Item                        $item Item.
+	 * @param string                                                $attempt_state Attempt state.
+	 * @param string                                                $error_code Error code.
+	 * @param string|null                                           $gateway_correlation_id Gateway correlation id.
+	 * @param string|null                                           $provider_output_digest Provider output digest.
+	 * @param int|null                                              $duration_ms Duration ms.
+	 * @param Worksheet_Evaluation_Routing_Snapshot|null            $actual_routing Actual routing.
+	 * @param bool                                                  $retry Retry.
+	 * @param string                                                $available_at_utc Available at utc.
+	 * @param string|null                                           $error_message Error message.
+	 * @param \OJAI\Dashboard\Platform\Evaluation_Image_Review|null $image_review Private validated observations.
 	 * @return Run_Worksheet_Evaluation_Result
 	 */
 	private function fail(
@@ -325,8 +346,12 @@ final class Run_Next_Worksheet_Evaluation {
 		?Worksheet_Evaluation_Routing_Snapshot $actual_routing,
 		bool $retry,
 		string $available_at_utc,
-		?string $error_message = null
+		?string $error_message = null,
+		?Evaluation_Image_Review $image_review = null
 	): Run_Worksheet_Evaluation_Result {
+		if ( null !== $image_review && ! $this->image_review_allowed( $item ) ) {
+			$image_review = null;
+		}
 		$committed = $this->repository->complete_failure(
 			$item,
 			$attempt_state,
@@ -340,7 +365,8 @@ final class Run_Next_Worksheet_Evaluation {
 			$this->ids->create()->value(),
 			$this->ids->create()->value(),
 			$this->now(),
-			$error_message
+			$error_message,
+			$image_review
 		);
 		return new Run_Worksheet_Evaluation_Result(
 			! $committed ? Run_Worksheet_Evaluation_Result::STALE : ( $retry ? Run_Worksheet_Evaluation_Result::RETRY_WAIT : Run_Worksheet_Evaluation_Result::FAILED ),

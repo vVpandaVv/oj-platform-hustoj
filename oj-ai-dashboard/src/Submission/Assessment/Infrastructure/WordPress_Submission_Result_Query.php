@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OJAI\Dashboard\Submission\Assessment\Infrastructure;
 
 use InvalidArgumentException;
+use OJAI\Dashboard\Submission\Student\Infrastructure\Student_Assessment_Visibility;
 use JsonException;
 use OJAI\Dashboard\Submission\Assessment\Application\Submission_Evaluation_Failure;
 use OJAI\Dashboard\Submission\Assessment\Domain\Submission_Feedback_Input_Builder;
@@ -72,7 +73,7 @@ final class WordPress_Submission_Result_Query implements Submission_Result_Query
 				. 'WHERE release_row.public_id = %s AND submission_row.learner_user_id = %d AND target.learner_user_id = %d '
 				. 'AND revision_row.public_id = submission_row.official_revision_public_id AND revision_row.content_hash = evaluation.submission_revision_hash '
 				. "AND (release_row.state NOT IN ('released','corrected') OR (evaluation.state = 'reviewed' AND EXISTS (SELECT 1 FROM " . self::TABLE_REVIEWS . ' current_review WHERE current_review.id = release_row.submission_review_id AND current_review.submission_evaluation_id = evaluation.id AND current_review.public_id = submission_row.official_review_public_id AND current_review.content_hash = submission_row.official_review_hash))) '
-				. 'AND submission_row.current_release_public_id = release_row.public_id AND submission_row.current_release_hash = release_row.content_hash LIMIT 1';
+				. 'AND ' . Student_Assessment_Visibility::sql( 'assignment_row' ) . ' AND submission_row.current_release_public_id = release_row.public_id AND submission_row.current_release_hash = release_row.content_hash LIMIT 1';
 			$row = $this->row( $this->prepare( $sql, array( $release_id, $actor_user_id, $actor_user_id ) ) );
 			return null === $row ? null : $this->snapshot_from_row( $row, $release_id );
 		} catch ( Submission_Evaluation_Failure $failure ) {
@@ -124,7 +125,7 @@ final class WordPress_Submission_Result_Query implements Submission_Result_Query
 				. 'AND assignment_row.context_id = %s AND assignment_row.context_revision = %s '
 				. 'AND revision_row.public_id = submission_row.official_revision_public_id AND revision_row.content_hash = evaluation.submission_revision_hash '
 				. "AND (release_row.state NOT IN ('released','corrected') OR (evaluation.state = 'reviewed' AND EXISTS (SELECT 1 FROM " . self::TABLE_REVIEWS . ' current_review WHERE current_review.id = release_row.submission_review_id AND current_review.submission_evaluation_id = evaluation.id AND current_review.public_id = submission_row.official_review_public_id AND current_review.content_hash = submission_row.official_review_hash))) '
-				. 'AND submission_row.current_release_public_id = release_row.public_id AND submission_row.current_release_hash = release_row.content_hash LIMIT 1';
+				. 'AND ' . Student_Assessment_Visibility::sql( 'assignment_row' ) . ' AND submission_row.current_release_public_id = release_row.public_id AND submission_row.current_release_hash = release_row.content_hash LIMIT 1';
 			$row = $this->row(
 				$this->prepare(
 					$sql,

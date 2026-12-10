@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CodingPanda\OjPlatform\Modules\Groups\Application;
 
 use CodingPanda\OjPlatform\Modules\Groups\Contract\AssessmentSourceReader;
+use CodingPanda\OjPlatform\Modules\Groups\Contract\StudentAssessmentVisibility;
 use CodingPanda\OjPlatform\Shared\Assessment\RubricGrading as R;
 use DomainException;
 
@@ -300,7 +301,7 @@ final class IntegratedReportService
             $row = $this->stored($id, true); $this->ledger->student($actor, $row['group_id'], $row['user_id']);
             if ($row['revision'] !== $revision) { throw new DomainException('공개할 보고서 판이 바뀌었습니다.'); }
             $payload = $row['payload']; $approved = $payload['approved'];
-            if ($revoke) { $payload['published'] = null; }
+            if ($revoke) { $payload['published'] = null; $payload['publishedSources'] = null; }
             else {
                 if (!$approved || !array_filter($fields)) { throw new DomainException('저장된 보고서 승인과 공개할 항목 선택이 필요합니다.'); }
                 $source = $this->prepare($actor, $row['group_id'], 'student', $row['user_id'], $approved['basis']['selection']);
@@ -318,6 +319,8 @@ final class IntegratedReportService
                 }
                 $payload['published'] = ['reportVersion'=>$approved['version'],'studentName'=>$approved['basis']['roster'][$row['user_id']]??('학생 #'.$row['user_id']),'fields'=>$fields,'entries'=>$entries,
                     'body'=>($fields['report'] ?? false) ? $approved['body'] : '', 'publishedAt'=>$this->ledger->now()];
+                $payload['publishedSources'] = array_map(static fn(array $record): array => array_intersect_key($record,
+                    array_flip(['provider','ref','studentId'])) + ['corrects'=>$record['corrects'] ?? null], $approved['basis']['records']);
             }
             $this->update($row, $payload); return ['id'=>$id,'revision'=>$revision + 1,'published'=>$payload['published']];
         });
@@ -329,7 +332,34 @@ final class IntegratedReportService
         if ($row['scope'] !== 'student') { throw new DomainException('본인 보고서만 확인할 수 있습니다.'); }
         $this->ledger->self($actor, $row['group_id'], $row['user_id']);
         if (!$row['payload']['published']) { throw new DomainException('공개된 보고서가 없습니다.'); }
+        $records = $this->publishedRecords($row);
+        if (!is_array($records) || !$records || !$this->sources instanceof StudentAssessmentVisibility) {
+            throw new DomainException('보고서의 원본 평가 열람 범위를 확인할 수 없습니다.', 404);
+        }
+        $this->sources->assertStudentVisible($actor, $row['group_id'], [...$records, ...$this->manual->studentSources($actor, $row['group_id'], $records)]);
         return ['id'=>$id,'title'=>$row['title'],'publication'=>$row['payload']['published']];
+    }
+
+    /** An older published version keeps its own basis even after a newer draft is approved. */
+    private function publishedRecords(array $row): ?array
+    {
+        if (array_key_exists('publishedSources', $row['payload'])) {
+            return is_array($row['payload']['publishedSources']) ? $row['payload']['publishedSources'] : null;
+        }
+        $version = $row['payload']['published']['reportVersion'] ?? null;
+        $approved = $row['payload']['approved'] ?? null;
+        if (($approved['version'] ?? null) === $version) { return $approved['basis']['records'] ?? null; }
+        $offset = 0;
+        do {
+            $events = $this->ledger->db->rows('SELECT payload FROM group_assessment_events WHERE group_id = %d AND entity_type = %s AND entity_id = %d AND operation = %s ORDER BY id DESC LIMIT 100 OFFSET %d',
+                [$row['group_id'], 'report', $row['id'], 'report_approve', $offset]);
+            foreach ($events as $event) {
+                $approved = AssessmentLedger::data($event['payload'])['response']['approved'] ?? null;
+                if (($approved['version'] ?? null) === $version) { return $approved['basis']['records'] ?? null; }
+            }
+            $offset += count($events);
+        } while (count($events) === 100);
+        return null;
     }
 
     /** The batch is the same single-target service, with frozen target/source or draft versions. */

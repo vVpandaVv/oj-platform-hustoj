@@ -595,6 +595,21 @@ namespace {
     $runtimeProperty=new ReflectionProperty(\OjCodeLab\Addon\Runtime_Bridge::class,'runtime');$connectedRuntime=$runtimeProperty->getValue();$runtimeProperty->setValue(null,null);
     check(status(Student::index())===503&&status(Student::show(req(['id'=>$pid])))===503,'Missing public gateway is HTTP503 and cannot revive a legacy published grade');
     $runtimeProperty->setValue(null,$connectedRuntime);
+    as_user(1);$workflow=$commonWorkflow['workflow'];$v=$workflow->read(1,$wfContext);
+    $workflow->execute(1,['action'=>'publication.save','context'=>$wfContext,'expectedRevision'=>$v['revision'],'sourceRevision'=>$v['source']['sourceRevision'],'rubricRevision'=>$v['source']['rubricRevision'],'commandId'=>'codelab-archive-publication','payload'=>['fields'=>['score','rubric','feedback','note','report']]]);
+    $repo=(new ReflectionProperty($workflow,'repository'))->getValue($workflow);$ledger=(new ReflectionProperty($repo,'database'))->getValue($repo);
+    $ledgerSnapshot=static fn()=>array_map(static fn($table)=>$ledger->rows('SELECT * FROM '.$table.' ORDER BY id'),['assessment_workflow_records','assessment_workflow_history','assessment_workflow_commands']);
+    $ledgerBefore=$ledgerSnapshot();$sourceBefore=\OjCodeLab\Addon\Assessment_Workflow_Source::load(1,$wfContext,'read');
+    as_user(10);$publishedBefore=$commonWorkflow['gateway']->publishedResult(10,$wfContext);$pdfContext=$wfContext+['reportRevision'=>$publishedBefore['publication']['report']['revision']];$pdfBefore=$commonWorkflow['gateway']->reportSnapshot(10,$pdfContext,'published');
+    as_user(1);data(Teacher::status(req(['id'=>$pid,'archived'=>true])));
+    check(\OjCodeLab\Addon\Assessment_Workflow_Source::load(1,$wfContext,'read')['sourceRevision']===$sourceBefore['sourceRevision'],'Archiving does not stale the teacher common document basis.');
+    as_user(10);foreach([fn()=>$commonWorkflow['gateway']->publishedResult(10,$wfContext),fn()=>$commonWorkflow['gateway']->publishedResults(10,[$wfContext]),fn()=>$commonWorkflow['gateway']->reportSnapshot(10,$pdfContext,'published')] as $read){$blocked=false;try{$read();}catch(Throwable){$blocked=true;}check($blocked,'Archived project denies common detail, batch and published PDF.');}
+    as_user(1);check($workflow->read(1,$wfContext)['outputs']['report']['approved']['body']===$pdfBefore['report']['body'],'Teacher retains the original approved report while the assignment is archived.');
+    data(Teacher::status(req(['id'=>$pid,'archived'=>false])));
+    check(\OjCodeLab\Addon\Assessment_Workflow_Source::load(1,$wfContext,'read')['sourceRevision']===$sourceBefore['sourceRevision']&&$ledgerSnapshot()===$ledgerBefore,'Same-ID restore keeps frozen basis and every common ledger/history/command byte.');
+    as_user(10);check($commonWorkflow['gateway']->publishedResult(10,$wfContext)===$publishedBefore&&$commonWorkflow['gateway']->reportSnapshot(10,$pdfContext,'published')===$pdfBefore,'Restore revives exactly the original published result and report PDF without reapproval.');
+    as_user(1);$v=$workflow->read(1,$wfContext);$workflow->execute(1,['action'=>'publication.save','context'=>$wfContext,'expectedRevision'=>$v['revision'],'sourceRevision'=>$v['source']['sourceRevision'],'rubricRevision'=>$v['source']['rubricRevision'],'commandId'=>'codelab-archive-revoke','payload'=>['revoke'=>true]]);
+    data(Teacher::status(req(['id'=>$pid,'archived'=>true])));data(Teacher::status(req(['id'=>$pid,'archived'=>false])));as_user(10);check($commonWorkflow['gateway']->publishedResult(10,$wfContext)['publication']===null,'Restoration preserves an unpublished document as unpublished.');
     use_gateway($gateway);
     as_user(1);
     $statusQuery = ['id'=>$pid, 'view'=>'submissions'];
@@ -646,10 +661,39 @@ namespace {
 
     // Archive hides the assignment from learners; work stays.
     as_user(1);
+    $sourceBeforeArchive=\OjCodeLab\Addon\Assessment_Workflow_Source::load(1,$wfContext,'read');
     data(Teacher::status(req(array('id' => $pid, 'archived' => true))));
+    check(\OjCodeLab\Addon\Assessment_Workflow_Source::load(1,$wfContext,'read')['sourceRevision']===$sourceBeforeArchive['sourceRevision'],'Archive-only CAS changes preserve the exact prior workflow source hash.');
     as_user(10);
     check(array() === data(Student::index())['items'] && 404 === status(Student::show(req(array('id' => $pid)))), 'archived assignments leave the learner list');
     check(2 === (int) $GLOBALS['wpdb']->get_var('SELECT COUNT(*) FROM wp_oj_code_lab_project_submissions WHERE user_id = 10'), 'archiving keeps submissions');
+    foreach (['read','publication.read.batch'] as $operation) {
+        $blocked=false;
+        try { \OjCodeLab\Addon\Assessment_Workflow_Source::load(10,$operation==='read'?$wfContext:['publicationContexts'=>[$wfContext]],$operation); }
+        catch (\DomainException $error) { $blocked=$error->getCode()===403 || $operation==='read'; }
+        check($blocked,'Archived assignment denies student source single and batch publication authorization.');
+    }
+    foreach (['save','submit','start','workflow'] as $operation) {
+        check(status(Student::$operation(req(['id'=>$pid,'formatVersion'=>\OjCodeLab\Projects\Project_Cells::FORMAT_VERSION,'revision'=>0])))===404,'Archived assignment denies direct student '.$operation.' before loading saved work or report.');
+    }
+    as_user(1);
+    $archivedOriginal=data(Teacher::learner(req(['id'=>$pid,'user_id'=>10])));
+    check(count($archivedOriginal['submissions'])===2 && is_array($archivedOriginal['submissions'][0]['snapshot']),'Teacher retains archived original submissions.');
+    $archiveInternal=\OjCodeLab\Projects\Project_Repository::find($pid)['internalId'];
+    $storedBeforeRestore=$GLOBALS['wpdb']->get_results('SELECT * FROM wp_oj_code_lab_project_submissions WHERE project_id='.(int)$archiveInternal.' ORDER BY id',ARRAY_A);
+    data(Teacher::status(req(['id'=>$pid,'archived'=>false])));
+    check(\OjCodeLab\Addon\Assessment_Workflow_Source::load(1,$wfContext,'read')['sourceRevision']===$sourceBeforeArchive['sourceRevision'],'Same-ID restore preserves the workflow source hash and approved publication basis.');
+    $protectedProject=\OjCodeLab\Projects\Project_Repository::find($pid);
+    $protectedSettings=\OjCodeLab\Projects\Project_Schema::settings(array_replace($protectedProject['settings'],['_lifecycleRevisionOffset'=>-10]),$protectedProject['settings']);
+    check($protectedSettings['_lifecycleRevisionOffset']===$protectedProject['settings']['_lifecycleRevisionOffset'],'Normal editor input cannot forge the lifecycle offset.');
+    foreach([-1,$protectedProject['revision'],PHP_INT_MAX] as $badOffset) {
+        $bad=$protectedProject;$bad['settings']['_lifecycleRevisionOffset']=$badOffset;
+        check(is_wp_error(\OjCodeLab\Projects\Project_Schema::content_revision($bad)),'Invalid lifecycle offsets fail closed.');
+    }
+    as_user(10);
+    check(!\OjCodeLab\Addon\Assessment_Workflow_Source::load(10,$wfContext,'read')['teacher'] && !is_wp_error(Student::show(req(['id'=>$pid]))),'Restoring the same assignment reopens only the authorized learner source and work.');
+    check($GLOBALS['wpdb']->get_results('SELECT * FROM wp_oj_code_lab_project_submissions WHERE project_id='.(int)$archiveInternal.' ORDER BY id',ARRAY_A)===$storedBeforeRestore,'Archive restore does not rewrite submission, score, release or approval rows.');
+    as_user(1);data(Teacher::status(req(['id'=>$pid,'archived'=>true])));as_user(10);
 
     // ---- P3: optional AI draft through OJ AI Dashboard's common API --------
 
@@ -1031,6 +1075,17 @@ namespace {
     as_user(1);
     $q=['actor_id'=>1,'teacher'=>true,'scope'=>'assessments','class_id'=>0,'group_ids'=>[7,8],'offset'=>0,'limit'=>100];
     $all=$workspace($q); check(count($all)>=4 && count(array_unique(array_column($all,'student_id')))===2,'Workspace includes the authorized group roster.');
+    $candidateRoster=$gateway->learners['group|group:7'];$gateway->learners['group|group:7']=[];
+    $rosterCalls=$gateway->workspaceRosterCalls;
+    try {
+        $candidates=$workspace($q+['view'=>'gradebook_candidates']);
+        check(count($candidates)===count(array_unique(array_column($all,'ref')))&&$gateway->workspaceRosterCalls===$rosterCalls,'Candidate projects exist with no learners and do not query their roster.');
+        check(!array_intersect(['student_id','state','score','rubric','metrics'],array_keys($candidates[0])),'Project candidates carry deployment metadata only.');
+        check($workspace(array_replace($q,['view'=>'gradebook_candidates','limit'=>1,'offset'=>1]))===[$candidates[1]],'Project candidate page counts projects, not students.');
+        check(!$workspace(array_replace($q,['view'=>'gradebook_candidates','group_ids'=>[0,99]]))&&!$workspace(array_replace($q,['view'=>'gradebook_candidates','actor_id'=>2])),'Project candidates reject foreign group and actor.');
+        as_user(10);
+        check(!$workspace(array_replace($q,['view'=>'gradebook_candidates','teacher'=>false,'actor_id'=>10])),'Learner cannot request project candidates.');
+    } finally { $gateway->learners['group|group:7']=$candidateRoster;as_user(1); }
     for($i=0;$i<count($all);$i++) {
         check($workspace(array_replace($q,['offset'=>$i,'limit'=>1]))===[$all[$i]],'Flattened roster page replays exactly.');
     }
@@ -1046,6 +1101,15 @@ namespace {
     $GLOBALS['wpdb']->update('wp_oj_code_lab_project_submissions',['previous_public'=>json_encode(['releasedAt'=>'2026-01-01','score'=>0,'feedback'=>'private text','grade'=>'{}'])],['id'=>$sub2['id']]);
     $pub=array_values(array_filter($workspace($s),static fn($r)=>$r['ref']==='code-lab:'.$pid2))[0];
     check($pub['state']==='published' && $pub['score']===0.0 && !isset($pub['feedback']),'Native previous public zero survives private regrade.');
+    as_user(1);
+    $zeroBefore=$GLOBALS['wpdb']->get_results('SELECT * FROM wp_oj_code_lab_project_submissions WHERE project_id='.(int)\OjCodeLab\Projects\Project_Repository::find($pid2)['internalId'].' ORDER BY id',ARRAY_A);
+    data(Teacher::status(req(['id'=>$pid2,'archived'=>true])));
+    as_user(10);
+    check(!in_array('code-lab:'.$pid2,array_column($workspace($s),'ref'),true) && status(Student::show(req(['id'=>$pid2])))===404,'Archived published-zero assignment is absent from learner workspace and direct native URL.');
+    as_user(1);data(Teacher::status(req(['id'=>$pid2,'archived'=>false])));as_user(10);
+    $restoredZero=array_values(array_filter($workspace($s),static fn($r)=>$r['ref']==='code-lab:'.$pid2))[0];
+    check($restoredZero['state']==='published' && $restoredZero['score']===0.0,'Restoration reveals the original public zero rather than an unpublished private regrade.');
+    check($GLOBALS['wpdb']->get_results('SELECT * FROM wp_oj_code_lab_project_submissions WHERE project_id='.(int)\OjCodeLab\Projects\Project_Repository::find($pid2)['internalId'].' ORDER BY id',ARRAY_A)===$zeroBefore,'Public zero archive/restore preserves exact submission and publication ledger bytes.');
     foreach (['rubric','previous_public','.grade','.score'] as $unused) {
         $GLOBALS['wpdb']->failSql=$unused;
         $today=$workspace($s+['view'=>'today']);

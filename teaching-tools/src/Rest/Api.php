@@ -20,6 +20,7 @@ use TeachingTools\Rest\Controllers\Whiteboard_Controller;
 
 final class Api {
     public static function register_routes(): void {
+        Controllers\Assessment_Archive_Controller::register_routes();
         Controllers\Workflow_Controller::register_routes();
         Sessions_Controller::register_routes();
         Session_Host_Controller::register_routes();

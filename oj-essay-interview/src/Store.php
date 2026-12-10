@@ -320,7 +320,7 @@ final class Store
     {
         global $wpdb;
         // An unstarted retake pauses in the archive; its predecessor's record remains visible.
-        $visible = $studentView ? " AND (a.archived = 0 OR latest.status <> 'assigned')" : '';
+        $visible = $studentView ? " AND a.archived = 0" : '';
         return "{$alias}.attempt = (SELECT MAX(latest.attempt) FROM {$wpdb->prefix}oj_essay_sessions latest
             WHERE latest.assignment_id = {$alias}.assignment_id AND latest.student_id = {$alias}.student_id{$visible})";
     }
@@ -364,6 +364,9 @@ final class Store
 
     public static function closeReason(array $row): string
     {
+        if (($row['closed_reason'] ?? '') === 'teacher_stop') {
+            return 'teacher_stop';
+        }
         if (self::isSocratic($row) && ($row['closed_reason'] ?? '') === 'student_stop') {
             return 'student_stop';
         }
@@ -385,6 +388,10 @@ final class Store
     public static function window(array $row, ?int $now = null): string
     {
         $now ??= time();
+        // A teacher ended this attempt for grading with the dialogue so far (AI 채점 요청).
+        if (($row['closed_reason'] ?? '') === 'teacher_stop') {
+            return 'closed';
+        }
         $deadline = self::deadline($row);
         if ($deadline !== null && $now >= $deadline) {
             $until = self::finalAnswerUntil($row, $deadline);
@@ -455,6 +462,9 @@ final class Store
 
     private static function studentState(array $row): array|WP_Error
     {
+        $context=WorkflowPublication::context((int)$row['assignment_id'],(int)$row['target_id'],(int)$row['student_id']);
+        try { if(!WorkflowSource::studentContexts((int)$row['student_id'],[$context]))return self::missing(); }
+        catch(\Throwable $error){WorkflowPublication::diagnose($error,'session.access',[$context]);return new WP_Error('essay_scope_unavailable','현재 평가 참여 권한을 확인하지 못했습니다. 잠시 후 다시 확인해 주세요.',['status'=>$error->getCode()===403?403:503]);}
         try { $participation = class_exists(Participation::class) ? Participation::view($row) : null; }
         catch (\Throwable $error) { return Participation::error($error); }
         $help = self::helpHistory((int) $row['id']);
@@ -467,7 +477,8 @@ final class Store
         // D-016: unapproved feedback stays private; the student then sees the score only.
         $state['grade'] = Grading::studentGrade($row['published_grade'] !== null ? json_decode($row['published_grade'], true) : null);
         try { $publication = WorkflowPublication::one($row, (int)$row['student_id']); }
-        catch (\Throwable) { return new WP_Error('result_unavailable','공개 결과를 지금 확인할 수 없습니다.',['status'=>503]); }
+        catch (\Throwable $error) { WorkflowPublication::diagnose($error,'session',[$context]);if(WorkflowPublication::accessDenied($error))return WorkflowPublication::accessError($error);$publication=WorkflowPublication::unavailable($context); }
+        $state['publicationStatus']=$publication['publicationStatus']??'available';
         $managed = ($publication['publicationManaged'] ?? false) === true;
         if ($managed) { $state['grade'] = WorkflowPublication::grade($publication['publication'] ?? null); }
         $settings = Authoring::settings($row);
@@ -490,6 +501,7 @@ final class Store
         if ($pacing !== null && $state['status'] !== 'graded') { $state['currentPacing'] = $pacing; }
         $progress = self::engineProgress($row);
         if ($progress !== null) { $state['aiProgress'] = $progress; }
+        $state['completion'] = self::completion($row, $state, $progress);
         return $state + ['participation' => $participation, 'mode' => $row['mode'] ?? 'fixed', 'limit' => self::questionLimit($row),
             'dialoguePolicy' => self::isSocratic($row) ? ['kind' => 'socratic', 'version' => 1] : null,
             'canStop' => self::isSocratic($row) && in_array($state['status'], ['active', 'pending'], true),
@@ -684,7 +696,7 @@ final class Store
     public static function rephrase(int $assignmentId, int $studentId, int $turn): array|WP_Error
     {
         global $wpdb;
-        $row = self::row($assignmentId, $studentId);
+        $row = self::row($assignmentId, $studentId, studentView: true);
         if (is_wp_error($row)) {
             return $row;
         }
@@ -700,7 +712,7 @@ final class Store
         $policy = self::policy($row);
         $text = AdaptiveAI::rephrase($row['topic'], $question, $policy, $bases[$turn]['aim'] ?? null);
         $text = TeacherPersona::question($text, $policy['tone'] ?? '');
-        $fresh = self::row($assignmentId, $studentId);
+        $fresh = self::row($assignmentId, $studentId, studentView: true);
         if (is_wp_error($fresh) || $fresh['status'] !== 'active' || (int) $fresh['turn'] !== $turn || self::window($fresh) !== 'open') {
             return self::changedAnswer();
         }
@@ -742,17 +754,23 @@ final class Store
         $rows = $wpdb->get_results($wpdb->prepare(
             "SELECT a.id, a.title, a.topic, a.rubric, a.question_limit, a.mode, a.settings, s.target_id, s.status, s.turn, s.attempt, s.started_at, s.deadline_at, s.last_question_at, s.published_at, s.closed_reason,
                 t.opens_at, t.closes_at FROM {$base}sessions s JOIN {$base}assignments a ON a.id = s.assignment_id
-             LEFT JOIN {$base}targets t ON t.id = s.target_id
+             JOIN {$base}targets t ON t.id = s.target_id AND t.assignment_id=a.id
              WHERE s.student_id = %d AND a.status = 'deployed' AND {$latest} ORDER BY a.id DESC", $student
         ), ARRAY_A);
         if ($wpdb->last_error) {
             return self::dbError();
         }
-        try{$publicationRows=[];foreach(array_chunk($rows,100) as $page){$contexts=array_map(static fn($row)=>WorkflowPublication::context((int)$row['id'],(int)$row['target_id'],$student),$page);$publicationRows+=WorkflowPublication::many($student,$contexts);}}
-        catch(\Throwable){return new WP_Error('result_unavailable','공개 결과 연결을 확인하지 못했습니다. 이전 공개 상태로 대체하지 않았습니다.',['status'=>503]);}
+        $contexts=array_map(static fn($row)=>WorkflowPublication::context((int)$row['id'],(int)$row['target_id'],$student),$rows);
+        try{$authorized=[];foreach(array_chunk($contexts,100) as $page){foreach(WorkflowSource::studentContexts($student,$page) as $context)$authorized[$context['evaluation']]=true;}}
+        catch(\Throwable $error){WorkflowPublication::diagnose($error,'listing.access',$contexts);return new WP_Error('essay_scope_unavailable','현재 평가 참여 권한을 확인하지 못했습니다. 잠시 후 다시 확인해 주세요.',['status'=>$error->getCode()===403?403:503]);}
+        $contexts=array_values(array_filter($contexts,static fn(array $context):bool=>isset($authorized[$context['evaluation']])));
+        try{$publicationRows=WorkflowPublication::listing($student,$contexts);}
+        catch(\Throwable $error){WorkflowPublication::diagnose($error,'listing',$contexts);return WorkflowPublication::accessError($error);}
         $items = [];
         foreach ($rows as $row) {
+            if(!isset($authorized['essay.target:'.$row['target_id']]))continue;
             $publication=$publicationRows['essay.target:'.$row['target_id']]??null;
+            if(!empty($publication['accessDenied']))continue;
             $timing = self::timing($row);
             if ($timing['window'] === 'upcoming' && $row['status'] === 'assigned') {
                 continue;
@@ -762,7 +780,7 @@ final class Store
                 'rubric' => self::publicRubric($policy['criteria']), 'limit' => self::questionLimit($row), 'mode' => $row['mode'] ?? 'fixed',
                 'dialoguePolicy' => self::isSocratic($row) ? ['kind' => 'socratic', 'version' => 1] : null,
                 'helpEnabled' => $policy['helpEnabled'], 'status' => $row['status'], 'turn' => (int) $row['turn'],
-                'attempt' => (int) $row['attempt'], 'published' => ($publication['publicationManaged']??false)===true?($publication['published']??false):$row['published_at'] !== null,
+                'attempt' => (int) $row['attempt'], 'publicationStatus'=>$publication['publicationStatus']??'unavailable', 'published' => ($publication['publicationStatus']??'unavailable')==='available'&&(($publication['publicationManaged']??false)===true?($publication['published']??false):$row['published_at'] !== null),
                 'closesAt' => self::stamp($row['closes_at']), 'closedReason' => $row['closed_reason'],
                 'needsRubric' => !self::hasLevels($policy['criteria']) && $row['status'] !== 'graded', 'needsCoreQuestions' => false] + $timing;
         }
@@ -807,7 +825,7 @@ final class Store
         }
         // Serialize only reservation against this student's current turn. The external call happens after commit.
         try {
-            $row = self::row($assignmentId, $studentId, true);
+            $row = self::row($assignmentId, $studentId, true, true);
             if (is_wp_error($row)) {
                 return $row;
             }
@@ -924,7 +942,8 @@ final class Store
         }
         if ($window === 'closed') {
             if ($row['status'] === 'assigned' || ($answer !== null && !$sameAnswer)) {
-                return new WP_Error('essay_closed', '마감된 평가입니다. 마감 전까지 나눈 대화로 채점합니다.', ['status' => 409]);
+                return new WP_Error('essay_closed', ($row['closed_reason'] ?? '') === 'teacher_stop'
+                    ? '선생님이 응시를 종료했습니다. 지금까지 나눈 대화로 채점합니다.' : '마감된 평가입니다. 마감 전까지 나눈 대화로 채점합니다.', ['status' => 409]);
             }
             return ['row' => $row, 'finalize' => true];
         }
@@ -996,7 +1015,7 @@ final class Store
             return self::dbError();
         }
         try {
-            $row = self::row($assignmentId, $studentId, true);
+            $row = self::row($assignmentId, $studentId, true, true);
             if (!is_wp_error($row) && $expectedAttempt !== null && (int) $row['attempt'] !== $expectedAttempt) {
                 return self::changedAnswer();
             }
@@ -1177,15 +1196,17 @@ final class Store
         }
         if ($wpdb->query('START TRANSACTION') === false) { return self::dbError(); }
         try {
-            $row = self::row($assignmentId, $studentId, true);
+            $row = self::row($assignmentId, $studentId, true, true);
             if (is_wp_error($row)) { return $row; }
             if (!self::isSocratic($row) || $row['assignment_status'] !== 'deployed') {
                 return new WP_Error('essay_stop', '이 문답 방식에서만 직접 마칠 수 있습니다.', ['status' => 409]);
             }
             if ((int) $row['attempt'] !== $attempt || (int) $row['turn'] !== $turn) { return self::changedAnswer(); }
-            // Recheck the same student's current assignment/context; unknown publication/auth is never assumed safe.
-            try { WorkflowPublication::one($row, $studentId); }
+            // Participation rights are independent of the availability of published results.
+            try { if(!WorkflowSource::studentContexts($studentId,[WorkflowPublication::context($assignmentId,(int)$row['target_id'],$studentId)]))throw new \DomainException('현재 평가 참여 권한을 확인하세요.',403); }
             catch (\Throwable $error) { return new WP_Error('essay_stop_scope', '현재 응시 권한을 확인하지 못했습니다. 입력은 보관한 뒤 다시 확인해 주세요.', ['status' => $error->getCode() === 403 ? 403 : 503]); }
+            try { WorkflowPublication::one($row,$studentId); }
+            catch(\Throwable $error){WorkflowPublication::diagnose($error,'stop',[WorkflowPublication::context($assignmentId,(int)$row['target_id'],$studentId)]);if(WorkflowPublication::accessDenied($error))return WorkflowPublication::accessError($error,'essay_stop_scope');}
             $messages = json_decode($row['transcript'], true) ?: [];
             $same = $answer !== null && ($messages[2 * $turn - 1]['role'] ?? '') === 'student'
                 && ($messages[2 * $turn - 1]['text'] ?? null) === $answer;
@@ -1232,7 +1253,7 @@ final class Store
             return self::dbError();
         }
         try {
-            $fresh = self::row($assignment, $student, true);
+            $fresh = self::row($assignment, $student, true, true);
             if (is_wp_error($fresh)) {
                 return $fresh;
             }
@@ -1248,8 +1269,19 @@ final class Store
                     $message['canonicalText'] = $next['question'];
                 }
                 $record = json_decode($fresh['transcript'], true) ?: [];
-                $record[] = $message;
                 $turn = (int) $fresh['turn'] + 1;
+                if (isset($next['ledger']['pacing'], $next['ledger']['questions'][$turn])) {
+                    if ($next['ledger']['pacing']['clockMode'] === 'timed') {
+                        $next = SocraticAI::atPublication($next, $now, self::deadline($fresh));
+                    }
+                    // Server elapsed time waiting for an issued question, including continuations.
+                    // This interval is separate from the student's response time and is not pure model latency.
+                    $last = $record ? end($record) : null;
+                    $from = $last === null && !empty($fresh['started_at']) ? strtotime($fresh['started_at'] . ' UTC')
+                        : ((($last['role'] ?? '') === 'student' && is_string($last['at'] ?? null)) ? strtotime($last['at']) : false);
+                    $next['ledger']['questions'][$turn]['waitSeconds'] = $from === false ? null : max(0, $now - $from);
+                }
+                $record[] = $message;
                 $bases[$turn] = $next['basis'];
                 $update['status'] = 'active';
                 $update['turn'] = $turn;
@@ -1352,6 +1384,25 @@ final class Store
     }
 
     /**
+     * A teacher ends an unfinished attempt so the AI grades the dialogue so far. Only a started attempt that is
+     * not being processed can be ended; an attempt already closed by time or by the student is left as it is.
+     */
+    public static function teacherStop(int $assignmentId, int $studentId): string|WP_Error
+    {
+        global $wpdb;
+        $row = self::row($assignmentId, $studentId);
+        if (is_wp_error($row)) { return $row; }
+        if ($row['status'] === 'graded' || $row['status'] === 'assigned' || empty($row['started_at'])) { return 'skipped'; }
+        if (self::window($row) === 'closed' || ($row['closed_reason'] ?? '') === 'student_stop') { return 'closed'; }
+        if (self::view($row)['status'] === 'processing') { return 'busy'; }
+        $updated = $wpdb->query($wpdb->prepare("UPDATE {$wpdb->prefix}oj_essay_sessions SET closed_reason = 'teacher_stop'
+            WHERE id = %d AND attempt = %d AND turn = %d AND status = %s AND (closed_reason IS NULL OR closed_reason = '')",
+            $row['id'], $row['attempt'], $row['turn'], $row['status']));
+        if ($updated === false) { return self::dbError(); }
+        return $updated === 1 ? 'closed' : 'busy';
+    }
+
+    /**
      * Serialize deadline grading with the last answer, an existing worker, and a retake. An attempt with
      * no answer receives the rubric's unobserved scores without contacting the AI provider.
      */
@@ -1447,6 +1498,8 @@ final class Store
             if (!self::recordEngineIssue($row, $token, $e)) { return self::dbError(); }
             $wpdb->update($table, ['status' => $previous, 'lease_token' => null, 'lease_until' => null],
                 ['id' => $row['id'], 'lease_token' => $token]);
+            // The worker budget ran out between validated stages; the next request resumes from the checkpoint.
+            if ($e instanceof InterviewFailure && $e->getCode() === 202) { return 'queued'; }
             return new WP_Error('essay_finalize', 'AI 채점을 완료하지 못했습니다. 다시 시도하거나 직접 채점해 주세요.', ['status' => 503]);
         }
         $fields = self::feedbackFields($row, $policy, $grade, $answers === 0 ? [] : $messages, $next['ledger'] ?? null, $checkpoint);
@@ -1476,6 +1529,19 @@ final class Store
     }
 
     /** Only normalized public processing status leaves the private stage ledger. */
+    private static function completion(array $row,array $state,?array $progress): ?array
+    {
+        $messages=$state['messages'];$last=$messages?end($messages):null;
+        $finalAnswer=!self::isSocratic($row)&&(int)$row['question_limit']>0
+            &&(int)$row['turn']>=(int)$row['question_limit']&&($last['role']??null)==='student';
+        if($state['status']!=='graded'&&!$finalAnswer)return null;
+        $reason=$row['closed_reason']??null;
+        if(!in_array($reason,['time_limit','deadline','student_stop','teacher_stop','evidence_sufficient','review_required'],true))$reason=$finalAnswer?'question_limit':'completed';
+        return ['state'=>$state['status']==='graded'?'completed':'submitted','reason'=>$reason,
+            'answeredTurn'=>(int)$row['turn'],'savedAt'=>($last['role']??null)==='student'?($last['at']??null):null,
+            'grading'=>$state['status']==='graded'?'teacher_review':($progress['state']??($state['status']==='processing'?'working':'queued'))];
+    }
+
     private static function engineProgress(array|WP_Error $row): ?array
     {
         if (is_wp_error($row) || !in_array($row['status'] ?? '', ['active', 'pending', 'processing'], true)) { return null; }
@@ -1484,7 +1550,10 @@ final class Store
         if (!is_array($public) || !in_array($public['state'] ?? null, ['queued', 'working', 'recoverable', 'error'], true)
             || !in_array($public['kind'] ?? null, ['question', 'grading'], true)
             || !is_string($public['diagnosticRef'] ?? null) || !preg_match('/^[a-f0-9]{32}$/D', $public['diagnosticRef'])) { return null; }
-        return ['state' => $row['status'] === 'processing' ? 'working' : $public['state'],
+        $state=$public['state'];
+        if($row['status']==='processing')$state=(string)$row['lease_until']>gmdate('Y-m-d H:i:s')?'working'
+            :(in_array($state,['recoverable','error'],true)?$state:'queued');
+        return ['state' => $state,
             'kind' => $public['kind'], 'diagnosticRef' => $public['diagnosticRef']];
     }
 
@@ -1536,7 +1605,8 @@ final class Store
             $entry = $engine['stages'][$key] ?? ['generation' => 0];
             if ($operation === 'invalidate') {
                 $engine['stages'][$key] = ['generation' => (int) $entry['generation'] + 1];
-                $bases['_pending']['engine'] = $engine; self::saveEngineBases($row, $token, $bases); return [];
+                $bases['_pending']['engine'] = $engine; self::saveEngineBases($row, $token, $bases);
+                return ['generation' => (int) $entry['generation'] + 1];
             }
             if (isset($entry['result']) && is_array($entry['result'])) { return $entry['result']; }
             if ($completed > 0 && microtime(true) - $started >= 15.0) { throw new InterviewFailure('gateway.pending', 202); }

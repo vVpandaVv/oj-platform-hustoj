@@ -24,7 +24,7 @@ namespace {
     function rest_ensure_response(mixed $value): mixed { return $value; }
     function get_transient(string $key): mixed { return false; }
     function set_transient(string $key, mixed $value, int $ttl): void {}
-    function get_option(string $key): string { return \TeachingTools\Database\Installer::SCHEMA_VERSION; }
+    function get_option(string $key,mixed $default=false): mixed { return $key==='teaching_tools_db_version'?\TeachingTools\Database\Installer::SCHEMA_VERSION:$default; }
     function is_admin(): bool { return false; }
     function ensure(bool $value, string $message): void { if (!$value) { throw new RuntimeException($message); } }
     final class WP_Error {
@@ -41,6 +41,8 @@ namespace {
     }
     final class Query_Db {
         public string $prefix = 'wp_';
+        public string $options = 'wp_options';
+        public string $last_error = '';
         public array $queries = array();
         public array $sessions;
         public array $participants;
@@ -76,6 +78,8 @@ namespace {
             if (str_contains($sql, 'SELECT role')) { return $this->hosts[$this->pair($sql)] ?? null; }
             if (str_contains($sql, 'SELECT tool_type')) { return 'classroom'; }
             if (str_contains($sql, 'COUNT(*)')) { return count($this->participants); }
+            if (str_contains($sql, 'SELECT option_value')) { return null; }
+            if (str_contains($sql, 'SELECT id FROM wp_teaching_tools_sessions')) { return 1; }
             throw new RuntimeException('Unexpected query: ' . $sql);
         }
         public function get_results(string $sql, string $output): array {
@@ -103,6 +107,7 @@ namespace {
     }
     require __DIR__ . '/../src/Database/Installer.php';
     require __DIR__ . '/../src/Sessions/Session_State_Policy.php';
+    require __DIR__ . '/../src/Sessions/Assessment_Archive.php';
     require __DIR__ . '/../src/Sessions/Tool_Session_Repository.php';
     require __DIR__ . '/../src/Sessions/Session_Code_Guard.php';
     require __DIR__ . '/../src/Sessions/Participation.php';
@@ -129,7 +134,7 @@ namespace {
     }
     $wpdb->queries = array();
     $joined = Sessions::join_session($request);
-    ensure(is_array($joined) && count($wpdb->queries) <= 5, 'A confirmed classroom join includes at most one read after acceptance');
+    ensure(is_array($joined) && count($wpdb->queries) <= 9, 'A confirmed classroom join stays bounded including the live archive check and session lock');
     ensure(Repository::participant_data(1, 2)['displayName'] === '학생 둘', 'Join must retain the verified roster identity');
 
     $actor = 9;

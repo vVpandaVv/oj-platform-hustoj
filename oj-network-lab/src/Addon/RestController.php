@@ -18,7 +18,7 @@ final class RestController
         if (!wp_verify_nonce($request->get_header('X-WP-Nonce'), 'wp_rest')) { return new \WP_Error('ojnl_nonce', '로그인 상태를 확인하려면 페이지를 새로고침하세요.', ['status' => 403]); }
         if (!class_exists(AddonCapabilityKeyV1::class) || Plugin::$runtime?->snapshot()->status() !== 'accepted') { return new \WP_Error('ojnl_platform', '플랫폼의 네트워크 실습 애드온 상태를 확인하세요.', ['status' => 503]); }
         if (!current_user_can(AddonCapabilityKeyV1::wordpress(Registration::LEARN)) && !current_user_can(AddonCapabilityKeyV1::wordpress(Registration::TEACH))) { return new \WP_Error('ojnl_forbidden', '네트워크 실습 권한이 없습니다.', ['status' => 403]); }
-        if (get_option('oj_network_lab_schema', '') !== '2') { return new \WP_Error('ojnl_storage', '저장소 준비가 필요합니다. 관리자에서 활성화 상태를 확인하세요.', ['status' => 503]); }
+        if (!\OjNetworkLab\Storage\Installer::ready()) { return new \WP_Error('ojnl_storage', '저장소 준비가 필요합니다. 관리자에서 활성화 상태를 확인하세요.', ['status' => 503]); }
         if (strlen($request->get_body()) > 262144) { return new \WP_Error('ojnl_size', '요청 크기를 초과했습니다.', ['status' => 413]); }
         return true;
     }

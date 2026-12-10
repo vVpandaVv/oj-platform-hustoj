@@ -600,7 +600,16 @@ try {
 	project_assert( $repo->for_draft_save( $worksheet->worksheet_id(), Project_Configuration::pin( $refresh_target ), 41 )['revision_id'] === $refresh_target['revision_id'], 'Existing published criteria must remain usable' );
 	echo "Criteria refresh passed: atomic revision and membership, rollback, replay, ownership, same-assessment/latest/confirmed guards, historical document and publication protection.\n";
 
-	// Archival affects the owner's list only; immutable criteria and child records survive.
+	// Native archival changes visibility, while immutable criteria and child records survive.
+	$db->update( 'oj_ai_worksheet_publications', array( 'state' => 'active' ), array( 'public_id' => $publication_guard['public_id'] ) );
+	$student_visible                = static fn() => (int) $db->get_var(
+		$db->prepare(
+			'SELECT COUNT(*) FROM (SELECT public_id AS worksheet_publication_public_id,publication_hash FROM oj_ai_worksheet_publications WHERE public_id=%s) a WHERE '
+			. \OJAI\Dashboard\Submission\Student\Infrastructure\Student_Assessment_Visibility::sql(),
+			$publication_guard['public_id']
+		)
+	);
+	project_assert( 1 === $student_visible(), 'Unarchived native project and worksheet permit student binding' );
 	$before_archive                 = $repo->read( 41, $a['project_id'] );
 	$linked_before                  = $repo->for_worksheet( $worksheet->worksheet_id() );
 	$publication_guard['public_id'] = (string) $publication_guard['public_id'];
@@ -610,6 +619,7 @@ try {
 	project_failure( fn() => $repo->set_archived( 0, $a['project_id'], $archive_version, true ), 401 );
 	project_failure( fn() => $repo->set_archived( 41, $a['project_id'], $archive_version - 1, true ), 409 );
 	$archived = $repo->set_archived( 41, $a['project_id'], $archive_version, true );
+	project_assert( 0 === $student_visible(), 'Real project archive immediately hides linked student deployments' );
 	project_assert( true === $archived['archived'] && $archived['lock_version'] === $archive_version + 1, 'Archive state or version missing' );
 	foreach ( array( 'state', 'configuration', 'revision_id', 'content_hash', 'history', 'worksheets' ) as $field ) {
 		project_assert( $archived[ $field ] === $before_archive[ $field ], 'Archive changed criteria or linked records: ' . $field );
@@ -637,6 +647,10 @@ try {
 	project_assert( $archived_edit['archived'] && 'draft' === $archived_edit['state'], 'Saving silently restored an archived project' );
 	project_failure( fn() => $repo->set_archived( 41, $a['project_id'], $archived['lock_version'], false ), 409 );
 	$restored = $repo->set_archived( 41, $a['project_id'], $archived_edit['lock_version'], false );
+	project_assert( 1 === $student_visible(), 'Real project restore recovers student binding without republication' );
+	$db->update( 'oj_ai_worksheets', array( 'state' => 'archived' ), array( 'id' => $worksheet_pk ) );
+	project_assert( 0 === $student_visible(), 'Restoring a parent cannot bypass an archived child worksheet' );
+	$db->update( 'oj_ai_worksheets', array( 'state' => 'draft' ), array( 'id' => $worksheet_pk ) );
 	project_assert( ! $restored['archived'] && 'draft' === $restored['state'], 'Restore lost latest criteria state' );
 	project_assert( $restored['history'] === $archived_edit['history'], 'Restore added a criteria revision' );
 	project_assert( 2 === count( $repo->listing( 41 )['projects'] ) && array() === $repo->listing( 41, 0, true )['projects'], 'Restore did not return to active list' );

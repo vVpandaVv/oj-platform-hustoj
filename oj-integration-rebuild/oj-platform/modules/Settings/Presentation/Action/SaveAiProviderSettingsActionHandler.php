@@ -25,7 +25,8 @@ final class SaveAiProviderSettingsActionHandler implements ActionHandler
         private readonly ActionAccessGuard $guard,
         private readonly ActionResponse $responses,
         private readonly ErrorReporter $errors,
-        private readonly AiProbeRunGuard $probeRuns
+        private readonly AiProbeRunGuard $probeRuns,
+        private readonly ?\CodingPanda\OjPlatform\Modules\Settings\Application\AiManagerSettingsService $manager = null
     ) {
     }
 
@@ -44,7 +45,19 @@ final class SaveAiProviderSettingsActionHandler implements ActionHandler
             );
             $userId = $actor->userId();
             $operation = trim($request->bodyString('operation'));
-            if ($operation === 'test') {
+            if (in_array($operation, ['manager_save', 'manager_import'], true)) {
+                if ($this->manager === null) { throw new DomainException('AI Manager 설정 서비스가 준비되지 않았습니다.'); }
+                $revision = $request->bodyInt('manager_revision');
+                if ($operation === 'manager_import') { $this->manager->importLegacy($revision); }
+                else {
+                    $map = $request->body()['task_map'] ?? [];
+                    $this->manager->save(['enabled' => $request->bodyBool('manager_enabled'),
+                        'origin' => trim($request->bodyString('manager_origin')), 'issuer' => trim($request->bodyString('manager_issuer')),
+                        'client_key_id' => trim($request->bodyString('manager_client_key_id')), 'task_map' => $map], $revision);
+                }
+                $message = new UiMessage('ai_manager.saved', MessageTone::Success, 'AI Manager 서명 설정 저장 완료',
+                    '연결 프로필과 작업 배정은 유지했습니다. 공개키 등록 후 후보 연결 검사를 실행하세요.');
+            } elseif ($operation === 'test') {
                 $body = $request->body();
                 $rawTasks = is_array($body['task_types'] ?? null)
                     ? $body['task_types']

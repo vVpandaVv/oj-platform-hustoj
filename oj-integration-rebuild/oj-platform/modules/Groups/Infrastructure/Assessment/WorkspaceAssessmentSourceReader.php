@@ -6,6 +6,7 @@ namespace CodingPanda\OjPlatform\Modules\Groups\Infrastructure\Assessment;
 
 use CodingPanda\OjPlatform\Modules\Auth\Contract\CurrentAccountProvider;
 use CodingPanda\OjPlatform\Modules\Groups\Contract\AssessmentSourceReader;
+use CodingPanda\OjPlatform\Modules\Groups\Contract\StudentAssessmentVisibility;
 use CodingPanda\OjPlatform\Modules\Groups\Contract\GroupContextAccess;
 use CodingPanda\OjPlatform\Modules\Settings\Contract\FeatureFlags;
 use CodingPanda\OjPlatform\Shared\Ai\AssessmentAiTasks;
@@ -14,12 +15,54 @@ use DomainException;
 use Throwable;
 
 /** Numeric, authorized snapshots; never parse gradebook display strings. */
-final class WorkspaceAssessmentSourceReader implements AssessmentSourceReader
+final class WorkspaceAssessmentSourceReader implements AssessmentSourceReader, StudentAssessmentVisibility
 {
     public function __construct(private readonly WorkspaceCatalog $workspace, private readonly GroupContextAccess $groups,
         private readonly CurrentAccountProvider $accounts, private readonly FeatureFlags $features,
         private readonly ?\Closure $classResults = null, private readonly ?\Closure $workflowResults = null,
-        private readonly ?\Closure $quizResults = null) {}
+        private readonly ?\Closure $quizResults = null,
+        private readonly ?\Closure $nativeStudentVisibility = null) {}
+
+    public function assertStudentVisible(int $actor, int $group, array $records): void
+    {
+        $account = $this->accounts->current();
+        $context = $this->groups->findById($group);
+        if ($actor < 1 || $account->identity()?->userId() !== $actor || $account->profile()?->userId() !== $actor || !$account->isActive()
+            || $account->mustChangePassword() || !$this->features->isEnabled('groups')
+            || !$context || !$context->isEnabled() || $context->isDeleted()
+            || !$this->groups->isActiveMember($group, $actor)) {
+            throw new DomainException('현재 그룹의 본인 보고서만 확인할 수 있습니다.', 403);
+        }
+        $seen = [];
+        foreach ($records as $record) {
+            if (!is_array($record) || ($record['studentId'] ?? null) !== $actor
+                || !is_string($record['provider'] ?? null) || !is_string($record['ref'] ?? null)) {
+                throw new DomainException('보고서의 원본 평가 범위를 확인할 수 없습니다.', 403);
+            }
+            $provider = $record['provider'];
+            if ($provider === 'core-manual') { continue; } // The manual ledger checks its own lifecycle separately.
+            $key = $provider.'|'.$record['ref'];
+            if (isset($seen[$key])) { continue; }
+            $seen[$key] = true;
+            $visible = false;
+            try {
+                if (str_starts_with($provider, 'core-')) {
+                    $visible = $this->nativeStudentVisibility !== null
+                        && ($this->nativeStudentVisibility)($actor, $group, $record) === true;
+                } else {
+                    $rows = $this->workspace->query($provider, ['scope'=>'resolve', 'actor_id'=>$actor,
+                        'teacher'=>false, 'class_id'=>0, 'group_ids'=>[$group], 'ref'=>$record['ref'], 'limit'=>1, 'offset'=>0]);
+                    foreach ($rows as $row) {
+                        if (($row['ref'] ?? null) === $record['ref'] && ($row['group_id'] ?? null) === $group) {
+                            $visible = true;
+                            break;
+                        }
+                    }
+                }
+            } catch (Throwable) { $visible = false; }
+            if (!$visible) { throw new DomainException('보관되었거나 현재 열람할 수 없는 평가가 포함된 보고서입니다.', 404); }
+        }
+    }
 
     public function group(int $actor, int $group, array $selection): array
     {

@@ -24,9 +24,8 @@ final class ConsoleLessonEditPageHandler implements AddonPageHandlerV1
     }
 
     /**
-     * D-013: the topic's sharing panel above the editor (registered topics),
-     * or a read-only notice when the viewer is not its creator/co-editor. The
-     * REST routes enforce the same rule; the editor bundle is unchanged.
+     * The workspace opens the topic's permission panel on demand. Keep only
+     * the server-side read-only notice here, including on older platforms.
      */
     private static function sharingHtml(int $actor, string $topicId, string &$notice): string
     {
@@ -36,9 +35,6 @@ final class ConsoleLessonEditPageHandler implements AddonPageHandlerV1
         try {
             $repository = new ContentRepository();
             $sharing = new TopicSharing(static fn (string $id): ?ContentNode => $repository->getNode($id));
-            if (! $sharing->available()) {
-                return '';
-            }
             $topic = ctype_digit($topicId) ? $repository->getNode($topicId) : null;
             if (! $topic) {
                 $matches = array_values(array_filter(
@@ -52,12 +48,12 @@ final class ConsoleLessonEditPageHandler implements AddonPageHandlerV1
             }
             if (! $sharing->canEdit($actor, $topic)) {
                 $notice = '<div class="ojp-notice ojp-notice--info" role="status"><p>'
-                    . esc_html('다른 교사가 만든 읽기자료입니다. 만든 교사와 공동 편집자만 고칠 수 있어 저장은 거부됩니다.')
+                    . esc_html('읽기 전용 자료입니다. 작성자 또는 편집 권한을 받은 교사만 수정할 수 있습니다.')
                     . '</p></div>';
                 return '';
             }
 
-            return $sharing->panelHtml($actor, $topic, AddonRoutes::consoleEditPath($topic->id));
+            return '';
         } catch (\Throwable) {
             return '';
         }

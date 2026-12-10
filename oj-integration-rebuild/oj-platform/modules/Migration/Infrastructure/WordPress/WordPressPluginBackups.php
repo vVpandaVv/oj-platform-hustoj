@@ -9,7 +9,7 @@ use CodingPanda\OjPlatform\Modules\Settings\Contract\SettingsManager;
 use CodingPanda\OjPlatform\Modules\Settings\Contract\SystemOperationPolicy;
 use DomainException;
 
-final class WordPressPluginBackups implements \CodingPanda\OjPlatform\Modules\Migration\Contract\PluginBackups
+final class WordPressPluginBackups implements \CodingPanda\OjPlatform\Modules\Migration\Contract\PluginBackups, \CodingPanda\OjPlatform\Modules\Migration\Contract\BackupOwnershipApproval
 {
     public function __construct(private DefinitionRegistry $schemas, private SchemaOwnership $ownership,
         private SettingsManager $settings, private \Closure $addons, private SystemOperationPolicy $operations) {}
@@ -62,6 +62,35 @@ final class WordPressPluginBackups implements \CodingPanda\OjPlatform\Modules\Mi
         return $result;
     }
 
+    public function ownershipReview(): array
+    {
+        if (!$this->allowed()) { throw new DomainException('사이트 운영자 권한이 필요합니다.'); }
+        if (!isset($this->choices()['oj-ai-dashboard'])) { return ['available'=>false]; }
+        global $wpdb;
+        $install = $this->settings->read('installation_id')->value();
+        if (!$wpdb->dbh instanceof \mysqli || !is_string($install)) { throw new DomainException('현재 설치의 DB 연결을 확인하세요.'); }
+        $snapshot = $this->settings->read('backup_ownership', []);
+        $candidate = AiDashboardBackupBinding::pinForReview($wpdb->dbh,$install,$wpdb->prefix);
+        $approved = false;
+        try { AiDashboardBackupBinding::assertBound($wpdb->dbh,$install,$wpdb->prefix,false,is_array($snapshot->value())?$snapshot->value():null); $approved=true; }
+        catch (DomainException) {}
+        return ['available'=>true,'candidate'=>$candidate,'revision'=>$snapshot->revision(),'approved'=>$approved,
+            'installation'=>$install,'sitePrefix'=>$wpdb->prefix];
+    }
+
+    public function approveOwnership(int $actor, string $candidate, int $revision): void
+    {
+        if (!$this->allowed() || $actor < 1 || $actor !== get_current_user_id()) { throw new DomainException('사이트 운영자 권한이 필요합니다.'); }
+        $review = $this->ownershipReview();
+        if (!($review['available'] ?? false) || $revision !== $review['revision'] || !hash_equals($review['candidate'],$candidate)) {
+            throw new DomainException('설치 원장 또는 승인 화면이 바뀌었습니다. 다시 확인한 뒤 승인하세요.');
+        }
+        // A stale approval is not silently replaced: the operator explicitly reviewed this exact candidate.
+        $this->settings->save('backup_ownership',['binding'=>$candidate,'installation'=>$review['installation'],
+            'sitePrefix'=>$review['sitePrefix'],'actor'=>$actor,'approvedAt'=>gmdate('Y-m-d\TH:i:s\Z')],$revision);
+        $this->audit('ownership_approved',$actor,['oj-ai-dashboard']);
+    }
+
     private function archive(): PluginDataArchive
     {
         if (!$this->allowed()) { throw new DomainException('단일 사이트 관리자 권한이 필요합니다.'); }
@@ -91,7 +120,8 @@ final class WordPressPluginBackups implements \CodingPanda\OjPlatform\Modules\Mi
                 $scope = ['table'=>$name,'where'=>'1=1','site_prefix'=>$prefix];
                 if ($id === 'oj-ml-playgrounds') { $scope['ml_bound'] = true; }
                 if ($id === 'oj-ai-dashboard') {
-                    $scope['binding'] = static fn(bool $lock): string => AiDashboardBackupBinding::assertBound($db,$install,$prefix,$lock);
+                    $scope['binding'] = fn(bool $lock): string => AiDashboardBackupBinding::assertBound($db,$install,$prefix,$lock,
+                        is_array($approval=$this->settings->read('backup_ownership',[])->value())?$approval:null);
                 }
                 if ($schema = $this->schemas->find($name)) { $scope['owner'] = $this->ownership->create($install,$schema); }
                 $catalog[$id][$name] = $scope;

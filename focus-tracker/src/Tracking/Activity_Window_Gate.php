@@ -70,8 +70,9 @@ final class Activity_Window_Gate {
             $activities = Activity_Repository::find_overlapping_for_contexts($authorized_contexts, Clock::ms_to_mysql($from_ms), Clock::ms_to_mysql($until_ms), $lock);
             global $wpdb;
             if ('' !== (string) $wpdb->last_error) { return self::unavailable(); }
+            $archives=\FocusTracker\Database\Assessment_Archive::states(array_column($activities,'id'));
             foreach ($activities as $activity) {
-                if ($activity['status'] === Activity_Repository::STATUS_DELETED) { continue; }
+                if ($activity['status'] === Activity_Repository::STATUS_DELETED || $archives[$activity['id']]['archived']) { continue; }
                 $start = Clock::mysql_to_ms($activity['starts_at']);
                 $end = Clock::mysql_to_ms($activity['ends_at']);
                 if ($activity['status'] === Activity_Repository::STATUS_CLOSED && ! empty($activity['updated_at'])) {

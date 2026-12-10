@@ -21,7 +21,7 @@ final class Timeattack_Host_Page_Handler implements AddonPageHandlerV1 {
         ob_start();
         ?>
         <div class="htt-timeattack-host htt-workspace ojp-workspace ojp-workspace--lab" data-htt-timeattack-host data-htt-host data-config="<?php echo esc_attr((string) wp_json_encode($config)); ?>">
-            <?php echo Ui::tool_header(__('문제 풀이 타임어택', 'teaching-tools'), __('정해진 시간 안에 문제를 풀고 실시간으로 결과를 확인합니다.', 'teaching-tools')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?>
+            <?php echo Ui::tool_header(__('문제 풀이 타임어택', 'teaching-tools'), __('정해진 시간 안에 문제를 풀고 실시간으로 결과를 확인합니다.', 'teaching-tools'), true, true); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?>
 
             <div class="htt-timeattack-setup" data-field="setup">
                 <?php \TeachingTools\Sessions\Assessment_Designs::controls('timeattack'); ?>
@@ -31,8 +31,8 @@ final class Timeattack_Host_Page_Handler implements AddonPageHandlerV1 {
                         <p class="htt-configuration-title"><?php esc_html_e('문제 선택 (여러 문제 추가 가능)', 'teaching-tools'); ?></p>
                         <label>
                             <?php esc_html_e('문제 검색 (번호 또는 제목)', 'teaching-tools'); ?>
-                            <input class="ojp-input" type="text" data-field="problem-search" placeholder="<?php echo esc_attr__('예: 1000 또는 A+B', 'teaching-tools'); ?>">
-                            <button type="button" class="ojp-button ojp-button--plain" data-action="search-problem"><?php esc_html_e('검색', 'teaching-tools'); ?></button>
+                            <span class="htt-control-row"><input class="ojp-input" type="text" data-field="problem-search" placeholder="<?php echo esc_attr__('예: 1000 또는 A+B', 'teaching-tools'); ?>">
+                            <button type="button" class="ojp-button ojp-button--plain" data-action="search-problem"><?php esc_html_e('검색', 'teaching-tools'); ?></button></span>
                         </label>
                         <div data-field="problem-results" class="htt-timeattack-problem-results"></div>
                         <div data-field="selected-problems" class="htt-timeattack-selected-list"></div>
@@ -43,11 +43,11 @@ final class Timeattack_Host_Page_Handler implements AddonPageHandlerV1 {
                         <p class="htt-configuration-title"><?php esc_html_e('명단 준비', 'teaching-tools'); ?></p>
                         <label>
                             <?php esc_html_e('명단 가져오기', 'teaching-tools'); ?>
-                            <select class="ojp-select" data-field="context-select">
+                            <span class="htt-control-row"><select class="ojp-select" data-field="context-select">
                                 <option value=""><?php esc_html_e('그룹 선택', 'teaching-tools'); ?></option>
                             </select>
                             <button type="button" class="ojp-button ojp-button--plain" data-action="load-contexts"><?php esc_html_e('목록 새로고침', 'teaching-tools'); ?></button>
-                            <button type="button" class="ojp-button" data-action="load-roster"><?php esc_html_e('명단 불러오기', 'teaching-tools'); ?></button>
+                            <button type="button" class="ojp-button" data-action="load-roster"><?php esc_html_e('명단 불러오기', 'teaching-tools'); ?></button></span>
                         </label>
 
                         <?php echo Ui::student_name_mode_control(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?>

@@ -53,6 +53,7 @@ for (const query of ['?course=', '?course=SSH', '?course=__proto__', '?course=co
 }
 const root = new URL('../', import.meta.url);
 const release = fs.readFileSync(new URL('oj-network-lab.php', root), 'utf8').match(/Version:\s*(\S+)/)[1];
+const UI_CACHE_KEY = '2.2.0-rc.1';
 for (const file of ['oj-network-lab.php', 'plugin-package.php', 'tests/backend.php', 'tests/render.php']) {
     assert(fs.readFileSync(new URL(file, root), 'utf8').includes(`'${release}'`), file);
 }
@@ -60,9 +61,10 @@ assert.equal(fs.readFileSync(new URL('src/Storage/ProjectValidator.php', root), 
 for (const file of fs.readdirSync(new URL('resources/js/', root)).filter(f => f.endsWith('.js'))) {
     const text = fs.readFileSync(new URL('resources/js/' + file, root), 'utf8');
     for (const match of text.matchAll(/(['"])([^'"\s]+)\?ver=([^'"\s]+)/g)) {
-        // UI-only modules use the current release cache key; the unchanged
+        // UI-only modules use the release that last changed them (2.2.0-rc.2 was
+        // PHP-only, so the key and the lab fingerprint stay put); the unchanged
         // simulator/model import graph retains its independent engine version.
-        assert.equal(match[3], match[2].endsWith('/hardware-ui.js') ? release : VERSION, file);
+        assert.equal(match[3], match[2].endsWith('/hardware-ui.js') ? UI_CACHE_KEY : VERSION, file);
     }
 }
 console.log('Curriculum checks passed: 23 exercises, 12 course URLs, allowlist/precedence/duplicates, legacy presets, imports and asset versions.');

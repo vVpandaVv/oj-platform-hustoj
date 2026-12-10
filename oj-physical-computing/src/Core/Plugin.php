@@ -50,9 +50,9 @@ final class Plugin
     public static function activate(bool $networkWide = false): void
     {
         if ($networkWide) { wp_die('피지컬 컴퓨팅은 사이트별로 활성화해 주세요.'); }
-        if (PHP_VERSION_ID < 80300 || !defined('OJ_PLATFORM_VERSION') || version_compare((string) OJ_PLATFORM_VERSION, '2.18.0', '<')
+        if (PHP_VERSION_ID < 80300 || !defined('OJ_PLATFORM_VERSION') || version_compare((string) OJ_PLATFORM_VERSION, '2.18.4', '<')
             || !defined('OJ_PLATFORM_ADDON_API_VERSION') || version_compare((string) OJ_PLATFORM_ADDON_API_VERSION, '1.17.0', '<')
-            || !interface_exists(AddonRuntimeContextV1::class)) { wp_die('PHP 8.3, OJ Platform 2.5.16 이상과 Addon API 1.9이 필요합니다.'); }
+            || !interface_exists(AddonRuntimeContextV1::class)) { wp_die('PHP 8.3, OJ Platform 2.18.4 이상과 Addon API 1.17 이상이 필요합니다.'); }
         Settings::adoptExistingRunnerConnection();
         if (!Installer::install()) { wp_die('피지컬 컴퓨팅 기록 테이블을 만들지 못했습니다. 데이터베이스 권한을 확인해 주세요.'); }
         self::schedule();

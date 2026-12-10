@@ -30,7 +30,7 @@ final class Assessment_Workflow_Source {
             && !is_wp_error(Project_Access::authorize($project, $actor, Project_Access::EVALUATE, $student ?: null));
         if (!$teacher && ($operation !== 'read' || $student !== $actor || !Capabilities::can_use()
             || is_wp_error(Project_Access::authorize($project, $actor, Project_Access::PARTICIPATE, $student)))) {
-            throw new DomainException('이 학생의 프로젝트를 평가하거나 열람할 권한이 없습니다.');
+            throw new DomainException('이 학생의 프로젝트를 평가하거나 열람할 권한이 없습니다.',403);
         }
         $latest = $student>0 ? Submission_Repository::latest((int) $project['internalId'], $student) : null;
         if (is_wp_error($latest)) { throw new DomainException('제출 판을 확인하지 못했습니다.'); }
@@ -85,7 +85,9 @@ final class Assessment_Workflow_Source {
         }
         $studentOriginal=$teacher && $latest!==null ? ['id'=>$latest['id'],'submittedAt'=>$latest['submittedAt'],
             'cells'=>self::reportCells($latest['snapshot']),'checklist'=>$latest['checklist'],'reflection'=>$latest['reflection']] : null;
-        $trusted=['teacher'=>$teacher,'gradingMode'=>'native','confirmedGrade'=>$confirmed,'submission'=>$studentOriginal,'sourceRevision'=>hash('sha256',json_encode([$project['revision'],
+        $contentRevision = \OjCodeLab\Projects\Project_Schema::content_revision($project);
+        if (is_wp_error($contentRevision)) { throw new DomainException($contentRevision->get_error_message(),403); }
+        $trusted=['teacher'=>$teacher,'gradingMode'=>'native','confirmedGrade'=>$confirmed,'submission'=>$studentOriginal,'sourceRevision'=>hash('sha256',json_encode([$contentRevision,
                 $latest['id']??null,$latest['contentHash']??null,$latest['gradeRevision']??null],JSON_THROW_ON_ERROR)),
             'rubricRevision'=>$rubricRevision,'rubric'=>['version'=>$rubricRevision,'criteria'=>$criteria],
             'evidence'=>$evidence,'metadata'=>['title'=>$project['title'],'studentName'=>$name,'occurredAt'=>$latest['submittedAt']??$project['publishedAt'],

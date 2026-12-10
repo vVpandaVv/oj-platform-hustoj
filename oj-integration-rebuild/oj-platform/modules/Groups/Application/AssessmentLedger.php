@@ -134,7 +134,8 @@ final class AssessmentLedger
             }
             $result = $execute();
             if (!is_array($result)) { throw new DomainException('평가 처리 결과를 저장하지 못했습니다.'); }
-            $entity = str_starts_with($operation, 'report_') ? 'report' : 'manual';
+            $entity = str_starts_with($operation, 'gradebook_') ? 'gradebook'
+                : (str_starts_with($operation, 'report_') ? 'report' : 'manual');
             if ($this->db->insert('group_assessment_events', ['group_id'=>$group, 'actor_id'=>$actor,
                 'entity_type'=>$entity,'entity_id'=>(int) ($result['activity'] ?? $result['id'] ?? 0),'user_id'=>(int) ($result['student'] ?? 0),
                 'command_key'=>$command, 'operation'=>$operation, 'request_hash'=>$hash,

@@ -243,15 +243,24 @@
             editors.forEach(function (editor) { editor.destroy(); });
             editors.clear();
             cellsEl.innerHTML = '';
-            cellsEl.appendChild(renderInsertControl(null));
             cells.forEach(function (cell) {
                 var wrap = renderCell(cell);
                 cellsEl.appendChild(wrap);
-                cellsEl.appendChild(renderInsertControl(cell.id));
                 // Sizing a textarea by scrollHeight only works once it has
                 // real layout, so this has to happen after the DOM insert
                 // above, not while building the detached node in renderCell().
                 mountEditor(cell, wrap);
+            });
+            syncInsertControls();
+        }
+
+        function syncInsertControls() {
+            // Only replace boundary controls: editors, outputs and active stdin stay mounted.
+            Array.from(cellsEl.children).forEach(function (node) {
+                if (node.classList.contains('ocl-cell-insert')) { node.remove(); }
+            });
+            cells.forEach(function (cell, index) {
+                cellsEl.insertBefore(renderInsertControl(index === 0 ? null : cells[index - 1].id), cellElement(cell.id));
             });
         }
 
@@ -261,7 +270,7 @@
             var button = document.createElement('button');
             button.type = 'button';
             button.className = 'ojp-button ojp-button--small ocl-btn ocl-btn-insert';
-            button.textContent = '+ 코드';
+            button.textContent = '+ 코드 셀';
             button.setAttribute('aria-label', '여기에 코드 셀 추가');
             button.title = '이 위치에 코드 셀 추가';
             button.addEventListener('click', function () {
@@ -273,7 +282,7 @@
             var textButton = document.createElement('button');
             textButton.type = 'button';
             textButton.className = 'ojp-button ojp-button--small ocl-btn ocl-btn-insert-text';
-            textButton.textContent = '+ 텍스트';
+            textButton.textContent = '+ 텍스트 셀';
             textButton.setAttribute('aria-label', '여기에 텍스트 셀 추가');
             textButton.addEventListener('click', function () {
                 var cell = addCell('', afterCellId, 'text');
@@ -525,10 +534,10 @@
             cells = cells.filter(function (c) { return c.id !== id; });
             Array.from(cellsEl.querySelectorAll('[data-cell-id]')).forEach(function (wrap) {
                 if (wrap.dataset.cellId === id) {
-                    wrap.nextElementSibling.remove();
                     wrap.remove();
                 }
             });
+            syncInsertControls();
             markDirty();
         }
 
@@ -548,8 +557,8 @@
             // Keep existing output nodes and any active stdin form mounted.
             var wrap = renderCell(cell);
             cellsEl.insertBefore(wrap, beforeNode);
-            cellsEl.insertBefore(renderInsertControl(cell.id), beforeNode);
             mountEditor(cell, wrap);
+            syncInsertControls();
             return cell;
         }
 
@@ -1540,13 +1549,16 @@
         if(widthButton)widthButton.addEventListener('click',function(){
             var wide=widthButton.getAttribute('aria-pressed')!=='true';
             widthButton.setAttribute('aria-pressed',String(wide));
-            // Use the host's wide (not immersive) layout without navigating or restarting the worker.
-            if(wide)widthButton.setAttribute('data-ojp-layout','wide');else widthButton.removeAttribute('data-ojp-layout');
+            widthButton.textContent=wide?'기본 폭으로':'넓게 보기';
+            // Match the public host marker on the content, preserving all live editors and workers.
+            if(wide){root.setAttribute('data-ojp-layout','wide');root.setAttribute('data-ojp-content-layout','');}
+            else{root.removeAttribute('data-ojp-layout');root.removeAttribute('data-ojp-content-layout');}
+            if(fileMenu){fileMenu.open=false;var summary=fileMenu.querySelector('summary');if(summary)summary.focus({preventScroll:true});}
         });
         if(fileMenu)fileMenu.addEventListener('keydown',function(e){
             if(e.key==='Escape' && fileMenu.open){e.preventDefault();fileMenu.open=false;fileMenu.querySelector('summary').focus();}
         });
-        root.querySelector('[data-action="add-cell"]').addEventListener('click', function () { addCell(''); });
+        root.querySelector('[data-action="add-cell"]').addEventListener('click', function () { var cell = addCell(''); if (cell) { focusCell(cell.id); } });
         root.querySelector('[data-action="add-text-cell"]').addEventListener('click', function () { focusCell(addCell('', undefined, 'text').id); });
         root.querySelector('[data-action="restart"]').addEventListener('click', restart);
         root.querySelector('[data-action="stop"]').addEventListener('click', stop);

@@ -1,15 +1,15 @@
 {
   "contract": "oj_ai.platform_compatibility_baseline@1",
-  "review_id": "API-AUD-ASSESSMENT-PARTICIPATION-1.17",
-  "review_document": "docs/ai-assessment/assessment-participation-2026-12-05.html",
-  "platform_version": "2.18.0",
+  "review_id": "API-AUD-MIXED-MANAGER-20261210",
+  "review_document": "docs/ai-assessment/ai-manager-mixed-release-review-2026-12-10.html",
+  "platform_version": "2.22.0",
   "addon_api_version": "1.17.0",
   "public_interfaces": 45,
   "public_final_classes": 78,
   "public_files": 123,
   "implementation_audit": {
-    "file_count": 236,
-    "sha256": "8802be32fbdb53236b12dd9e2a9d529ccebea9796879644e822c1f1f88b177ed"
+    "file_count": 240,
+    "sha256": "7165ab7d75c9a0a4754dcfb70c6d08c6c438d18cde30c838a6ea05795dfe5601"
   },
-  "scope": "Reviewed against the immutable OJ Platform 2.17.7 release ZIP. All original 120 top-level public API files remain byte-identical; exactly three optional participation interfaces are additive. The nested ResearchHostV1 retains its original parameters with three trailing optional parameters and two optional registration methods, covered by the dedicated Research contract. The worksheet runtime imports only the public SDK; native publication/start/audit/provenance changes preserve original request/result/approval contracts. Full source validation and official packages are separate gates."
+  "scope": "Reviewed against immutable OJ Platform 2.18.4 and 2.21.0 ZIPs. The 128 public PHP API paths and 123 top-level definitions remain unchanged; only AddonAiTaskRequestV1.php changes bytes, delegating legacy image limits plus strict canonical base64 and optional image provenance validation to the common AiImagePayload. Addon API 1.17.0 and constructor/accessor signatures remain compatible. The 240-file implementation audit includes reviewed actor propagation, metadata idempotency hashing, signed AI routing, Webzine host/worker/WordPress adapter and exact task registration tests. Previously released participation INSERT-contract fixes are retained. Dashboard 1.13.0 requires core 2.22.0; old core is rejected. The official boundary generator verifies unchanged database_schema and rest_routes groups. Original grades including zero, confirmation and publication snapshots remain unchanged. This does not approve unrelated dirty products or certify Mac model inference; operating installation is separate."
 }

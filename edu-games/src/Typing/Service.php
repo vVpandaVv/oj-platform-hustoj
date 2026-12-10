@@ -82,7 +82,7 @@ final class Service {
     public static function assigned(string $shelf='all',$page=1,$size=20): array|\WP_Error {
         if(!in_array($shelf,array('all','active','archive'),true))return self::error('평가 보관함을 확인하세요.');
         global $wpdb;$e=Repository::table('evaluations');$t=Repository::table('targets');
-        $where=$wpdb->prepare("t.user_id=%d AND e.status<>'draft'",get_current_user_id());$counts=array();
+        $where=$wpdb->prepare("t.user_id=%d AND e.status='open'",get_current_user_id());$counts=array();
         foreach(array('active'=>"e.status='open'",'archive'=>"e.status='closed'") as $key=>$condition){$count=$wpdb->get_var("SELECT COUNT(*) FROM {$e} e INNER JOIN {$t} t ON t.evaluation_id=e.id WHERE {$where} AND {$condition}");if(!is_numeric($count))return self::error('참가할 평가를 조회하지 못했습니다.',500);$counts[$key]=(int)$count;}
         $total=$shelf==='all'?array_sum($counts):$counts[$shelf];$pagination=Page::meta($total,$page,$size);
         $condition=$shelf==='archive'?" AND e.status='closed'":($shelf==='active'?" AND e.status='open'":'');
@@ -93,6 +93,7 @@ final class Service {
         return array('evaluations'=>$result,'shelf'=>$shelf,'counts'=>$counts,'pagination'=>$pagination);
     }
     private static function learner_view(array $row,?array $publication=null): array|\WP_Error {
+        if ($row['status']!=='open') return self::error('현재 볼 수 없는 평가입니다.',404);
         $view=self::evaluation_view($row);$runs=self::user_runs((int)$row['id'],get_current_user_id());if(is_wp_error($runs))return $runs;
         $criteria=$view['rubric']??[];
         $best=Rubric::best_finished(array_filter($runs,static fn($r)=>$r['version']===$view['version']),$criteria);
@@ -110,7 +111,7 @@ final class Service {
     }
     public static function own_result(int $id): array|\WP_Error {
         global $wpdb;$row=Repository::evaluation($id);
-        if(!$row||$row['status']==='draft')return self::error('평가를 찾을 수 없습니다.',404);
+        if(!$row||$row['status']!=='open')return self::error('평가를 찾을 수 없습니다.',404);
         $user=$wpdb->get_var($wpdb->prepare('SELECT user_id FROM '.Repository::table('targets').' WHERE evaluation_id=%d AND user_id=%d',$id,get_current_user_id()));
         if((int)$user!==get_current_user_id())return self::error('이 평가의 참가자가 아닙니다.',403);
         $publication=class_exists(\EduGames\Addon\Workflow_Publication::class)?\EduGames\Addon\Workflow_Publication::one($id,get_current_user_id()):null;
@@ -188,12 +189,14 @@ final class Service {
         return self::token_view($token,$user);
     }
     public static function run_view(array $row,?array $state=null): array|\WP_Error {
+        if (!self::visible_run($row)) return self::error('현재 볼 수 없는 평가입니다.',404);
         try{$state??=Repository::state($row);}catch(\RuntimeException|\JsonException $error){return self::error('검정의 고정 코드를 읽지 못했습니다. 저장을 다시 시도하세요.',500);}
         return Rules::view($state,microtime(true))+array('token'=>$row['token'],'revision'=>(int)$row['revision'],'lastRequest'=>$row['last_request'],'evaluationId'=>(int)$row['evaluation_id'],'challenge'=>$row['challenge'],'attemptNo'=>(int)$row['attempt_no'],'completedAt'=>$row['completed_at']??null);
     }
     public static function update(array $p,bool $resume=false): array|\WP_Error {
         $token=$p['token']??null;if(!is_string($token)||!preg_match('/^[a-f0-9]{48}$/D',$token))return self::error('검정 식별자가 올바르지 않습니다.');
         $row=Repository::run($token,get_current_user_id());if(!$row)return self::error('검정에 접근할 수 없습니다.',404);
+        if (!self::visible_run($row)) return self::error('현재 볼 수 없는 평가입니다.',404);
         if($resume){try{return self::run_view(Repository::settle($row));}catch(\RuntimeException|\JsonException $error){return self::error('검정의 고정 코드를 읽지 못했습니다. 저장을 다시 시도하세요.',500);}}
         $request=$p['requestId']??null;
         if(!is_string($request)||!preg_match('/^[A-Za-z0-9-]{8,64}$/D',$request))return self::error('요청 번호를 확인하세요.');
@@ -203,6 +206,11 @@ final class Service {
         try{$s=Rules::apply(Repository::state($row),$p['events']??array(),$now,!empty($p['finish']));}catch(\InvalidArgumentException $e){return self::error($e->getMessage());}catch(\RuntimeException|\JsonException $e){return self::error('검정의 고정 코드를 읽지 못했습니다. 저장을 다시 시도하세요.',500);}
         global $wpdb;if(!Repository::save($row,$s,$request,true,$now))return self::error('저장되지 않았거나 다른 요청이 먼저 처리되었습니다. 이어 하기로 갱신하세요.',!empty($wpdb->last_error)?500:409);
         $row['state_json']=wp_json_encode(Repository::checkpoint($s));$row['revision']++;$row['last_request']=$request;return self::update_view($row,!empty($p['compact']),$s);
+    }
+    private static function visible_run(array $row): bool {
+        if ((int)$row['evaluation_id']===0) return true;
+        $evaluation=Repository::evaluation((int)$row['evaluation_id']);
+        return $evaluation!==null&&$evaluation['status']==='open';
     }
     private static function update_view(array $row,bool $compact,?array $state=null): array|\WP_Error {$view=self::run_view($row,$state);if($compact&&!is_wp_error($view))unset($view['samples']);return $view;}
     public static function result_row(array $row): array {

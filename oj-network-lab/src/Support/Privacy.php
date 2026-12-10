@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace OjNetworkLab\Support;
+use OjNetworkLab\Storage\Installer;
 use OjNetworkLab\Storage\Projects;
 final class Privacy
 {
@@ -26,8 +27,9 @@ final class Privacy
     public static function erase(string $email, int $page = 1): array|\WP_Error
     {
         $user = get_user_by('email', $email);
-        try { if ($user) { self::deleteUser((int) $user->ID); } return ['items_removed' => (bool) $user, 'items_retained' => false, 'messages' => [], 'done' => true]; }
+        try { $removed = $user ? self::deleteUser((int) $user->ID) : 0; return ['items_removed' => $removed > 0, 'items_retained' => false, 'messages' => [], 'done' => true]; }
         catch (\Throwable) { return new \WP_Error('ojnl_privacy_erase', '프로젝트를 삭제하지 못했습니다.'); }
     }
-    public static function deleteUser(int $id): void { if (get_option('oj_network_lab_schema', '') !== '1') { return; } global $wpdb; (new Projects($wpdb))->erase($id); }
+    /** Deletes the user's server projects; returns how many rows were removed (0 before the table is installed). */
+    public static function deleteUser(int $id): int { if (!Installer::ready()) { return 0; } global $wpdb; return (new Projects($wpdb))->erase($id); }
 }

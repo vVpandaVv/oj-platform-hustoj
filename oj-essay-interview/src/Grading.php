@@ -240,6 +240,9 @@ final class Grading
         if (in_array($row['closed_reason'], ['deadline', 'time_limit'], true)) {
             $flags[] = 'deadline';
         }
+        if ($row['closed_reason'] === 'teacher_stop') {
+            $flags[] = 'teacher_stop';
+        }
         if ($row['status'] === 'graded' && $answers < max(1, $criteria)
             && !(($grade['mode'] ?? '') === 'socratic' && self::gradeComplete($grade))) {
             $flags[] = 'short';
@@ -415,7 +418,15 @@ final class Grading
             return Store::dbError();
         }
         $state = Store::view($row);
-        foreach (json_decode($row['question_bases'] ?? '{}', true) ?: [] as $turn => $basis) {
+        $bases = json_decode($row['question_bases'] ?? '{}', true) ?: [];
+        // The failing AI step of a turn waiting for 'AI 응답 다시 요청', for the teacher only.
+        $engine = is_array($bases['_pending']['engine'] ?? null) ? $bases['_pending']['engine'] : [];
+        $issue = in_array($engine['public']['state'] ?? '', ['recoverable', 'error'], true) && is_array($engine['diagnostic'] ?? null)
+            ? ['state' => $engine['public']['state'], 'stage' => (string) ($engine['diagnostic']['stage'] ?? ''),
+                'operation' => (string) ($engine['diagnostic']['operation'] ?? ''), 'kind' => (string) ($engine['diagnostic']['kind'] ?? ''),
+                'providerCode' => is_scalar($engine['diagnostic']['providerCode'] ?? null) ? (string) $engine['diagnostic']['providerCode'] : null]
+            : null;
+        foreach ($bases as $turn => $basis) {
             if (!is_int($turn) || $turn < 1) {
                 continue;
             }
@@ -431,7 +442,7 @@ final class Grading
             'feedbackDraft' => self::feedbackSummary(self::decode($row['teacher_grade']) ?? $state['grade']),
             'feedbackApproved' => $row['teacher_grade'] !== null && self::feedbackApproved(self::decode($row['teacher_grade'])),
             'publishedAt' => Store::stamp($row['published_at']), 'reviewedAt' => Store::stamp($row['reviewed_at']),
-            'closedReason' => $row['closed_reason'], 'latest' => $attempt === max($attempts),
+            'closedReason' => $row['closed_reason'], 'latest' => $attempt === max($attempts), 'engineIssue' => $issue,
             'events' => array_map(static fn (array $event): array => ['event' => $event['event_name'], 'turn' => (int) $event['turn'],
                 'detail' => $event['detail'] === null ? null : (int) $event['detail'], 'at' => Store::stamp($event['recorded_at']),
                 'occurredAt' => Store::stamp($event['occurred_at']),
@@ -922,7 +933,11 @@ final class Grading
     }
 
     /** Grades a few deadline-stopped conversations per request so a long class never hits a request timeout. */
-    public static function finalize(int $assignmentId, int $teacherId, mixed $studentIds): array|WP_Error
+    /**
+     * AI grading of finished or closed attempts. With $close the teacher also ends unfinished attempts first, so
+     * an assessment without a deadline can be graded with the dialogue so far.
+     */
+    public static function finalize(int $assignmentId, int $teacherId, mixed $studentIds, bool $close = false): array|WP_Error
     {
         $students = self::students($studentIds);
         $assignment = is_wp_error($students) ? $students : Authoring::own($assignmentId, $teacherId);
@@ -931,6 +946,13 @@ final class Grading
         }
         $results = [];
         foreach (array_slice($students, 0, self::FINALIZE_BATCH) as $student) {
+            if ($close) {
+                $stopped = Store::teacherStop($assignmentId, $student);
+                if (is_wp_error($stopped) || $stopped === 'busy') {
+                    $results[] = ['studentId' => $student, 'result' => is_wp_error($stopped) ? 'failed' : 'busy'];
+                    continue;
+                }
+            }
             $outcome = Store::finalize($assignmentId, $student);
             $results[] = ['studentId' => $student, 'result' => is_wp_error($outcome) ? 'failed' : $outcome];
         }

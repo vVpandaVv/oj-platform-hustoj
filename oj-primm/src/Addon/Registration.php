@@ -43,7 +43,7 @@ final class Registration
             if(method_exists($addon,'registerAssessmentWorkflowSource')){$addon->registerAssessmentWorkflowSource([WorkflowSource::class,'load']);}
             if($addon instanceof \CodingPanda\OjPlatform\AddonApi\V1\AddonParticipationManifestBuilderV1){$addon->registerParticipationSource([Participation::class,'authorize']);$addon->registerParticipationResources([Participation::class,'resources']);}
             $addon->manifest('oj_primm', OJ_PRIMM_VERSION, OJ_PRIMM_FILE,
-                '>=2.18.0 <3.0.0', '^1.17', 'PRIMM 프로그래밍 수업', 'oj-primm/addon-api-v1');
+                '>=2.18.4 <3.0.0', '^1.17', 'PRIMM 프로그래밍 수업', 'oj-primm/addon-api-v1');
             $addon->capability(new AddonCapabilityDefinitionV1(self::TEACH, 'PRIMM 수업 관리', 'educator'));
             $addon->capability(new AddonCapabilityDefinitionV1(self::LEARN, 'PRIMM 활동 참여', 'learner'));
             $addon->capability(new AddonCapabilityDefinitionV1(Settings::CAPABILITY, 'PRIMM 관리', 'operator'));

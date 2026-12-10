@@ -21,12 +21,13 @@ async function main() {
 		await page.goto( process.env.RHYTHM_URL );
 		const r = ( name ) => page.locator( '[data-r="' + name + '"]' );
 		await page.locator( '[data-song="one-more-stop"]' ).click();
-		await r( 'mode' ).selectOption( 'words' );
-		await r( 'alphabet' ).selectOption( 'ko' );
+		await r( 'board' ).waitFor();
+		await r( 'mode' ).selectOption( 'words', { force: true } );
+		await r( 'alphabet' ).selectOption( 'ko', { force: true } );
 		assert.equal( await r( 'passage' ).inputValue(), 'ko-words-all' );
 		const first = await r( 'fullText' ).textContent();
 		assert( first.split( ' ' ).length >= 330 );
-		await r( 'level' ).selectOption( 'expert' );
+		await r( 'level' ).selectOption( 'expert', { force: true } );
 		assert.notEqual(
 			first,
 			await r( 'fullText' ).textContent(),
@@ -72,7 +73,7 @@ async function main() {
 				const focus = page.locator( '.eg-focus-dialog[open]' );
 				await focus.waitFor();
 				assert.equal(
-					await focus.locator( '[data-r="mode"]' ).isVisible(),
+					await focus.locator( '[data-control="mode"]' ).isVisible(),
 					true
 				);
 				const size = await focus.evaluate( ( el ) => ( {
@@ -113,8 +114,8 @@ async function main() {
 			}
 		}
 		await page.setViewportSize( { width: 1440, height: 900 } );
-		await r( 'mode' ).selectOption( 'keys' );
-		await r( 'layout' ).selectOption( 'upper' );
+		await r( 'mode' ).selectOption( 'keys', { force: true } );
+		await r( 'layout' ).selectOption( 'upper', { force: true } );
 		assert.match(
 			await r( 'keyboard' ).getAttribute( 'aria-label' ),
 			/ㅂ ㅈ ㄷ ㄱ ㅅ/

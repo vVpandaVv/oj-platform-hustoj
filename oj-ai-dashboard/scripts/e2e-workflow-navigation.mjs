@@ -242,7 +242,7 @@ try{
     const libraryScope=new URLSearchParams(scope);libraryScope.delete('project_id');
     await page.goto(base+kind+'?'+libraryScope);
     const tabs=await page.locator('[data-settings-tab]').allTextContents();
-    assert.deepEqual(tabs,kind==='criteria'?['평가 기준','성취기준']:['평가 정책','검토·승인','AI 연결','시스템 상태']);
+    assert.deepEqual(tabs,kind==='criteria'?['평가 기준','성취기준']:['AI 활동지 점검','검토·승인','AI 연결','시스템 상태']);
     await fit();await shot(kind);
   }
   const invalidContext=new URLSearchParams(scope);invalidContext.set('context_id','missing-class');

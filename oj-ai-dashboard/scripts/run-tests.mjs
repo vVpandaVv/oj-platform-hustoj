@@ -1,9 +1,13 @@
 import { spawnSync } from 'node:child_process';
 
 const checks = [
+  { command: process.env.OJAI_PHP || 'php', args: ['-d', 'extension=gd', '-d', 'extension=intl', 'tests/Contract/evaluation-images.php'] },
+  { command: process.env.OJAI_PHP || 'php', args: ['-d', 'extension=pdo_sqlite', 'tests/Contract/evaluation-image-metadata.php'] },
+  { command: process.env.OJAI_PHP || 'php', args: ['-d', 'extension=gd', '-d', 'extension=intl', '-d', 'extension=pdo_sqlite', 'tests/Contract/evaluation-image-review.php'] },
   { command: process.execPath, args: ['scripts/check-editor-css-boundary.mjs'] },
   { command: process.execPath, args: ['scripts/e2e-editor-css-boundary.mjs'] },
   { command: process.env.OJAI_PHP || 'php', args: ['tests/integration/assessment-workflow-source.php'] },
+  { command: process.env.OJAI_PHP || 'php', args: ['tests/integration/assessment-archive-visibility.php'] },
   { command: process.env.OJAI_PHP || 'php', args: ['tests/integration/assessment-participants.php'] },
   { command: process.execPath, args: ['scripts/e2e-native-assessment-documents.mjs'] },
   { command: process.execPath, args: ['scripts/e2e-native-review-toolbar.mjs'] },

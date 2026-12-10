@@ -43,6 +43,57 @@ final class ManualAssessmentService
         return array_map($this->activityData(...), $rows);
     }
 
+    /** Teacher gradebook projection only; reads never create a mark or interpret an empty score as zero. */
+    public function groupRows(array $query, ?int &$consumed = null): array
+    {
+        $consumed=0;
+        $actor=$query['actor_id']??0;
+        if (!is_int($actor)||$actor<1||($query['teacher']??null)!==true||($query['scope']??null)!=='assessments'
+            ||!is_array($query['group_ids']??null)) return [];
+        $groups=array_values(array_unique(array_filter($query['group_ids'],static fn($g)=>is_int($g)&&$g>0)));
+        sort($groups,SORT_NUMERIC);
+        $limit=max(1,min(100,(int)($query['limit']??100)));$offset=max(0,(int)($query['offset']??0));
+        $candidate=($query['view']??null)==='gradebook_candidates';$out=[];
+        $ref=$query['ref']??'';$id=null;
+        if ($ref!=='') {
+            if (!is_string($ref)||!preg_match('/^manual:([1-9][0-9]*)$/D',$ref,$m)) return [];
+            $id=(int)$m[1];
+        }
+        foreach ($groups as $group) {
+            $this->ledger->group($actor,$group);
+            if ($candidate) {
+                $where='group_id = %d'.($id===null?'':' AND id = %d');$args=$id===null?[$group]:[$group,$id];
+                $count=(int)$this->ledger->db->value('SELECT COUNT(*) FROM group_assessment_manual WHERE '.$where,$args);
+                if ($offset>=$count) { $offset-=$count;continue; }
+                $rows=$this->ledger->db->rows('SELECT id,title FROM group_assessment_manual WHERE '.$where.' ORDER BY id DESC LIMIT %d OFFSET %d',
+                    [...$args,$limit-count($out),$offset]);
+                foreach ($rows as $row) {
+                    $archive = $this->archiveState((int)$row['id'], $group);
+                    $out[]=['ref'=>'manual:'.$row['id'],'title'=>$row['title'],'group_id'=>$group,
+                        'kind'=>'수기 평가','gradebook_default'=>!$archive['archived'],'url'=>'/oj-console/assessments/manual/'.$row['id']]
+                        + ($archive['archived'] ? ['gradebook_note'=>'보관한 평가입니다. 교사가 직접 선택한 기록은 유지되며 학생에게는 숨겨집니다.'] : []);
+                }
+                $offset=0;
+            } else {
+                foreach ($this->records($actor,$group) as $record) {
+                    if ($id!==null&&$record['ref']!=='manual:'.$id) continue;
+                    if ($offset-- > 0) continue;
+                    $row=['ref'=>$record['ref'],'group_id'=>$group,'student_id'=>$record['studentId'],'title'=>$record['title'],
+                        'kind'=>'수기 평가','state'=>'confirmed','score'=>$record['total'],'max_score'=>$record['maximum'],
+                        'url'=>$record['sourceUrl'],'assessment_version'=>$record['version'],'source_hash'=>$record['sourceHash'],
+                        'occurred_at'=>$record['occurredAt']];
+                    foreach ($record['rubric'] as $item) $row['rubric'][]=['label'=>$item['title']??$item['id'],
+                        'score'=>$item['score'],'max_score'=>$item['maximum']];
+                    $out[]=$row;
+                    if (count($out)===$limit) break;
+                }
+            }
+            if (count($out)===$limit) break;
+        }
+        $consumed=count($out);
+        return $out;
+    }
+
     public function sources(int $actor,int $group):array
     {
         $this->ledger->group($actor,$group);return $this->sources->group($actor,$group,[]);
@@ -52,7 +103,58 @@ final class ManualAssessmentService
     {
         $row['id'] = (int) $row['id']; $row['group_id'] = (int) $row['group_id']; $row['revision'] = (int) $row['revision'];
         $row['definition'] = AssessmentLedger::data($row['definition']);
-        return $row;
+        return $row + $this->archiveState($row['id'], $row['group_id']);
+    }
+
+    private function archiveState(int $id, int $group): array
+    {
+        $event = $this->ledger->db->row('SELECT payload FROM group_assessment_events WHERE group_id = %d AND entity_type = %s AND entity_id = %d AND operation = %s ORDER BY id DESC LIMIT 1',
+            [$group, 'manual', $id, 'manual_archive']);
+        if (!$event) { return ['archived'=>false, 'archiveRevision'=>0]; }
+        $state = AssessmentLedger::data($event['payload'])['response'] ?? [];
+        if (!is_bool($state['archived'] ?? null) || !is_int($state['archiveRevision'] ?? null)) {
+            throw new DomainException('수기 평가의 보관 상태를 확인할 수 없습니다.');
+        }
+        return array_intersect_key($state, array_flip(['archived','archiveRevision']));
+    }
+
+    public function setArchived(int $actor, int $id, int $revision, bool $archived, string $command): array
+    {
+        $initial = $this->activity($actor, $id);
+        return $this->ledger->write($actor, $initial['group_id'], $command, 'manual_archive', compact('id','revision','archived'), function () use ($actor,$id,$revision,$archived): array {
+            $activity = $this->activity($actor, $id, true);
+            if ($activity['archiveRevision'] !== $revision) { throw new DomainException('수기 평가의 보관 상태가 바뀌었습니다. 새로고침해 주세요.', 409); }
+            return ['id'=>$id, 'archived'=>$archived, 'archiveRevision'=>$revision + 1];
+        });
+    }
+
+    /** Current manual visibility and any original evaluation behind a teacher correction. */
+    public function studentSources(int $actor, int $group, array $records): array
+    {
+        $this->ledger->self($actor, $group, $actor);
+        $sources = []; $seen = [];
+        foreach ($records as $record) {
+            if (($record['provider'] ?? null) !== 'core-manual') { continue; }
+            if (($record['studentId'] ?? null) !== $actor || preg_match('/^manual:([1-9][0-9]*)$/D', $record['ref'] ?? '', $match) !== 1) {
+                throw new DomainException('본인의 수기 평가 원본을 확인할 수 없습니다.', 403);
+            }
+            $id = (int)$match[1];
+            if (isset($seen[$id])) { continue; }
+            $seen[$id] = true;
+            $row = $this->ledger->db->row('SELECT group_id FROM group_assessment_manual WHERE id = %d', [$id]);
+            if (!$row || (int)$row['group_id'] !== $group || $this->archiveState($id, $group)['archived']) {
+                throw new DomainException('보관되었거나 현재 열람할 수 없는 수기 평가입니다.', 404);
+            }
+            // A later definition edit must never change the dependency of an older publication.
+            if (!array_key_exists('corrects', $record)) { throw new DomainException('공개 당시 수기 평가의 정정 근거를 확인할 수 없습니다.', 404); }
+            $original = $record['corrects'];
+            if ($original !== null) {
+                if (!is_array($original) || !is_string($original['provider'] ?? null) || !is_string($original['ref'] ?? null)
+                    || $original['provider'] === 'core-manual') { throw new DomainException('공개 당시 정정 원본을 확인할 수 없습니다.', 404); }
+                $sources[] = ['provider'=>$original['provider'], 'ref'=>$original['ref'], 'studentId'=>$actor];
+            }
+        }
+        return $sources;
     }
 
     public function activity(int $actor, int $id, bool $lock = false): array

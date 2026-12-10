@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OJAI\Dashboard\Worksheet\Evaluation\Infrastructure;
 
 use InvalidArgumentException;
+use OJAI\Dashboard\Platform\Evaluation_Image_Review;
 use JsonException;
 use OJAI\Dashboard\Platform\Addon_Manifest;
 use OJAI\Dashboard\Security\Addon_Capabilities;
@@ -316,7 +317,7 @@ final class WordPress_Worksheet_Evaluation_Work_Repository implements Worksheet_
 				return false;
 			}
 			$this->update_evaluation_state( $item, array( 'running' ), 'review_required', $finished_at_utc );
-			$metadata = array(
+			$metadata       = array(
 				'attempt_no'             => $item->attempt_no(),
 				'gateway_correlation_id' => $gateway->correlation_id(),
 				'normalized_result_hash' => $result->normalized_hash(),
@@ -324,7 +325,13 @@ final class WordPress_Worksheet_Evaluation_Work_Repository implements Worksheet_
 				'result_id'              => $result_public_id,
 				'run_id'                 => $item->run_id(),
 			);
-			$this->insert_audit( $item, $audit_public_id, 'worksheet_evaluation.succeeded', $metadata, $finished_at_utc );
+			$review         = $gateway->image_review();
+			$audit_metadata = $metadata;
+			if ( null !== $review ) {
+				$audit_metadata['image_review'] = $review->metadata();
+				$metadata['image_review']       = $review->summary();
+			}
+			$this->insert_audit( $item, $audit_public_id, 'worksheet_evaluation.succeeded', $audit_metadata, $finished_at_utc );
 			$this->insert_outbox( $item, $outbox_public_id, 'worksheet_evaluation.review_required', $metadata, $finished_at_utc, $finished_at_utc );
 			$this->assert_success_postcondition( $item, $result_public_id );
 			$this->query_or_fail( 'COMMIT' );
@@ -344,19 +351,20 @@ final class WordPress_Worksheet_Evaluation_Work_Repository implements Worksheet_
 	/**
 	 * Complete failure.
 	 *
-	 * @param Worksheet_Evaluation_Work_Item             $item Item.
-	 * @param string                                     $attempt_state Attempt state.
-	 * @param string                                     $error_code Error code.
-	 * @param string|null                                $gateway_correlation_id Gateway correlation id.
-	 * @param string|null                                $provider_output_digest Provider output digest.
-	 * @param int|null                                   $duration_ms Duration ms.
-	 * @param Worksheet_Evaluation_Routing_Snapshot|null $actual_routing Actual routing.
-	 * @param bool                                       $retry Retry.
-	 * @param string                                     $available_at_utc Available at utc.
-	 * @param string                                     $audit_public_id Audit public id.
-	 * @param string                                     $outbox_public_id Outbox public id.
-	 * @param string                                     $finished_at_utc Finished at utc.
-	 * @param string|null                                $error_message Error message.
+	 * @param Worksheet_Evaluation_Work_Item                        $item Item.
+	 * @param string                                                $attempt_state Attempt state.
+	 * @param string                                                $error_code Error code.
+	 * @param string|null                                           $gateway_correlation_id Gateway correlation id.
+	 * @param string|null                                           $provider_output_digest Provider output digest.
+	 * @param int|null                                              $duration_ms Duration ms.
+	 * @param Worksheet_Evaluation_Routing_Snapshot|null            $actual_routing Actual routing.
+	 * @param bool                                                  $retry Retry.
+	 * @param string                                                $available_at_utc Available at utc.
+	 * @param string                                                $audit_public_id Audit public id.
+	 * @param string                                                $outbox_public_id Outbox public id.
+	 * @param string                                                $finished_at_utc Finished at utc.
+	 * @param string|null                                           $error_message Error message.
+	 * @param \OJAI\Dashboard\Platform\Evaluation_Image_Review|null $image_review Private validated observations.
 	 * @return bool
 	 * @throws \Throwable Propagates validation or dependency failures.
 	 */
@@ -373,7 +381,8 @@ final class WordPress_Worksheet_Evaluation_Work_Repository implements Worksheet_
 		string $audit_public_id,
 		string $outbox_public_id,
 		string $finished_at_utc,
-		?string $error_message = null
+		?string $error_message = null,
+		?Evaluation_Image_Review $image_review = null
 	): bool {
 		$this->datetime( $available_at_utc );
 		$this->datetime( $finished_at_utc );
@@ -444,8 +453,8 @@ final class WordPress_Worksheet_Evaluation_Work_Repository implements Worksheet_
 				return false;
 			}
 			$this->update_evaluation_state( $item, array( 'queued', 'running' ), $retry ? 'queued' : 'failed', $finished_at_utc );
-			$event    = $retry ? 'worksheet_evaluation.retry_wait' : 'worksheet_evaluation.failed';
-			$metadata = array(
+			$event          = $retry ? 'worksheet_evaluation.retry_wait' : 'worksheet_evaluation.failed';
+			$metadata       = array(
 				'attempt_no'             => $item->attempt_no(),
 				'error_code'             => $error_code,
 				'gateway_correlation_id' => $gateway_correlation_id,
@@ -453,7 +462,12 @@ final class WordPress_Worksheet_Evaluation_Work_Repository implements Worksheet_
 				'run_id'                 => $item->run_id(),
 				'available_at_utc'       => $available_at_utc,
 			);
-			$this->insert_audit( $item, $audit_public_id, $event, $metadata, $finished_at_utc );
+			$audit_metadata = $metadata;
+			if ( null !== $image_review ) {
+				$audit_metadata['image_review'] = $image_review->metadata();
+				$metadata['image_review']       = $image_review->summary();
+			}
+			$this->insert_audit( $item, $audit_public_id, $event, $audit_metadata, $finished_at_utc );
 			$this->insert_outbox( $item, $outbox_public_id, $event, $metadata, $finished_at_utc, $available_at_utc );
 			$this->query_or_fail( 'COMMIT' );
 			$transaction = false;

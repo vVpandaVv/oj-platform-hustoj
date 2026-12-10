@@ -315,7 +315,7 @@ final class ClassService implements ClassSubmissionAccess, ClassContextAccess
         if ($this->canManage($userId, $class)) {
             return $problems;
         }
-        if (! $this->isParticipantOrStaff($class, $userId)) {
+        if ($class->isDeleted() || !$class->isEnabled() || ! $this->isParticipantOrStaff($class, $userId)) {
             return [];
         }
 
@@ -847,6 +847,14 @@ final class ClassService implements ClassSubmissionAccess, ClassContextAccess
                 $this->classes->isActiveParticipant($classId, $userId)
                 || $this->isLinkedGroupMember($class, $userId)
             );
+    }
+
+    /** Kept roster for authorized teacher history; archive does not erase assignment. */
+    public function isAssignedLearner(int $classId, int $userId): bool
+    {
+        $class = $this->classes->find($classId);
+        return $class !== null && ($this->classes->isActiveParticipant($classId, $userId)
+            || $this->isLinkedGroupMember($class, $userId));
     }
 
     /** @return 'global_manager'|'owner'|'instructor'|'none' */

@@ -29,7 +29,7 @@
 ## 업로드
 
 1. WordPress 관리자 → 플러그인 → 새로 추가 → 플러그인 업로드에서 `{{package}}`를 설치합니다.
-2. OJ Platform을 먼저 활성화하고 OJ Logic Lab을 사이트별로 활성화합니다.
+2. OJ Platform을 먼저 활성화하고 OJ Logic Lab을 사이트별로 활성화합니다. 활성화할 때 OJ Platform {{platform_requires}} 및 Addon API 1.17 이상인지 확인하며, 충족하지 않으면 필요한 버전을 안내하고 활성화하지 않습니다.
 
 ## 기존 버전에서 업데이트
 

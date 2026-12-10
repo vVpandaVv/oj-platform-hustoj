@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "snapshotDate": "2026-12-06",
+  "snapshotDate": "2026-12-11",
   "mode": "source-only",
   "defaultOutput": ".codex-work/github/oj-platform-hustoj",
   "includeRoots": [
@@ -26,6 +26,7 @@
     "oj-essay-interview",
     "oj-os-lab",
     "integration-tests",
+    "oj-science-webzine",
     "developer-kit",
     "oj-microbit"
   ],
@@ -65,7 +66,8 @@
     "oj-concept-lab",
     "oj-physical-computing",
     "oj-essay-interview",
-    "oj-os-lab"
+    "oj-os-lab",
+    "oj-science-webzine"
   ],
   "excludeDirectoryNames": [
     ".git",
@@ -163,7 +165,12 @@
     "oj-platform-standalone",
     "judge0",
     "_release-kit/workflows",
-    "docs/plugin-lifecycle"
+    "docs/plugin-lifecycle",
+    "docs/dev-specs/oj-ml-playgrounds",
+    "docs/dev-specs/oj-platform-judge0",
+    "docs/dev-specs/oj-ai-manager",
+    "docs/dev-specs/oj-code-arena",
+    "docs/dev-specs/oj-platform-standalone"
   ],
   "excludeOperationalDocumentNamePatterns": [
     "production-*",
@@ -210,7 +217,9 @@
     "**/debug.log*",
     "**/~$*",
     "_release-kit/*judge0*",
-    "_release-kit/*standalone*"
+    "_release-kit/*standalone*",
+    "_release-kit/guides/*manager*",
+    "_release-kit/builders/*manager*"
   ],
   "exampleFileSuffixes": [
     ".example",
@@ -257,6 +266,7 @@
     "oj-network-lab",
     "oj-logic-lab",
     "oj-essay-interview",
+    "oj-science-webzine",
     "oj-os-lab"
   ]
 }

@@ -124,13 +124,20 @@ final class OperationsComposition
         $aiTransport = new WordPressAiHttpTransport($hostAddresses);
         $aiUsageStore = new PlatformAiUsageStore($database);
         $aiUsage = new AiUsageRecorder($aiUsageStore, $clock, $errors);
-        $aiHttp = new AiHttpJson($aiTransport, $aiUsage);
+        $aiCatalog = new AiProviderCatalog($addonAiTasks);
+        $managerSettings = new \CodingPanda\OjPlatform\Modules\Settings\Application\AiManagerSettingsService($settings, $vault);
+        $managerScope = new \CodingPanda\OjPlatform\Modules\Settings\Application\AiManagerRequestScope();
+        $managerSigner = new \CodingPanda\OjPlatform\Modules\Settings\Application\AiManagerSigner($managerSettings, $managerScope,
+            new \CodingPanda\OjPlatform\Modules\Settings\Application\AiManagerTaskCatalog($aiCatalog));
+        $aiHttp = new AiHttpJson($aiTransport, $aiUsage, $managerSigner,
+            new \CodingPanda\OjPlatform\Modules\Settings\Infrastructure\WordPress\WordPressAiManagerCatalogReceiptStore());
+        $managerDiagnostics = new \CodingPanda\OjPlatform\Modules\Settings\Application\AiManagerDiagnostics($managerSettings, $managerScope, $aiHttp,
+            new \CodingPanda\OjPlatform\Modules\Settings\Application\AiManagerTaskCatalog($aiCatalog));
         $aiClients = new AiProviderClientRegistry([
             new MeteredAiProviderClient(new OpenAiCompatibleClient($aiHttp), $aiUsage),
             new MeteredAiProviderClient(new OllamaClient($aiHttp), $aiUsage),
             new MeteredAiProviderClient(new GeminiClient($aiHttp, $aiTransport), $aiUsage),
         ]);
-        $aiCatalog = new AiProviderCatalog($addonAiTasks);
         $aiPrompts = new AiTaskPromptFactory($addonAiTasks);
         $aiProfiles = new AiProviderSettingsService($settings, $vault);
         $aiRouting = new AiTaskRoutingService(
@@ -143,7 +150,9 @@ final class OperationsComposition
             $aiClients,
             $endpointPolicy,
             $aiPrompts,
-            $aiUsage
+            $aiUsage,
+            $managerScope,
+            $managerDiagnostics
         );
         $aiCandidates = new AiProviderCandidateService(
             $aiProbes,
@@ -159,7 +168,9 @@ final class OperationsComposition
             $aiClients,
             $endpointPolicy,
             $aiPrompts,
-            $aiUsage
+            $aiUsage,
+            $managerScope,
+            $managerSettings
         );
         $aiTaskRouters->register($storedAiRouter);
 
@@ -239,7 +250,8 @@ final class OperationsComposition
                 $aiCandidates,
                 $accounts,
                 $actionUrls,
-                $security
+                $security,
+                $managerSettings
             ),
             'console.settings.ai_routing' => new AiTaskRoutingPageHandler(
                 $pages,
@@ -334,7 +346,8 @@ final class OperationsComposition
                 $guard,
                 $responses,
                 $errors,
-                $aiProbeRuns
+                $aiProbeRuns,
+                $managerSettings
             ),
             'oj_save_ai_task_routing' => new SaveAiTaskRoutingActionHandler(
                 $aiRouting,
@@ -377,6 +390,10 @@ final class OperationsComposition
                 AiHttpTransport::class => $aiTransport,
                 WordPressAiHttpTransport::class => $aiTransport,
                 AiHttpJson::class => $aiHttp,
+                \CodingPanda\OjPlatform\Modules\Settings\Application\AiManagerSettingsService::class => $managerSettings,
+                \CodingPanda\OjPlatform\Modules\Settings\Application\AiManagerRequestScope::class => $managerScope,
+                \CodingPanda\OjPlatform\Modules\Settings\Application\AiManagerSigner::class => $managerSigner,
+                \CodingPanda\OjPlatform\Modules\Settings\Application\AiManagerDiagnostics::class => $managerDiagnostics,
                 AiUsageStore::class => $aiUsageStore,
                 AiUsageRecorder::class => $aiUsage,
                 AiProviderClientRegistry::class => $aiClients,

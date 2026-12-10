@@ -69,14 +69,17 @@ final class ProblemAiJobSupport
     public function execute(
         AiTaskAssignmentSnapshot $assignment,
         string $contractVersion,
-        array $input
+        array $input,
+        ?int $actorUserId = null
     ): AiTaskResponse {
         $response = $this->ai->execute(
             $assignment,
             new AiTaskRequest(
                 $assignment->taskType(),
                 $contractVersion,
-                $input
+                $input,
+                [],
+                $actorUserId
             )
         );
         $allowedProfiles = array_filter([

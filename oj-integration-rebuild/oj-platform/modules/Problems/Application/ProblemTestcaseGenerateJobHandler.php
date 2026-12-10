@@ -73,7 +73,8 @@ final class ProblemTestcaseGenerateJobHandler implements JobHandler
             $response = $this->support->execute(
                 $context['assignment'],
                 ProblemAiInputFactory::TESTCASE_CONTRACT_VERSION,
-                $context['input']
+                $context['input'],
+                $item->claim()->createdByUserId()
             );
             $validated = $this->outputs->testcases($response->output());
             $draftPayload = $validated + [

@@ -44,7 +44,7 @@ final class Oj_Platform_Registration {
             namespace: 'focus_tracker',
             version: FOCUS_TRACKER_VERSION,
             pluginFile: FOCUS_TRACKER_FILE,
-            requiresPlatform: '>=2.18.0 <3.0.0',
+            requiresPlatform: '>=2.18.4 <3.0.0',
             requiresAddonApi: '^1.17',
             diagnosticLabel: '집중도 관찰 애드온',
             supportReference: 'focus-tracker/addon-api-v1'
@@ -208,8 +208,7 @@ final class Oj_Platform_Registration {
             array('addon.focus_tracker.self_view_assets')
         ));
         if (method_exists($addon, 'registerLearningWorkspace') && class_exists(\CodingPanda\OjPlatform\AddonApi\V1\AddonPracticeWorkspaceV1::class)) {
-            $addon->registerLearningWorkspace('내 집중도 요약', \CodingPanda\OjPlatform\AddonApi\V1\AddonPracticeWorkspaceV1::page(
-                '내 집중도 요약', '/oj-addons/focus-tracker/me', '자기 확인'), false);
+            $addon->registerLearningWorkspace('집중도 관찰 평가', [Learning_Workspace::class, 'query']);
         }
 
         $addon->publicMenu(new AddonPublicMenuDefinitionV1(

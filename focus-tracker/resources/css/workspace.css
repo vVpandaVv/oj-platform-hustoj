@@ -89,3 +89,12 @@
  .ftk-workspace .ftk-receipts [data-action="view-original"] { max-width:100%;white-space:normal; }
  .ftk-workspace .ftk-journal,.ftk-workspace .ftk-deploy { padding:16px; }
 }
+
+/* Preserve activity titles and status text inside the existing scroll region. */
+.ftk-workspace .ftk-activity-table { min-width:620px; }
+.ftk-workspace .ftk-activity-table th:first-child,.ftk-workspace .ftk-activity-table td:first-child { min-width:180px; }
+.ftk-workspace .ftk-activity-table .ojp-status-badge { white-space:nowrap; }
+.ftk-workspace .ftk-activity-table .ftk-row-actions { min-width:180px; }
+.ftk-workspace .ftk-activity-table th { position:relative; }
+.ftk-workspace .ftk-activity-table th:nth-child(2),.ftk-workspace .ftk-activity-table td:nth-child(2) { min-width:80px;white-space:nowrap; }
+.ftk-workspace .ftk-activity-table .ftk-delete-confirmation { box-sizing:border-box;width:min(100%,calc(100vw - 32px));max-inline-size:calc(100vw - 32px); }

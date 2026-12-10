@@ -126,6 +126,16 @@ foreach (['oj-essay-interview'=>'essay.target:1','oj-physical-computing'=>'physi
     $run = static fn (array $over = []) => ($gateway->providers[$plugin])($over + ['scope'=>'assessments','teacher'=>get_current_user_id()===10,
         'actor_id'=>get_current_user_id(),'class_id'=>0,'group_ids'=>[7,9],'ref'=>$ref,'limit'=>20,'offset'=>0]);
     $actor = 10;
+    $savedMembers=$members;$members=[];
+    try {
+        $candidates=$run(['view'=>'gradebook_candidates','ref'=>'']);
+        expectWorkspace(count($candidates)===1&&$candidates[0]['ref']===$ref&&$candidates[0]['gradebook_default']===true,"$plugin empty roster still has its deployed candidate");
+        expectWorkspace(!array_intersect(['student_id','state','score','rubric','metrics'],array_keys($candidates[0])),"$plugin candidates contain no student evidence");
+        expectWorkspace(!$run(['view'=>'gradebook_candidates','group_ids'=>[0,9]])&&!$run(['view'=>'gradebook_candidates','actor_id'=>11]),"$plugin group zero, foreign group and forged teacher denied");
+        expectWorkspace(!$run(['view'=>'gradebook_candidates','offset'=>1]),"$plugin candidate paging counts deployments");
+        $actor=20;
+        expectWorkspace(!$run(['view'=>'gradebook_candidates']),"$plugin learner cannot access teacher candidates");
+    } finally { $members=$savedMembers;$actor=10; }
     $identityOutage = true;
     try {
         $failure = null;
@@ -193,15 +203,26 @@ foreach (['oj-essay-interview'=>'essay.target:1','oj-physical-computing'=>'physi
     $members=[21]; expectWorkspace(!$run(['scope'=>'resolve']) && !$run(), "$plugin membership revoked on reopen"); $members=[20,21];
     if ($plugin === 'oj-essay-interview') {
         $wpdb->query('UPDATE wp_oj_essay_assignments SET archived=1 WHERE id=1');
-        expectWorkspace($run() === $self, 'Archived target retains the published evidence for its learner');
+        expectWorkspace(!$run()&&!$run(['scope'=>'resolve']), 'Archived target hides published evidence and direct source links from its learner');
         $actor = 10;
         expectWorkspace(!$run(['scope'=>'choices','ref'=>'']) && $run(['scope'=>'resolve']) === $choices,
             'An archived target stays resolvable in existing records but cannot be picked for new work');
+        $archivedCandidates=$run(['view'=>'gradebook_candidates','ref'=>'']);
+        expectWorkspace(count($archivedCandidates)===1&&$archivedCandidates[0]['ref']===$ref
+            &&$archivedCandidates[0]['gradebook_default']===false&&str_contains($archivedCandidates[0]['gradebook_note'],'직접 선택'),
+            'Archived essay evaluation is excluded from automatic display but remains an explicit candidate with an explanation');
+        expectWorkspace($run(['view'=>'gradebook_selected'])===$rows&&$run()===$rows,
+            'Archived explicit essay selection preserves original teacher rows, zero, rubric and publication');
+        expectWorkspace(!$run(['view'=>'gradebook_candidates','group_ids'=>[9]])&&!$run(['view'=>'gradebook_candidates','actor_id'=>11]),
+            'Archive metadata never widens group or teacher access');
         $wpdb->insert('wp_oj_essay_sessions', ['id'=>2,'assignment_id'=>1,'target_id'=>1,'student_id'=>21,'attempt'=>1,'status'=>'assigned','transcript'=>'[]']);
         $actor = 21;
         expectWorkspace(!$run() && !$run(['scope'=>'resolve']), 'Unstarted archived target is hidden from learner workspace links');
         $wpdb->query('UPDATE wp_oj_essay_assignments SET archived=0 WHERE id=1');
         expectWorkspace(count($run()) === 1, 'Restored target reappears for the assigned learner');
+        $actor=10;$restoredCandidates=$run(['view'=>'gradebook_candidates','ref'=>'']);
+        expectWorkspace($restoredCandidates[0]['gradebook_default']===true&&!isset($restoredCandidates[0]['gradebook_note']),
+            'Restored essay is automatic again; its past closes_at deadline alone is not archive');
         $actor = 20;
     }
     if ($plugin === 'oj-primm') {

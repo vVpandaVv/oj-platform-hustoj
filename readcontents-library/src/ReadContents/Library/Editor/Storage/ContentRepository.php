@@ -496,27 +496,40 @@ final class ContentRepository
             );
         }
 
-        return new LessonDocument(
+        return new LessonDocument($lesson->id, $this->baselinePlateValue($lesson));
+    }
+
+    /**
+     * The editor's "기준본으로 되돌리기": replace the lesson body with the
+     * baseline (lesson title heading + one empty paragraph). The schema
+     * version is kept and the revision advances, so other open editors see a
+     * conflict instead of silently overwriting the reset.
+     */
+    public function resetLessonDocument(string $lesson_id): LessonDocument
+    {
+        $lesson = $this->requireLesson($lesson_id);
+        $previous = $this->getLessonDocument($lesson->id);
+        $document = new LessonDocument(
             $lesson->id,
-            [
-                [
-                    'type' => 'h1',
-                    'children' => [
-                        [
-                            'text' => $lesson->title,
-                        ],
-                    ],
-                ],
-                [
-                    'type' => 'p',
-                    'children' => [
-                        [
-                            'text' => '',
-                        ],
-                    ],
-                ],
-            ]
+            $this->baselinePlateValue($lesson),
+            [],
+            [],
+            $previous->schemaVersion,
+            $previous->revision + 1
         );
+
+        update_post_meta((int) $lesson->id, self::META_LESSON_DOCUMENT, wp_slash($document->toArray()));
+
+        return $document;
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function baselinePlateValue(ContentNode $lesson): array
+    {
+        return [
+            ['type' => 'h1', 'children' => [['text' => $lesson->title]]],
+            ['type' => 'p', 'children' => [['text' => '']]],
+        ];
     }
 
     /**

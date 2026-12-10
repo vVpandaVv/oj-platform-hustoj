@@ -7,8 +7,9 @@ function prepareDiagram(section) {
   const layout = () => {
     queued = false;
     const svg = root.querySelector('[data-visualization-canvas]');
+    // The common zoom viewport owns its size/viewBox. Legacy diagrams keep this fallback.
     // Animated diagrams retain their authored viewport across steps.
-    if (!svg || root.querySelector('.contents-editor-public-visualization__step-controls')) return;
+    if (!svg || svg.closest('[data-visualization-viewport]') || root.querySelector('.contents-editor-public-visualization__step-controls')) return;
     const bounds = svg.getBBox();
     if (!bounds.width || !bounds.height) return;
     const sizes = [...svg.querySelectorAll('text')]

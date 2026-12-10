@@ -86,6 +86,7 @@ type VisualizationRendererProps = {
   onCellActiveChange?: (row: number, column: number) => void;
   onCommandChange?: (command: string, value: string) => void;
   readOnly?: boolean;
+  showViewportControls?: boolean;
 };
 
 const FLOWCHART_SHAPES = [
@@ -2181,6 +2182,9 @@ function DivideConquerMergeEdgeLine({
   );
 }
 
+const VisualizationReadOnlyContext = React.createContext(false);
+const VisualizationViewportControlsContext = React.createContext(true);
+
 function Canvas({
   bounds,
   children,
@@ -2204,15 +2208,104 @@ function Canvas({
   onPointerUp?: React.PointerEventHandler<SVGSVGElement>;
   svgRef?: React.Ref<SVGSVGElement>;
 }) {
+  const readOnly = React.useContext(VisualizationReadOnlyContext);
+  const showViewportControls = React.useContext(VisualizationViewportControlsContext);
+  const viewportRef = React.useRef<HTMLDivElement>(null);
+  const pendingCenterRef = React.useRef<{ x: number; y: number } | null>(null);
+  const [widthScale, setWidthScale] = React.useState(1);
+  const [fitScale, setFitScale] = React.useState(1);
+  const [manualScale, setManualScale] = React.useState<number | null>(null);
+  const [fitRequested, setFitRequested] = React.useState(false);
+  const width = Math.max(1, bounds.width);
+  const height = Math.max(1, bounds.height);
+  const scale = manualScale ?? (fitRequested ? fitScale : Math.max(1, widthScale));
+  const minScale = Math.min(0.25, fitScale);
+  const maxScale = Math.max(4, widthScale);
+  const canvasWidth = width * scale;
+  const fitted = fitRequested && manualScale === null;
+  const canvasHeight = fitted ? height * scale : Math.max(260, height * scale);
   const aspectRatio =
     bounds.width > 0 && bounds.height > 0
       ? `${bounds.width} / ${bounds.height}`
       : undefined;
 
-  return (
+  React.useLayoutEffect(() => {
+    const viewport = viewportRef.current;
+
+    if (!viewport) {
+      return;
+    }
+
+    const measure = () => {
+      if (viewport.clientWidth > 0) {
+        const nextWidthScale = viewport.clientWidth / width;
+        const maxHeight = Number.parseFloat(window.getComputedStyle(viewport).maxBlockSize);
+        const nextHeightScale = Number.isFinite(maxHeight) && maxHeight > 0
+          ? maxHeight / height
+          : nextWidthScale;
+        setWidthScale(nextWidthScale);
+        setFitScale(Math.min(nextWidthScale, nextHeightScale));
+      }
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(viewport);
+    window.addEventListener('resize', measure);
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [height, showViewportControls, width]);
+
+  React.useLayoutEffect(() => {
+    const viewport = viewportRef.current;
+    const center = pendingCenterRef.current;
+
+    if (viewport && center) {
+      viewport.scrollLeft = center.x * canvasWidth - viewport.clientWidth / 2;
+      viewport.scrollTop = center.y * canvasHeight - viewport.clientHeight / 2;
+      pendingCenterRef.current = null;
+    }
+  }, [canvasHeight, canvasWidth]);
+
+  const changeScale = (direction: -1 | 1) => {
+    const nextScale =
+      direction > 0
+        ? Math.max(scale, Math.min(maxScale, scale + 0.25))
+        : Math.min(scale, Math.max(minScale, scale - 0.25));
+    const viewport = viewportRef.current;
+
+    if (nextScale === scale) {
+      return;
+    }
+
+    if (viewport) {
+      pendingCenterRef.current = {
+        x: (viewport.scrollLeft + viewport.clientWidth / 2) / canvasWidth,
+        y: (viewport.scrollTop + viewport.clientHeight / 2) / canvasHeight,
+      };
+    }
+
+    setManualScale(nextScale);
+  };
+
+  const fitToScreen = () => {
+    pendingCenterRef.current = null;
+    setManualScale(null);
+    setFitRequested(true);
+
+    if (viewportRef.current) {
+      viewportRef.current.scrollLeft = 0;
+      viewportRef.current.scrollTop = 0;
+    }
+  };
+
+  const canvas = (
     <svg
       aria-label="Visualization rendering"
-      className="block h-auto min-h-[260px] w-full max-w-full touch-none select-none rounded-lg border bg-[linear-gradient(#d9e5f3_1px,transparent_1px),linear-gradient(90deg,#d9e5f3_1px,transparent_1px)] bg-[size:24px_24px]"
+      className={`contents-editor-visualization-canvas__svg block select-none rounded-lg border bg-[linear-gradient(#d9e5f3_1px,transparent_1px),linear-gradient(90deg,#d9e5f3_1px,transparent_1px)] bg-[size:24px_24px]${showViewportControls ? '' : ' h-auto min-h-[260px] w-full max-w-full touch-none'}`}
       data-visualization-canvas
       onContextMenu={onContextMenu}
       onDoubleClick={onDoubleClick}
@@ -2223,7 +2316,14 @@ function Canvas({
       onPointerUp={onPointerUp}
       ref={svgRef}
       role="img"
-      style={aspectRatio ? { aspectRatio } : undefined}
+      style={showViewportControls ? {
+        aspectRatio,
+        blockSize: canvasHeight,
+        inlineSize: canvasWidth,
+        maxInlineSize: 'none',
+        minBlockSize: fitted ? 0 : 260,
+        touchAction: readOnly ? 'auto' : 'none',
+      } : aspectRatio ? { aspectRatio } : undefined}
       tabIndex={0}
       viewBox={`${bounds.minX} ${bounds.minY} ${bounds.width} ${bounds.height}`}
     >
@@ -2261,6 +2361,71 @@ function Canvas({
       </defs>
       {children}
     </svg>
+  );
+
+  if (!showViewportControls) {
+    return canvas;
+  }
+
+  return (
+    <div
+      className="contents-editor-visualization-canvas"
+      data-visualization-zoom-mode={manualScale !== null ? 'manual' : fitRequested ? 'fit' : 'readable'}
+      data-visualization-zoom-shell
+    >
+      <div
+        aria-label="시각화 확대 도구"
+        className="contents-editor-visualization-canvas__tools"
+        data-visualization-zoom-controls
+        onClick={(event) => event.stopPropagation()}
+        onDoubleClick={(event) => event.stopPropagation()}
+        onPointerDown={(event) => event.stopPropagation()}
+        role="group"
+      >
+        <button
+          aria-label="시각화 축소"
+          data-visualization-zoom="out"
+          disabled={scale <= minScale}
+          onClick={() => changeScale(-1)}
+          title="시각화 축소"
+          type="button"
+        >
+          −
+        </button>
+        <output aria-label="시각화 확대 비율" aria-live="polite" data-visualization-zoom-ratio>
+          {Math.round(scale * 100)}%
+        </output>
+        <button
+          aria-label="시각화 확대"
+          data-visualization-zoom="in"
+          disabled={scale >= maxScale}
+          onClick={() => changeScale(1)}
+          title="시각화 확대"
+          type="button"
+        >
+          +
+        </button>
+        <button
+          aria-label="시각화 화면 맞춤"
+          data-visualization-zoom="fit"
+          onClick={fitToScreen}
+          title="시각화 화면 맞춤"
+          type="button"
+        >
+          맞춤
+        </button>
+      </div>
+      <div
+        aria-label="시각화, 확대 후 방향키로 이동할 수 있습니다"
+        className="contents-editor-visualization-canvas__viewport"
+        data-visualization-viewport
+        ref={viewportRef}
+        role="region"
+        tabIndex={0}
+      >
+        {canvas}
+      </div>
+    </div>
   );
 }
 
@@ -11518,7 +11683,17 @@ function UnsupportedRenderer({
   );
 }
 
-export function VisualizationRenderer({
+export function VisualizationRenderer(props: VisualizationRendererProps) {
+  return (
+    <VisualizationReadOnlyContext.Provider value={Boolean(props.readOnly)}>
+      <VisualizationViewportControlsContext.Provider value={props.showViewportControls !== false}>
+        <VisualizationSceneRenderer {...props} />
+      </VisualizationViewportControlsContext.Provider>
+    </VisualizationReadOnlyContext.Provider>
+  );
+}
+
+function VisualizationSceneRenderer({
   currentStepId,
   document,
   onCellValueChange,

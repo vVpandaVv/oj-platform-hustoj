@@ -2,3 +2,11 @@
 #contents-editor-admin-root.rcis-editor-root { min-width:0;min-height:0; }
 #rcis-workbar-tools { box-sizing:border-box;width:min(640px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:24px;border:1px solid var(--ojp-color-line);border-radius:12px;background:var(--ojp-color-surface);color:var(--ojp-color-ink); }
 #rcis-workbar-tools > .ojp-button { margin-top:20px; }
+#rcis-workbar-tools .rcis-share-search { margin-block:16px; }
+#rcis-workbar-tools .rcis-share-search > .ojp-field { flex:1 1 160px; }
+#rcis-workbar-tools .rcis-share-results { display:grid;gap:12px;list-style:none;margin:0;padding:0; }
+#rcis-workbar-tools .rcis-share-results > li { min-width:0;padding:12px;border:1px solid var(--ojp-color-line);border-radius:8px;overflow-wrap:anywhere; }
+#rcis-workbar-tools .rcis-share-results .ojp-command-group { padding:8px 0 0; }
+@media (max-width:700px) {
+  #rcis-workbar-tools { padding:16px; }
+}

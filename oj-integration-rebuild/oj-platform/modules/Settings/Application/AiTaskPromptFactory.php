@@ -8,6 +8,7 @@ use CodingPanda\OjPlatform\Kernel\Addon\AddonAiTaskContributions;
 use CodingPanda\OjPlatform\Modules\Problems\Contract\ProblemMetadataOutputContract;
 use CodingPanda\OjPlatform\Modules\Problems\Contract\ProblemAuthoringOutputContract;
 use CodingPanda\OjPlatform\Shared\Ai\AiTaskRequest;
+use CodingPanda\OjPlatform\Shared\Ai\WebzineTasks;
 use DomainException;
 use JsonException;
 
@@ -164,6 +165,7 @@ final class AiTaskPromptFactory
 
     private function systemPrompt(string $taskType): string
     {
+        if (WebzineTasks::supports($taskType)) { return WebzineTasks::prompt($taskType); }
         if (\CodingPanda\OjPlatform\Shared\Ai\AssessmentAiTasks::supports($taskType)) {
             return \CodingPanda\OjPlatform\Shared\Ai\AssessmentAiTasks::prompt($taskType);
         }
@@ -218,6 +220,7 @@ final class AiTaskPromptFactory
      */
     public function probeInput(string $taskType): array
     {
+        if (WebzineTasks::supports($taskType)) { return WebzineTasks::probeInput($taskType); }
         if (\CodingPanda\OjPlatform\Shared\Ai\AssessmentAiTasks::supports($taskType)) {
             return \CodingPanda\OjPlatform\Shared\Ai\AssessmentAiTasks::probeInput($taskType);
         }
@@ -272,6 +275,7 @@ final class AiTaskPromptFactory
      */
     public function assertProbeOutput(string $taskType, array $output): void
     {
+        if (WebzineTasks::supports($taskType)) { WebzineTasks::assertProbeOutput($taskType,$output); return; }
         if (\CodingPanda\OjPlatform\Shared\Ai\AssessmentAiTasks::supports($taskType)) {
             \CodingPanda\OjPlatform\Shared\Ai\AssessmentAiTasks::validate($taskType, $output, $this->probeInput($taskType)['evidence']);
             return;

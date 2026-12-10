@@ -59,7 +59,7 @@ final class Oj_Platform_Registration {
             namespace: 'oj_code_lab',
             version: OJ_CODE_LAB_VERSION,
             pluginFile: OJ_CODE_LAB_FILE,
-            requiresPlatform: '>=2.18.0 <3.0.0',
+            requiresPlatform: '>=2.18.5 <3.0.0',
             requiresAddonApi: '^1.17',
             diagnosticLabel: '코드 실습실 애드온',
             supportReference: 'oj-code-lab/addon-api-v1'

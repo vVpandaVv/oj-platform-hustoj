@@ -34,6 +34,11 @@ final class AddonAiTaskContributions
         return $this->require($key)->label();
     }
 
+    public function sourceKind(string $key): string
+    {
+        return $this->require($key)->sourceKind();
+    }
+
     public function requiresSubmissionSource(string $key): bool
     {
         return isset($this->tasks[$key])

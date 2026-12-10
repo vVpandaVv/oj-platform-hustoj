@@ -355,4 +355,22 @@ foreach ([2, 3, 7, 9] as $user) {
 $newId = $singleService->save(2, 'user2', $command(0, ['managers' => [3 => 'proctor']]));
 $check($singlePlatform->settings[$newId]->schoolId() === null, '기본 학교 대회는 NULL로 저장해야 합니다.');
 
+$reader=new \CodingPanda\OjPlatform\Kernel\Integration\Learning\ContestGradebookRows($service);
+$beforeSettings=$platform->settings;$beforeContests=$judge->items;
+$platform->settings[200]=ContestSettings::fromRow(array_replace($platform->settings[200]->snapshot(),['group_id'=>9]));
+$platform->settings[100]=ContestSettings::fromRow(array_replace($platform->settings[100]->snapshot(),['group_id'=>7]));
+$candidateQuery=['scope'=>'assessments','actor_id'=>2,'teacher'=>true,'view'=>'gradebook_candidates','group_ids'=>[7],'limit'=>100,'offset'=>0];
+$candidates=$reader->query($candidateQuery,$consumed);
+$check(array_column($candidates,'ref')===['contest:100','contest:'.$homeId]&&$consumed===2,'현재 학교의 기존 및 실제 생성한 그룹 연결 대회만 후보');
+$check($candidates[0]['gradebook_default']===false&&$candidates[0]['url']==='/oj-console/contests/100/ranking','대회는 명시 선택이며 원래 교사 보고서로 연결');
+$check($candidates[0]['gradebook_note']==='대회 결과는 원본에서 확인하세요. 확정 평가 기록이 없으면 점수를 표시하지 않습니다.','대회 원본과 확정 평가 기록이 없는 빈 점수의 의미 안내');
+$check(!array_intersect(['student_id','score','state','rubric','metrics'],array_keys($candidates[0])),'대회 정답 수나 순위를 평가 점수로 변환하지 않음');
+$check($reader->query(array_replace($candidateQuery,['view'=>'gradebook_selected']),$consumed)===[]&&$consumed===0,'연결된 공통 루브릭 확정 원장이 없으면 결과는 없음');
+$check(!$reader->query(array_replace($candidateQuery,['group_ids'=>[0,9]])),'그룹 0과 다른 학교 대회 후보 차단');
+$check(!$reader->query(array_replace($candidateQuery,['actor_id'=>3,'teacher'=>false])),'학생의 교사 후보 요청 차단');
+$check($reader->query(array_replace($candidateQuery,['offset'=>1,'limit'=>1]))===[$candidates[1]]&&!$reader->query(array_replace($candidateQuery,['offset'=>2])),'대회 후보 페이지는 대회 단위');
+$savedSettings=$platform->settings;
+$reader->query($candidateQuery);
+$check($platform->settings===$savedSettings&&$judge->items===$beforeContests,'대회 조회는 엔진 상태와 운영 설정 보존');
+$platform->settings=$beforeSettings;
 echo "D-013 대회 학교 범위 검사 통과: {$checks}개 확인\n";

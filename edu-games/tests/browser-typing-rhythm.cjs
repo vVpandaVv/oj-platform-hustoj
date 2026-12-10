@@ -196,7 +196,7 @@ async function main() {
 			);
 		await panel.locator( '[data-song="' + t.id + '"]' ).click();
 		await r( 'deck' ).waitFor();
-		await r( 'level' ).selectOption( 'easy' );
+		await r( 'level' ).selectOption( 'easy', { force: true } );
 		await r( 'play' ).click();
 		await page.waitForFunction(
 			() =>
@@ -294,10 +294,10 @@ async function main() {
 		await seek( chart.durationMs + 200 );
 		assert.equal( await panel.getAttribute( 'data-state' ), 'done' );
 		assert.notEqual( await r( 'best' ).textContent(), '0' );
-		await r( 'rate' ).selectOption( '0.7' );
+		await r( 'rate' ).selectOption( '0.7', { force: true } );
 		assert.equal( await r( 'best' ).textContent(), '0' );
-		await r( 'rate' ).selectOption( '1' );
-		await r( 'alphabet' ).selectOption( 'ko' );
+		await r( 'rate' ).selectOption( '1', { force: true } );
+		await r( 'alphabet' ).selectOption( 'ko', { force: true } );
 		assert.equal( await r( 'best' ).textContent(), '0' );
 		assert.equal( await r( 'layout' ).inputValue(), 'upper' );
 		const caps = r( 'keyboard' ).locator( 'kbd' );
@@ -405,7 +405,7 @@ async function main() {
 		await page.route( '**/games/typing-rhythm/session', ( route ) =>
 			route.fulfill( { json: { sessionToken: 'valid-token' } } )
 		);
-		await r( 'level' ).selectOption( 'normal' );
+		await r( 'level' ).selectOption( 'normal', { force: true } );
 		const first = rowChart(
 			songChart( { chart }, 'normal', unit ),
 			[ 'upper' ],

@@ -1,0 +1,2578 @@
+{
+    "plugin":  "edu-games",
+    "version":  "1.23.12",
+    "source":  "working-tree",
+    "archive":  "edu-games-1.23.12.zip",
+    "sha256":  "f2a32b2410828a5b57bf457875dbe81b280b36d10a286d645c451ff89f069138",
+    "fileCount":  512,
+    "bytes":  36318950,
+    "excluded":  [
+                     ".git",
+                     "tests",
+                     "scripts",
+                     "docs",
+                     "node_modules"
+                 ],
+    "files":  [
+                  {
+                      "path":  "edu-games/assets/device-matching/images/cooling-fan.jpg",
+                      "bytes":  150566,
+                      "sha256":  "34a5d9c062e57332fd26f37d87e548cd84dd1f996a9eaeb2edcd008b51d1a6b1"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/buzzer.jpg",
+                      "bytes":  111251,
+                      "sha256":  "5aaff2cab1e9d0ae5356638ca71c331d8d61b33134f3f9c9211d2eeeb44698e6"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/cpu.jpg",
+                      "bytes":  272214,
+                      "sha256":  "5f57e3ea97616e0f7bf9ed0e59658ec3cd90e97de578d21548940a531c02200b"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/cpu-modern.webp",
+                      "bytes":  43872,
+                      "sha256":  "e2f12bf5fc67d0605b88fd10ebd800769736e7ceb45744bc2c83e48cff90f7d7"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/arduino-uno.jpg",
+                      "bytes":  247840,
+                      "sha256":  "990dd6aa0006e651f360939ef7f198606733917458e7bdb7b1e9f712c464a58c"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/arduino-nano.jpg",
+                      "bytes":  142238,
+                      "sha256":  "d6abd46014291fd1d386e4876c75c78f3d3c221d0933b5cabed0dd6fba67780b"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/breadboard.jpg",
+                      "bytes":  91484,
+                      "sha256":  "1d2baf656b75990aa028b19d252e01612e0abd9ed56305682dbe6519460b0adf"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/barcode-scanner.jpg",
+                      "bytes":  108925,
+                      "sha256":  "73d95623a4fc6058028009b9166c49313f9414f920120e59f18214802f555f27"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/ethernet-cable.jpg",
+                      "bytes":  86818,
+                      "sha256":  "146f665f1851c96a015cda48511f79365c842c4de51d5bf3f5511bfa4bdabe94"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/ethernet-cable-modern.webp",
+                      "bytes":  10730,
+                      "sha256":  "32509a94363e26eae81d42a8e8023a6ee799caef1bd8a75ef40a789da33aa6c9"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/gamepad.jpg",
+                      "bytes":  199814,
+                      "sha256":  "b48ddde12ade0cb4c50a784b4d6aca21c74c63f5cbdb05afe618759b3943ca20"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/force-sensor.jpg",
+                      "bytes":  39733,
+                      "sha256":  "25cbcb552717ce0e794544d4e1cbfd1339b6d174ea807b33cb300c244be43334"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/desktop-computer-modern.webp",
+                      "bytes":  35686,
+                      "sha256":  "100a098c286e2d60fdb4a3a4a41532b5b95e1d16b266e898521349d1257175a1"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/dc-motor.jpg",
+                      "bytes":  12707,
+                      "sha256":  "afd0545e0d4b048d9ec1967a09d6e190fba51d7be6d328b01402ee0494a03df1"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/digital-camera.jpg",
+                      "bytes":  91614,
+                      "sha256":  "f88357a412bddf601c0b66c49ab147586a90391f77ce054326dc003b82226409"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/desktop-computer.jpg",
+                      "bytes":  45672,
+                      "sha256":  "95b9c2e0fb985d485b6bbdf24fb3a644274ea8da20cbc5044afa61ff19e385cb"
+                  },
+                  {
+                      "path":  "edu-games/assets/binary-team/operations.js",
+                      "bytes":  11841,
+                      "sha256":  "86137e1e2287445b7d5fb5b3d9ef1c4ff9adcf4490e78ac3b576ef0f02593e8d"
+                  },
+                  {
+                      "path":  "edu-games/assets/binary-team/operations.css",
+                      "bytes":  7261,
+                      "sha256":  "135894c802d0f27d0fcf2e81f9e778c8487c2f34df94184d0d610e69d57c09e1"
+                  },
+                  {
+                      "path":  "edu-games/assets/binary-team/style.css",
+                      "bytes":  15507,
+                      "sha256":  "128ca647a1c28deba52e3b7e7b5c350d1d138d7663c71da17c6ee85d7bb007ec"
+                  },
+                  {
+                      "path":  "edu-games/assets/binary-team/socket.js",
+                      "bytes":  4716,
+                      "sha256":  "0ac613177ae361cb332793bb21662c1b981c1b720729d6daed4b6e5bf31aa4c4"
+                  },
+                  {
+                      "path":  "edu-games/assets/arcade/vault-board.js",
+                      "bytes":  23411,
+                      "sha256":  "059d165ada823f04ee7d5b5092262675e177b941581db01adb696f47ae43b7db"
+                  },
+                  {
+                      "path":  "edu-games/assets/arcade/vault-avatars.svg",
+                      "bytes":  1253,
+                      "sha256":  "4eff858569696895dbc9d386ebbbcbfdf6c1ac7f04bafe33653287234adb3336"
+                  },
+                  {
+                      "path":  "edu-games/assets/arcade/view.js",
+                      "bytes":  27275,
+                      "sha256":  "7493cadd9cc32654d9faf8d9a05815f22ed3c2b31c2d1e1758d62635a5430b16"
+                  },
+                  {
+                      "path":  "edu-games/assets/arcade/vault-team.js",
+                      "bytes":  13251,
+                      "sha256":  "31d4bfda83f9483eb18d43fdbc35a7efbcb634992807bf42a34da12d16d12f9f"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/reviewed-sources.json",
+                      "bytes":  18203,
+                      "sha256":  "c91e9ff083d9b76c5eab0ff58df6d5270af16a253a2c5e361392fde4abf0ffc7"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/modern-sources.json",
+                      "bytes":  9502,
+                      "sha256":  "603825a5daa58fbe6a7801c8e5a6a14463610e0d64a58d0545ebb44d3a98c7a9"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/3d-printer.jpg",
+                      "bytes":  520470,
+                      "sha256":  "3df2a7d92357436ec2683c2732822a45eb0b2b69444fbf93993b607f573b70f8"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/team-sources.json",
+                      "bytes":  36558,
+                      "sha256":  "bd1afa074e1b7dd7169c05b204b95154ab5ef244c642a67c69eeefa0a1747221"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/ATTRIBUTION.md",
+                      "bytes":  19635,
+                      "sha256":  "4732c0b589232d3cbe9fef5858c71bdb380e4a1f153eaabf19b4e600d4df6c4e"
+                  },
+                  {
+                      "path":  "edu-games/assets/binary-team/view.js",
+                      "bytes":  47845,
+                      "sha256":  "abc44c8933dd368fb49d097fbe42a15b97f07eb3a3f09bbd24c2ba54e17f9eb5"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/generated-sources.json",
+                      "bytes":  1135,
+                      "sha256":  "05383e878fbc18e08aa5d061184654a0bfebf22894ef9a4b38a76d171d7bb85a"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/expanded-sources.json",
+                      "bytes":  52380,
+                      "sha256":  "8d7eeae295fa71529430d52dce658bd25d2261db20a66003f23f0296550bf7a3"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/mouse.jpg",
+                      "bytes":  50474,
+                      "sha256":  "cc2d1ef1a6e98eddee03b3c9e492fcbc6b2f70b6bcc444287d3dd3381f0917aa"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/motherboard.jpg",
+                      "bytes":  257870,
+                      "sha256":  "c1b6f0581d96e93bdcff07eef45d4586657d79568c06517ed062f31f68ed0b2f"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/network-switch.jpg",
+                      "bytes":  88908,
+                      "sha256":  "7ae9c60a89756b9717df2b1c8c9bcf1ebd023aded46c44934708ccf57c7a55ff"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/network-card.jpg",
+                      "bytes":  240598,
+                      "sha256":  "b8fab466d83e4886832f34c061e89f55121ddbe109f21440f2d1da843b99fc13"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/microphone.jpg",
+                      "bytes":  92538,
+                      "sha256":  "4e18fc43a37b453ce0156303113b3f00b83447769f116507b1cafe43f3c1a7af"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/microbit.jpg",
+                      "bytes":  101657,
+                      "sha256":  "443cb2457a116e02ad6b065aa8e6b975a0b8c98c258ff70395aa517a8a4ecca8"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/monitor.jpg",
+                      "bytes":  312152,
+                      "sha256":  "1465289dcfe5860ceab143e9ef33cc988cec07201d12938027d13229064cffc0"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/monitor-modern.webp",
+                      "bytes":  44996,
+                      "sha256":  "15d76385e0168b9971f9a7d95802b77fb454df77ac7e124776f83e86ced18532"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/printer-modern.webp",
+                      "bytes":  77550,
+                      "sha256":  "4a7c36477ee8300a5f693ddef20d434bb5825f5ccd09cf6ce04f2fb4360f54bd"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/power-supply.jpg",
+                      "bytes":  109464,
+                      "sha256":  "10624b77e106ad1453908fe0fbe911e25d04c85398b8ddf92cd975613e900541"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/projector.jpg",
+                      "bytes":  76390,
+                      "sha256":  "eb130ccb30d9a1f55773294c73fd58636d67e6149fe55a62149d374bcef17d1a"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/printer.jpg",
+                      "bytes":  96198,
+                      "sha256":  "320254afd15e9e8a5c553d62c2f9175edd108da75b2c7efc3b4a456eb7eb0d35"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/pen-tablet.jpg",
+                      "bytes":  71685,
+                      "sha256":  "eb220f202806754495175c397619aca035066ab8fb19dd778275fadeabde677b"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/nvme-ssd.jpg",
+                      "bytes":  71231,
+                      "sha256":  "baeb33225d0b8c3b417eb08f6fa128e4919d6d0620c2198b5ff7d5f167570c5a"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/potentiometer.jpg",
+                      "bytes":  139729,
+                      "sha256":  "401ba814bd18f126794a6dfdad26b3515b41e428b782082cc80cb6b3d1d3b19a"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/pir-motion-sensor.jpg",
+                      "bytes":  44446,
+                      "sha256":  "e3bb11013ecb16add62d1456c40afe29bf0a3c79896d1ef09a346dd2bde5a269"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/hdmi-cable.jpg",
+                      "bytes":  75266,
+                      "sha256":  "a5d0007974a33a7f8a1096cbfd8c39b93892a362aa94a6c68bd8ef33e22719d2"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/hdmi-cable-modern.webp",
+                      "bytes":  13010,
+                      "sha256":  "32d96b04fee7eb0b2d264b89ad1b0227e626e7075c6b1577c9b59eec8a3ddc2f"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/imu-module.jpg",
+                      "bytes":  305333,
+                      "sha256":  "26d529fdd5e01e57932fbab56b8e044a89b7954a2dcaf536b5ec09aac17e86c7"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/headphones.jpg",
+                      "bytes":  168042,
+                      "sha256":  "418d6780efaeff6ef7921d7e138e9b4804e9299eac9cd147915a1381c317b487"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/graphics-card-modern.webp",
+                      "bytes":  31172,
+                      "sha256":  "28e80185113b6890b1431dc77d97a8cfb5f588bb290c52a1ffda07152ca0babe"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/gas-sensor.jpg",
+                      "bytes":  181515,
+                      "sha256":  "e07a3531b6c91e4718d9eafce181fbf77fe9e8dedd8b931fd88ffc3dce3d4491"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/hard-disk.jpg",
+                      "bytes":  73054,
+                      "sha256":  "8d9f6efb9a47ea6f73c2d5dc2526f7d731f16b97d6ec4eec964161e51835cdd2"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/graphics-card.jpg",
+                      "bytes":  145398,
+                      "sha256":  "f4f2313d14f6ea6cfc061dc54730d008ae8f19752944f9afadabf840d9910859"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/light-sensor.jpg",
+                      "bytes":  54960,
+                      "sha256":  "20bc3235210c90aefaad517b3b99e3c52b41057baa0dfd0336514f52955f5cb5"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/led.jpg",
+                      "bytes":  39035,
+                      "sha256":  "a670e7db4b9288a937ae9833acef80f635cdf4a1c0fd83b2ba6873fdaaac27ab"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/load-cell.jpg",
+                      "bytes":  183551,
+                      "sha256":  "5532a6217516c759d9612ddf533cee6140ee871fbdc42dcde92113fe7207875f"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/linear-actuator.jpg",
+                      "bytes":  7607,
+                      "sha256":  "06a157c68fa4bc324eb520fe9c233ec480f733e0a2fc3f95a16d51c1ced079d6"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/keyboard.jpg",
+                      "bytes":  104491,
+                      "sha256":  "97dd5618d3623fe014081ffd583a7475fe1bea7ab86050585e562dec8a9e0348"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/jumper-wires.jpg",
+                      "bytes":  90045,
+                      "sha256":  "4efafc4aeca2bc385b14fd2e65b75dc1f6abe959e21151351580e258802844aa"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/laptop.jpg",
+                      "bytes":  146632,
+                      "sha256":  "5c763f4da6a5c334cb4f5df62882ddb3d51e8bd14d399728273a393cb0f0f4dc"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/laptop-modern.webp",
+                      "bytes":  84484,
+                      "sha256":  "701bb6995ce0badb9a11706e2cb6432fdcc628406567ed2a0c0cea13c9eb2824"
+                  },
+                  {
+                      "path":  "edu-games/blocks/device-matching/block.json",
+                      "bytes":  487,
+                      "sha256":  "7af5fc2718b3ad053cb8818c3b188f3f4a32afd645f04205a2ea589e7ffd4d22"
+                  },
+                  {
+                      "path":  "edu-games/blocks/data-visualization/view.js",
+                      "bytes":  37176,
+                      "sha256":  "d17929d0f5480d5bf66bb37490884a920255f3b986b8058df39ae19037c013cb"
+                  },
+                  {
+                      "path":  "edu-games/blocks/device-matching/style.css",
+                      "bytes":  10602,
+                      "sha256":  "5e1b2c3429793c59266706acbf4f361f8385a401ff6b9911a6eda71833f2effe"
+                  },
+                  {
+                      "path":  "edu-games/blocks/device-matching/render.php",
+                      "bytes":  182,
+                      "sha256":  "b3279ed31f1f719427ddf486e371375405ea7b0e8c79b9595d342cd42292f548"
+                  },
+                  {
+                      "path":  "edu-games/blocks/data-visualization/block.json",
+                      "bytes":  480,
+                      "sha256":  "3f8ff941cc9fa6c65140d1af5618546e53bc5d60338503cb29a4684d38ac409f"
+                  },
+                  {
+                      "path":  "edu-games/blocks/data-structure-lab/view.js",
+                      "bytes":  24933,
+                      "sha256":  "d45957e1d08470d199cacc2321203dd91a39ae118662fcba883ef27b33b31af7"
+                  },
+                  {
+                      "path":  "edu-games/blocks/data-visualization/style.css",
+                      "bytes":  10671,
+                      "sha256":  "67aa0cc5498cf9ef96e57b10e40584757701912be7cc41c82e4ce5a608e58025"
+                  },
+                  {
+                      "path":  "edu-games/blocks/data-visualization/render.php",
+                      "bytes":  185,
+                      "sha256":  "45153315d4cbcbb50cafd1d176fc0a025b7818fe8b02f0e2965a6b1064ca33ac"
+                  },
+                  {
+                      "path":  "edu-games/blocks/game-hub/render.php",
+                      "bytes":  7478,
+                      "sha256":  "5176aa56821a9ffec10250810c1d410de222f132c3ff4d257513ecba45ecc36c"
+                  },
+                  {
+                      "path":  "edu-games/blocks/game-hub/README.md",
+                      "bytes":  98,
+                      "sha256":  "a2f41692145b91418b74333d90cb4abfcdf62b7aeeb7fe265c226114e38c9778"
+                  },
+                  {
+                      "path":  "edu-games/blocks/game-hub/view.js",
+                      "bytes":  74,
+                      "sha256":  "260350faab02f86423737afc65542e2d8ebbff4334030e0fb8d93c70a9976456"
+                  },
+                  {
+                      "path":  "edu-games/blocks/game-hub/style.css",
+                      "bytes":  5704,
+                      "sha256":  "f1f350e26a0da8d3db38b0b3c46c5de430ce185bc78bfe6eb0920d0ecb4680d9"
+                  },
+                  {
+                      "path":  "edu-games/blocks/device-team/block.json",
+                      "bytes":  239,
+                      "sha256":  "c45ed7dae9257629e69b1d87c82314e84166db496f9f0e95e188583ea9b7b841"
+                  },
+                  {
+                      "path":  "edu-games/blocks/device-matching/view.js",
+                      "bytes":  34235,
+                      "sha256":  "8e4a9fe5dc4992fcd47187c3e93b24c49343203bc64898ee7db57e6a88b01ceb"
+                  },
+                  {
+                      "path":  "edu-games/blocks/game-hub/block.json",
+                      "bytes":  446,
+                      "sha256":  "ddf98025438b755733ae431a8bce943f5dcc3809f63296b0d75bdd6de5d7b325"
+                  },
+                  {
+                      "path":  "edu-games/blocks/device-team/render.php",
+                      "bytes":  116,
+                      "sha256":  "ed57e3fa6b52c115dd37543a1c14e4a1cb883f268be2c41e48bf6eb91c8ddd85"
+                  },
+                  {
+                      "path":  "edu-games/blocks/code-typing/block.json",
+                      "bytes":  470,
+                      "sha256":  "1a2db97f5d4b89ba9303df70405699e66939fd123373234ea20712aee1953fe2"
+                  },
+                  {
+                      "path":  "edu-games/blocks/character-code/view.js",
+                      "bytes":  46598,
+                      "sha256":  "e82175f7bef807aaf5493e67a2df1317e873692084ec0c803ec635859e6293e4"
+                  },
+                  {
+                      "path":  "edu-games/blocks/code-typing/style.css",
+                      "bytes":  26412,
+                      "sha256":  "6172a65cca9c23ff0506f9c6f0173f2d9b373bb0e984498dca30d3bc2dc5049c"
+                  },
+                  {
+                      "path":  "edu-games/blocks/code-typing/render.php",
+                      "bytes":  178,
+                      "sha256":  "05bf844cd22da1b692637851cb6b09b73fef95d7759b790229733e872da56eb4"
+                  },
+                  {
+                      "path":  "edu-games/blocks/character-code/block.json",
+                      "bytes":  506,
+                      "sha256":  "92d868ef7b1a4cf6e46269a9fb1c31bf46988afb4bb295d4b3c3961c6810cb22"
+                  },
+                  {
+                      "path":  "edu-games/blocks/binary-team/render.php",
+                      "bytes":  242,
+                      "sha256":  "a96958027f665ffb445ed0e121489b32445bc150beb684cb5d0db9356b7dde61"
+                  },
+                  {
+                      "path":  "edu-games/blocks/character-code/style.css",
+                      "bytes":  25539,
+                      "sha256":  "960ec614f8b2ee01d0029bd175eaeb066b71550f6d84d3389553377a20cbdbb0"
+                  },
+                  {
+                      "path":  "edu-games/blocks/character-code/render.php",
+                      "bytes":  181,
+                      "sha256":  "b297937557b3264330869b917a9ce6beff512348ff800f26432dae0e183b94e7"
+                  },
+                  {
+                      "path":  "edu-games/blocks/data-structure-lab/block.json",
+                      "bytes":  470,
+                      "sha256":  "6953f01f0aa61718051b77832dab83659ec216afacde1bbfd4735c6d8078fc2c"
+                  },
+                  {
+                      "path":  "edu-games/blocks/data-extraction/view.js",
+                      "bytes":  29098,
+                      "sha256":  "d1096704758240755e062f4792cb53179b6e907a2c95bbd78ab37490f1db1ac0"
+                  },
+                  {
+                      "path":  "edu-games/blocks/data-structure-lab/style.css",
+                      "bytes":  8295,
+                      "sha256":  "1f6aa60b71c332ac5ab620b96280be29ce0a26abb237a9f59792b06916f39fda"
+                  },
+                  {
+                      "path":  "edu-games/blocks/data-structure-lab/render.php",
+                      "bytes":  185,
+                      "sha256":  "ee6f3d189e50c6ab1b98cb7e469ee9feae8294d191b46d25dcde71725e6f081b"
+                  },
+                  {
+                      "path":  "edu-games/blocks/data-extraction/block.json",
+                      "bytes":  495,
+                      "sha256":  "a1ef835889e52ff97654561774cbf592c9e110295626432dddafc4c2ba1e33a6"
+                  },
+                  {
+                      "path":  "edu-games/blocks/code-typing/view.js",
+                      "bytes":  60409,
+                      "sha256":  "9c989e8d363912765f478564f3a763e1c844d2242d4376eca685f4c451235ebf"
+                  },
+                  {
+                      "path":  "edu-games/blocks/data-extraction/style.css",
+                      "bytes":  8044,
+                      "sha256":  "3c765826886bbc8eae6f4386b3d95f821455c157001c5da3dc3cf251a106cf3f"
+                  },
+                  {
+                      "path":  "edu-games/blocks/data-extraction/render.php",
+                      "bytes":  172,
+                      "sha256":  "930050b4cfcedb43be19cc33cd1d000c88ff31572e8e76def44e8febc2453855"
+                  },
+                  {
+                      "path":  "edu-games/blocks/outlier-detection/block.json",
+                      "bytes":  477,
+                      "sha256":  "e78d64c8f0cd1e72beab6e0aa314a3936bf8a05dabbaa72114f2ae90a17c0282"
+                  },
+                  {
+                      "path":  "edu-games/blocks/missing-values/view.js",
+                      "bytes":  28784,
+                      "sha256":  "d6280da6f23b0207ed356b66eb5617c7f04b77d300b6261b117fa7f2dba59a81"
+                  },
+                  {
+                      "path":  "edu-games/blocks/outlier-detection/style.css",
+                      "bytes":  8112,
+                      "sha256":  "d763323dd5ab40ea960f841ba021cab8ddc7e040dd8ad0e46242e6a26400df3c"
+                  },
+                  {
+                      "path":  "edu-games/blocks/outlier-detection/render.php",
+                      "bytes":  184,
+                      "sha256":  "8858b1db3b8338eeaa25247170afd4d7b84c53fdf74fe61d0520a901c3fe469e"
+                  },
+                  {
+                      "path":  "edu-games/blocks/missing-values/block.json",
+                      "bytes":  480,
+                      "sha256":  "67f56f4744107088293a06bdc40a6944630ccde2ef4c574eac874eaff9e6ffa7"
+                  },
+                  {
+                      "path":  "edu-games/blocks/keyword-rain/view.js",
+                      "bytes":  27132,
+                      "sha256":  "d423e4fd88f56e8a20e8e2a18146ea8eb9044182a1f1fd158ea8e4227fd1787c"
+                  },
+                  {
+                      "path":  "edu-games/blocks/missing-values/style.css",
+                      "bytes":  9018,
+                      "sha256":  "169cfe3b5a46c26340386184e9c72d6f3d38d8993842788e3fc888d5ad89e16a"
+                  },
+                  {
+                      "path":  "edu-games/blocks/missing-values/render.php",
+                      "bytes":  181,
+                      "sha256":  "d4b8d2e694d6131b51adbb454be5adf73aa47a75f30daca00b81e145cd438c80"
+                  },
+                  {
+                      "path":  "edu-games/blocks/player-stats/view.js",
+                      "bytes":  4178,
+                      "sha256":  "57d9aafa77cfc147c9a1072a4227bf9cee74ff868283835dfdf4768e4b92ed35"
+                  },
+                  {
+                      "path":  "edu-games/blocks/player-stats/style.css",
+                      "bytes":  2142,
+                      "sha256":  "9176aaa4c5d4d1e3908cbe820120a6ed62f0fad3246eb34e014f4d79c9d5bfd1"
+                  },
+                  {
+                      "path":  "edu-games/assets/arcade/style.css",
+                      "bytes":  31410,
+                      "sha256":  "9805d58ba3f0e913b7e803bb0468e7c289187b5addbf8bec2f37a0ab306c6644"
+                  },
+                  {
+                      "path":  "edu-games/assets/README.md",
+                      "bytes":  101,
+                      "sha256":  "abac59b2a56c85ddffbfe2d5bd82b00be67ee15900564888e4254a02bcd52caa"
+                  },
+                  {
+                      "path":  "edu-games/blocks/player-stats/block.json",
+                      "bytes":  447,
+                      "sha256":  "a6b4a8e87f888cabc92870622d32429cd015753e3069d91238ab28b1980ca23a"
+                  },
+                  {
+                      "path":  "edu-games/blocks/outlier-detection/view.js",
+                      "bytes":  25753,
+                      "sha256":  "b44b3d7ed5cd94d2c05a0e8a917254bd23a9e4cb3ce01f1e8bba5cbd3452e299"
+                  },
+                  {
+                      "path":  "edu-games/blocks/player-stats/render.php",
+                      "bytes":  1738,
+                      "sha256":  "7f29a907b11d9cbe18a4b2fed96e36f7c12faffd0246d2355324fb136a3678a8"
+                  },
+                  {
+                      "path":  "edu-games/blocks/player-stats/README.md",
+                      "bytes":  71,
+                      "sha256":  "0d70fd20edc0b0ae6b97e29ec545df29c09935a0d53e73256e101b718df656a0"
+                  },
+                  {
+                      "path":  "edu-games/blocks/group-leaderboard/block.json",
+                      "bytes":  410,
+                      "sha256":  "508f2ea3258b7e75b2ebe572ef63fa8bd72a585c76b5e2a06a4b8cfad10c9845"
+                  },
+                  {
+                      "path":  "edu-games/blocks/game-leaderboard/view.js",
+                      "bytes":  4884,
+                      "sha256":  "05249f4e47c7c52a4cea1eba01d2ac02ad6ddc27c0be2d2f64f171e2a7b37cfe"
+                  },
+                  {
+                      "path":  "edu-games/blocks/group-leaderboard/render.php",
+                      "bytes":  100,
+                      "sha256":  "a5c3ba5b7d9cd9267804b9f0c2c8f836e24b3f0efdbe48b236784289e3d54a30"
+                  },
+                  {
+                      "path":  "edu-games/blocks/group-leaderboard/README.md",
+                      "bytes":  69,
+                      "sha256":  "0c690acc21fcbc3fe473abf871eff22ef67f9311ffbde842fa62b07eda30cc42"
+                  },
+                  {
+                      "path":  "edu-games/blocks/game-leaderboard/README.md",
+                      "bytes":  70,
+                      "sha256":  "5aa7fd7b118b6be973ba67793a01bd5232c6f511d155bc46a9ecf7bd067996f5"
+                  },
+                  {
+                      "path":  "edu-games/blocks/game-leaderboard/block.json",
+                      "bytes":  390,
+                      "sha256":  "6284f0957fe7176f13b61a7ee41f54048ab090f024942b1064f305e67662accc"
+                  },
+                  {
+                      "path":  "edu-games/blocks/game-leaderboard/style.css",
+                      "bytes":  2008,
+                      "sha256":  "eea984df5dd954bab1e316283689a2b8d92ceef37616a3ff1e75f9941d34e5c7"
+                  },
+                  {
+                      "path":  "edu-games/blocks/game-leaderboard/render.php",
+                      "bytes":  95,
+                      "sha256":  "3e54c0714a0f96adc03bc34ab5dc7883602886ea80425d71f8948578a4c44d45"
+                  },
+                  {
+                      "path":  "edu-games/blocks/keyword-rain/block.json",
+                      "bytes":  476,
+                      "sha256":  "452b42fd47cb75e94188566e0f4cc8ba6d6302fddc4789fe5397eb95fd600c42"
+                  },
+                  {
+                      "path":  "edu-games/blocks/image-data/view.js",
+                      "bytes":  33942,
+                      "sha256":  "a8154da5fa6899dfbcf9927dd531638550bc470a1a22e262660e51f507b5f05c"
+                  },
+                  {
+                      "path":  "edu-games/blocks/keyword-rain/style.css",
+                      "bytes":  8244,
+                      "sha256":  "58c70108cdc8ba9bbeb8904b08e106efb3b6e41bf881cc59835de43b2bec79e5"
+                  },
+                  {
+                      "path":  "edu-games/blocks/keyword-rain/render.php",
+                      "bytes":  179,
+                      "sha256":  "9eb554845d5ad5523aaa173f83fa312ad27f0d60049a6af63063e0e031f52168"
+                  },
+                  {
+                      "path":  "edu-games/blocks/image-data/block.json",
+                      "bytes":  479,
+                      "sha256":  "119028435bdf65a04ed9363b33808c816063f32f4233d6280b5cb33331486346"
+                  },
+                  {
+                      "path":  "edu-games/blocks/group-leaderboard/style.css",
+                      "bytes":  4922,
+                      "sha256":  "5bb8997f4e63d5f25a2df6b7a013320d6a46106adbe43cbb68323472db5fca3c"
+                  },
+                  {
+                      "path":  "edu-games/blocks/image-data/style.css",
+                      "bytes":  12384,
+                      "sha256":  "2f7af9556d0d9791899a31d95074dcfd7e0f223573a2ffaf87de6fd00bd04b75"
+                  },
+                  {
+                      "path":  "edu-games/blocks/image-data/render.php",
+                      "bytes":  177,
+                      "sha256":  "9635ad3273b1fbcdfec775bb6cbb38418de548cdbc6075ea50730a3d07e27451"
+                  },
+                  {
+                      "path":  "edu-games/assets/typing/tracks/one-more-stop.json",
+                      "bytes":  10060,
+                      "sha256":  "c28c70e7605737928bd9fdccbc36d6a347b943cf24d8e1a53168771f8b4f1eca"
+                  },
+                  {
+                      "path":  "edu-games/assets/typing/tracks/on-the-next-beat.mp3",
+                      "bytes":  3917040,
+                      "sha256":  "ba762e072435edb8e7b9fee6d0368130656a309cc5c7fd4dba7292274e3a8b90"
+                  },
+                  {
+                      "path":  "edu-games/assets/typing/tracks/tap-tap-motif.json",
+                      "bytes":  12631,
+                      "sha256":  "b0f786a584d5e10290351015c85f6d31e5bf619bda5f7fe08d9da2566e5053ea"
+                  },
+                  {
+                      "path":  "edu-games/assets/typing/tracks/one-more-stop.mp3",
+                      "bytes":  3479968,
+                      "sha256":  "93fa86a1a303b27846004ff759be3f9eb65294e91c927c4f228226a3b0f52594"
+                  },
+                  {
+                      "path":  "edu-games/assets/typing/tracks/morning-question-answer.json",
+                      "bytes":  10243,
+                      "sha256":  "9b38de963fbef32f699f27ab533db8df4ddcd9bc1261bb936315043d4dd32f37"
+                  },
+                  {
+                      "path":  "edu-games/assets/typing/tracks/keep-moving.mp3",
+                      "bytes":  3377796,
+                      "sha256":  "c41268d790cb055901e7ac01ecfb20ae5a6805a12deed234bdf71b99b0bdb72d"
+                  },
+                  {
+                      "path":  "edu-games/assets/typing/tracks/on-the-next-beat.json",
+                      "bytes":  14601,
+                      "sha256":  "93ad3af8a1cbd5f3979727c067ae34cc6296bda841e93ef14a660d60a9cb99d9"
+                  },
+                  {
+                      "path":  "edu-games/assets/typing/tracks/morning-question-answer.mp3",
+                      "bytes":  3971107,
+                      "sha256":  "16a24845e95a9388df377afbfe68dec9de238a3159b17ad638baa2108f815fe5"
+                  },
+                  {
+                      "path":  "edu-games/assets/vendor/music-tempo/LICENCE",
+                      "bytes":  1089,
+                      "sha256":  "12b4e069f64ae9a2660c1f5fe788e548487ec8385960bda0a0bfe177c95348cf"
+                  },
+                  {
+                      "path":  "edu-games/assets/vendor/chartjs/LICENSE.md",
+                      "bytes":  1093,
+                      "sha256":  "41a84aa2caba645f966a18d9c2056b73e6d3a81d80bc0046bc0011a2634d4cce"
+                  },
+                  {
+                      "path":  "edu-games/assets/warehouse/crate.svg",
+                      "bytes":  359,
+                      "sha256":  "195d70ba41c2e4da17a05f91081ade133ebb5aa5ffe278d99a5874cf4cb56993"
+                  },
+                  {
+                      "path":  "edu-games/assets/vendor/music-tempo/music-tempo.min.js",
+                      "bytes":  14537,
+                      "sha256":  "2927859a8e81e8874a95dc7af3a2a06fedd306826f774b7378e26ad5fa9cbd76"
+                  },
+                  {
+                      "path":  "edu-games/assets/vendor/README.md",
+                      "bytes":  859,
+                      "sha256":  "d51e17dd8ca1b071cdff6d98afc084631e38d3bfdc2a4123b28fd23035d81f5e"
+                  },
+                  {
+                      "path":  "edu-games/assets/typing/tracks/tap-tap-motif.mp3",
+                      "bytes":  2722786,
+                      "sha256":  "b3379da6f5d2df467de35955de65ca9ab8938f0ac0540694976e516a46c6a39c"
+                  },
+                  {
+                      "path":  "edu-games/assets/vendor/chartjs/color-LICENSE.md",
+                      "bytes":  1085,
+                      "sha256":  "2859c50313bad2ba77b081410c477beaf92b60ca13a77a248d89859a6dd6ac81"
+                  },
+                  {
+                      "path":  "edu-games/assets/vendor/chartjs/chart.umd.min.js",
+                      "bytes":  208522,
+                      "sha256":  "48444a82d4edcb5bec0f1965faacdde18d9c17db3063d042abada2f705c9f54a"
+                  },
+                  {
+                      "path":  "edu-games/assets/typing/rhythm-text.css",
+                      "bytes":  7266,
+                      "sha256":  "b7b58a3f60ec39f0d228b7a1bcdc03277ded146ca82fb4c173e8974a98a9a930"
+                  },
+                  {
+                      "path":  "edu-games/assets/typing/rhythm-focus.js",
+                      "bytes":  15413,
+                      "sha256":  "c44b681ba3453d996ba266bc77c7c92d0b7786a4170b8c1a9b7c0aa33db5fa2d"
+                  },
+                  {
+                      "path":  "edu-games/assets/typing/rhythm-timing-guide.svg",
+                      "bytes":  3756,
+                      "sha256":  "dbc31345fa8cba4fc406270c4effd3df740d166ce71af965343c20d94108852c"
+                  },
+                  {
+                      "path":  "edu-games/assets/typing/rhythm-text.js",
+                      "bytes":  16599,
+                      "sha256":  "33039ef0ac586192944b0a114b2adb009a939a923c70bb264ebe618fe7ecf427"
+                  },
+                  {
+                      "path":  "edu-games/assets/typing/entry.js",
+                      "bytes":  24349,
+                      "sha256":  "8cf789bf53a6a3ca0a8b1c3ddfe52b675e6244eadedde04f38053b8b27900403"
+                  },
+                  {
+                      "path":  "edu-games/assets/typing/entry.css",
+                      "bytes":  13196,
+                      "sha256":  "91aee61178b110caee12852c0ec62c5d7d67d881cb5e73b2ec9bfd933e51ba5e"
+                  },
+                  {
+                      "path":  "edu-games/assets/typing/rhythm-focus.css",
+                      "bytes":  16188,
+                      "sha256":  "689b4e6359d398c06f4be04234bc23450acdeddb5eca4c2af4bbee8d1e3e8e54"
+                  },
+                  {
+                      "path":  "edu-games/assets/typing/rhythm-analysis.js",
+                      "bytes":  2431,
+                      "sha256":  "01a32a822b135332b33afdc2e66b8d8816fdece0bbffbf6b2e7f21f4cfea5111"
+                  },
+                  {
+                      "path":  "edu-games/assets/typing/tracks/gym-funk-groove.json",
+                      "bytes":  15151,
+                      "sha256":  "8407b99fbb3932f5767d7b5bd4e7bdf16dc0d89a69482b125c1060bda360ecb2"
+                  },
+                  {
+                      "path":  "edu-games/assets/typing/tracks/another-way.mp3",
+                      "bytes":  3936056,
+                      "sha256":  "cdd7bdf7c9ffc8cdb500f85af45a1a56f512af62906e969742fbd579c88de5d0"
+                  },
+                  {
+                      "path":  "edu-games/assets/typing/tracks/keep-moving.json",
+                      "bytes":  9419,
+                      "sha256":  "d1765f78b37b2eab279b66324b52b5ae58bb8717f5562080c72b636cccbd024a"
+                  },
+                  {
+                      "path":  "edu-games/assets/typing/tracks/gym-funk-groove.mp3",
+                      "bytes":  4145206,
+                      "sha256":  "f93dafe640216f3d400682463140009396571b73aedd227d1623ede7744a7068"
+                  },
+                  {
+                      "path":  "edu-games/assets/typing/verified.css",
+                      "bytes":  2863,
+                      "sha256":  "0126502da95974e30355591b5cbacf77492a28a72574d77a711d59a359b4ba26"
+                  },
+                  {
+                      "path":  "edu-games/assets/typing/rhythm.js",
+                      "bytes":  68563,
+                      "sha256":  "f4ec836d7ef199343f6ba879ce569e266c0766703914267390aa7926bcf2ac5a"
+                  },
+                  {
+                      "path":  "edu-games/assets/typing/tracks/another-way.json",
+                      "bytes":  10993,
+                      "sha256":  "751d13a57393fcb910dfd3410b81862318d9b10153244e9a9d58a5335ba14582"
+                  },
+                  {
+                      "path":  "edu-games/assets/typing/verified.js",
+                      "bytes":  52026,
+                      "sha256":  "ff677ccd8aec498f2c5485e01274b748becd6bbb3ec8294eb92cb7fa7a07cfb8"
+                  },
+                  {
+                      "path":  "edu-games/common-server/src/check.js",
+                      "bytes":  853,
+                      "sha256":  "1099b7849e9dca721158dc833ea2ae309a4c35e14696150879ab5c9b59be8683"
+                  },
+                  {
+                      "path":  "edu-games/common-server/README.md",
+                      "bytes":  4190,
+                      "sha256":  "c52670d28dac98333348f7671c2678eee19395aadfecd2bef1e43e1a327c7c2d"
+                  },
+                  {
+                      "path":  "edu-games/common-server/src/index.js",
+                      "bytes":  757,
+                      "sha256":  "151a28c0166b47a4c02f38f6a11c779091a865a861b70e5279615d6e31df3812"
+                  },
+                  {
+                      "path":  "edu-games/common-server/src/host.js",
+                      "bytes":  5892,
+                      "sha256":  "0cd32636a4c32e1fe87a77e0d5d029e99290ca8c0f15a5d6083991826790c74a"
+                  },
+                  {
+                      "path":  "edu-games/common-server/package-lock.json",
+                      "bytes":  932,
+                      "sha256":  "ef3c4dc2d7e20880f9e6c1fa4664b72dc98af4062594cd6e002f337c0db5cbb1"
+                  },
+                  {
+                      "path":  "edu-games/common-server/package.json",
+                      "bytes":  368,
+                      "sha256":  "e87167d910c0447b82721c753ac5cea95db8c125b9c4323e1dc47fe9c70b1aaa"
+                  },
+                  {
+                      "path":  "edu-games/common-server/LICENSE.txt",
+                      "bytes":  17984,
+                      "sha256":  "edaef632cbb643e4e7a221717a6c441a4c1a7c918e6e4d56debc3d8739b233f6"
+                  },
+                  {
+                      "path":  "edu-games/common-server/install.sh",
+                      "bytes":  8440,
+                      "sha256":  "a7b7fe32d780376de4896ed0a21b522c82016932a14fe94cf777b43a39ba6042"
+                  },
+                  {
+                      "path":  "edu-games/common-server/src/rooms.js",
+                      "bytes":  735,
+                      "sha256":  "c5d97fca277cc2221a52956349e9cbd7b298c4ba6590df822a1a7fb015234343"
+                  },
+                  {
+                      "path":  "edu-games/common-server/src/registration.js",
+                      "bytes":  3401,
+                      "sha256":  "d9946633211382109deb6d039bb1ebf729a25b2bbb3da9adf1cae07956e1c305"
+                  },
+                  {
+                      "path":  "edu-games/common-server/deploy/oj-realtime-hub.service",
+                      "bytes":  418,
+                      "sha256":  "77ad956399d3c11ca25664a0924f426101204f7995c6f37d000210f8a1212268"
+                  },
+                  {
+                      "path":  "edu-games/common-server/src/update.js",
+                      "bytes":  2662,
+                      "sha256":  "43f346ddf77161e4ab418ff04c33a03b6f7800673c7dd4637cdb22daadc3622b"
+                  },
+                  {
+                      "path":  "edu-games/common-server/src/nginx.js",
+                      "bytes":  5572,
+                      "sha256":  "a1f7fb172929822fd6ce80195268db05d6f0119250b00ae3a863e372e8b972bf"
+                  },
+                  {
+                      "path":  "edu-games/common-server/src/legacy-relay.js",
+                      "bytes":  1954,
+                      "sha256":  "99777d5dd4b0b79dcdf33e296d92f050845c98361f1327008fcc31330c35bc6a"
+                  },
+                  {
+                      "path":  "edu-games/common-server/src/protocol.js",
+                      "bytes":  977,
+                      "sha256":  "d2b1adaa7f080ef8a39e5de8413374c5a192a3e54242ce24af5a4fc0a989ebb8"
+                  },
+                  {
+                      "path":  "edu-games/common-server/src/prepare.js",
+                      "bytes":  6473,
+                      "sha256":  "bcf83d2a14c9f9fd2d1a5f2e06d96fbb226bef1ca7d256de1a14e4dd241b6c7c"
+                  },
+                  {
+                      "path":  "edu-games/resources/css/public-hub.css",
+                      "bytes":  5549,
+                      "sha256":  "3f2b852e5b14d43072c5aeae54a5273c6d930bdff2ad930d5e67a0df3105ba07"
+                  },
+                  {
+                      "path":  "edu-games/resources/css/console-manage.css",
+                      "bytes":  1802,
+                      "sha256":  "714e8cc448509fa284eb897e559a2cb27fbbdf8f4fbab444a973b45778634820"
+                  },
+                  {
+                      "path":  "edu-games/resources/data/game-help.json",
+                      "bytes":  33207,
+                      "sha256":  "e2d14e1377e419382a64f56cdf1d9a78ec775f4c1f307befd9f7a51787f4e22b"
+                  },
+                  {
+                      "path":  "edu-games/resources/css/typing-evaluations.css",
+                      "bytes":  21410,
+                      "sha256":  "ed3e3be014031d1b16089c824a93402f4f720d7556d655328e97efd64a8dffb7"
+                  },
+                  {
+                      "path":  "edu-games/assets/warehouse/view.js",
+                      "bytes":  15842,
+                      "sha256":  "6d74548c2566bad793cbab62681ef54fcfd0d2bf2dc0eedded80713a32c7215f"
+                  },
+                  {
+                      "path":  "edu-games/assets/warehouse/style.css",
+                      "bytes":  6780,
+                      "sha256":  "c1f9c7755ac937be5199efefa1b18f52336136cac937de52f96ce49915b25c0f"
+                  },
+                  {
+                      "path":  "edu-games/resources/css/console-game-report.css",
+                      "bytes":  1694,
+                      "sha256":  "f2a91d84c8ce13f4babb811b37e747bbc7d3235d5d8fee24b0eca3ea086ca349"
+                  },
+                  {
+                      "path":  "edu-games/assets/workspace/workspace.css",
+                      "bytes":  17144,
+                      "sha256":  "93e496e96a0128d23a75dc38af337d7de164dfad41f1375b01e2eafff55ccb58"
+                  },
+                  {
+                      "path":  "edu-games/languages/README.md",
+                      "bytes":  71,
+                      "sha256":  "9a5b63b83a031e00a8558919eed2996085b4f456ac86bb2f15bca451c1955b36"
+                  },
+                  {
+                      "path":  "edu-games/resources/js/typing-evaluations.js",
+                      "bytes":  171008,
+                      "sha256":  "32e6593d058ba67de869e564ea89374859156735a102452d5bdf3bfad742234a"
+                  },
+                  {
+                      "path":  "edu-games/realtime-server/src/adapter.js",
+                      "bytes":  7598,
+                      "sha256":  "c664a0f150eae11c94acb28800e93a1cc7bf94add28711c625092c00ae7c2fce"
+                  },
+                  {
+                      "path":  "edu-games/realtime-server/install.sh",
+                      "bytes":  439,
+                      "sha256":  "3f5823767c558216e5837fa8a20d11e4b02fba05be8b4e019d833a02bb3f3b22"
+                  },
+                  {
+                      "path":  "edu-games/resources/js/console-ai-model-lab-report.js",
+                      "bytes":  5975,
+                      "sha256":  "6237226c669529a4d5d6e21ed49c27e689e9687d1ae541f6384a401b9cb090ed"
+                  },
+                  {
+                      "path":  "edu-games/resources/js/assessment-workspace.js",
+                      "bytes":  3562,
+                      "sha256":  "6c1469a94836d4c546c01773afee2777e36c9c2be4733946dd460ef4e0b4e372"
+                  },
+                  {
+                      "path":  "edu-games/resources/js/console-manage.js",
+                      "bytes":  8305,
+                      "sha256":  "4d42c8a93e47f95aa8497e40346a699afcaa748481f5a123e8148f3ecee6e145"
+                  },
+                  {
+                      "path":  "edu-games/resources/js/console-game-report.js",
+                      "bytes":  8171,
+                      "sha256":  "1b24fc6b5d5f037283f0521e90625ff9a93736f4ec407ff369e5ccb6ef070415"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/temperature-humidity-sensor.jpg",
+                      "bytes":  67245,
+                      "sha256":  "0d0af1fc245f27818c7b86f502eadc6fb662b4cac83781d4ef763b92494a0e4e"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/tablet.jpg",
+                      "bytes":  96003,
+                      "sha256":  "6d2eb2ecd76cf27ee4cf42da52026986720f27704b480c0b5daa1720aaf24bcb"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/tilt-sensor.jpg",
+                      "bytes":  193597,
+                      "sha256":  "179f34ffa6c039aaf50f49de7612c760624231fbf560755b6cb2c55888acaad1"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/temperature-probe.jpg",
+                      "bytes":  92896,
+                      "sha256":  "8c7b921da18a772d0cfcdff5a4e7eab9b2c34e6d441ec78728ae4baa81e3dc15"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/solar-panel.jpg",
+                      "bytes":  176848,
+                      "sha256":  "a12340b640dc3e9693d32172c5579c05657f060e9daa2f08af11cf831bcf1468"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/smartwatch.jpg",
+                      "bytes":  134694,
+                      "sha256":  "7608c92fd7c8fad05e6f8a64a5bc16ba16de2e553072d0151cb7fddff12bae4a"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/stepper-motor.jpg",
+                      "bytes":  56355,
+                      "sha256":  "756c2539c0a50867e19b3c6803594ce5534e2b3e8a89b4e860dc51dd79d2852d"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/speakers.jpg",
+                      "bytes":  96243,
+                      "sha256":  "de2b3fba13fe18f1472e8ff1e7dd53f075b4c450da01d3d40d749cb55ad600ae"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/vibration-motor.jpg",
+                      "bytes":  104886,
+                      "sha256":  "b11434de4fc2027e3acb97e9e7244f03303301636a3901ed6a7286236e201c03"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/usb-hub.jpg",
+                      "bytes":  123528,
+                      "sha256":  "843a752336b0c9871495e794360f11f9f1edfdfb07479c0f50c780341405c2f1"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/vr-headset.jpg",
+                      "bytes":  86864,
+                      "sha256":  "58117e55621e75ff6dc6b838c9e279937eb643f3b502148c089bad3a760843d3"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/vr-headset-modern.webp",
+                      "bytes":  19786,
+                      "sha256":  "5e865e738490a31b1750e481818797d5205fafea926e75a6da373d5fed4ec26c"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/usb-drive-generated.webp",
+                      "bytes":  13326,
+                      "sha256":  "7da5c4c461869928c552d83131a26ff3addfc98c4ee540e7af5b4b309bd2e6ad"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/ultrasonic-sensor.jpg",
+                      "bytes":  126603,
+                      "sha256":  "77c0c99d12487e0a59e5b28e80b03226f47f7e644ef2728346f76c3ac801c18d"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/usb-hub-modern.webp",
+                      "bytes":  7538,
+                      "sha256":  "e16f30066b865230d2b0ab0424aa67aa1bbececad2203ea955c6ae6949ca420f"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/usb-drive.jpg",
+                      "bytes":  49517,
+                      "sha256":  "fef1a52349dca2ac9924eec92074f3c56cdf15db5d245a341a3c18b3f4788721"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/rfid-reader.jpg",
+                      "bytes":  374897,
+                      "sha256":  "3b3fa61cca59ddf231a27c9c26c6fbc0c7671d8b9563d384d9db548863507c85"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/relay-module.jpg",
+                      "bytes":  63066,
+                      "sha256":  "8f0f8afb8adfbc3de1d06a6ffc458d63afd8c738d053848914f86e1e9bb32bfe"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/robot-wheel.jpg",
+                      "bytes":  154461,
+                      "sha256":  "ac18773ecb3385f9472bcb63d338de78f73a7c61cfe17db5aacfedcb3bb07df1"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/rgb-led.jpg",
+                      "bytes":  261538,
+                      "sha256":  "c6a617359fe899ead42c91afc71742f5e9933268289baa7a2bc28b0592df452c"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/ram.jpg",
+                      "bytes":  64412,
+                      "sha256":  "719180ac5545b78e101625c86a5fce1ebad645c1d5d8e74ea837444b630ee60d"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/push-button.jpg",
+                      "bytes":  110991,
+                      "sha256":  "460601674d86737831f3b74e2e2a0c77573e10dcbe1be90834c807820dd62a2e"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/reed-switch.jpg",
+                      "bytes":  27089,
+                      "sha256":  "cd33b4f1d2415aaba182890d677b867b51fb6e932f04a07e6a7631f94ad7e76f"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/raspberry-pi.jpg",
+                      "bytes":  137546,
+                      "sha256":  "14b11d187f5ae15cf6bff379b7a0efb42b8effb39c54bdf91fde61149afe7d3f"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/servo-motor.jpg",
+                      "bytes":  205481,
+                      "sha256":  "e675d88856d731e1c016cb387d65cea9bd85ffc9e14af5bebfb376a449006b19"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/sd-card.jpg",
+                      "bytes":  375446,
+                      "sha256":  "a227e42f2f9b1a93b037117a7e0d7f5d38b4c64d45247dc1da4ffae9cb1fd7d4"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/smartphone.jpg",
+                      "bytes":  38411,
+                      "sha256":  "7bbfee9229220982ee0f47b7a4c9461057c9fed22a01fac4819047896759d14b"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/smartphone-modern.webp",
+                      "bytes":  6186,
+                      "sha256":  "a23e674fa26415706d3798b9457037dbce9963cd4f8e0ec621dfc783d8418941"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/router-modern.webp",
+                      "bytes":  53296,
+                      "sha256":  "3bbd59f907831039f716b3eb22e868f33b02c5d88d4ce9efe641c3cf5470af89"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/rotary-encoder.jpg",
+                      "bytes":  93626,
+                      "sha256":  "bdc3d271e0f607016abd61e49881eeceee4498f8b0c43614382267de1a084dce"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/scanner.jpg",
+                      "bytes":  31268,
+                      "sha256":  "752f21100d59bbb89d0ef33c3b3f2a73a1d0e6b4cb64b0c9cf54a3e657932a03"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/router.jpg",
+                      "bytes":  147666,
+                      "sha256":  "aaf2e630af7eaead389367e5a381d1377edaf47a4c8d944a04af7172bdf2b847"
+                  },
+                  {
+                      "path":  "edu-games/assets/rankings/page.js",
+                      "bytes":  30406,
+                      "sha256":  "bd840e67f3689314bd0c3f87c298e82d692095c02e55d8491eed62fc51f9f587"
+                  },
+                  {
+                      "path":  "edu-games/assets/rankings/page.css",
+                      "bytes":  8733,
+                      "sha256":  "f74ee17ebf733a7b2668858c13f3575e5f9e03b29148a331d1282b2761df8ff3"
+                  },
+                  {
+                      "path":  "edu-games/assets/rankings/pager.js",
+                      "bytes":  10144,
+                      "sha256":  "26c468761abef2a45308785d4f924f5c8a57076ddb6c18d5c79435df10ff6c5b"
+                  },
+                  {
+                      "path":  "edu-games/assets/rankings/pager.css",
+                      "bytes":  4087,
+                      "sha256":  "6bcbe1d4166a9952603379c0fb47d304648959fbdc5ab56bd3dd1a226d3957e3"
+                  },
+                  {
+                      "path":  "edu-games/assets/play/warehouse-forklift.svg",
+                      "bytes":  569,
+                      "sha256":  "3320ac9c95607e7c4c93e1f5f51ea80dd5649141818beae35d9c20ed2775ade0"
+                  },
+                  {
+                      "path":  "edu-games/assets/play/views.js",
+                      "bytes":  33475,
+                      "sha256":  "96bb543374f28a15d759e207468321bf3f23aa12ecb3c1177ee20848c2bb424d"
+                  },
+                  {
+                      "path":  "edu-games/assets/play/warehouse.js",
+                      "bytes":  18234,
+                      "sha256":  "cb388009ab47f146edece2346d78c5e1ac666ce618ffae38cac0129aeb2293e6"
+                  },
+                  {
+                      "path":  "edu-games/assets/play/warehouse.css",
+                      "bytes":  16921,
+                      "sha256":  "0b700dcba402eec6a30b00b92be4ae800bdf42d9c54993e3811a9a6d262d0d5b"
+                  },
+                  {
+                      "path":  "edu-games/assets/strategy/board-views.js",
+                      "bytes":  36433,
+                      "sha256":  "2bae2cc8b58ceb52c40f99201be91a201dc3fd804d2820a36f7fa43e11e6df2a"
+                  },
+                  {
+                      "path":  "edu-games/assets/shell/shell.js",
+                      "bytes":  41629,
+                      "sha256":  "88efa572ccd46b50be3fd2338938a18635c8f7379de1b0e49b895716e7806f3c"
+                  },
+                  {
+                      "path":  "edu-games/assets/strategy/view.js",
+                      "bytes":  21959,
+                      "sha256":  "809154f0da5a77754ebdce92bb4b2a03a8ab8c83fc9a1d143a6525be7bfff27a"
+                  },
+                  {
+                      "path":  "edu-games/assets/strategy/style.css",
+                      "bytes":  15532,
+                      "sha256":  "1f05bc89dfd8c8be04d376cc8e5c0394b59c45a464f34e0dada8090eb6135103"
+                  },
+                  {
+                      "path":  "edu-games/assets/shell/layouts.css",
+                      "bytes":  8151,
+                      "sha256":  "67cdaa07a780bb81f748ad3d58cc3231c257c51c30201246cfd6eadd562f7a22"
+                  },
+                  {
+                      "path":  "edu-games/assets/shell/icons.svg",
+                      "bytes":  6675,
+                      "sha256":  "cb769c4608ac1dedce8511bd05160d5be8b911a8722de6412c7905d1f244f226"
+                  },
+                  {
+                      "path":  "edu-games/assets/shell/shell.css",
+                      "bytes":  10671,
+                      "sha256":  "92869698eefcbbde1f5be0546cec0ca3f935389634e0be69bd8a40de44872263"
+                  },
+                  {
+                      "path":  "edu-games/assets/shell/LICENSE.txt",
+                      "bytes":  752,
+                      "sha256":  "ee209531f4aac74806dbbbd6866400e55b31161551ede7f4b6a85e0aaf090c0a"
+                  },
+                  {
+                      "path":  "edu-games/assets/hub/LICENSE.txt",
+                      "bytes":  3208,
+                      "sha256":  "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57"
+                  },
+                  {
+                      "path":  "edu-games/assets/hub/icons.svg",
+                      "bytes":  3318,
+                      "sha256":  "22f8d8dda9a973b1d58f29d1ed64adaf2ce970bff8efc6b268316d5dca1fe1c5"
+                  },
+                  {
+                      "path":  "edu-games/assets/learning/style.css",
+                      "bytes":  6461,
+                      "sha256":  "9dcfd03cd974e7f95ffc1402946cb57f1f1e1959ab15b5afe5e8c56e1dbf51a7"
+                  },
+                  {
+                      "path":  "edu-games/assets/learning/progress.js",
+                      "bytes":  2498,
+                      "sha256":  "584a27e18300b9c1f36a722cb96d737b523c92949a365af9de6c04f29ceffe17"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/webcam.jpg",
+                      "bytes":  92213,
+                      "sha256":  "9def48c8f2dcfe1c573b0b9865938f4569210fa43025494584c3e073df5db0fd"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-matching/images/water-pump.jpg",
+                      "bytes":  195155,
+                      "sha256":  "88a2efa0a6212e69516d90843be9b852a092efa30d62c8560b3f659b3c5b8397"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-team/style.css",
+                      "bytes":  4810,
+                      "sha256":  "22ad06b6672a6e71953c39577d63f9f39fd4774992a5e75087dafd9f5173e2a0"
+                  },
+                  {
+                      "path":  "edu-games/assets/device-team/board.js",
+                      "bytes":  11079,
+                      "sha256":  "488742a8a7ba898b6893fc4b73877c683dd5fc50b168e174419bb79066e33438"
+                  },
+                  {
+                      "path":  "edu-games/assets/play/rescue-scenes.js",
+                      "bytes":  27219,
+                      "sha256":  "4dc50577f6f7659ce2aba44db5d85f30d80a705d79fbac6dbae50f25586ba076"
+                  },
+                  {
+                      "path":  "edu-games/assets/play/missing.js",
+                      "bytes":  14608,
+                      "sha256":  "04f2545b1d7caaa51f7ceb1bda184ed7c794a454a80d3b5e50c73afdcd9e5082"
+                  },
+                  {
+                      "path":  "edu-games/assets/play/style.css",
+                      "bytes":  12350,
+                      "sha256":  "92ff776918aa5b57dbc285d6020b674c896e5b2035ac063125402fc73629631c"
+                  },
+                  {
+                      "path":  "edu-games/assets/play/rescue.js",
+                      "bytes":  15992,
+                      "sha256":  "e84f36437a9ccf6f5fb6d05efc6b91a4b25d1bbe1dbca15ee27b6c6fd8991116"
+                  },
+                  {
+                      "path":  "edu-games/assets/play/core.js",
+                      "bytes":  15921,
+                      "sha256":  "79b501a792cf3ed86d1d89d38aaa5dfc665c2cd015ad70c4c7ccbebe550b1816"
+                  },
+                  {
+                      "path":  "edu-games/assets/learning/view.js",
+                      "bytes":  29311,
+                      "sha256":  "895120dacefe36c4acce8a3ae8fbb078394ec6ae272c0e95716519d88a04ec14"
+                  },
+                  {
+                      "path":  "edu-games/assets/play/hands.js",
+                      "bytes":  48132,
+                      "sha256":  "bb104d8d89c7a30c175f978f40d22ed061fcea994c9fcc880abd77ece9b54502"
+                  },
+                  {
+                      "path":  "edu-games/assets/play/hands.css",
+                      "bytes":  56953,
+                      "sha256":  "82f4c8f365e2d12e25bdf5974cc4af46bebe6a19cb3e0d8ef72f6b38ac475f9c"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/AI_Classifier_Lab/AI_Classifier_Lab_Module.php",
+                      "bytes":  55360,
+                      "sha256":  "81894fff6e90c83a91409676965617cb67af045cee28181b7106b4e4f68f5e80"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Contracts/Game_Module.php",
+                      "bytes":  395,
+                      "sha256":  "7d9d70c94b30921c0aa50fce964c58053bce1e79bd32e30d1a8bcf58df548664"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/AI_Classifier_Lab/Learning_Content.php",
+                      "bytes":  6267,
+                      "sha256":  "c91c665094fe5b8453df406fb9de3c6adf4b51dc045d78b70fd8c1886a1b9450"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/AI_Classifier_Lab/Hands_Board.php",
+                      "bytes":  2429,
+                      "sha256":  "87910cfbb2b276bce4fcf5c36e88954a5e0b0ce104f0ba8168e6ac26cdd5c5bd"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Game_Module_Registry.php",
+                      "bytes":  2797,
+                      "sha256":  "b1db71b55455af7cf054716e65cae7629faa4219d42ccd759726e2d6639781de"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Game_Category_Labels.php",
+                      "bytes":  916,
+                      "sha256":  "319de86043724453aee26e360a98d23fb31d44671188a4a7c5f76531854b5d13"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Help_Catalog.php",
+                      "bytes":  2417,
+                      "sha256":  "5c2f1f5dd9346caab06802d1da6efdce6e62773a403f82b871d0df4a559c36bf"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Game_Visibility.php",
+                      "bytes":  11307,
+                      "sha256":  "53ed99e9ba3b3e44ebeff29b203dd25c919b58ba12caaabb6d589c14a35d85f5"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/AI_Model_Lab/Attempt_Repository.php",
+                      "bytes":  6963,
+                      "sha256":  "7f49c33b9e0c6c70442e7a7b0699dd6dd8092ce2f79a32399ea7b7fd0ee7a0f5"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/AI_Model_Lab/AI_Model_Lab_Module.php",
+                      "bytes":  2802,
+                      "sha256":  "3573eb9efa14e172f42cd9d842b022db8a7e15ce415b2b53e25aed16a636a763"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/AI_Model_Lab/Hands_Board.php",
+                      "bytes":  4699,
+                      "sha256":  "cf1cd36fa72f8dd138bd6222471edf5207d696e52ee5a519bea8358d459d2f9e"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/AI_Model_Lab/deck-experiments.php",
+                      "bytes":  25199,
+                      "sha256":  "abd759e6e5f995501d8d561db39bfec38fd656feb94c7e4963d569730d89a9ea"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/AI_Classifier_Lab/Play_Board.php",
+                      "bytes":  4400,
+                      "sha256":  "22edb43b247bf94f212e275ee6c56f1792a575f12d17b1801b413803558b0e38"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/AI_Classifier_Lab/neighbor-experiments.php",
+                      "bytes":  238463,
+                      "sha256":  "ed982dd32d9557bbef2e23612f3e28b256998ab453c8a13723b8d3e59b0e2f60"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/AI_Model_Lab/Activity_Catalog.php",
+                      "bytes":  1664,
+                      "sha256":  "570de77cb4c6a355e2430653487c261c9aceac458854d8fa430d1285abceda90"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/AI_Classifier_Lab/Strategy_Board.php",
+                      "bytes":  10570,
+                      "sha256":  "4ecbc09ad4b29dc9c9586cea804cae7981ce1b3da5d859b91bfa30519f150aae"
+                  },
+                  {
+                      "path":  "edu-games/src/Frontend/Code_Typing_Assets.php",
+                      "bytes":  2238,
+                      "sha256":  "650a4698794e5710a18de7751aa51ccbaff08adde23c86454a2c19c293d67f3d"
+                  },
+                  {
+                      "path":  "edu-games/src/Frontend/Character_Code_Assets.php",
+                      "bytes":  1346,
+                      "sha256":  "f73c906b16fe35fe2ea24e8cb29e8f044568bece42bb815134ea80d75bdddbc0"
+                  },
+                  {
+                      "path":  "edu-games/src/Frontend/Data_Structure_Lab_Assets.php",
+                      "bytes":  1361,
+                      "sha256":  "9cb461a3775b4664f4e7c4351702fa704dc3b07ece0c079cb508b57b6d34a8aa"
+                  },
+                  {
+                      "path":  "edu-games/src/Frontend/Data_Extraction_Assets.php",
+                      "bytes":  1334,
+                      "sha256":  "7131ef3379a46adaee85640c93a0390cd87816f055f7f58ea39a329874502c52"
+                  },
+                  {
+                      "path":  "edu-games/src/Frontend/AI_Classifier_Lab_Assets.php",
+                      "bytes":  1352,
+                      "sha256":  "9036910073b3d7f7a4f3a05a42aff373825476248433082a2ed74f55257a7ad0"
+                  },
+                  {
+                      "path":  "edu-games/src/Database/Installer.php",
+                      "bytes":  11078,
+                      "sha256":  "d507729a5e3d4487c098b6bf87987625a64cc314e0a32160b9cc916a9a03b944"
+                  },
+                  {
+                      "path":  "edu-games/src/Frontend/Binary_Arcade_Assets.php",
+                      "bytes":  1337,
+                      "sha256":  "c10b0c0e16e0c1883c7c4599e538cc37feca33cc470e431d44cbf1a95e898085"
+                  },
+                  {
+                      "path":  "edu-games/src/Frontend/AI_Model_Lab_Assets.php",
+                      "bytes":  1283,
+                      "sha256":  "c1e19c5ecdd659fbd09d600e5a8446469d43e68faf2cd5087eec01175579e1b8"
+                  },
+                  {
+                      "path":  "edu-games/src/Frontend/Missing_Values_Assets.php",
+                      "bytes":  1325,
+                      "sha256":  "644e30fdcde1a830efccb03795bf208f2a2e90564f8beb35b50f3227e3c6108d"
+                  },
+                  {
+                      "path":  "edu-games/src/Frontend/Keyword_Rain_Assets.php",
+                      "bytes":  1328,
+                      "sha256":  "04434cb0db0375af6633b53c7b2aa3ed0bfdae6c040b5fe7dfa628e55a65e063"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Experience_Separation.php",
+                      "bytes":  790,
+                      "sha256":  "449ee9a8f704bc4d0496a421d2b8f150cd91c43bbb998bb03590d275536908ec"
+                  },
+                  {
+                      "path":  "edu-games/src/Frontend/Outlier_Detection_Assets.php",
+                      "bytes":  1352,
+                      "sha256":  "3081c3600741289f86a01e363ba74a25adee254864395eee70eb41a7d246988b"
+                  },
+                  {
+                      "path":  "edu-games/src/Frontend/Device_Matching_Assets.php",
+                      "bytes":  1355,
+                      "sha256":  "c777621f5d6e31814bbdabbf43278e5f7b0d15aa7cc1d61e929739726b6210a8"
+                  },
+                  {
+                      "path":  "edu-games/src/Frontend/Data_Visualization_Assets.php",
+                      "bytes":  1361,
+                      "sha256":  "9629c7999d2d07b021241b66ae4f26103c656fdac75702cafc5b4b481e97d5eb"
+                  },
+                  {
+                      "path":  "edu-games/src/Frontend/Image_Data_Assets.php",
+                      "bytes":  1287,
+                      "sha256":  "f24194c2ef196a79b3ff7e18cebb533c367529c3a1de2d950b600e3fc545c6b7"
+                  },
+                  {
+                      "path":  "edu-games/src/Frontend/Game_Access_Guard.php",
+                      "bytes":  3649,
+                      "sha256":  "f8c2229e12614cb452fe8c80898acd346270e81c4250420fd577cc94497808f7"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Data_Extraction/Campaign.php",
+                      "bytes":  9812,
+                      "sha256":  "7266fec00bde79dd8cb6595081a36f73b822712a3d356af3ea67bf7c082e89af"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Dance_Bot/Dance_Bot_Module.php",
+                      "bytes":  718,
+                      "sha256":  "5f44c2f1c757d38f511b4086eead544f8e9ddc749f8fdab9059eabbf40410e01"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Data_Extraction/Hands_Board.php",
+                      "bytes":  2695,
+                      "sha256":  "78b9e215860029cb3dc426eb23723f643873f3ee62d706e2d13e3214ef0265a5"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Data_Extraction/Data_Extraction_Module.php",
+                      "bytes":  23558,
+                      "sha256":  "2f42111685f80a582645c6d6a754b9840e9243863ca7f9d0393a061c517b7e50"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Code_Typing/Code_Typing_Module.php",
+                      "bytes":  92794,
+                      "sha256":  "1a9b799f6eee1facac062f37594b694bf179251c965cad2d6c22da1e0d3d2fbb"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Code_Typing/Beginner_Assessments.php",
+                      "bytes":  4290,
+                      "sha256":  "0dcbe5e2c1fd0d97a80d52a5d6ec82eabb9b80958c0f45990ee89acf45074815"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Code_Typing/Learning_Content.php",
+                      "bytes":  1804,
+                      "sha256":  "bf2f9a902601f95b7a0559d993a29507a76766ae8d0d1f386b4735b1d96bb409"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Code_Typing/expected-output.json",
+                      "bytes":  12243,
+                      "sha256":  "77d47df805866b459b7099bb93538041a4e8c4a430e10a654469d4efe6301d12"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Data_Structure_Lab/Learning_Content.php",
+                      "bytes":  4624,
+                      "sha256":  "dfbd0122022fca51980c1dacbddccaba69f916f92369cf94c14f63c53f55cd43"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Data_Structure_Lab/Hands_Board.php",
+                      "bytes":  9006,
+                      "sha256":  "7af57fb48ec44cd72bcc517a6b34203b751271413b745ae0ff90a26bf4e2ef84"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Data_Structure_Lab/warehouse-solutions.php",
+                      "bytes":  10978,
+                      "sha256":  "f68b69d1d804ddf5d360aa23f38c08a2a05239ced982dd3a28c3a079f6ee844f"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Data_Structure_Lab/Play_Board.php",
+                      "bytes":  3595,
+                      "sha256":  "29867a1226746c87721e6deea3093541ff9b340b9e340bde608fc7e533587d38"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Data_Extraction/Play_Board.php",
+                      "bytes":  5068,
+                      "sha256":  "3bdc75fbd9d7a9bc7fb367819b74a853c9cddd9847c6ca6e5651a8c50433b4a9"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Data_Extraction/Learning_Content.php",
+                      "bytes":  5490,
+                      "sha256":  "69adf414a138165dcc3d042e19c284cef34b806a82de7144d2941c803578a062"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Data_Structure_Lab/Data_Structure_Lab_Module.php",
+                      "bytes":  23290,
+                      "sha256":  "a0c99ffce1a635544e1908b8592ba158ef920e48fbaea9ae7f83a4162ce12366"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Data_Extraction/Strategy_Board.php",
+                      "bytes":  10731,
+                      "sha256":  "b67bac8f0e6b3b68bb960fdc5c3cb5f205d31f59b875a4936f4689a991d4d8ac"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/AI_Model_Lab/strategy-experiments.php",
+                      "bytes":  398614,
+                      "sha256":  "4dff067f591116330f5c7f688dc2cf0d98aa4652a020c1c74ff201213a86b1af"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/AI_Model_Lab/Session_Service.php",
+                      "bytes":  8592,
+                      "sha256":  "19f1bf18808b918147faac074ecc6ab3bb709379f67e32a6782ebe045c032b49"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/AI_Model_Lab/activities/digit_recognition.php",
+                      "bytes":  70183,
+                      "sha256":  "470ff57a0a559b8ed59fc301f2f8340da87264bd2e06c0b63503fe2d06b68880"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/AI_Model_Lab/Strategy_Board.php",
+                      "bytes":  5563,
+                      "sha256":  "b964ac8eb3e7bf18b1159cdaf0c13780bd5872e0278c01c946406392899e1e78"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/AI_Model_Lab/Learning_Content.php",
+                      "bytes":  5512,
+                      "sha256":  "0a17f0109a3b7733658fb42e44c8ebac7faeebaf54e185f24426f5411a59af20"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/AI_Model_Lab/handwriting-data.php",
+                      "bytes":  216640,
+                      "sha256":  "ca011bb1fb26d4e13ea724171bddb69db12c2a624c6fef978b6a94e938c944c2"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/AI_Model_Lab/Play_Board.php",
+                      "bytes":  4730,
+                      "sha256":  "66ed53bd494060a7f89e7bfcaeffc43a6dabe7e21fb72284a0861b449d338415"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/AI_Model_Lab/Phase_Scorer.php",
+                      "bytes":  2049,
+                      "sha256":  "90eeb43fb6f5f17820821a990d2754e3582d0871691b816505e1f5efc7147f2e"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Binary_Conversion/Binary_Conversion_Module.php",
+                      "bytes":  2652,
+                      "sha256":  "0d15326eedc86b79f60ef05c3a33c03c8d4ba22da4fc840dc90c09de0c02f0b7"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/AI_Model_Lab/Domain/Model_Option.php",
+                      "bytes":  1686,
+                      "sha256":  "5642c5521a7870fbf9410fc912ae74a9e517f7153c7486c86011c9c2d77d4c88"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Cipher_Vault/Cipher_Vault_Module.php",
+                      "bytes":  769,
+                      "sha256":  "95a389a867f4e4555da634b25d1ca6b80004fe292361a7c3e07b3f9ba57f4afb"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Character_Code/Character_Code_Module.php",
+                      "bytes":  9008,
+                      "sha256":  "66785583550811534e8c8143566f3b79e2da511234de61f58d8c6a9624b75670"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/AI_Model_Lab/activities/titanic_survival.php",
+                      "bytes":  41273,
+                      "sha256":  "dafc2ac48934f7c04fd32d72577457ca09ec550b94cb6c5c17dcf782f7c873ed"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/AI_Model_Lab/activities/digit_recognition_v2.php",
+                      "bytes":  94446,
+                      "sha256":  "87da762df645590ce169e80ca92f960361c431211144f8cdb43194ff9f912986"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/AI_Model_Lab/Domain/Attempt.php",
+                      "bytes":  3718,
+                      "sha256":  "8fcf50d861cbbb855164325973228e29ac5e5065e8667ad31066fc40bb3a684d"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/AI_Model_Lab/Domain/Activity_Definition.php",
+                      "bytes":  11782,
+                      "sha256":  "ee50fcd2d676fd20d4b194a58840cacd7cb772ebf8a556f9f30a392dd8ed160f"
+                  },
+                  {
+                      "path":  "edu-games/src/Addon/Public_Ranking_Page_Handler.php",
+                      "bytes":  604,
+                      "sha256":  "1a356be915a4d3ac59e077a11722acda669d3a636ebebf1cc3d3c2105db41df0"
+                  },
+                  {
+                      "path":  "edu-games/src/Addon/Public_Game_Hub_Page_Handler.php",
+                      "bytes":  4059,
+                      "sha256":  "8b83bb687de9765476986f518128dd66a5339e11a07b4ab28479d0c1aecfc9cd"
+                  },
+                  {
+                      "path":  "edu-games/src/Addon/Typing_Evaluations_Page_Handler.php",
+                      "bytes":  30505,
+                      "sha256":  "dddd04d5225a3594d97773713d204cbfd208efcbe310b474092ea549ebad76e7"
+                  },
+                  {
+                      "path":  "edu-games/src/Addon/Team_Operations_Page_Handler.php",
+                      "bytes":  1210,
+                      "sha256":  "047aead6cd2eb78db4378bb38c8a6247abd4afda31e0490b0b82c0be47adc578"
+                  },
+                  {
+                      "path":  "edu-games/src/Addon/Learning_Workspace.php",
+                      "bytes":  5158,
+                      "sha256":  "0329bfb806ccf50a4b3d0e986ead7af06a2ccc043e04dec1e29001cd456e5f27"
+                  },
+                  {
+                      "path":  "edu-games/src/Addon/Game_Play_Page_Handler.php",
+                      "bytes":  2407,
+                      "sha256":  "a6fe719410b0241c38599c8981898e63650d67d99733d031651a842d95d079e9"
+                  },
+                  {
+                      "path":  "edu-games/src/Addon/Page_Response.php",
+                      "bytes":  1904,
+                      "sha256":  "63dc676e2083d1e9b2bce3d050409092c11c45112fd90099d5476e75343e0b2f"
+                  },
+                  {
+                      "path":  "edu-games/src/Addon/Oj_Platform_Registration.php",
+                      "bytes":  20014,
+                      "sha256":  "64dbe74f5c88ed119fcc8fef0f56ee00aa04b2d29af0c55e4281cd012f1a810a"
+                  },
+                  {
+                      "path":  "edu-games/src/Arcade/Vault_Rules.php",
+                      "bytes":  6396,
+                      "sha256":  "666ed450df83977250a0a0b945733768ecae69238b7d44cfe528c80a68ff4aba"
+                  },
+                  {
+                      "path":  "edu-games/src/Arcade/Repository.php",
+                      "bytes":  7596,
+                      "sha256":  "076175e706a1828e2dde64f15697c341639d6519036a5741ff44b7ac80b0c64d"
+                  },
+                  {
+                      "path":  "edu-games/src/Blocks/AI_Classifier_Lab_Renderer.php",
+                      "bytes":  306,
+                      "sha256":  "6bb2fe2a9d6b9fef9151d7e0c401610c421d46c529287417c5ccba7c79b6b207"
+                  },
+                  {
+                      "path":  "edu-games/src/Blocks/Abstract_Game_Renderer.php",
+                      "bytes":  1522,
+                      "sha256":  "590f349d7d953dd2e59d164349cc9ac233e60586fbf78afcc66fe6e8ee072c74"
+                  },
+                  {
+                      "path":  "edu-games/src/Addon/Workflow_Source.php",
+                      "bytes":  14253,
+                      "sha256":  "bc1825c7a0a05e4c29c0ca21e2eee2f040abc743b82f1fa4e148642fb37bbcbd"
+                  },
+                  {
+                      "path":  "edu-games/src/Addon/Workflow_Publication.php",
+                      "bytes":  6761,
+                      "sha256":  "d46eba2f7f800205707bdfff67088e93fb6e9189b6419111fd465c0e07d928a6"
+                  },
+                  {
+                      "path":  "edu-games/src/Arcade/Dance_Rules.php",
+                      "bytes":  6505,
+                      "sha256":  "f97414307d6b4f12f1bade9c1eb313fe48ff1644ea1e0d7319a7bf6b61f906ec"
+                  },
+                  {
+                      "path":  "edu-games/src/Addon/AiModelLab/Runtime_Bridge.php",
+                      "bytes":  2357,
+                      "sha256":  "482294366bc49b06305dbe6176dd596f34ed2122e5d6061e8b18f693671b6f51"
+                  },
+                  {
+                      "path":  "edu-games/README.md",
+                      "bytes":  87627,
+                      "sha256":  "667a624a15521abf1aee9659334735ceec1f17d84969ac25e7af70aad7d5c7cb"
+                  },
+                  {
+                      "path":  "edu-games/uninstall.php",
+                      "bytes":  2223,
+                      "sha256":  "02af38751c29ad59aa118385f3ab3f9bcd517c66827ffacfea311c7abd6988ac"
+                  },
+                  {
+                      "path":  "edu-games/src/Addon/Binary_Team_Page_Handler.php",
+                      "bytes":  915,
+                      "sha256":  "642e6527d7968cb014bc6a90b1dc4a16091f6676f0f6632b3edef2d4f41adb5e"
+                  },
+                  {
+                      "path":  "edu-games/CHANGELOG.md",
+                      "bytes":  21962,
+                      "sha256":  "0dad75ec4f2d54ade69d18b1751069e96815629eeff137ddf8edbadb5e0b0956"
+                  },
+                  {
+                      "path":  "edu-games/binary-relay.php",
+                      "bytes":  4088,
+                      "sha256":  "1034a0686f7253844252c71ea79e3e5bf939cc034e71fbd7919473ad2c4c6ee1"
+                  },
+                  {
+                      "path":  "edu-games/edu-games.php",
+                      "bytes":  1768,
+                      "sha256":  "7236dbdcf18d785cb06583d2d15b0351042dc05105b0b2a52fd91ab203ae0db6"
+                  },
+                  {
+                      "path":  "edu-games/plugin-package.php",
+                      "bytes":  329,
+                      "sha256":  "8a83c0245bc372a221fecb2ce5f7151004ca747770244614c97ad057be024cb9"
+                  },
+                  {
+                      "path":  "edu-games/realtime-addon.json",
+                      "bytes":  185,
+                      "sha256":  "362776a8defe7a16f2dd643bad940248bbfe63d2303f02efad8713e06b5a7279"
+                  },
+                  {
+                      "path":  "edu-games/src/Addon/Console_Settings_Page_Handler.php",
+                      "bytes":  4246,
+                      "sha256":  "5672ff9ad4c9c7f3a5d584718c54afc0f20a2f862c27538cb4930670394bd937"
+                  },
+                  {
+                      "path":  "edu-games/src/Addon/Console_Manage_Page_Handler.php",
+                      "bytes":  7418,
+                      "sha256":  "6e2a9cf44b708b2dd05cc0f5e9c34b68c39818ab5908fe612d821a733b11cade"
+                  },
+                  {
+                      "path":  "edu-games/src/Addon/Game_Assessment_Share.php",
+                      "bytes":  3037,
+                      "sha256":  "6355d717e74795130c33b951c5452e0711959e56ee7dfd2b34e63c91a3d3024f"
+                  },
+                  {
+                      "path":  "edu-games/src/Addon/Device_Team_Page_Handler.php",
+                      "bytes":  885,
+                      "sha256":  "855d7ef4345428cbc243a48f20d9e079cdf677a93c6e6499756cb3178522a039"
+                  },
+                  {
+                      "path":  "edu-games/src/Addon/Cipher_Team_Page_Handler.php",
+                      "bytes":  800,
+                      "sha256":  "59a422bd55701487b1145d2f7f2a08a375abf076d4e40030e767e84bd83322bf"
+                  },
+                  {
+                      "path":  "edu-games/src/Addon/ChatContextProvider.php",
+                      "bytes":  1803,
+                      "sha256":  "425ba3fc8a9acb37426754976ddc654e6f1439fba4f1db7aeb5fbe385ba73627"
+                  },
+                  {
+                      "path":  "edu-games/src/Addon/Console_Game_Report_Page_Handler.php",
+                      "bytes":  3893,
+                      "sha256":  "45bee8b22b31f32225418b53b9cb34368f0a72671e6a71c12c0a29d2bb5ab376"
+                  },
+                  {
+                      "path":  "edu-games/src/Addon/Console_Ai_Model_Lab_Report_Page_Handler.php",
+                      "bytes":  2212,
+                      "sha256":  "5ee115147cdfcc01bd4edce46f8f75a3d09aeb9997e8a515f39690c234e2836b"
+                  },
+                  {
+                      "path":  "edu-games/src/Blocks/Ranking_Page_Renderer.php",
+                      "bytes":  5225,
+                      "sha256":  "65d25ed5d0bcb50dd5beab6a08d3faaf6680fa6f3df2b11ffa2ee82b32b437aa"
+                  },
+                  {
+                      "path":  "edu-games/src/Blocks/Play_Renderer.php",
+                      "bytes":  5621,
+                      "sha256":  "e0334ac26eaecdaf71bf6443dec9b22c42ce5143587cbd14d3facd3ec9d892ac"
+                  },
+                  {
+                      "path":  "edu-games/src/Blocks/Strategy_Renderer.php",
+                      "bytes":  4316,
+                      "sha256":  "dbe0882fef5aa11dcdffaf7340b13b74e0856aae728bc3ecdb4153d32e56fdde"
+                  },
+                  {
+                      "path":  "edu-games/src/Blocks/Rank_Pager_Renderer.php",
+                      "bytes":  800,
+                      "sha256":  "85138f1f4c3f818d163d4b16a8646b2ef72d8038d19e7445a70cf62e7b4abc89"
+                  },
+                  {
+                      "path":  "edu-games/src/Blocks/Learning_Renderer.php",
+                      "bytes":  5111,
+                      "sha256":  "40c41f249a8ac1d440b8ad960911add40f9c99cbefbc53c4a1f57c61b826914c"
+                  },
+                  {
+                      "path":  "edu-games/src/Blocks/Keyword_Rain_Renderer.php",
+                      "bytes":  8050,
+                      "sha256":  "61735c3c6bb6fe9a46b3328c489d0df6a48b3eac9c26cc93701458cb84ecf01a"
+                  },
+                  {
+                      "path":  "edu-games/src/Blocks/Outlier_Detection_Renderer.php",
+                      "bytes":  306,
+                      "sha256":  "3b7fa51e27a1f404b2491fcae9bb8d2ae08b7763a566579c47e1478fb2658da0"
+                  },
+                  {
+                      "path":  "edu-games/src/Blocks/Missing_Values_Renderer.php",
+                      "bytes":  300,
+                      "sha256":  "526b53630783908bca2b423d39012686e6af424afecb9663bb037345e1581efb"
+                  },
+                  {
+                      "path":  "edu-games/src/Core/Autoloader.php",
+                      "bytes":  689,
+                      "sha256":  "c299cedc496aeabc6319d525fb67370ce737393382fc2cd9a05d4ad6ef866fce"
+                  },
+                  {
+                      "path":  "edu-games/src/Boards/Rules.php",
+                      "bytes":  2720,
+                      "sha256":  "4337073da711e146fc4d46dfffe18eb4c993fed5558cad5c0adfd6179c44557d"
+                  },
+                  {
+                      "path":  "edu-games/src/Core/Plugin.php",
+                      "bytes":  7513,
+                      "sha256":  "df6d16effd81a106f3cd5f52d69c762c58fdc304cbe211ec377b4cf94f524e21"
+                  },
+                  {
+                      "path":  "edu-games/src/Core/Legacy_Ranking_Page_Cleanup.php",
+                      "bytes":  2724,
+                      "sha256":  "da9505fa1e6c6bc444925d0526e4dbf0f63458645a307ea6108f5098338e4585"
+                  },
+                  {
+                      "path":  "edu-games/src/Blocks/Typing_Rhythm_Renderer.php",
+                      "bytes":  2099,
+                      "sha256":  "4d473ec7d2f79121171cdd574a5cb5c3be5810dc635e02f837c5e0241c90a49d"
+                  },
+                  {
+                      "path":  "edu-games/src/Blocks/Typing_Entry_Renderer.php",
+                      "bytes":  1436,
+                      "sha256":  "25792a3e78f6734adb2d6b111cd4b77e9c53b3d2cc7131c7a2a6c97df55f4a35"
+                  },
+                  {
+                      "path":  "edu-games/src/Boards/Catalog.php",
+                      "bytes":  1142,
+                      "sha256":  "85d087b612f177cd162d9ebb6ef4167876a9b890781c071761377bf668f8a0ce"
+                  },
+                  {
+                      "path":  "edu-games/src/Blocks/Warehouse_Renderer.php",
+                      "bytes":  3228,
+                      "sha256":  "4d9eccbdea7c2429a9be78bc3cd929acfcf17d198aa40ab49c15f321ac4ae054"
+                  },
+                  {
+                      "path":  "edu-games/src/Blocks/Character_Code_Renderer.php",
+                      "bytes":  7561,
+                      "sha256":  "c163fdd7e157e88e51b49789be343e6eafeffbf3aa83d5e5bff69230e528e4af"
+                  },
+                  {
+                      "path":  "edu-games/src/Blocks/Block_Registrar.php",
+                      "bytes":  3005,
+                      "sha256":  "3003b5928ac70a84cb3d1f26ff06cbf0da49d436a943e283d62cb0696f2fddb5"
+                  },
+                  {
+                      "path":  "edu-games/src/Blocks/Code_Typing_Renderer.php",
+                      "bytes":  9578,
+                      "sha256":  "5a5313055ebe3f865149fc0599c990647692feaf5de8bee236f9daae2be85c62"
+                  },
+                  {
+                      "path":  "edu-games/src/Blocks/Cipher_Team_Renderer.php",
+                      "bytes":  250,
+                      "sha256":  "e93c0050a6a52ed3673afb75275342a025a2ca054dc3b6605756d7a4aefa558f"
+                  },
+                  {
+                      "path":  "edu-games/src/Blocks/Arcade_Renderer.php",
+                      "bytes":  3216,
+                      "sha256":  "3aecb801f62c940c06883687cb55e2dd19d8cb1d796ef86f4201b73162b9aeee"
+                  },
+                  {
+                      "path":  "edu-games/src/Blocks/AI_Model_Lab_Renderer.php",
+                      "bytes":  296,
+                      "sha256":  "bef5dd0d398ec4f8da64f99ab3d6463723396edfa0b735cc4b4b5dc5fedd5308"
+                  },
+                  {
+                      "path":  "edu-games/src/Blocks/Binary_Team_Renderer.php",
+                      "bytes":  7003,
+                      "sha256":  "24366552266a3114a843607c0346f88c2d2027bcca32ff5830167cc1af4adb4c"
+                  },
+                  {
+                      "path":  "edu-games/src/Blocks/Binary_Arcade_Renderer.php",
+                      "bytes":  5553,
+                      "sha256":  "29ae4e23656e215e490d0d7944d3237f9b448ca98b72983e7214d59a10dd2161"
+                  },
+                  {
+                      "path":  "edu-games/src/Blocks/Game_Hub_Presentation.php",
+                      "bytes":  2747,
+                      "sha256":  "cd394c1053a67a91fab4bcd996f1acf1f482d422b421aa5a5a44057d9fce5ed0"
+                  },
+                  {
+                      "path":  "edu-games/src/Blocks/Device_Team_Renderer.php",
+                      "bytes":  258,
+                      "sha256":  "75727515bdce71e353de2115e3ef168f653f445b86ad0b5ce6d9f88bb8941c52"
+                  },
+                  {
+                      "path":  "edu-games/src/Blocks/Image_Data_Renderer.php",
+                      "bytes":  7198,
+                      "sha256":  "bdcfe4ce0b59375f80a7c3be620aa43119f74553d8349f0069835f81c428debc"
+                  },
+                  {
+                      "path":  "edu-games/src/Blocks/Game_Shell_Renderer.php",
+                      "bytes":  1663,
+                      "sha256":  "b0b51aff8f99d77bb3c4aa9c19e89af717061c4d3228df23899af886f161e489"
+                  },
+                  {
+                      "path":  "edu-games/src/Blocks/Data_Structure_Lab_Renderer.php",
+                      "bytes":  308,
+                      "sha256":  "4149ce7466b1383330a98b4934eb14b08b9b0cb10125bbacf070469150b6c8ba"
+                  },
+                  {
+                      "path":  "edu-games/src/Blocks/Data_Extraction_Renderer.php",
+                      "bytes":  302,
+                      "sha256":  "fab0f718749d90c54b51ac88c2cc793a26479f0e137a027de76a1c8b54e161b7"
+                  },
+                  {
+                      "path":  "edu-games/src/Blocks/Device_Matching_Renderer.php",
+                      "bytes":  7317,
+                      "sha256":  "c2e8f1649c121ef779539bed9b5e29082ab84df7c0f01c244353bdb563c6d49e"
+                  },
+                  {
+                      "path":  "edu-games/src/Blocks/Data_Visualization_Renderer.php",
+                      "bytes":  308,
+                      "sha256":  "b57e8687ab6298f852940def361f86d0d5958a9877afbf74b8b45cad3552179c"
+                  },
+                  {
+                      "path":  "edu-games/src/Shortcodes/Binary_Arcade_Shortcode.php",
+                      "bytes":  758,
+                      "sha256":  "555ebb681524801c85c8ff9c682a332fed43835f84762cf22ebf5cb4926ea4cd"
+                  },
+                  {
+                      "path":  "edu-games/src/Shortcodes/AI_Model_Lab_Shortcode.php",
+                      "bytes":  733,
+                      "sha256":  "bd78d73ca0530e71a096d8ae95c854a3cc71214b3a4407f258de1ebd16a255a3"
+                  },
+                  {
+                      "path":  "edu-games/src/Shortcodes/Code_Typing_Shortcode.php",
+                      "bytes":  724,
+                      "sha256":  "5fd4f13e6e7edba3d664f37ab3ac3c9bff6676962ef158c25b31786dfeb0488f"
+                  },
+                  {
+                      "path":  "edu-games/src/Shortcodes/Character_Code_Shortcode.php",
+                      "bytes":  751,
+                      "sha256":  "a43e918c04fc1a855e48768644937b721ecd6b9228950505dff03010a0fd5299"
+                  },
+                  {
+                      "path":  "edu-games/src/Scoring/Score_Validator.php",
+                      "bytes":  11614,
+                      "sha256":  "00c029554e436cc15f46042aa07ff47000a0b4b75d326a5431f4e2122dcde55a"
+                  },
+                  {
+                      "path":  "edu-games/src/Scoring/Score_Recorder.php",
+                      "bytes":  4109,
+                      "sha256":  "5a88f57b5a3b5261be37c9b046ea7cec79beb76ea677321498d05216c1e7c2e5"
+                  },
+                  {
+                      "path":  "edu-games/src/Shortcodes/AI_Classifier_Lab_Shortcode.php",
+                      "bytes":  778,
+                      "sha256":  "0652026cacd2c538dae7f02b9dde316ddbf291a3a20709cb3826173de430834d"
+                  },
+                  {
+                      "path":  "edu-games/src/Sessions/Game_Session_Service.php",
+                      "bytes":  4367,
+                      "sha256":  "612ff81dc202360af09091e0522dcf461e8e72adb05ef176ff1ae68cf7bbb9bf"
+                  },
+                  {
+                      "path":  "edu-games/src/Shortcodes/Image_Data_Shortcode.php",
+                      "bytes":  715,
+                      "sha256":  "cc20a78df231bb71704434820173bfea6afb195e7ce689444362fa6a2dc62af2"
+                  },
+                  {
+                      "path":  "edu-games/src/Shortcodes/Game_Pages_Shortcodes.php",
+                      "bytes":  2101,
+                      "sha256":  "5f2562e1ccf7001146ec669d1db540f2d9ca949dcc5d87894a4b289f6ed0d646"
+                  },
+                  {
+                      "path":  "edu-games/src/Shortcodes/Missing_Values_Shortcode.php",
+                      "bytes":  751,
+                      "sha256":  "66259d4af6e4375a3b44451f3679c7e1130624cd616dc457980f0bfaec1aec0e"
+                  },
+                  {
+                      "path":  "edu-games/src/Shortcodes/Keyword_Rain_Shortcode.php",
+                      "bytes":  733,
+                      "sha256":  "72b4f750693c472bee7f1db521ab084ba627050ccb34e1cabea11113584a8a52"
+                  },
+                  {
+                      "path":  "edu-games/src/Shortcodes/Data_Structure_Lab_Shortcode.php",
+                      "bytes":  787,
+                      "sha256":  "058ce48b5d7b17ac528401e35474bb427ba6c90ff96e6156dd424d18ee22d25b"
+                  },
+                  {
+                      "path":  "edu-games/src/Shortcodes/Data_Extraction_Shortcode.php",
+                      "bytes":  736,
+                      "sha256":  "7bba7b32f78aded2ec424b9e746416e78c1c0e908b4b6971b5c29f535b6cc456"
+                  },
+                  {
+                      "path":  "edu-games/src/Shortcodes/Device_Matching_Shortcode.php",
+                      "bytes":  760,
+                      "sha256":  "4725d517c51b6c924b3ed163f2027aeb8c793201e486328dd5487021b8d280b7"
+                  },
+                  {
+                      "path":  "edu-games/src/Shortcodes/Data_Visualization_Shortcode.php",
+                      "bytes":  787,
+                      "sha256":  "cd85f3b3f50d71d67dcb85db5a2b122de9d1138d1ba067107f2a94672c55d790"
+                  },
+                  {
+                      "path":  "edu-games/src/Rest/Controllers/Player_Stats_Controller.php",
+                      "bytes":  1822,
+                      "sha256":  "82667599bf0d55ed050baceb13d99c2da176bb139db59a6accef7d4f8aae93af"
+                  },
+                  {
+                      "path":  "edu-games/src/Rest/Controllers/Learning_Controller.php",
+                      "bytes":  7609,
+                      "sha256":  "9c28fb78a5d27d2e9d141264047a8cadeb2df912f9d632471a0876dd62c920dd"
+                  },
+                  {
+                      "path":  "edu-games/src/Rest/Controllers/Progress_Controller.php",
+                      "bytes":  1823,
+                      "sha256":  "19c77ad669ddd563abb875830ea2565f7061f3d6c8cfb408ee9dfdae73905e14"
+                  },
+                  {
+                      "path":  "edu-games/src/Rest/Controllers/Play_Controller.php",
+                      "bytes":  9497,
+                      "sha256":  "8b01913a16e8d0b7bdd2260a6fee23089ba650db527cc8eb99bd972fe291e895"
+                  },
+                  {
+                      "path":  "edu-games/src/Rest/Controllers/Games_Admin_Controller.php",
+                      "bytes":  4526,
+                      "sha256":  "25223bc204e3dd080d50e113c45a1df8e2b7a25025646828c63585c1e9cc6ea0"
+                  },
+                  {
+                      "path":  "edu-games/src/Rest/Controllers/Binary_Team_Controller.php",
+                      "bytes":  6145,
+                      "sha256":  "9ddadaf9849313d0691d2469a7c8eb716f9cc1abe936d48fec51bc3b4709ab78"
+                  },
+                  {
+                      "path":  "edu-games/src/Rest/Controllers/Leaderboard_Controller.php",
+                      "bytes":  5799,
+                      "sha256":  "caf5b94fdce44322b20ba0301f9932b2019d5592fbd6eea3a3287bf72d3ddfdb"
+                  },
+                  {
+                      "path":  "edu-games/src/Rest/Controllers/Games_Controller.php",
+                      "bytes":  6168,
+                      "sha256":  "09953c06553d63649499cc5cbebda075cf613147572ebb0f00dc09d6c853f3b6"
+                  },
+                  {
+                      "path":  "edu-games/src/Rest/Controllers/Workflow_Controller.php",
+                      "bytes":  4024,
+                      "sha256":  "a185b1d92467a4cb044b87953409040fcdfaa57b54267552801db9917f86e301"
+                  },
+                  {
+                      "path":  "edu-games/src/Rest/Controllers/Warehouse_Controller.php",
+                      "bytes":  8183,
+                      "sha256":  "f137b930ed13fdeeae993cd530f25e496d65c8b6430e9b3483bdbc0de34b1181"
+                  },
+                  {
+                      "path":  "edu-games/src/Scoring/Rhythm_Scorer.php",
+                      "bytes":  1604,
+                      "sha256":  "7af5db0f7d9d62aef1b05e79a348b816ab9448cf8ad56a8b0924c2222e043f06"
+                  },
+                  {
+                      "path":  "edu-games/src/Scoring/Quiz_Scorer.php",
+                      "bytes":  5968,
+                      "sha256":  "506cf21b03a8d81da9bb5c93cb088715b5c0b1b6aa400701c3e47a71add8dfd6"
+                  },
+                  {
+                      "path":  "edu-games/src/Rest/Controllers/Report_Controller.php",
+                      "bytes":  2640,
+                      "sha256":  "cded4a522b672985411c32103025b8596e43e987ad93f390256756a5174a339a"
+                  },
+                  {
+                      "path":  "edu-games/src/Rest/Controllers/Ranking_Records_Controller.php",
+                      "bytes":  2842,
+                      "sha256":  "8cb82c41b91a5acf6a2c8e5a99ecb849f8b84f7be889ee61e1fefc222a444d5d"
+                  },
+                  {
+                      "path":  "edu-games/src/Rest/Controllers/Typing_Controller.php",
+                      "bytes":  7379,
+                      "sha256":  "863df6015ed51516cae9aba0df618459cb72093cad6ff6d64da0a65ec5975cd1"
+                  },
+                  {
+                      "path":  "edu-games/src/Rest/Controllers/Strategy_Controller.php",
+                      "bytes":  9408,
+                      "sha256":  "b822dfaf59c7c6c729fe30e879db1fc82e090e8910b7c1ef5f9c29b795c9f4e9"
+                  },
+                  {
+                      "path":  "edu-games/blocks/ai-classifier-lab/style.css",
+                      "bytes":  9088,
+                      "sha256":  "e625baaaff442372bc274456dd69df16ee95b4e5147534fbf2c857c74f65a9fe"
+                  },
+                  {
+                      "path":  "edu-games/blocks/ai-classifier-lab/render.php",
+                      "bytes":  184,
+                      "sha256":  "86ce1eef1e423143a09dd9fc1b70d423dbea2f62e5b5b37bd4325ba22d49d12b"
+                  },
+                  {
+                      "path":  "edu-games/blocks/ai-model-lab/block.json",
+                      "bytes":  473,
+                      "sha256":  "18bfa0ea3184edbb9b5cd091d3828871789a0312ff619bc482ffc909d32b3f71"
+                  },
+                  {
+                      "path":  "edu-games/blocks/ai-classifier-lab/view.js",
+                      "bytes":  34138,
+                      "sha256":  "8e87a55e015f156e372f2dd231ccfb7fa59263356ca120b797ec8c193064de95"
+                  },
+                  {
+                      "path":  "edu-games/src/Typing/Service.php",
+                      "bytes":  34769,
+                      "sha256":  "6928e5d8ba52d0800dc3dd7a701aefa9dbcaf9ffcf4ea969fe9d37d3a4bb62f9"
+                  },
+                  {
+                      "path":  "edu-games/src/Typing/Rules.php",
+                      "bytes":  11329,
+                      "sha256":  "6363860ceb385fc2e4d17151706e9b9666e12aa04e1136165f88cfee9f434b55"
+                  },
+                  {
+                      "path":  "edu-games/blocks/ai-classifier-lab/block.json",
+                      "bytes":  482,
+                      "sha256":  "a6c438ba938667f9e22594a02e93375e57fd8e0488a1a8eeaa01d65df0498ca0"
+                  },
+                  {
+                      "path":  "edu-games/blocks/README.md",
+                      "bytes":  144,
+                      "sha256":  "641b368a2b84bb999d3c9d73d07a87717d452da3c9e61cf1fd63ea4ec19a488c"
+                  },
+                  {
+                      "path":  "edu-games/blocks/binary-arcade/style.css",
+                      "bytes":  14059,
+                      "sha256":  "521b9a0d5e0f7fd68651aaa7b2fba93dac8a5b3ad8b38859ffcd80b785eec575"
+                  },
+                  {
+                      "path":  "edu-games/blocks/binary-arcade/render.php",
+                      "bytes":  180,
+                      "sha256":  "3f45bd1958d30ee806c1447548c9b4508dd573ce267cfe030dbb9761d3e100c8"
+                  },
+                  {
+                      "path":  "edu-games/blocks/binary-team/block.json",
+                      "bytes":  355,
+                      "sha256":  "e4105e042d76dbd4124350e6346d26b6d2b0a9b167005554bb4e6160183fa63c"
+                  },
+                  {
+                      "path":  "edu-games/blocks/binary-arcade/view.js",
+                      "bytes":  33252,
+                      "sha256":  "7ece0ad470686e689d10ad61df6afb05d6087a9d13fa3bc64d43a2758b191842"
+                  },
+                  {
+                      "path":  "edu-games/blocks/ai-model-lab/style.css",
+                      "bytes":  9417,
+                      "sha256":  "033bcec927502b7b6633dcb0719072d3f13feb960945fc00703e76b7af8741f4"
+                  },
+                  {
+                      "path":  "edu-games/blocks/ai-model-lab/render.php",
+                      "bytes":  179,
+                      "sha256":  "e2f8ce08bf8d484e0d350fe4964651fe800cab0e0ab456f537ed5470c068d693"
+                  },
+                  {
+                      "path":  "edu-games/blocks/binary-arcade/block.json",
+                      "bytes":  455,
+                      "sha256":  "b4a34589294e8533d75ea1ce717a9a20ba4b9ea3a84c5c02cc155bbe8e66780b"
+                  },
+                  {
+                      "path":  "edu-games/blocks/ai-model-lab/view.js",
+                      "bytes":  17707,
+                      "sha256":  "b787ad883ed33fa9602b762b6a85573562de3c1975e220b5cd49ef98269255e1"
+                  },
+                  {
+                      "path":  "edu-games/src/Typing/Assessment_Share.php",
+                      "bytes":  5259,
+                      "sha256":  "84a3a1511b6dda28416fa37718d60bcbe26a9ba2094862f7b05c891a213ab092"
+                  },
+                  {
+                      "path":  "edu-games/src/Support/Legacy_Play_Capability.php",
+                      "bytes":  1152,
+                      "sha256":  "21e47665e153023ccc071c8d31125ec8fd9c8e6ee83403fd34e82765ec018f40"
+                  },
+                  {
+                      "path":  "edu-games/src/Typing/Entry_Window.php",
+                      "bytes":  1812,
+                      "sha256":  "e9413dd6b03dbf4d46769bcdf8436c8197199989670b2d34d01a6afafbcb8aea"
+                  },
+                  {
+                      "path":  "edu-games/src/Typing/Comparison.php",
+                      "bytes":  5888,
+                      "sha256":  "255e78760b9d80175d3124aaa3dd33fa47d5a5ede04c0a8296e1b59f6de54029"
+                  },
+                  {
+                      "path":  "edu-games/src/Statistics/Player_Statistics_Service.php",
+                      "bytes":  7785,
+                      "sha256":  "24ce1fb75e3f6cf355ec5e607f6a8b1a3b105e144c8840a042f548fc491922e7"
+                  },
+                  {
+                      "path":  "edu-games/src/Shortcodes/Outlier_Detection_Shortcode.php",
+                      "bytes":  778,
+                      "sha256":  "634aab8cdbb1646d70dd5835ed861fffab06c18ca156035d6637e29d78a7bcd0"
+                  },
+                  {
+                      "path":  "edu-games/src/Support/Clock.php",
+                      "bytes":  632,
+                      "sha256":  "a41df002aaeab22ae17de2648ae478a7ddebf615ced0f74b697909dc695c668d"
+                  },
+                  {
+                      "path":  "edu-games/src/Support/Capabilities.php",
+                      "bytes":  1501,
+                      "sha256":  "eb5bc0702edb5110ef82a61d98952bcfe0da09a523d4ce258b92fecaf0e85582"
+                  },
+                  {
+                      "path":  "edu-games/src/Typing/Repository.php",
+                      "bytes":  12712,
+                      "sha256":  "7a7b2c23d8336673764fa30e57312102ace564acbf8af91652f473136474df7f"
+                  },
+                  {
+                      "path":  "edu-games/src/Typing/Receipts.php",
+                      "bytes":  6328,
+                      "sha256":  "4af0373ea7988da9e0bd335f3cc13d60065a0b2c261bb12ac3df8646ec14e720"
+                  },
+                  {
+                      "path":  "edu-games/src/Typing/Rubric.php",
+                      "bytes":  4062,
+                      "sha256":  "7c14c36bd50b6bdbf9b7a2c12b3103815fc1c4eb57bd97f10fef3b8194380e1a"
+                  },
+                  {
+                      "path":  "edu-games/src/Typing/Review.php",
+                      "bytes":  18463,
+                      "sha256":  "1419fb909dd9564e07cc8acdae8c755a7c410b0084c11b6fc96fea172431da3f"
+                  },
+                  {
+                      "path":  "edu-games/src/Typing/Evaluation_Editor.php",
+                      "bytes":  4697,
+                      "sha256":  "1c1ed97ce5dd2dcdd73d82f8ed1ebb3c3ce7c609551f8216ff43a36d7f5c34ba"
+                  },
+                  {
+                      "path":  "edu-games/src/Typing/Evaluation_Config.php",
+                      "bytes":  6096,
+                      "sha256":  "9b38632bc1f4ba8df0c463d3b0dc5df940914b74f9106ab514612c87aea0a4f0"
+                  },
+                  {
+                      "path":  "edu-games/src/Typing/Participation.php",
+                      "bytes":  11742,
+                      "sha256":  "2f03132d8baa50592179de3f19d6eed1faf9741a64aa75db4e835382464f9c8c"
+                  },
+                  {
+                      "path":  "edu-games/src/Typing/Learning_Workspace.php",
+                      "bytes":  14369,
+                      "sha256":  "7391b70f316f6f0c5772e08515af0fca2203bce50f1f6de7148fb26874bd1c42"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Outlier_Detection/Learning_Content.php",
+                      "bytes":  3686,
+                      "sha256":  "1a1f6aeb330153c74162ce9e8dcdd8d316200687716361d97bf9fb96047201a3"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Outlier_Detection/Hands_Board.php",
+                      "bytes":  2148,
+                      "sha256":  "7beb554b1994e2b47300227ee49107bd5c4b17a419886855a35d32f34c8bfb4f"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Outlier_Detection/Play_Board.php",
+                      "bytes":  5070,
+                      "sha256":  "731d05b3ab82f1b64a7dbb8c81f60b1bba1974a18135a6cfcdceb15104919642"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Outlier_Detection/Outlier_Detection_Module.php",
+                      "bytes":  18283,
+                      "sha256":  "40c1da9ace7b0f870d1c302dab6427a8e182ee4941945041506fa7dea57386cb"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Missing_Values/Play_Board.php",
+                      "bytes":  4617,
+                      "sha256":  "bdea431b0cc28b97a5fe4ecd5073ab430de68bdcd6537d733c6bfaa97af7fd5c"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Missing_Values/Missing_Values_Module.php",
+                      "bytes":  26105,
+                      "sha256":  "be5885a33dedab5f054dc240ad2e846d1bb1e5ac2fae7bbe7d2e6601abf768ee"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Outlier_Detection/Campaign.php",
+                      "bytes":  4897,
+                      "sha256":  "19e444e204b9b88f034658383c78ccb0cbefccb3bdb85d4e006cd96cf20781ad"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Missing_Values/Strategy_Board.php",
+                      "bytes":  11366,
+                      "sha256":  "a25fa3c2431638f13d5f4cac4c6b05c97ba704f0e4e2ea8b2c3dc248c1b1ceeb"
+                  },
+                  {
+                      "path":  "edu-games/src/Learning/Installer.php",
+                      "bytes":  1560,
+                      "sha256":  "0cf19f7b0dd0cbd83daf23286714ff840cbfd66a0f8dfa1d7791843e6a21003b"
+                  },
+                  {
+                      "path":  "edu-games/src/Learning/Catalog.php",
+                      "bytes":  1833,
+                      "sha256":  "9928fa9b369173faa7c3b7396157957a46c44d5940c6fef4a780aa28ae9d458c"
+                  },
+                  {
+                      "path":  "edu-games/src/Learning/Run.php",
+                      "bytes":  4250,
+                      "sha256":  "0ccdd603b60367c083d160a90b2fc672a0a05a4355593a223da60fa3e74205d6"
+                  },
+                  {
+                      "path":  "edu-games/src/Learning/Question.php",
+                      "bytes":  2474,
+                      "sha256":  "ffc290422101914b69ad95e567f0a1d1dfb6d0615fdfe7f604eea21993b69ae7"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Typing_Rhythm/Typing_Rhythm_Module.php",
+                      "bytes":  573,
+                      "sha256":  "9c4110e5df87981d7e0747c58048a90c7c7928898eff143d91df9ee4c6c5a935"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Outlier_Detection/Strategy_Board.php",
+                      "bytes":  12016,
+                      "sha256":  "d1769318491f61b833d795bf9462fb872ca3f8f66bb3bfc4a1cb5a8ee524a217"
+                  },
+                  {
+                      "path":  "edu-games/src/Groups/Team_Repository.php",
+                      "bytes":  5934,
+                      "sha256":  "a177b63a41e499416614033af52bdde0949f1e384a9dd204f692873ab60402e9"
+                  },
+                  {
+                      "path":  "edu-games/src/Groups/Group_Ranking_Service.php",
+                      "bytes":  12687,
+                      "sha256":  "d7bf337f0d88f763088c5cf9e01f4fc5e3dfd8ccda701e0d94a8e222dade9e2d"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Data_Visualization/Play_Board.php",
+                      "bytes":  4156,
+                      "sha256":  "0cc53f4ddf091c16f1d16baa5420623792bf54dc728508d12ab935e7d2fcbeba"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Data_Visualization/Learning_Content.php",
+                      "bytes":  5775,
+                      "sha256":  "f185e43ca22de88c8ecda7886f8f0069958b5f1c1fe13b459bd199f29e1b6bb3"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Data_Visualization/Visualization_Scenes.php",
+                      "bytes":  8996,
+                      "sha256":  "702c57bad14e419d5eb678c4a2270989d367e05501f8cc65d3ee8c30124db6d0"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Data_Visualization/Strategy_Board.php",
+                      "bytes":  7977,
+                      "sha256":  "9a17bc8334d6615e721d0677a6561737a5db40c56a9e163762100242e448a225"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Data_Visualization/Campaign.php",
+                      "bytes":  5240,
+                      "sha256":  "83dd3303caadf924302103badc1db26ae469102357f3cbded7ff5257878a7b39"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Data_Structure_Lab/Warehouse_Board.php",
+                      "bytes":  9447,
+                      "sha256":  "cfde33731624e9a974ca639e886bec5145dd9722db277c2f8d0c372df33dc83f"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Data_Visualization/Hands_Board.php",
+                      "bytes":  6770,
+                      "sha256":  "d3aaaae58060b5af2fa740e4a441ee7573c0c05881e243582d494a7d84250a13"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Data_Visualization/Data_Visualization_Module.php",
+                      "bytes":  44854,
+                      "sha256":  "42ccc752239e3b5f12e5651107b28f10ae0cf2fcd83972489d75180bdb3bfffe"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Keyword_Rain/Learning_Content.php",
+                      "bytes":  5243,
+                      "sha256":  "cd875b2f6c72f2f3d24ce6b5ca0ce29162d9127d5ccdf595fbe53fbc9c95561b"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Keyword_Rain/Keyword_Rain_Module.php",
+                      "bytes":  8066,
+                      "sha256":  "6d49c3caab96de3adeb2b4dfd41c416a36a53189c19c0563a045cc6450bd0724"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Missing_Values/Learning_Content.php",
+                      "bytes":  6182,
+                      "sha256":  "b3091e76d8f884e4d0cf65fe92835e508d88e0286a88058cf3a778e439ca929b"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Missing_Values/Hands_Board.php",
+                      "bytes":  17278,
+                      "sha256":  "d03bab90f5dc9b8cc38c658c4ad58b3e6570c7b8f08db9062e2a290cec535785"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Device_Matching/Learning_Content.php",
+                      "bytes":  5018,
+                      "sha256":  "7889cb70195d278d8e9501d4fb49c2bfc5fe87e73977a2dad4be194f79c112d7"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Device_Matching/Device_Matching_Module.php",
+                      "bytes":  18956,
+                      "sha256":  "7799db0216342e4d4ba94e757a33a3f3299da6a9b3ceb79cd98863840307df47"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Image_Data/Simple_Images.php",
+                      "bytes":  3219,
+                      "sha256":  "b68721d49d50c776d4907d9c6802194929914139686b56e81d981948edd718c8"
+                  },
+                  {
+                      "path":  "edu-games/src/Games/Modules/Image_Data/Image_Data_Module.php",
+                      "bytes":  48665,
+                      "sha256":  "2b891b7d7fa56e5535961a2f0b9d9e45f83309aa932bfdb96de1fabe2b6e594e"
+                  },
+                  {
+                      "path":  "edu-games/src/Progress/Validator.php",
+                      "bytes":  5719,
+                      "sha256":  "663b75bf4478b66c83eee4fcc203b13d5ce5ca2d6c289d2aa1abb961d9dd3b07"
+                  },
+                  {
+                      "path":  "edu-games/src/Progress/Store.php",
+                      "bytes":  2383,
+                      "sha256":  "7727bb1876ebcb04f723a3e8387c185a135303bbc2b4dd0a19820d1ef9b97628"
+                  },
+                  {
+                      "path":  "edu-games/src/Rankings/Page.php",
+                      "bytes":  725,
+                      "sha256":  "0cc3b68cef722ef8a5efd17a004e52926f97c086911af31df6c25672e0a162cb"
+                  },
+                  {
+                      "path":  "edu-games/src/Rankings/Leaderboard_Service.php",
+                      "bytes":  12193,
+                      "sha256":  "7fb39d2f2af5c139ea562c9b7f3d35d927462c649ef77ad3442f4971f209af51"
+                  },
+                  {
+                      "path":  "edu-games/src/Play/Board.php",
+                      "bytes":  1749,
+                      "sha256":  "44170489d44708ce7893f85898c96e42848305a9e28a9fffc29631259ac09340"
+                  },
+                  {
+                      "path":  "edu-games/src/Multiplayer/Wpdb_Repository.php",
+                      "bytes":  7406,
+                      "sha256":  "fd411fb29109cfa9e2860326f89754ea7ad4119a567afd3e5fea762b4674ac8a"
+                  },
+                  {
+                      "path":  "edu-games/src/Play/Hands_Board.php",
+                      "bytes":  2638,
+                      "sha256":  "d141ff563f97a7a24fd65198527b30e56ca93bcf6988d8e821023cdcaa2aa72d"
+                  },
+                  {
+                      "path":  "edu-games/src/Play/Catalog.php",
+                      "bytes":  1662,
+                      "sha256":  "0393f16efba775070861a4f99817d49bddbd8f51cc94c06878165ae63cc98767"
+                  },
+                  {
+                      "path":  "edu-games/src/Rest/Controllers/AI_Model_Lab_Controller.php",
+                      "bytes":  7515,
+                      "sha256":  "3ec942561d6f8a3d291a7b7e53cdae04b7bf685ca8014b0905bd93587c185eda"
+                  },
+                  {
+                      "path":  "edu-games/src/Rest/Api.php",
+                      "bytes":  1594,
+                      "sha256":  "29b3f2a94aaa5321e24d2053e5c88642f047fd808126d32ec373be3b5fece4c3"
+                  },
+                  {
+                      "path":  "edu-games/src/Rest/Controllers/Arcade_Controller.php",
+                      "bytes":  5033,
+                      "sha256":  "a206dabb27a4d62262c03fc55239fca05c33e356fab93f66f33f218fcd0bf933"
+                  },
+                  {
+                      "path":  "edu-games/src/Rest/Controllers/AI_Model_Lab_Report_Controller.php",
+                      "bytes":  8102,
+                      "sha256":  "f558d993ee01513e3619a1b5b087fbf97a97a70ac4cfb70f496d60c078a23037"
+                  },
+                  {
+                      "path":  "edu-games/src/Rankings/Run_Leaderboard.php",
+                      "bytes":  3480,
+                      "sha256":  "72cf635a28f584cbc3756cd23e319cba579df54db280e26ed994e754ecfc73a6"
+                  },
+                  {
+                      "path":  "edu-games/src/Rankings/Record_Moderation.php",
+                      "bytes":  504,
+                      "sha256":  "ac1148e650f44a93f9550ff1d4befc248e2267bdab1ba8d927254a6362cd31c6"
+                  },
+                  {
+                      "path":  "edu-games/src/Reports/Roster.php",
+                      "bytes":  2308,
+                      "sha256":  "2d84f3490212a3f0d9e1df8a28443c50849658c19236a08cf5e609e79ec350a3"
+                  },
+                  {
+                      "path":  "edu-games/src/Reports/Report.php",
+                      "bytes":  6685,
+                      "sha256":  "91a5ad0d76bb9d3fafb81a8b1cc44b8c45bb6055bfc88e923e4c169a55b6e031"
+                  },
+                  {
+                      "path":  "edu-games/src/Multiplayer/Relay.php",
+                      "bytes":  941,
+                      "sha256":  "83a2f26381f610adc7c39af62cf3a6624b0ddbe46985ee094f8d3de3fa62b972"
+                  },
+                  {
+                      "path":  "edu-games/src/Multiplayer/Realtime_Settings.php",
+                      "bytes":  3732,
+                      "sha256":  "6955fd6dee5852798192afd4f03542abcc3e0f2bf1946bc3e78cdb811b098255"
+                  },
+                  {
+                      "path":  "edu-games/src/Multiplayer/Room_Lobby.php",
+                      "bytes":  13325,
+                      "sha256":  "e8aa599d1298e78014c9f2b190a060f2ba49cc70b9a875ff0a34a65cf23d5823"
+                  },
+                  {
+                      "path":  "edu-games/src/Multiplayer/Repository.php",
+                      "bytes":  635,
+                      "sha256":  "ad3271ce1c5dad9d3110d967b16aac51e0f9a0d606edeb87948dc952871dfb4b"
+                  },
+                  {
+                      "path":  "edu-games/src/Multiplayer/Bot_Runner.php",
+                      "bytes":  7628,
+                      "sha256":  "5cd2ddf2fbe3c0e19653f8011403bbd7b0cba78e4b3ba3a4ccd30023e04abff2"
+                  },
+                  {
+                      "path":  "edu-games/src/Multiplayer/Binary_Room.php",
+                      "bytes":  9645,
+                      "sha256":  "4cc93e4a43be06d416d04edceb5447d0dee0cbad2de6b8eaeb36f58c26af2da6"
+                  },
+                  {
+                      "path":  "edu-games/src/Multiplayer/Failure.php",
+                      "bytes":  245,
+                      "sha256":  "ce5e8f72e0e7763c6b2f5290d27060416d193d66c52df66e88e08f2b2efa6d89"
+                  },
+                  {
+                      "path":  "edu-games/src/Multiplayer/Device_Room.php",
+                      "bytes":  9876,
+                      "sha256":  "01f2f3f3c62118fb46ee12c38945628c20541fefce7cf0a224e3951832d1e437"
+                  },
+                  {
+                      "path":  "edu-games/src/Multiplayer/Ticket.php",
+                      "bytes":  2715,
+                      "sha256":  "7b85547763a08f94b1062cf84bae9a12526c066eeb9d373cfdc340f6d20c69a5"
+                  },
+                  {
+                      "path":  "edu-games/src/Multiplayer/Socket_Relay.php",
+                      "bytes":  3381,
+                      "sha256":  "866da1a4e28aa041579f04aa597e2989dbd1094157bfe0b258b3847e2cbfcc69"
+                  },
+                  {
+                      "path":  "edu-games/src/Multiplayer/Vault_State.php",
+                      "bytes":  2199,
+                      "sha256":  "a600698805c6a69600074821f45b02afed3cfc6b0c5c1a82cf7530089ad5f222"
+                  },
+                  {
+                      "path":  "edu-games/src/Multiplayer/Vault_Room.php",
+                      "bytes":  12860,
+                      "sha256":  "324c18c6e5c23ba1c995036b60c5ca24fb8e729b40cec3667a556c3e84a81cd7"
+                  },
+                  {
+                      "path":  "edu-games/src/Multiplayer/Room_Policy.php",
+                      "bytes":  1851,
+                      "sha256":  "06b984cdfce558a59a2f1a1d81a15b27d70ba82f31ae2377600127e994443d79"
+                  },
+                  {
+                      "path":  "edu-games/src/Multiplayer/Room_Overview.php",
+                      "bytes":  2806,
+                      "sha256":  "e2073fee7b9e988770915e1c931939f366c34ff03c49c507499b12cb84d44c76"
+                  },
+                  {
+                      "path":  "edu-games/src/Multiplayer/Service.php",
+                      "bytes":  8628,
+                      "sha256":  "511d2f4ee43e817233ae18417bed5654b06f8f57deb6e5714874b1c6b5903abe"
+                  },
+                  {
+                      "path":  "edu-games/src/Multiplayer/Room_Rules.php",
+                      "bytes":  1312,
+                      "sha256":  "f7617f1a70ec9fd8aadad588cac33b81d0781ce9fc8a6b4f9ffad2919d7dd275"
+                  }
+              ]
+}

@@ -1,0 +1,3005 @@
+{
+ "id": "focus-tracker",
+ "title": "집중도 관찰 (Focus Tracker)",
+ "version": "1.8.4",
+ "kind": "addon",
+ "source": "focus-tracker",
+ "mainFile": "focus-tracker.php",
+ "summary": "로그인 학생의 브라우저 관측 신호(화면 표시·포커스·입력·제출·주기 신호)를 최소 수집해 관찰 활동별 화면 활성률·이탈·복귀 시간·활동률 지표로 보여 주는 OJ Platform 애드온. MySQL 8 동시성 대응, 개인정보 내보내기·삭제, 보존 기간 정리를 포함한다.",
+ "updated": "2026-12-07",
+ "chapters": {
+  "concept": [
+   {
+    "h3": "목적"
+   },
+   {
+    "p": "집중도 관찰(`focus-tracker`)은 학생이 OJ 사이트에서 문제를 풀거나 학습 자료를 보는 동안 브라우저가 알려 주는 관측 신호(화면 표시·숨김, 창 포커스, 입력·실행·제출, 주기 신호)를 모아 교사에게 **관찰 지표**로 보여 주는 OJ Platform 애드온이다. 지표는 화면 활성률, 이탈 횟수, 평균 복귀 시간, 입력·제출 활동률이며 가중치에 따라 참여 지표 점수로 합산된다."
+   },
+   {
+    "p": "이 제품이 해결하는 문제는 두 가지다. 첫째, 교사가 원격·자율 학습 시간에 학생이 실제로 과제 화면에 머물렀는지, 이탈했다가 얼마나 빨리 돌아왔는지를 근거 기록과 함께 확인할 수 있게 한다. 둘째, 학생에게도 본인 요약(`/oj-addons/focus-tracker/me`)을 보여 주어 자기 조절을 돕는다. 관찰 결과는 플랫폼 공통 평가 흐름(D-017)의 원본으로 넘어가지만, 교사가 직접 보고 평가·피드백을 확정하기 전에는 성적이 되지 않는다."
+   },
+   {
+    "p": "설계 원칙은 **최소 수집**이다. 페이지 주소·제목·본문·입력 내용·키 입력 값은 저장하지 않는다. 저장하는 것은 이벤트 종류와 시각, 그리고 서버가 서명한 페이지 범주(`Page_Context`)뿐이다. 관측 자료가 없을 때는 '미참여'로 단정하지 않고 `no_data`·`incomplete` 상태로 표시한다(화면 문구: \"관측 자료가 없습니다. 미참여로 단정할 수 없습니다.\")."
+   },
+   {
+    "note": "집중도 지표는 브라우저 이벤트에 기반한 간접 관찰이다. 다른 모니터·휴대폰 사용, 종이 풀이, 화면을 켜 둔 채 자리를 비운 경우를 구분하지 못한다. 문서·화면·안내서 모두 '관찰 지표'로 부르며 '집중했다/안 했다'는 판정으로 쓰지 않는다."
+   },
+   {
+    "h3": "사용자와 역할"
+   },
+   {
+    "table": {
+     "head": [
+      "사용자",
+      "애드온 권한(선언 키)",
+      "단계",
+      "할 수 있는 일"
+     ],
+     "rows": [
+      [
+       "교사(관찰 결과 열람)",
+       "`focus_tracker_view` (집중도 관찰 결과 열람)",
+       "educator",
+       "관찰 활동 목록, 활동별 점수·참여 기록(receipts), 학생별 타임라인, 통계 열람"
+      ],
+      [
+       "교사(활동 관리)",
+       "`focus_tracker_manage` (활동 관리)",
+       "educator",
+       "관찰 설계 작성·저장, 관찰 활동 배포(그룹 선택), 일정 수정, 보관·복원·삭제, 교사 기록(teacher journal) 작성·승인, 학교 기본값 위에 내 버전 저장"
+      ],
+      [
+       "학생(관찰 대상)",
+       "`focus_tracker_participate` (집중도 추적 대상)",
+       "learner",
+       "추적 대상 페이지에서 이벤트 전송, 배포된 평가 활동 시작·이어하기·끝내기, 자동 학습 확인 문항 응답"
+      ],
+      [
+       "학생(본인 요약)",
+       "`focus_tracker_view_self` (본인 요약 열람)",
+       "learner",
+       "`/oj-addons/focus-tracker/me`에서 본인 요약·일별 통계 열람"
+      ],
+      [
+       "운영자",
+       "`focus_tracker_settings` (설정)",
+       "operator",
+       "보존 기간, 추적 URL 패턴, 자동 학습 확인 한도, 활동 판정 구간, 가중치 기본값 저장. 운영 상태 패널(정리 결과·스키마 상태) 확인"
+      ],
+      [
+       "게스트(비로그인)",
+       "없음",
+       "-",
+       "모든 REST가 로그인과 애드온 권한을 요구한다. 추적 스크립트도 로그인 학생에게만 실린다."
+      ]
+     ],
+     "caption": "권한은 콘솔 역할과 권한 › 애드온 권한에서 준 것만 유효하다. `manage_options` 등 WordPress 권한으로 열리지 않는다(`Support/Capabilities.php`)."
+    }
+   },
+   {
+    "p": "`Student_Participation_Defaults`는 필터 `oj_platform_unprivileged_addon_capabilities`에 `focus_tracker_participate`를 등록해, 플랫폼이 학생 기본 역할에 이 권한을 부여할 수 있게 한다. 과거 버전에서 한 번 부여한 기록은 옵션 `focus_tracker_student_participation_defaults`에 남아 있고, 삭제 시 이 애드온이 소유한 경우에만 subscriber 역할에서 `oj_addon_focus_tracker_participate`를 제거한다."
+   },
+   {
+    "h3": "범위(포함·제외)"
+   },
+   {
+    "h4": "포함"
+   },
+   {
+    "ul": [
+     "추적 대상 페이지에서 브라우저 관측 이벤트 수집(`resources/js/tracker.js`), 로컬 보관함(localStorage outbox)을 통한 재전송",
+     "관찰 활동(그룹·문제·대상 페이지·시간 창·가중치) 생성·수정·보관·삭제와 활동 창 판정(`Activity_Window_Gate`)",
+     "활동별 점수 계산(`Score_Calculator` VERSION 4)과 캐시(`scores` 테이블), 품질 상태 표시",
+     "일별·기간별 통계(`daily_statistics`)와 학생 본인 요약",
+     "자동 학습 확인 문항(`Check_Service`, `Verified_Question_Generator`) 출제·응답·요약. 집중도 점수에는 넣지 않는다.",
+     "교사 기록(teacher journal) 작성·승인·보고서와 공통 평가 원본(Workflow Source)·참여 규칙·학습 작업공간 제공",
+     "WordPress 개인정보 내보내기·삭제, 계정 삭제 연동, 보존 기간 정리 크론",
+     "MySQL 8(REPEATABLE READ) 동시성 대응: 잠금 순서·중복 재전송·만료 처리 경합 정리"
+    ]
+   },
+   {
+    "h4": "제외"
+   },
+   {
+    "ul": [
+     "웹캠·마이크·화면 녹화·키 입력 내용 수집(하지 않는다)",
+     "다른 탭·다른 사이트의 주소나 제목 수집(하지 않는다. 숨김·포커스 이탈 사실만 기록)",
+     "부정행위 자동 판정, 자동 감점, 성적 자동 확정",
+     "비로그인 사용자 추적, OJ 사이트 밖 페이지 추적",
+     "30명 이상 동시 접속 학급 규모의 용량 보증(현재 미검증, 테스트 장 참고)"
+    ]
+   },
+   {
+    "h3": "의존성과 요구 사항"
+   },
+   {
+    "table": {
+     "head": [
+      "항목",
+      "요구값",
+      "확인 위치"
+     ],
+     "rows": [
+      [
+       "WordPress",
+       "6.6 이상",
+       "`focus-tracker.php` 헤더 `Requires at least`"
+      ],
+      [
+       "PHP",
+       "8.3 이상",
+       "헤더 `Requires PHP`"
+      ],
+      [
+       "필수 플러그인",
+       "`oj-platform`",
+       "헤더 `Requires Plugins`"
+      ],
+      [
+       "OJ Platform 버전",
+       "2.18.4 이상 3.0.0 미만",
+       "`_release-kit/plugins.json` `platformRequires`, 활성화 검사 `OJ_PLATFORM_VERSION`"
+      ],
+      [
+       "플랫폼 애드온 API",
+       "1.17.0 이상",
+       "활성화 검사"
+      ],
+      [
+       "플랫폼 계약 클래스",
+       "`AddonCapabilityKeyV1`, `AddonIntegrationManifestBuilderV1`, `AddonLearningCheckRuntimeContextV1`",
+       "활성화 검사. 없으면 `wp_die`로 설치 중단"
+      ],
+      [
+       "데이터베이스",
+       "MySQL 8.0 / MariaDB, 모든 테이블과 `wp_options`가 InnoDB",
+       "`Installer::inspect_schema()`"
+      ],
+      [
+       "선택: 학교 API",
+       "D-013 Schools API",
+       "있을 때만 **기본값** 로컬 내비 항목과 학교 기본값 사용"
+      ],
+      [
+       "선택: 크론",
+       "WP-Cron 또는 서버 크론",
+       "보존 기간 정리·교사 기록 준비 작업"
+      ]
+     ]
+    }
+   },
+   {
+    "p": "활성화 시 위 조건을 모두 확인하고, 충족하면 `Retention_Cleanup::maybe_schedule()`로 일일 정리 크론을 예약한다. 스키마는 활성화 훅이 아니라 `plugins_loaded`(우선순위 12)의 `Installer::maybe_install()`에서 만든다. 그래서 ZIP 덮어쓰기 업그레이드에서도 같은 경로로 마이그레이션된다."
+   }
+  ],
+  "features": [
+   {
+    "h3": "기능 목록"
+   },
+   {
+    "table": {
+     "head": [
+      "번호",
+      "기능",
+      "설명",
+      "주 사용자",
+      "근거"
+     ],
+     "rows": [
+      [
+       "F-01",
+       "관찰 대상 페이지 판정",
+       "설정의 `tracked_url_patterns`(정규식 3개 기본)와 플랫폼 사이트 자산 등록으로 추적 스크립트를 싣는다. 테마 대체 경로는 `Tracked_Page_Enqueuer`",
+       "시스템",
+       "`src/Tracking/Tracked_Page_Enqueuer.php`"
+      ],
+      [
+       "F-02",
+       "페이지 범주 서명",
+       "현재 페이지를 문제 풀이·제출·결과·학습자료·실습·교육게임·질문·토론·기타·미분류로 분류해 24시간 유효한 서명 토큰(`page_context`, 상태 응답의 `pageContextToken`)을 발급",
+       "시스템",
+       "`src/Tracking/Page_Context.php`"
+      ],
+      [
+       "F-03",
+       "관측 이벤트 수집",
+       "visible/hidden/focus/blur/activity/run/submit/heartbeat/session_start/session_end 이벤트를 15초 주기 신호와 함께 전송",
+       "학생",
+       "`resources/js/tracker.js`"
+      ],
+      [
+       "F-04",
+       "로컬 보관함 재전송",
+       "전송 실패 이벤트를 localStorage에 최대 1000개·24시간 보관 후 재전송. 넘치면 `queue_dropped`로 보고",
+       "학생",
+       "`resources/js/tracker.js`"
+      ],
+      [
+       "F-05",
+       "활동 창 판정",
+       "지금 이 학생에게 열린 관찰 활동이 있는지 10초 임대(lease)로 확인. 최대 128개 창, 24시간 앞까지",
+       "시스템",
+       "`src/Tracking/Activity_Window_Gate.php`, `resources/js/activity-gate.js`"
+      ],
+      [
+       "F-06",
+       "관찰 설계",
+       "교사별 관찰 설계(대상 페이지 범주·가중치·관찰 정책) 저장·불러오기, 학교 기본값 적용",
+       "교사",
+       "`src/Database/Observation_Design.php`"
+      ],
+      [
+       "F-07",
+       "관찰 활동 배포",
+       "그룹 필수(`focus_tracker_group_required`), 문제·대상 페이지·시작·종료 시각·설계 버전을 지정해 배포",
+       "교사",
+       "`src/Rest/Controllers/Activities_Controller.php`"
+      ],
+      [
+       "F-08",
+       "일정 수정",
+       "시작 전·진행 중 활동의 시작·종료 시각 수정(`canEditSchedule`). 동시 수정은 행 잠금으로 직렬화",
+       "교사",
+       "`src/Database/Activity_Repository.php`"
+      ],
+      [
+       "F-09",
+       "보관·복원·삭제",
+       "활동 보관(`activity_archive_<id>` 옵션, 이력 100개), 삭제는 `deleted` 상태 후 정리",
+       "교사",
+       "`src/Database/Assessment_Archive.php`"
+      ],
+      [
+       "F-10",
+       "참여 기록(receipts)",
+       "활동별로 학생이 언제 들어오고 나갔는지, 전송 공백이 있었는지 표시",
+       "교사",
+       "`src/Database/Observation_Receipts.php`"
+      ],
+      [
+       "F-11",
+       "점수 계산",
+       "화면 활성률·복귀 시간·활동 구간 비율로 집중·자기조절·활동 점수 계산, 가중치 합으로 상한",
+       "시스템",
+       "`src/Scoring/Score_Calculator.php`"
+      ],
+      [
+       "F-12",
+       "학생별 타임라인",
+       "활동 안 학생의 이벤트를 시간 순으로 보여 주는 관찰 근거",
+       "교사",
+       "`src/Reporting/Observation_Evidence.php`"
+      ],
+      [
+       "F-13",
+       "통계",
+       "기간(일·주·월)·범위(전체·그룹·활동)별 일별 집계, 새로고침 요청",
+       "교사·학생",
+       "`src/Reporting/Statistics_Service.php`"
+      ],
+      [
+       "F-14",
+       "본인 요약",
+       "학생 본인의 최근 관찰 요약과 배포된 평가 활동 목록",
+       "학생",
+       "`src/Addon/Self_View_Page_Handler.php`, `resources/js/self-view.js`"
+      ],
+      [
+       "F-15",
+       "자동 학습 확인",
+       "문제 풀이 중 검증된 확인 문항을 하루 최대 3개, 300초 간격으로 출제. 10분 만료",
+       "학생",
+       "`src/Checks/Check_Service.php`"
+      ],
+      [
+       "F-16",
+       "확인 문항 요약",
+       "학생·교사용 응답 요약(정답·오답·모름·건너뜀·미응답·무효)",
+       "교사·학생",
+       "`src/Rest/Controllers/Checks_Controller.php`"
+      ],
+      [
+       "F-17",
+       "교사 기록",
+       "학생별 관찰 기록 작성·초안·준비·저장·승인·철회, 보고서 포함·제외, 보고서 출력",
+       "교사",
+       "`src/Database/Teacher_Journal.php`, `resources/js/teacher-journal.js`"
+      ],
+      [
+       "F-18",
+       "평가 참여 흐름",
+       "배포된 평가 활동 시작·이어하기·끝내기(`assessment-activities`)",
+       "학생",
+       "`src/Addon/Assessment_Participation.php`"
+      ],
+      [
+       "F-19",
+       "공통 평가 원본",
+       "D-017 공통 평가 흐름에 관찰 결과를 원본으로 제공(`Workflow_Source::load`)",
+       "시스템",
+       "`src/Addon/Workflow_Source.php`"
+      ],
+      [
+       "F-20",
+       "평가 공유",
+       "`oj_assessment_share_providers_v2` 필터로 공동 교사에게 관찰 결과 공유",
+       "교사",
+       "`src/Database/Observation_Share.php`"
+      ],
+      [
+       "F-21",
+       "설정",
+       "보존 기간·추적 URL·자동 학습 확인·활동 판정 구간·가중치",
+       "운영자",
+       "`src/Support/Settings.php`, `src/Addon/Console_Settings_Page_Handler.php`"
+      ],
+      [
+       "F-22",
+       "학교 기본값",
+       "D-013 학교별 수업 기본값 7개 필드, 교사 개인 버전",
+       "교사·운영자",
+       "`src/Support/School_Defaults.php`"
+      ],
+      [
+       "F-23",
+       "운영 상태 패널",
+       "스키마 상태, 정리 결과, 진행 중 정리, 진단 표본",
+       "운영자",
+       "`src/Addon/Operations_Panel.php`"
+      ],
+      [
+       "F-24",
+       "요청 한도",
+       "gate 180, ingest 180, check_next 60, check_summary 60, check_response 120회/60초. 넘으면 429와 Retry-After",
+       "시스템",
+       "`src/Support/Request_Limiter.php`"
+      ],
+      [
+       "F-25",
+       "릴리스 준비 검사",
+       "스키마가 준비되지 않으면 REST 503, 관리자 알림, 사이트 상태 검사",
+       "운영자",
+       "`src/Support/Release_Readiness.php`"
+      ],
+      [
+       "F-26",
+       "개인정보 내보내기·삭제",
+       "WordPress 개인정보 도구와 계정 삭제 연동, 삭제 중 쓰기 차단(423)",
+       "운영자",
+       "`src/Privacy/Personal_Data.php`, `src/Privacy/Privacy_Guard.php`"
+      ],
+      [
+       "F-27",
+       "보존 기간 정리",
+       "원시 이벤트 60일, 확인 문항 60일, 집계 무제한(기본). 100건 배치·8초 예산",
+       "시스템",
+       "`src/Jobs/Retention_Cleanup.php`"
+      ],
+      [
+       "F-28",
+       "감사 기록",
+       "설정 변경을 플랫폼 변경 기록과 `focus_tracker_audit_log`에 남김",
+       "운영자",
+       "`src/Support/Audit_Log.php`"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "기능 상태와 제한"
+   },
+   {
+    "table": {
+     "head": [
+      "기능",
+      "상태",
+      "제한·주의"
+     ],
+     "rows": [
+      [
+       "이벤트 수집·점수",
+       "운영",
+       "브라우저가 숨김·포커스 이벤트를 주지 않는 환경(일부 키오스크, 원격 데스크톱)에서는 지표가 낮게 나오거나 `incomplete`가 된다."
+      ],
+      [
+       "활동 창 판정",
+       "운영",
+       "클라이언트는 5초보다 자주 묻지 않고 요청 시간 초과 5초, 최소 요청 간격 500ms. 서버 시간과 차이가 크면 -5초/+30초 밖 이벤트를 버린다."
+      ],
+      [
+       "자동 학습 확인",
+       "운영(기본 켜짐)",
+       "결과는 집중도 점수에 들어가지 않는다. 문항 생성 원본 64KB, 표본 16개·2000B 제한."
+      ],
+      [
+       "교사 기록",
+       "운영",
+       "보고서 준비는 크론 `focus_tracker_prepare_observation_journal`로 비동기 처리. 크론이 멈추면 '준비 중'에 머문다."
+      ],
+      [
+       "통계",
+       "운영",
+       "집계 범위 시작일은 `focus_tracker_statistics_coverage_since` 이후만 보장"
+      ],
+      [
+       "학교 기본값",
+       "조건부",
+       "Schools API가 있는 플랫폼에서만 **기본값** 메뉴가 보인다."
+      ],
+      [
+       "대규모 학급",
+       "미검증",
+       "MySQL 8 부하 시험에서 학생 10명·채널 20개는 통과, 30/60·60/120은 시간 초과. PHP 초기화가 지배적이며 SQL 비중은 약 4.8%."
+      ],
+      [
+       "작업 트리",
+       "주의",
+       "현재 브랜치 `codex/focus-tracker-mysql8-compat`에 커밋되지 않은 수정(README, DESIGN, 메인 파일, plugin-package, 일부 JS·CSS)이 있다. 본 문서는 작업 트리 기준이다."
+      ]
+     ]
+    }
+   }
+  ],
+  "data": [
+   {
+    "h3": "데이터베이스 테이블"
+   },
+   {
+    "p": "모든 테이블은 `{$wpdb->prefix}focus_tracker_` 접두사를 쓰며 InnoDB다. `Installer`가 `dbDelta`로 만들고 `inspect_schema()`로 필수 열·엔진·유일 인덱스를 검증한다. 시각 열은 밀리초 정밀도(`datetime(3)`)와 정수 밀리초 열(`*_ms`)을 함께 둔다. 정수 열은 비교·정렬에, datetime 열은 사람이 읽는 조회에 쓴다."
+   },
+   {
+    "h4": "focus_tracker_activities"
+   },
+   {
+    "table": {
+     "head": [
+      "열",
+      "형식",
+      "설명"
+     ],
+     "rows": [
+      [
+       "id",
+       "bigint unsigned PK",
+       "활동 ID"
+      ],
+      [
+       "name",
+       "varchar(191)",
+       "활동 이름"
+      ],
+      [
+       "owner_user_id",
+       "bigint unsigned",
+       "만든 교사"
+      ],
+      [
+       "context_type / context_id",
+       "varchar(20) / varchar(160)",
+       "배포 대상 범위(그룹 등). 그룹 필수"
+      ],
+      [
+       "problem_ids",
+       "longtext(JSON)",
+       "대상 문제 ID 목록"
+      ],
+      [
+       "target_pages",
+       "longtext(JSON)",
+       "대상 페이지 범주 목록"
+      ],
+      [
+       "design_version / design_ref",
+       "int / varchar(24)",
+       "배포 당시 관찰 설계 버전과 참조"
+      ],
+      [
+       "observation_policy",
+       "text(JSON)",
+       "관찰 정책 스냅숏"
+      ],
+      [
+       "workflow_snapshot",
+       "longtext(JSON)",
+       "공통 평가 흐름 스냅숏"
+      ],
+      [
+       "starts_at / ends_at",
+       "datetime",
+       "활동 창(UTC)"
+      ],
+      [
+       "weight_focus / weight_selfreg / weight_activity",
+       "decimal(4,1)",
+       "기본 8.0 / 6.0 / 6.0"
+      ],
+      [
+       "status",
+       "varchar",
+       "scheduled, active, closed, deleted"
+      ],
+      [
+       "created_at / updated_at",
+       "datetime",
+       "생성·수정 시각"
+      ]
+     ],
+     "caption": "인덱스: `owner_status`, `context_window(context_type, context_id, starts_at, ends_at)`, `context_end_window(context_type, context_id, ends_at, starts_at)`"
+    }
+   },
+   {
+    "h4": "focus_tracker_participations"
+   },
+   {
+    "table": {
+     "head": [
+      "열",
+      "형식",
+      "설명"
+     ],
+     "rows": [
+      [
+       "id",
+       "bigint PK",
+       "참여(브라우저 세션) ID"
+      ],
+      [
+       "activity_id",
+       "bigint NULL",
+       "대표 활동(여러 활동 연결은 activity_links)"
+      ],
+      [
+       "user_id",
+       "bigint",
+       "학생"
+      ],
+      [
+       "problem_id",
+       "bigint NULL",
+       "문제 페이지일 때 문제 ID"
+      ],
+      [
+       "page_category / page_subtype",
+       "varchar(20) 기본 'unclassified' / varchar(32)",
+       "서명된 페이지 범주"
+      ],
+      [
+       "page_key",
+       "varchar(160)",
+       "범주 안 식별 키(주소 원문 아님)"
+      ],
+      [
+       "page_context_version",
+       "tinyint",
+       "범주 판정 규칙 버전"
+      ],
+      [
+       "session_uid",
+       "varchar(64) UNIQUE",
+       "클라이언트가 만든 세션 식별자"
+      ],
+      [
+       "started_at(3) / started_at_ms",
+       "datetime(3) / bigint",
+       "시작"
+      ],
+      [
+       "last_heartbeat_at(3) / _ms",
+       "datetime(3) / bigint",
+       "마지막 신호"
+      ],
+      [
+       "ended_at(3) / ended_at_ms",
+       "NULL 허용",
+       "종료"
+      ],
+      [
+       "end_reason",
+       "varchar",
+       "pagehide, beacon, timeout, admin_closed"
+      ],
+      [
+       "raw_events_expired",
+       "tinyint",
+       "원시 이벤트가 보존 기간으로 지워졌는지"
+      ],
+      [
+       "has_delivery_gaps",
+       "tinyint",
+       "순번 공백 또는 보관함 넘침 발생"
+      ],
+      [
+       "event_revision",
+       "int",
+       "이벤트가 추가될 때마다 증가(점수 캐시 무효화)"
+      ],
+      [
+       "created_at",
+       "datetime",
+       "생성"
+      ]
+     ],
+     "caption": "인덱스: `activity_user`, `user_started`"
+    }
+   },
+   {
+    "h4": "focus_tracker_events"
+   },
+   {
+    "table": {
+     "head": [
+      "열",
+      "형식",
+      "설명"
+     ],
+     "rows": [
+      [
+       "id",
+       "bigint PK",
+       "이벤트 ID"
+      ],
+      [
+       "participation_id",
+       "bigint",
+       "참여 ID"
+      ],
+      [
+       "sequence_number",
+       "int NULL",
+       "클라이언트 순번(`seq`). 중복 재전송 판별"
+      ],
+      [
+       "event_type",
+       "varchar(20)",
+       "visible, hidden, focus, blur, activity, run, submit, heartbeat, session_start, session_end"
+      ],
+      [
+       "occurred_at(3) / occurred_at_ms",
+       "datetime(3) / bigint",
+       "브라우저 발생 시각"
+      ],
+      [
+       "received_at(3)",
+       "datetime(3)",
+       "서버 수신 시각"
+      ],
+      [
+       "meta",
+       "longtext(JSON)",
+       "허용 키만: visible·focused(bool), len_delta·queue_dropped(int), subtype"
+      ]
+     ],
+     "caption": "인덱스: UNIQUE `participation_sequence(participation_id, sequence_number)`, `participation_type`, `occurred_at`"
+    }
+   },
+   {
+    "h4": "focus_tracker_activity_links"
+   },
+   {
+    "table": {
+     "head": [
+      "열",
+      "형식",
+      "설명"
+     ],
+     "rows": [
+      [
+       "participation_id",
+       "bigint, PK 일부",
+       "참여 ID"
+      ],
+      [
+       "activity_id",
+       "bigint, PK 일부",
+       "연결된 활동"
+      ]
+     ],
+     "caption": "PK `(participation_id, activity_id)`, 인덱스 `activity_participation`. 한 브라우저 세션이 동시에 열린 여러 활동에 기여할 수 있다."
+    }
+   },
+   {
+    "h4": "focus_tracker_scores"
+   },
+   {
+    "table": {
+     "head": [
+      "열",
+      "형식",
+      "설명"
+     ],
+     "rows": [
+      [
+       "activity_id / user_id",
+       "bigint",
+       "UNIQUE `activity_user`, 보조 인덱스 `user_activity`"
+      ],
+      [
+       "total_active_seconds / total_hidden_seconds",
+       "int",
+       "표시 상태 누적 시간"
+      ],
+      [
+       "focus_ratio",
+       "decimal",
+       "화면 활성률"
+      ],
+      [
+       "blur_count",
+       "int",
+       "이탈 횟수"
+      ],
+      [
+       "avg_recovery_seconds",
+       "decimal",
+       "평균 복귀 시간"
+      ],
+      [
+       "activity_window_ratio",
+       "decimal",
+       "입력·제출 활동률"
+      ],
+      [
+       "score_focus / score_selfreg / score_activity / score_total",
+       "decimal(4,1)",
+       "영역 점수와 합계"
+      ],
+      [
+       "activity_eligible / score_eligible",
+       "tinyint",
+       "활동률·점수 산정 가능 여부"
+      ],
+      [
+       "computed_at / cache_signature",
+       "datetime / varchar",
+       "캐시 시각과 서명(VERSION·가중치·event_revision 등)"
+      ],
+      [
+       "finalized",
+       "tinyint",
+       "활동 종료 후 확정"
+      ],
+      [
+       "raw_events_expired / abandoned_without_return / has_observation_gaps / has_delivery_gaps",
+       "tinyint",
+       "품질 표시"
+      ]
+     ]
+    }
+   },
+   {
+    "h4": "focus_tracker_checks"
+   },
+   {
+    "table": {
+     "head": [
+      "열",
+      "형식",
+      "설명"
+     ],
+     "rows": [
+      [
+       "id",
+       "bigint PK",
+       "확인 문항 ID"
+      ],
+      [
+       "user_id / problem_id / submission_id",
+       "bigint",
+       "학생·문제·제출"
+      ],
+      [
+       "context_type / context_id",
+       "기본 'general'",
+       "출제 범위"
+      ],
+      [
+       "problem_hash / source_kind / source_hash",
+       "varchar",
+       "문항 생성 원본 지문(원문 아님)"
+      ],
+      [
+       "candidate_json",
+       "longtext",
+       "출제된 문항과 보기"
+      ],
+      [
+       "issued_at_ms / expires_at_ms",
+       "bigint",
+       "출제·만료(600000ms)"
+      ],
+      [
+       "status",
+       "varchar 기본 pending",
+       "pending, correct, incorrect, unknown, skipped, unanswered, invalidated"
+      ],
+      [
+       "answer_id / response_uid / responded_at_ms",
+       "-",
+       "응답(중복 응답 판별용 uid)"
+      ],
+      [
+       "activity_ids_json / window_start_ms / window_end_ms",
+       "-",
+       "출제 당시 열린 활동"
+      ]
+     ],
+     "caption": "인덱스: `user_issued`, `expiry_status`"
+    }
+   },
+   {
+    "h4": "나머지 테이블"
+   },
+   {
+    "table": {
+     "head": [
+      "테이블",
+      "주요 열",
+      "설명"
+     ],
+     "rows": [
+      [
+       "`focus_tracker_check_states`",
+       "PK user_id, issued_day, issued_today, next_allowed_at_ms",
+       "학생별 하루 출제 수와 다음 출제 가능 시각"
+      ],
+      [
+       "`focus_tracker_daily_statistics`",
+       "user_id, scope_key, scope_type, scope_id, local_day(date), time_zone, metrics_json, source_signature, archived, updated_at",
+       "UNIQUE `user_scope_day(user_id, scope_key, local_day, time_zone)`, 인덱스 `user_day`. 보존 기간이 지난 원시 이벤트 대신 남는 집계"
+      ],
+      [
+       "`focus_tracker_teacher_journal`",
+       "PK (activity_id, user_id), revision, document(longtext JSON), report_members",
+       "교사 기록 문서와 보고서 포함 여부. 인덱스 `user_activity`"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "옵션·설정"
+   },
+   {
+    "table": {
+     "head": [
+      "옵션 이름",
+      "기본값",
+      "설명"
+     ],
+     "rows": [
+      [
+       "`focus_tracker_settings`",
+       "아래 표",
+       "운영 설정 묶음"
+      ],
+      [
+       "`focus_tracker_db_version`",
+       "`FOCUS_TRACKER_VERSION`의 현재 값",
+       "스키마 버전. 다르면 `maybe_install`이 마이그레이션"
+      ],
+      [
+       "`focus_tracker_statistics_coverage_since`",
+       "최초 설치 시각",
+       "통계 보장 시작일. 한 번만 설정"
+      ],
+      [
+       "`focus_tracker_schema_maintenance_lock`",
+       "-",
+       "스키마 작업 잠금(120초 CAS 임대)"
+      ],
+      [
+       "`focus_tracker_schema_retry`",
+       "-",
+       "실패 후 재시도 대기(60초)"
+      ],
+      [
+       "`focus_tracker_schema_health`",
+       "{ready, issues, checkedAtMs}",
+       "10분마다 다시 검사"
+      ],
+      [
+       "`focus_tracker_audit_log`",
+       "[]",
+       "설정 변경 감사 기록"
+      ],
+      [
+       "`focus_tracker_student_participation_defaults`",
+       "-",
+       "과거 일회성 학생 권한 부여 기록"
+      ],
+      [
+       "`focus_tracker_cleanup_status` / `_lock` / `_progress`",
+       "-",
+       "정리 크론 결과·잠금·진행"
+      ],
+      [
+       "`focus_tracker_design_<actor>[_<ref>]`",
+       "-",
+       "교사별 관찰 설계"
+      ],
+      [
+       "`focus_tracker_activity_archive_<id>`",
+       "-",
+       "활동 보관 상태(revision, 이력 최대 100). 1.8.4부터 삭제 시 함께 제거"
+      ],
+      [
+       "`focus_tracker_assessment_<student>_<id>`",
+       "-",
+       "학생의 평가 활동 진행 상태"
+      ],
+      [
+       "`focus_tracker_privacy_<hmac>`",
+       "-",
+       "개인정보 처리 상태(open, open:<ts>, erasing, deleted). 키는 wp_salt 기반 HMAC"
+      ],
+      [
+       "`focus_tracker_limit_*`",
+       "-",
+       "요청 한도 창"
+      ],
+      [
+       "`focus_tracker_diagnostic_sampled_*`",
+       "-",
+       "진단 표본 기록"
+      ]
+     ]
+    }
+   },
+   {
+    "h4": "focus_tracker_settings 필드"
+   },
+   {
+    "table": {
+     "head": [
+      "필드",
+      "기본값",
+      "검증"
+     ],
+     "rows": [
+      [
+       "weight_focus / weight_selfreg / weight_activity",
+       "8 / 6 / 6",
+       "0 이상 decimal(4,1)"
+      ],
+      [
+       "retention_days",
+       "60",
+       "원시 이벤트 보존 일수"
+      ],
+      [
+       "check_retention_days",
+       "60",
+       "확인 문항·응답 보존 일수"
+      ],
+      [
+       "aggregate_retention_days",
+       "0(무제한)",
+       "유한 값이면 위 두 값보다 커야 한다"
+      ],
+      [
+       "tracked_url_patterns",
+       "정규식 3개(문제·제출 경로, `oj-addons` 목록, 사이트 루트)",
+       "정규식 유효성 검사"
+      ],
+      [
+       "page_scope_version",
+       "1",
+       "범주 규칙 버전"
+      ],
+      [
+       "activity_window_seconds",
+       "30",
+       "입력·제출 활동 판정 구간"
+      ],
+      [
+       "checks_enabled",
+       "true",
+       "자동 학습 확인"
+      ],
+      [
+       "check_cooldown_seconds",
+       "300",
+       "문항 사이 최소 간격"
+      ],
+      [
+       "check_daily_limit",
+       "3",
+       "학생별 하루 최대 문항"
+      ]
+     ],
+     "caption": "변경은 플랫폼 변경 기록(SITE_POLICY_LABELS)과 `Audit_Log`에 남는다."
+    }
+   },
+   {
+    "h3": "메타·임시 데이터"
+   },
+   {
+    "ul": [
+     "사용자 메타·포스트 메타는 쓰지 않는다. 학생별 상태는 테이블이나 옵션(`focus_tracker_assessment_*`)에 둔다.",
+     "요청 한도는 transient가 아니라 `focus_tracker_limit_*` 옵션 창으로 관리한다. 객체 캐시가 없는 사이트에서도 원자적으로 동작하게 하기 위함이다.",
+     "클라이언트 localStorage: 이벤트 보관함(최대 1000개·24시간), `session_uid`, 순번 `seq`, 활동 창 임대 결과. 계정이 바뀌면 `focus_tracker_account_changed`로 거부되어 비워진다.",
+     "크론: 일일 `focus_tracker_cleanup`, 이어 하기 단일 이벤트 `focus_tracker_cleanup_continue`(30초·300초 뒤), 교사 기록 준비 `focus_tracker_prepare_observation_journal`."
+    ]
+   },
+   {
+    "h3": "JSON 스키마"
+   },
+   {
+    "h4": "POST /events 요청 본문"
+   },
+   {
+    "code": "{\n  \"session_uid\": \"A-Za-z0-9_- 1~64자\",\n  \"session_started_at\": 1765070000000,\n  \"user_id\": 25,\n  \"page_context\": \"서명된 페이지 범주 토큰\",\n  \"problem_id\": 1001,\n  \"context_type\": \"general\",\n  \"context_id\": null,\n  \"events\": [\n    {\"seq\": 12, \"type\": \"hidden\", \"occurred_at\": 1765070000123,\n     \"meta\": {\"visible\": false, \"focused\": false}},\n    {\"seq\": 13, \"type\": \"activity\", \"occurred_at\": 1765070004000,\n     \"meta\": {\"len_delta\": 3, \"subtype\": \"edit\"}}\n  ]\n}"
+   },
+   {
+    "p": "`user_id`가 현재 로그인 사용자와 다르면 `focus_tracker_account_changed`(403)로 거부해 이전 계정의 보관함이 새 계정 기록으로 섞이지 않게 한다. `page_context` 토큰의 발급·만료 시각 밖 이벤트는 개인정보 정책상 버린다(`policyDropped`). 순번 0과 2147483648은 서버가 논리 세션 시작·끝 이벤트에 쓰는 예약 값이다."
+   },
+   {
+    "p": "본문은 512KiB, 이벤트 500개 이하. 시각은 서버 기준 -5초~+30초를 벗어나면 정책상 버리고, 보관함에서 24시간이 지난 이벤트도 버린다. 응답은 `{stored, acknowledged: true, policyDropped, participation_id | participation_ids}`다. `acknowledged`가 참이면 클라이언트는 해당 순번을 보관함에서 지운다."
+   },
+   {
+    "h4": "활동 표현(GET /activities)"
+   },
+   {
+    "code": "{\n  \"id\": 41, \"archived\": false, \"archiveRevision\": 0,\n  \"name\": \"3반 반복문 관찰\", \"contextType\": \"group\", \"contextId\": \"17\",\n  \"legacyTarget\": false, \"problemIds\": [1001, 1002],\n  \"targetPages\": [\"problem\", \"submission\"],\n  \"designVersion\": 3, \"designRef\": \"a1b2c3\", \"participationManaged\": true,\n  \"startsAt\": \"2026-12-07T01:00:00Z\", \"endsAt\": \"2026-12-07T02:00:00Z\",\n  \"weights\": {\"focus\": 8, \"selfreg\": 6, \"activity\": 6},\n  \"status\": \"active\", \"effectiveStatus\": \"active\", \"canEditSchedule\": true\n}"
+   },
+   {
+    "h4": "점수 품질 상태"
+   },
+   {
+    "table": {
+     "head": [
+      "값",
+      "뜻"
+     ],
+     "rows": [
+      [
+       "provisional",
+       "활동 진행 중, 임시 계산"
+      ],
+      [
+       "complete",
+       "활동 종료 후 공백 없이 계산"
+      ],
+      [
+       "incomplete",
+       "관측 공백·전송 공백이 있어 일부만 계산"
+      ],
+      [
+       "no_data",
+       "관측 자료 없음(미참여로 단정하지 않음)"
+      ],
+      [
+       "unavailable",
+       "계산 불가(스키마·권한 문제)"
+      ],
+      [
+       "archived",
+       "보관된 활동"
+      ]
+     ]
+    }
+   },
+   {
+    "h4": "교사 기록 문서"
+   },
+   {
+    "code": "{\n  \"revision\": 4,\n  \"status\": \"draft | prepared | approved\",\n  \"summary\": \"교사가 쓴 관찰 요약\",\n  \"evidence\": [{\"kind\": \"metric\", \"key\": \"focus_ratio\", \"value\": 0.91}],\n  \"includeInReport\": true\n}"
+   },
+   {
+    "note": "교사 기록 문서의 정확한 필드 이름은 `Teacher_Journal.php`의 정규화 함수를 기준으로 하며, 위 예시는 주요 구조만 보인 것이다(필드 전체는 추정)."
+   }
+  ],
+  "code": [
+   {
+    "h3": "파일 구조"
+   },
+   {
+    "table": {
+     "head": [
+      "경로",
+      "역할"
+     ],
+     "rows": [
+      [
+       "`focus-tracker.php`",
+       "플러그인 헤더, 상수, 활성화 검사(플랫폼 버전·API·계약 클래스), 비활성화 훅, `Core\\Plugin` 부팅"
+      ],
+      [
+       "`plugin-package.php`",
+       "패키지 메타(version은 헤더와 동일, 1.8.4)"
+      ],
+      [
+       "`uninstall.php`",
+       "테이블 9개 삭제와 옵션·크론 정리"
+      ],
+      [
+       "`src/Core/`",
+       "`Plugin`(훅 등록), `Autoloader`(PSR-4 형 `FocusTracker\\` 접두사)"
+      ],
+      [
+       "`src/Addon/`",
+       "플랫폼 등록(`Oj_Platform_Registration`), 콘솔 페이지 처리기(대시보드·기본값·설정), 본인 요약 페이지, 평가 참여·작업공간·Workflow Source, 운영 상태 패널, 런타임 브리지, 맥락 해석"
+      ],
+      [
+       "`src/Admin/Settings_Page.php`",
+       "설정 저장 처리(`admin-post`)와 렌더링 보조"
+      ],
+      [
+       "`src/Database/`",
+       "설치·스키마 점검(`Installer`), 저장소(활동·참여·이벤트·점수·확인·통계), 관찰 설계·대상·공유·참여 기록, 보관, 교사 기록"
+      ],
+      [
+       "`src/Rest/`",
+       "`Api`(라우트 등록)와 컨트롤러 10개"
+      ],
+      [
+       "`src/Scoring/`",
+       "`Score_Calculator`(순수 계산), `Activity_Score_Service`(캐시·확정)"
+      ],
+      [
+       "`src/Tracking/`",
+       "`Page_Context`, `Activity_Window_Gate`, `Site_Asset_Config_Provider`, `Tracked_Page_Enqueuer`"
+      ],
+      [
+       "`src/Checks/`",
+       "자동 학습 확인 출제(`Check_Service`)와 검증된 문항 생성기"
+      ],
+      [
+       "`src/Reporting/`",
+       "통계 서비스, 관찰 근거(타임라인)"
+      ],
+      [
+       "`src/Privacy/`",
+       "WordPress 개인정보 연동(`Personal_Data`), 쓰기 차단·묘비(`Privacy_Guard`)"
+      ],
+      [
+       "`src/Jobs/Retention_Cleanup.php`",
+       "보존 기간 정리 크론"
+      ],
+      [
+       "`src/Support/`",
+       "권한, 설정, 학교 기본값, 학생 기본 권한, 요청 한도, 시계, 진단, 감사 기록, 릴리스 준비 검사"
+      ],
+      [
+       "`resources/js/`",
+       "학생: `tracker.js`, `activity-gate.js`, `checks.js`, `self-view.js`, `assessment-workspace.js`. 교사: `dashboard.js`, `observation-workspace.js`, `observation-report.js`, `teacher-journal.js`, `statistics.js`"
+      ],
+      [
+       "`resources/css/`",
+       "`console.css`, `workspace.css`, `statistics.css`, `activity-status.css`, `checks.css`, `notice.css`, `public.css`"
+      ],
+      [
+       "`docs/`",
+       "DESIGN, MYSQL8-LOAD, DB-OPTIMIZATION, VERIFICATION, RC-ACCEPTANCE, REAL-WORDPRESS"
+      ],
+      [
+       "`tests/`",
+       "PHP 단위·통합 검사, Node 클라이언트·브라우저 검사, `real-wordpress/` 실제 MySQL 8 검사(패키지에서 제외)"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "주요 클래스·함수"
+   },
+   {
+    "table": {
+     "head": [
+      "클래스",
+      "주요 메서드",
+      "설명"
+     ],
+     "rows": [
+      [
+       "`Core\\Plugin`",
+       "`boot()`",
+       "설치 점검, REST, 개인정보, 크론, 사이트 자산, 플랫폼 등록 훅 연결"
+      ],
+      [
+       "`Database\\Installer`",
+       "`maybe_install()`, `inspect_schema()`",
+       "`plugins_loaded`(12)에서 버전 비교 후 `dbDelta`. 잠금 옵션 CAS로 한 요청만 실행, 실패 시 60초 대기"
+      ],
+      [
+       "`Support\\Release_Readiness`",
+       "`rest_pre_dispatch` 가드",
+       "스키마가 준비되지 않으면 `focus-tracker/v1` 요청을 503(`focus_tracker_schema_unavailable`)으로 막음. 관리자 알림·사이트 상태 검사 추가"
+      ],
+      [
+       "`Tracking\\Page_Context`",
+       "`from_payload()`, `verify()`, `context()`, `columns()`",
+       "서명 토큰 발급·검증(24시간, wp_salt), 문제 ID 일치 검사(`focus_tracker_page_mismatch`)"
+      ],
+      [
+       "`Tracking\\Activity_Window_Gate`",
+       "상태 계산",
+       "현재 열린 활동 창과 다음 변경 시각을 계산해 임대(lease 10초) 발급"
+      ],
+      [
+       "`Rest\\Controllers\\Events_Controller`",
+       "`process()`",
+       "검증 → 개인정보 컷오프 → 트랜잭션 안에서 참여 행 확보 → 기존 순번 제외 후 삽입 → 링크 → 응답"
+      ],
+      [
+       "`Database\\Event_Repository`",
+       "`VALID_TYPES`, 배치 삽입",
+       "허용 이벤트 종류와 meta 정제"
+      ],
+      [
+       "`Database\\Participation_Repository`",
+       "`find_by_session_uid()` 등",
+       "참여 행 생성·마지막 신호 갱신·시간 초과 종료"
+      ],
+      [
+       "`Scoring\\Score_Calculator`",
+       "`VERSION = '4'`, 계산",
+       "표시 구간·복귀 시간·활동 구간을 구간표로 점수화"
+      ],
+      [
+       "`Scoring\\Activity_Score_Service`",
+       "캐시 조회·재계산·확정",
+       "`cache_signature`가 다르면 재계산, 종료 활동은 finalized"
+      ],
+      [
+       "`Checks\\Check_Service`",
+       "출제·응답·만료",
+       "하루 한도·간격 검사, 만료 처리(후보 조회 후 ID별 UPDATE)"
+      ],
+      [
+       "`Privacy\\Privacy_Guard`",
+       "`cutoff()`, 상태 전환",
+       "삭제 중(erasing)이면 쓰기 거부(423 `focus_tracker_privacy_locked`), 삭제 후 묘비로 옛 보관함 재생 차단"
+      ],
+      [
+       "`Privacy\\Personal_Data`",
+       "exporter·eraser",
+       "100건씩 내보내기·삭제"
+      ],
+      [
+       "`Jobs\\Retention_Cleanup`",
+       "`maybe_schedule()`, 실행",
+       "배치 100, 8초 예산, 남으면 30초/300초 뒤 이어 하기"
+      ],
+      [
+       "`Support\\Request_Limiter`",
+       "`hit()`",
+       "범주별 60초 창 한도, 429와 `Retry-After`"
+      ],
+      [
+       "`Addon\\Oj_Platform_Registration`",
+       "매니페스트 빌드",
+       "권한·콘솔 페이지·로컬 내비·공개 페이지·사이트 자산·평가 원본 등록"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "REST 엔드포인트"
+   },
+   {
+    "p": "네임스페이스는 `focus-tracker/v1`이다. 모든 경로는 로그인과 해당 애드온 권한을 요구하고 `X-WP-Nonce`(쿠키 인증)를 쓴다. `/events`는 `sendBeacon` 전송을 위해 쿼리 매개변수 `_wpnonce`도 받는다."
+   },
+   {
+    "table": {
+     "head": [
+      "메서드",
+      "경로",
+      "권한",
+      "설명"
+     ],
+     "rows": [
+      [
+       "GET/POST",
+       "`/observation-design`",
+       "manage",
+       "내 관찰 설계 읽기·저장"
+      ],
+      [
+       "GET",
+       "`/activities`",
+       "view",
+       "관찰 활동 목록(활동 표현 JSON)"
+      ],
+      [
+       "POST",
+       "`/activities`",
+       "manage",
+       "활동 배포. name, context_type/context_id(그룹 필수), problem_ids, target_pages, starts_at, ends_at, design_ref, design_revision, scope"
+      ],
+      [
+       "PUT/PATCH",
+       "`/activities/{id}`",
+       "manage(소유·공유 확인)",
+       "이름·일정 수정"
+      ],
+      [
+       "DELETE",
+       "`/activities/{id}`",
+       "authorize_delete",
+       "활동 삭제(`focus_tracker_delete_failed`)"
+      ],
+      [
+       "POST",
+       "`/activities/{id}/archive`",
+       "manage",
+       "보관·복원(revision 검사)"
+      ],
+      [
+       "GET",
+       "`/activities/{id}/receipts`",
+       "view",
+       "참여 기록(`focus_tracker_receipts_unavailable`)"
+      ],
+      [
+       "GET",
+       "`/activities/{id}/scores`",
+       "view",
+       "학생별 점수·품질 상태"
+      ],
+      [
+       "GET",
+       "`/activities/{id}/participants/{user_id}/timeline`",
+       "can_view_participant",
+       "학생 타임라인"
+      ],
+      [
+       "POST",
+       "`/activities/{id}/teacher-journal`",
+       "manage",
+       "action: open, download, draft, prepare, save, approve, withdraw, include, exclude, settings, report, next"
+      ],
+      [
+       "GET",
+       "`/contexts`",
+       "manage",
+       "배포 가능한 그룹 목록(`focus_tracker_roster_unavailable`)"
+      ],
+      [
+       "POST",
+       "`/events`",
+       "participate",
+       "이벤트 수집(본문 512KiB·500개 이하)"
+      ],
+      [
+       "POST",
+       "`/tracking/state`",
+       "participate",
+       "활동 창 상태와 임대, `pageContextToken` 갱신(본문 8KiB 이하)"
+      ],
+      [
+       "GET",
+       "`/me/summary`",
+       "view_self",
+       "본인 요약"
+      ],
+      [
+       "GET",
+       "`/me/statistics`",
+       "view_self",
+       "본인 통계(period, date, context_type/id, refresh)"
+      ],
+      [
+       "GET",
+       "`/statistics`",
+       "view",
+       "교사 통계(`focus_tracker_statistics_denied`)"
+      ],
+      [
+       "POST",
+       "`/checks/next`",
+       "participate",
+       "다음 확인 문항 요청"
+      ],
+      [
+       "POST",
+       "`/checks/{id}/response`",
+       "participate",
+       "응답 제출(response_uid로 중복 방지)"
+      ],
+      [
+       "GET",
+       "`/checks/summary`",
+       "participate 또는 view",
+       "확인 문항 요약"
+      ],
+      [
+       "GET",
+       "`/assessment-activities`",
+       "participate",
+       "나에게 배포된 평가 활동"
+      ],
+      [
+       "POST",
+       "`/assessment-activities/{id}/start` · `/resume` · `/end`",
+       "participate",
+       "평가 활동 시작·이어하기·끝내기"
+      ],
+      [
+       "POST",
+       "`/workflow/{evaluation}`",
+       "manage",
+       "공통 평가 흐름 연동 동작"
+      ]
+     ]
+    }
+   },
+   {
+    "h4": "오류 코드"
+   },
+   {
+    "table": {
+     "head": [
+      "코드",
+      "HTTP",
+      "뜻"
+     ],
+     "rows": [
+      [
+       "`focus_tracker_forbidden`",
+       "403",
+       "권한 없음·본인 세션 아님"
+      ],
+      [
+       "`focus_tracker_not_found`",
+       "404",
+       "활동 없음"
+      ],
+      [
+       "`focus_tracker_context_denied`",
+       "403",
+       "그룹 범위 권한 없음"
+      ],
+      [
+       "`focus_tracker_group_required`",
+       "400",
+       "배포 시 그룹 미선택"
+      ],
+      [
+       "`focus_tracker_rate_limited`",
+       "429",
+       "요청 한도 초과(Retry-After)"
+      ],
+      [
+       "`focus_tracker_bad_nonce`",
+       "403",
+       "nonce 만료"
+      ],
+      [
+       "`focus_tracker_account_changed`",
+       "403",
+       "보관함 계정과 로그인 계정 불일치"
+      ],
+      [
+       "`focus_tracker_invalid_payload`",
+       "400",
+       "본문 형식 오류"
+      ],
+      [
+       "`focus_tracker_payload_too_large`",
+       "413",
+       "본문 크기 초과"
+      ],
+      [
+       "`focus_tracker_privacy_locked`",
+       "423",
+       "개인정보 삭제 진행 중"
+      ],
+      [
+       "`focus_tracker_page_mismatch`",
+       "400",
+       "페이지 토큰과 문제 정보 불일치"
+      ],
+      [
+       "`focus_tracker_activity_closed`",
+       "409",
+       "종료된 활동"
+      ],
+      [
+       "`focus_tracker_activity_archived`",
+       "409",
+       "보관된 활동 수정 시도"
+      ],
+      [
+       "`focus_tracker_store_failed`",
+       "500",
+       "저장 실패(재시도 대상)"
+      ],
+      [
+       "`focus_tracker_schema_unavailable`",
+       "503",
+       "스키마 준비 안 됨"
+      ],
+      [
+       "`focus_tracker_schedule_unavailable`",
+       "409/503",
+       "일정 수정 불가(잠금 실패 등)"
+      ],
+      [
+       "`focus_tracker_check_not_found`",
+       "404",
+       "확인 문항 없음·만료"
+      ],
+      [
+       "`focus_tracker_update_failed` / `delete_failed`",
+       "500",
+       "수정·삭제 실패"
+      ],
+      [
+       "`focus_tracker_unauthenticated`",
+       "401",
+       "로그인 필요"
+      ]
+     ],
+     "caption": "HTTP 상태 중 일부(409/413/500 구분)는 컨트롤러별로 다를 수 있으며 표는 대표값이다."
+    }
+   },
+   {
+    "h3": "AJAX·폼 액션"
+   },
+   {
+    "table": {
+     "head": [
+      "액션",
+      "nonce",
+      "권한",
+      "되돌아가는 경로"
+     ],
+     "rows": [
+      [
+       "`admin-post.php?action=focus_tracker_settings_save`",
+       "`focus_tracker_settings_nonce`",
+       "settings",
+       "`/oj-console/addons/focus-tracker/settings`"
+      ],
+      [
+       "`admin-post.php?action=focus_tracker_defaults_save`",
+       "`focus_tracker_defaults_nonce`",
+       "manage(학교 기본값 저장은 학교 관리 권한 추가 확인)",
+       "`/oj-console/addons/focus-tracker/defaults`"
+      ]
+     ],
+     "caption": "`admin-ajax.php`는 쓰지 않는다. 화면 동작은 모두 REST로 처리한다."
+    }
+   },
+   {
+    "h3": "훅·필터·플랫폼 계약"
+   },
+   {
+    "p": "평가 성적표 후보는 현재 교사 계정·관리/보기 권한·소유 활동·활성 그룹 보고서 문맥을 확인한 뒤 `scheduled/active/closed` 중 유효한 `workflow_snapshot`을 가진 그룹 활동만 반환한다. 후보 식별자는 `focus.activity:<id>`이며 학생 명단·관찰 이벤트·점수 기록이 없어도 후보 메타데이터를 반환한다. `focus_tracker_activity_archive_<id>`의 보관 상태는 `gradebook_default=false`로 기본 목록에서 제외하되 교사 직접 선택 이력에는 남길 수 있다. 일반 관찰 결과만 있는 활동을 공통 평가 성적으로 자동 환산하지 않으며 실제 점수는 공통 평가 결과가 있는 경우만 투영한다."
+   },
+   {
+    "table": {
+     "head": [
+      "종류",
+      "이름",
+      "용도"
+     ],
+     "rows": [
+      [
+       "action",
+       "`plugins_loaded`(12)",
+       "`Installer::maybe_install()`"
+      ],
+      [
+       "action",
+       "`rest_api_init`",
+       "`Api` 라우트 등록"
+      ],
+      [
+       "filter",
+       "`rest_pre_dispatch`",
+       "스키마 미준비 시 503"
+      ],
+      [
+       "action",
+       "`admin_notices`",
+       "스키마 문제 관리자 알림"
+      ],
+      [
+       "filter",
+       "`site_status_tests`",
+       "사이트 상태 검사 추가"
+      ],
+      [
+       "filter",
+       "`wp_privacy_personal_data_exporters` / `_erasers`",
+       "개인정보 내보내기·삭제(페이지 100)"
+      ],
+      [
+       "action",
+       "`delete_user`, `deleted_user`, `wpmu_delete_user`",
+       "계정 삭제 시 기록 삭제"
+      ],
+      [
+       "action",
+       "`wp_enqueue_scripts`",
+       "테마 대체 추적 스크립트(`Tracked_Page_Enqueuer`)"
+      ],
+      [
+       "cron",
+       "`focus_tracker_cleanup`(daily), `focus_tracker_cleanup_continue`",
+       "보존 기간 정리"
+      ],
+      [
+       "cron",
+       "`focus_tracker_prepare_observation_journal`",
+       "교사 기록 보고서 준비"
+      ],
+      [
+       "filter",
+       "`oj_assessment_share_providers_v2`",
+       "평가 공유 제공자"
+      ],
+      [
+       "filter",
+       "`oj_platform_unprivileged_addon_capabilities`",
+       "학생 기본 참여 권한"
+      ],
+      [
+       "플랫폼",
+       "`registerAssessmentWorkflowSource(Workflow_Source::load)`",
+       "공통 평가 원본"
+      ],
+      [
+       "플랫폼",
+       "`registerParticipationSource(Assessment_Participation::authorize)`",
+       "참여 규칙"
+      ],
+      [
+       "플랫폼",
+       "`registerLearningWorkspace('집중도 관찰 평가')`",
+       "학생 할 일·제출함 연결"
+      ],
+      [
+       "플랫폼",
+       "consolePage `/oj-console/addons/focus-tracker`(VIEW), 메뉴 \"집중도 관찰\"(classes, 96)",
+       "콘솔 진입"
+      ],
+      [
+       "플랫폼",
+       "로컬 내비: 활동(10), 기본값(80, MANAGE, Schools API 있을 때), 설정(90, SETTINGS)",
+       "설정 구획은 마지막"
+      ],
+      [
+       "플랫폼",
+       "publicPage `/oj-addons/focus-tracker/me`(VIEW_SELF), publicMenu \"내 집중도 요약\"(60, learner)",
+       "학생 화면"
+      ],
+      [
+       "플랫폼",
+       "siteAsset 추적 묶음(activity-gate.js, tracker.js, checks.js), 설정 `focus-tracker-config`",
+       "`Site_Asset_Config_Provider`가 nonce·토큰·주기를 주입"
+      ],
+      [
+       "플랫폼",
+       "privacyData `addon.focus_tracker.learning_records`",
+       "플랫폼 개인정보 목록"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "권한 검사"
+   },
+   {
+    "ul": [
+     "모든 REST `permission_callback`은 `Support\\Capabilities`의 선언 키를 플랫폼 `AddonCapabilityKeyV1`로 검사한다. WordPress 권한(`manage_options` 등)으로는 열리지 않는다.",
+     "활동 단위 검사: 소유 교사, 공유받은 교사(`Observation_Share`), 그룹 범위 권한(`Context_Resolver`)을 모두 확인한다. 학생 타임라인은 `can_view_participant`로 해당 학생이 활동 대상인지 추가 확인한다.",
+     "학생 쓰기(`/events`, `/tracking/state`, `/checks/*`)는 본인 세션(`session_uid` 소유자)과 페이지 토큰 서명을 확인한다. 다른 사람의 세션 UID와 충돌하면 403.",
+     "평가 참여(`/assessment-activities/*`)는 플랫폼 참여 규칙 `Assessment_Participation::authorize`로 배포 대상 여부를 확인한다.",
+     "설정·기본값 폼은 nonce와 권한을 모두 확인하고, 실패 시 콘솔 경로로 오류 표시와 함께 돌아간다.",
+     "요청 한도는 권한 검사 뒤에 적용해 권한 없는 요청이 한도를 소모하지 않게 한다(추정, `Request_Limiter` 호출 위치 기준)."
+    ]
+   }
+  ],
+  "flows": [
+   {
+    "h3": "교사 흐름"
+   },
+   {
+    "ol": [
+     "콘솔 **수업 › 집중도 관찰**을 연다. 첫 화면은 관찰 목록(T1)이며 진행 중·예정·종료 활동과 주 행동 **새 관찰 배포**가 보인다.",
+     "**내 관찰 설계**에서 대상 페이지 범주, 가중치, 관찰 정책을 고르고 **작업본 저장**을 누른다. 학교 기본값이 있으면 그 값에서 시작한다.",
+     "**새 관찰 배포**를 누르면 배포 시트(T3)가 열린다. 그룹(필수), 대상 문제, 시작·종료 시각을 정하고 **배포 확정**을 누른다. 그룹을 고르지 않으면 `focus_tracker_group_required` 오류 문구가 시트 안에 표시된다.",
+     "진행 중에는 활동 행의 **현황 새로고침**으로 참여 기록(접속·이탈·공백)을 확인한다. 실시간 푸시는 없고 새로고침 기반이다.",
+     "필요하면 **활동 시간 수정**으로 종료 시각을 늦추거나 당긴다. 다른 교사가 동시에 고치면 한쪽만 반영되고 다른 쪽은 최신 값을 다시 불러온다.",
+     "종료 후 활동을 열어 학생별 화면 활성률·이탈 횟수·평균 복귀시간·입력·제출 활동률·참여 지표를 본다. 학생 이름을 누르면 타임라인이 열린다.",
+     "교사 기록에서 학생별 관찰 메모를 쓰고 **보고서 준비** → **승인**한다. 승인된 기록만 보고서·공통 평가 흐름에 포함된다.",
+     "학기 정리 시 활동을 **보관**한다. 보관된 활동은 수정할 수 없고 복원할 수 있다."
+    ]
+   },
+   {
+    "h3": "학생 흐름"
+   },
+   {
+    "ol": [
+     "로그인한 학생이 추적 대상 페이지(문제 풀이 등)를 열면 사이트 자산 묶음이 실린다.",
+     "`activity-gate.js`가 `/tracking/state`로 지금 열린 관찰 활동이 있는지 묻는다. 없으면 이벤트를 모으지 않고, 다음 확인 시각까지 기다린다.",
+     "활동이 열려 있으면 화면 구석에 \"집중도 관찰 · 기록 중\" 표시가 나타나고 `tracker.js`가 이벤트를 모은다. 표시를 누르면 **기록 안내**(무엇을 기록하고 무엇을 기록하지 않는지)가 열린다.",
+     "이벤트는 묶어서 `/events`로 보내고, 실패하면 보관함에 남겼다가 다음 기회에 보낸다. 페이지를 닫을 때는 `sendBeacon`으로 마지막 묶음을 보낸다.",
+     "자동 학습 확인이 켜져 있으면 문제 풀이 중 확인 문항 카드가 나타난다. 답하거나 건너뛸 수 있고 10분 뒤 만료된다.",
+     "배포된 평가 활동은 할 일 목록과 **내 집중도 요약**의 \"배정된 평가 활동\"에서 **시작** · **이어하기** · **끝내기**로 진행한다.",
+     "**내 집중도 요약**에서 본인 기록 요약과 일별 통계를 본다. 자료가 없으면 \"관측 자료가 없습니다. 미참여로 단정할 수 없습니다.\"가 표시된다."
+    ]
+   },
+   {
+    "p": "관찰 기록 안내는 로그인·participate 권한·추적 대상 페이지와 유효한 서명 문맥을 갖추고, 서버가 현재 학생/활동/그룹·시간·보관 상태를 확인해 활성 임대를 내준 경우에만 나타난다. 비활성 학급, 예정 활동, 관련 없는 페이지, 보관·수동 종료·임대 만료, 로딩·통신 오류에는 안내를 상시 표시하지 않는다. 플랫폼의 평가 이탈 감지·허용 페이지 제어와 이 관찰 임대는 별도 계약이므로 공통 평가 정책을 켰다는 이유만으로 집중도 관찰 배너를 띄우지 않는다."
+   },
+   {
+    "h3": "운영자 흐름"
+   },
+   {
+    "ol": [
+     "ZIP 업로드 후 활성화한다. 플랫폼 버전·API·계약 클래스가 부족하면 활성화 화면에 이유가 표시되고 중단된다.",
+     "첫 요청에서 스키마가 만들어진다. 콘솔 **설정 › 운영 상태**에서 스키마 상태가 '준비됨'인지 확인한다. 아니면 문제 목록(엔진이 InnoDB가 아님, 인덱스 없음 등)을 보고 조치한다.",
+     "**설정**에서 보존 기간, 추적 URL 패턴, 자동 학습 확인 한도, 활동 판정 구간을 저장한다. 변경은 감사 기록에 남는다.",
+     "콘솔 **역할과 권한 › 애드온 권한**에서 교사에게 view·manage, 학생에게 participate·view_self를 준다.",
+     "정리 크론 결과(지운 이벤트 수, 이어 하기 예약 여부)를 운영 상태 패널에서 확인한다. WP-Cron이 멈춘 사이트는 서버 크론을 설정한다.",
+     "개인정보 요청은 WordPress **도구 › 개인정보 내보내기/삭제**로 처리한다."
+    ]
+   },
+   {
+    "h3": "상태 전이"
+   },
+   {
+    "h4": "관찰 활동"
+   },
+   {
+    "table": {
+     "head": [
+      "현재",
+      "사건",
+      "다음"
+     ],
+     "rows": [
+      [
+       "(없음)",
+       "배포 확정(시작 시각이 미래)",
+       "scheduled"
+      ],
+      [
+       "(없음)",
+       "배포 확정(시작 시각이 지금 이전)",
+       "active"
+      ],
+      [
+       "scheduled",
+       "시작 시각 도달(`effectiveStatus` 계산)",
+       "active"
+      ],
+      [
+       "active",
+       "종료 시각 도달",
+       "closed"
+      ],
+      [
+       "scheduled/active",
+       "일정 수정",
+       "시각에 따라 scheduled/active/closed"
+      ],
+      [
+       "임의",
+       "삭제",
+       "deleted(정리 대상)"
+      ],
+      [
+       "closed",
+       "보관",
+       "archived 표시(옵션 상태), 복원 시 closed"
+      ]
+     ]
+    }
+   },
+   {
+    "h4": "참여(브라우저 세션)"
+   },
+   {
+    "table": {
+     "head": [
+      "현재",
+      "사건",
+      "다음"
+     ],
+     "rows": [
+      [
+       "(없음)",
+       "첫 이벤트 묶음 저장",
+       "열림(ended_at NULL)"
+      ],
+      [
+       "열림",
+       "heartbeat 수신",
+       "열림(last_heartbeat 갱신)"
+      ],
+      [
+       "열림",
+       "pagehide/beacon의 session_end",
+       "종료(end_reason pagehide/beacon)"
+      ],
+      [
+       "열림",
+       "45초 넘게 신호 없음(정리 시 재확인 UPDATE)",
+       "종료(timeout)"
+      ],
+      [
+       "열림",
+       "교사 활동 종료·삭제",
+       "종료(admin_closed)"
+      ]
+     ]
+    }
+   },
+   {
+    "h4": "확인 문항"
+   },
+   {
+    "table": {
+     "head": [
+      "현재",
+      "사건",
+      "다음"
+     ],
+     "rows": [
+      [
+       "pending",
+       "정답 응답",
+       "correct"
+      ],
+      [
+       "pending",
+       "오답 응답",
+       "incorrect"
+      ],
+      [
+       "pending",
+       "모름 선택",
+       "unknown"
+      ],
+      [
+       "pending",
+       "건너뛰기",
+       "skipped"
+      ],
+      [
+       "pending",
+       "10분 경과",
+       "unanswered"
+      ],
+      [
+       "임의",
+       "문항 원본 변경·활동 삭제",
+       "invalidated"
+      ]
+     ]
+    }
+   },
+   {
+    "h4": "개인정보 상태"
+   },
+   {
+    "table": {
+     "head": [
+      "현재",
+      "사건",
+      "다음"
+     ],
+     "rows": [
+      [
+       "open",
+       "삭제 요청 시작",
+       "erasing(쓰기 423)"
+      ],
+      [
+       "erasing",
+       "배치 삭제 완료",
+       "deleted(묘비, 옛 보관함 재생 차단)"
+      ],
+      [
+       "deleted",
+       "새 기록 시작",
+       "open:<ts>(ts 이후 이벤트만 허용)"
+      ]
+     ]
+    }
+   },
+   {
+    "h4": "교사 기록"
+   },
+   {
+    "table": {
+     "head": [
+      "현재",
+      "사건",
+      "다음"
+     ],
+     "rows": [
+      [
+       "(없음)",
+       "open/draft",
+       "draft"
+      ],
+      [
+       "draft",
+       "prepare(크론 준비)",
+       "prepared"
+      ],
+      [
+       "prepared",
+       "approve",
+       "approved(보고서 포함 가능)"
+      ],
+      [
+       "approved",
+       "withdraw",
+       "draft"
+      ]
+     ],
+     "caption": "상태 이름은 `teacher-journal` action 목록에서 유추한 것이며 내부 값은 다를 수 있다(추정)."
+    }
+   }
+  ],
+  "ui": [
+   {
+    "h3": "화면 목록"
+   },
+   {
+    "table": {
+     "head": [
+      "화면",
+      "경로",
+      "D-015 유형",
+      "권한"
+     ],
+     "rows": [
+      [
+       "관찰 목록(대시보드)",
+       "`/oj-console/addons/focus-tracker`",
+       "T1 목록",
+       "view"
+      ],
+      [
+       "관찰 활동 작업대",
+       "대시보드 안 활동 열기",
+       "T2 항목 작업대 / T4 제출 현황·평가",
+       "view·manage"
+      ],
+      [
+       "관찰 배포 시트",
+       "대시보드 **새 관찰 배포**",
+       "T3 배포 시트",
+       "manage"
+      ],
+      [
+       "관찰 보고서",
+       "활동 › 보고서",
+       "T5 보고서",
+       "view"
+      ],
+      [
+       "학생 타임라인",
+       "점수 표 학생 이름",
+       "T4 세부",
+       "view"
+      ],
+      [
+       "통계",
+       "대시보드 통계 탭",
+       "T5 보고서",
+       "view"
+      ],
+      [
+       "기본값",
+       "`/oj-console/addons/focus-tracker/defaults`",
+       "T9 설정",
+       "manage"
+      ],
+      [
+       "설정",
+       "`/oj-console/addons/focus-tracker/settings`",
+       "T9 설정",
+       "settings"
+      ],
+      [
+       "내 집중도 요약",
+       "`/oj-addons/focus-tracker/me`",
+       "S1 내 활동",
+       "view_self"
+      ],
+      [
+       "기록 중 표시·기록 안내",
+       "추적 대상 페이지 위 떠 있는 표시",
+       "S2 보조",
+       "participate"
+      ],
+      [
+       "확인 문항 카드",
+       "추적 대상 페이지",
+       "S2 응시·작성",
+       "participate"
+      ],
+      [
+       "평가 작업공간",
+       "할 일 › 집중도 관찰 평가",
+       "S2",
+       "participate"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "화면별 구조"
+   },
+   {
+    "h4": "관찰 목록"
+   },
+   {
+    "code": "┌ 집중도 관찰 ─────────────────── [새 관찰 배포] ┐\n│ 7단계 줄: 설계 › 배포 › 진행 › 결과 › 평가 …   │\n├──────────────────────────────────────────────┤\n│ [진행 중 2] [예정 1] [종료 8] [보관]            │\n│ 3반 반복문 관찰  그룹 3반  10:00~11:00  진행 중  │\n│   참여 24/28  · 현황 새로고침 · 활동 시간 수정   │\n│ …                                              │\n└──────────────────────────────────────────────┘"
+   },
+   {
+    "p": "첫 화면에는 활동 목록, 핵심 상태(진행 중·참여 수), 주 행동만 둔다. 내 관찰 설계는 목록 위 요약 줄에서 모달로 열고, 통계·보고서는 활동 안에서 연다."
+   },
+   {
+    "h4": "관찰 활동 작업대"
+   },
+   {
+    "code": "┌ 3반 반복문 관찰 · 진행 중 ─── [넓게 보기] [보고서] ┐\n│ 참여 기록 | 점수 | 교사 기록                        │\n├────────────────────────────────────────────────────┤\n│ 학생   화면 활성률  이탈 횟수  평균 복귀  활동률 지표 │\n│ 김OO   94%          3         8초        72%   17.5 │\n│ 이OO   관측 자료 없음 (미참여로 단정하지 않음)        │\n└────────────────────────────────────────────────────┘"
+   },
+   {
+    "h4": "배포 시트"
+   },
+   {
+    "ul": [
+     "그룹(필수) → 대상 문제 → 대상 페이지 범주 → 시작·종료 시각 → 설계 버전 확인 → **배포 확정**",
+     "시트 위쪽에 현재 선택값 요약을 짧게 표시하고, 오류는 해당 필드 아래에 둔다.",
+     "닫으면 포커스는 **새 관찰 배포** 버튼으로 돌아간다."
+    ]
+   },
+   {
+    "h4": "설정"
+   },
+   {
+    "ul": [
+     "보존: 원시 이벤트 보존 기간(일), 확인 문항·응답 보관 기간(일), 활동·일별 집계 보관 기간(일, 0은 무제한)",
+     "추적: 기록할 페이지 주소 패턴, 학습 활동 판정 구간(초)",
+     "자동 학습 확인: 자동 학습 확인 켜기, 학생별 하루 최대 문항 수, 문항 사이 최소 간격(초)",
+     "운영 상태: 스키마 상태, 정리 결과, 진단"
+    ]
+   },
+   {
+    "h4": "내 집중도 요약"
+   },
+   {
+    "ul": [
+     "상단 요약 카드: 최근 기록 기간과 화면 활성률·이탈 횟수",
+     "배정된 평가 활동 목록과 **시작** · **이어하기** 버튼",
+     "일별 통계(기간 선택), 오류 시 \"요약을 불러오지 못했습니다\"와 **새로고침**"
+    ]
+   },
+   {
+    "h3": "공통 컴포넌트와 상태"
+   },
+   {
+    "table": {
+     "head": [
+      "컴포넌트",
+      "상태",
+      "비고"
+     ],
+     "rows": [
+      [
+       "활동 상태 배지",
+       "예정·진행 중·종료·보관",
+       "`activity-status.css`"
+      ],
+      [
+       "품질 배지",
+       "임시·완료·일부 누락·관측 자료 없음·계산 불가·보관",
+       "점수 옆 표시"
+      ],
+      [
+       "기록 중 표시",
+       "서버의 유효한 활성 관찰 임대가 있을 때만 표시",
+       "`activity-gate.js`의 `statusRoot.hidden = !current.active`; 대기·로딩·오류·만료는 숨김. 페이지 내용을 가리지 않는 위치"
+      ],
+      [
+       "확인 문항 카드",
+       "출제·응답 완료·만료",
+       "`checks.css`"
+      ],
+      [
+       "저장 상태",
+       "저장 중·저장됨·실패",
+       "폼 상단 짧은 문구"
+      ],
+      [
+       "모달·시트",
+       "열림·닫힘·포커스 복귀",
+       "플랫폼 OJP 공통 모달 사용"
+      ],
+      [
+       "확인 대화상자",
+       "삭제·보관",
+       "`OJP` 확인 대화상자(브라우저 `confirm()` 직접 사용 안 함)"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "넓은 화면·휴대폰"
+   },
+   {
+    "table": {
+     "head": [
+      "CSS",
+      "중단점",
+      "변화"
+     ],
+     "rows": [
+      [
+       "`console.css`",
+       "640px, 600px, `pointer: coarse`",
+       "목록 행을 카드로 쌓고, 터치 대상 크기를 키운다"
+      ],
+      [
+       "`workspace.css`",
+       "767px",
+       "작업대 탭을 세로로, 점수 표를 가로 스크롤 영역으로"
+      ],
+      [
+       "`statistics.css`",
+       "540px",
+       "통계 카드 1열"
+      ],
+      [
+       "`activity-status.css`",
+       "600px",
+       "상태 배지 줄바꿈"
+      ]
+     ],
+     "caption": "**넓게 보기**는 점수 표를 콘솔 폭 전체로 펼친다. 자동 스크롤은 하지 않는다."
+    }
+   },
+   {
+    "h3": "다크 모드"
+   },
+   {
+    "p": "색은 플랫폼 `--ojp-*` 토큰으로 지정해 콘솔·사이트의 라이트·다크 전환을 따른다. 기록 중 표시와 확인 문항 카드는 테마 페이지 위에 떠 있으므로 배경·테두리를 토큰으로 두어 어두운 테마에서도 대비를 유지한다."
+   },
+   {
+    "note": "다크 모드의 실제 대비는 이번 문서 작성에서 브라우저로 확인하지 않았다(미검증). `release.cmd check`의 UI 규칙 검사(hex 색 경고)로만 확인할 수 있다."
+   }
+  ],
+  "ux": [
+   {
+    "h3": "UX 원칙"
+   },
+   {
+    "ul": [
+     "**관찰이지 판정이 아니다**: 지표 이름은 '화면 활성률', '이탈 횟수', '평균 복귀시간', '입력·제출 활동률', '참여 지표'로 쓰고 '집중 실패', '딴짓' 같은 판정 표현을 쓰지 않는다.",
+     "**자료 없음 ≠ 미참여**: 관측 자료가 없거나 공백이 있으면 그 사실을 그대로 표시한다.",
+     "**학생에게 투명하게**: 기록 중일 때만 표시가 보이고, 표시에서 바로 기록 안내를 열 수 있다. 기록하지 않는 것(주소·본문·입력 내용)을 함께 알린다.",
+     "**교사가 확정한다**: 점수는 자동 성적이 아니다. 교사 기록 승인과 공통 평가 흐름에서만 평가가 된다.",
+     "**작업 중심 첫 화면**: 관찰 목록과 주 행동만 첫 화면에 두고, 설계·통계·보고서는 목적별 모달·탭으로 연다(AGENT.md 6-1).",
+     "**방해 최소화**: 학생 화면에서 자동 스크롤·포커스 이동을 하지 않는다. 확인 문항도 입력 중에는 끼어들지 않도록 간격을 둔다."
+    ]
+   },
+   {
+    "h3": "표준 용어 적용"
+   },
+   {
+    "table": {
+     "head": [
+      "표준 용어",
+      "이 제품에서",
+      "코드·옛 표현"
+     ],
+     "rows": [
+      [
+       "배포",
+       "관찰 활동을 그룹에 내보냄(**배포 확정**)",
+       "activity 생성, 일부 문서의 '배정'"
+      ],
+      [
+       "그룹",
+       "배포 대상 학생 묶음",
+       "`context_type=group`"
+      ],
+      [
+       "작업본/배포본",
+       "관찰 설계 작업본, 배포 당시 설계 버전",
+       "`design_version`, `design_ref`"
+      ],
+      [
+       "기록",
+       "학생 이벤트와 참여 기록",
+       "receipts, events"
+      ],
+      [
+       "보고서",
+       "관찰 보고서·교사 기록 보고서",
+       "observation-report"
+      ],
+      [
+       "제출 현황",
+       "활동별 참여 기록 표",
+       "receipts"
+      ],
+      [
+       "피드백·특기사항",
+       "교사 기록 내용",
+       "teacher journal"
+      ],
+      [
+       "새로고침",
+       "**현황 새로고침**",
+       "refresh"
+      ],
+      [
+       "설정 구획",
+       "로컬 내비 마지막 **설정**",
+       "settings"
+      ],
+      [
+       "7단계 줄",
+       "대시보드 상단 진행 단계",
+       "workflow steps"
+      ],
+      [
+       "배포 시트",
+       "새 관찰 배포 시트",
+       "activity form"
+      ],
+      [
+       "할 일·제출함·결과",
+       "학생 평가 작업공간 연결",
+       "learning workspace"
+      ],
+      [
+       "애드온 권한",
+       "view/manage/participate/view_self/settings",
+       "capabilities"
+      ],
+      [
+       "내 결과",
+       "내 집중도 요약",
+       "self view"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "화면 문구"
+   },
+   {
+    "table": {
+     "head": [
+      "위치",
+      "문구"
+     ],
+     "rows": [
+      [
+       "콘솔 메뉴",
+       "집중도 관찰"
+      ],
+      [
+       "대시보드",
+       "관찰 목록, 내 관찰 설계, 배포한 관찰 활동"
+      ],
+      [
+       "배포 시트",
+       "그룹 배포, 배포 확정"
+      ],
+      [
+       "설계",
+       "작업본 저장"
+      ],
+      [
+       "작업대",
+       "참여 기록, 화면 활성률, 입력·제출 활동률, 이탈 횟수, 평균 복귀시간, 참여 지표, 현황 새로고침, 활동 시간 수정, 넓게 보기"
+      ],
+      [
+       "기본값",
+       "집중도 관찰 수업 기본값, 학교 기본값 저장, 내 버전 저장"
+      ],
+      [
+       "설정",
+       "원시 이벤트 보존 기간(일), 확인 문항·응답 보관 기간(일), 활동·일별 집계 보관 기간(일, 0은 무제한), 기록할 페이지 주소 패턴, 자동 학습 확인, 학생별 하루 최대 문항 수, 문항 사이 최소 간격(초), 학습 활동 판정 구간(초)"
+      ],
+      [
+       "운영 상태",
+       "운영 상태, 정리 결과"
+      ],
+      [
+       "학생 표시",
+       "집중도 관찰 · 기록 중, 기록 안내"
+      ],
+      [
+       "학생 공개 메뉴",
+       "내 집중도 요약"
+      ],
+      [
+       "학생 요약",
+       "배정된 평가 활동"
+      ],
+      [
+       "학습 작업공간",
+       "집중도 관찰 평가"
+      ]
+     ],
+     "caption": "'배정된 평가 활동'은 표준 용어 '배포'와 다르다. 다음 UI 정리 때 '배포된 평가 활동'으로 맞추는 것을 권한다."
+    }
+   },
+   {
+    "h3": "오류·빈 상태 문구"
+   },
+   {
+    "table": {
+     "head": [
+      "상황",
+      "문구",
+      "출처"
+     ],
+     "rows": [
+      [
+       "관측 자료 없음",
+       "관측 자료가 없습니다. 미참여로 단정할 수 없습니다.",
+       "self-view·작업대"
+      ],
+      [
+       "요약 불러오기 실패",
+       "요약을 불러오지 못했습니다",
+       "`self-view.js`"
+      ],
+      [
+       "잘못된 요청",
+       "잘못된 요청입니다.",
+       "`Events_Controller`"
+      ],
+      [
+       "계정 변경",
+       "로그인 계정이 변경되어 이전 계정의 기록을 저장하지 않았습니다.",
+       "`Events_Controller`"
+      ],
+      [
+       "남의 세션",
+       "본인 세션이 아닙니다.",
+       "`Events_Controller`"
+      ],
+      [
+       "페이지 불일치",
+       "페이지와 문제 정보가 일치하지 않습니다.",
+       "`Page_Context`"
+      ],
+      [
+       "그룹 미선택",
+       "배포할 그룹을 선택해야 한다는 안내(`focus_tracker_group_required`)",
+       "`Activities_Controller`"
+      ],
+      [
+       "요청 한도",
+       "잠시 후 다시 시도하라는 안내와 Retry-After",
+       "`Request_Limiter`"
+      ],
+      [
+       "스키마 미준비",
+       "집중도 관찰 데이터베이스가 준비되지 않았다는 안내(503)",
+       "`Release_Readiness`"
+      ],
+      [
+       "개인정보 삭제 중",
+       "기록 삭제가 진행 중이라 저장할 수 없다는 안내(423)",
+       "`Privacy_Guard`"
+      ],
+      [
+       "빈 목록",
+       "배포한 관찰 활동이 없을 때 **새 관찰 배포**를 안내",
+       "`dashboard.js`"
+      ]
+     ],
+     "caption": "문구가 정확히 인용되지 않은 행(괄호 설명)은 코드에서 의미만 확인한 것이다."
+    }
+   }
+  ],
+  "lifecycle": [
+   {
+    "h3": "설치"
+   },
+   {
+    "ol": [
+     "플랫폼 `oj-platform` 2.18.4 이상을 먼저 활성화한다.",
+     "WordPress 관리자 **플러그인 › 새로 추가 › 업로드**로 `_releases/latest/packages/`의 focus-tracker ZIP을 올리고 활성화한다.",
+     "활성화 검사가 플랫폼 버전, 애드온 API 1.17.0, 계약 클래스 3종을 확인한다. 부족하면 `wp_die`로 이유를 보여 주고 중단한다.",
+     "통과하면 일일 정리 크론을 예약한다. 테이블은 다음 요청의 `plugins_loaded`(12)에서 만든다.",
+     "콘솔 **설정 › 운영 상태**에서 스키마 '준비됨'을 확인하고, **역할과 권한 › 애드온 권한**에서 권한을 준다."
+    ]
+   },
+   {
+    "h3": "서버 준비·설치 스크립트"
+   },
+   {
+    "p": "해당 없음: 이 제품은 전용 서버 설치 스크립트나 서버 프로그램이 없습니다. OJ Platform이 동작하는 서버(`_release-kit/guides/_server.md` A. 공통 필수 단계)에 WordPress 관리자 화면에서 ZIP을 업로드해 설치합니다."
+   },
+   {
+    "h3": "업그레이드·마이그레이션"
+   },
+   {
+    "ul": [
+     "ZIP 덮어쓰기 후 첫 요청에서 `focus_tracker_db_version`과 플러그인 버전을 비교해 `dbDelta`를 실행한다.",
+     "동시 요청이 여럿이어도 `focus_tracker_schema_maintenance_lock`(120초 CAS 임대)으로 한 요청만 마이그레이션한다. 실패하면 `focus_tracker_schema_retry`로 60초 뒤 다시 시도한다.",
+     "마이그레이션 뒤 `inspect_schema()`가 필수 열, InnoDB 엔진(`wp_options` 포함), 유일 인덱스, `scores` user_id 선행 인덱스, `activities` 종료 창 인덱스를 검사해 `focus_tracker_schema_health`에 기록한다. 준비되지 않으면 REST는 503을 돌려 반쪽 상태로 기록이 쌓이지 않게 한다.",
+     "1.8 계열에서 MySQL 8 대응으로 추가된 인덱스: `scores.user_activity`, `activities.context_end_window`. 기존 사이트에는 업그레이드 시 자동 추가된다.",
+     "페이지 범주 열(`page_category` 등)은 기본값 'unclassified'로 추가되어, 옛 기록은 미분류로 보인다.",
+     "`tests/real-wordpress/upgrade-acceptance.php`, `design-scope-upgrade.php`가 이전 버전 데이터에서의 업그레이드를 검사한다."
+    ]
+   },
+   {
+    "h4": "MySQL 8 호환성 정리"
+   },
+   {
+    "p": "Oracle MySQL 8.0.46, 기본 격리 수준 REPEATABLE READ에서 동시 시험을 하며 발견한 문제와 조치다(`docs/MYSQL8-LOAD.md`, `docs/DB-OPTIMIZATION.md`)."
+   },
+   {
+    "table": {
+     "head": [
+      "문제",
+      "원인",
+      "조치"
+     ],
+     "rows": [
+      [
+       "이벤트 저장 교착",
+       "빈 범위 접두사에 `SELECT … FOR UPDATE`가 갭 잠금을 걸어 서로 다른 세션이 교차 대기",
+       "일반 읽기로 후보를 찾고, PK 단일 행 잠금을 id 순서로 건다"
+      ],
+      [
+       "중복 재전송 교착·오류",
+       "보관함 재전송이 `ON DUPLICATE KEY UPDATE`로 유일 키 잠금 경합",
+       "이미 저장된 순번을 먼저 읽어 제외하고 새 순번만 삽입"
+      ],
+      [
+       "확인 문항 만료 경합",
+       "범위 UPDATE가 넓은 잠금을 잡음",
+       "후보 ID를 읽은 뒤 ID별 UPDATE"
+      ],
+      [
+       "시간 초과 정리 경합",
+       "정리 중 막 도착한 heartbeat를 무시하고 종료",
+       "UPDATE 조건에 마지막 신호 재확인을 넣음"
+      ],
+      [
+       "교사 일정 동시 수정",
+       "두 요청이 서로 덮어씀",
+       "`focus_tracker_db_version` 옵션 행 잠금으로 직렬화"
+      ],
+      [
+       "활동 창 조회 느림",
+       "종료 시각 기준 조회에 맞는 인덱스 없음",
+       "`context_end_window` 추가: 10,003행 전체 스캔 → 범위 스캔 2행"
+      ],
+      [
+       "요청당 SQL 수 과다",
+       "반복 조회",
+       "묶음 조회로 431→195, 287→47 등 감소"
+      ]
+     ]
+    }
+   },
+   {
+    "p": "용량 시험 결과: 학생 10명·채널 20개는 통과했고, 30/60과 60/120은 시간 초과로 실패했다. 지연의 대부분은 PHP 요청 초기화이며 SQL 비중은 약 4.8%였다. 실제 학급(25~35명) 동시 사용 용량은 아직 보증하지 않는다."
+   },
+   {
+    "h3": "비활성화"
+   },
+   {
+    "ul": [
+     "정리 크론(`focus_tracker_cleanup`, `_continue`)만 해제한다. 테이블·옵션·기록은 그대로 둔다.",
+     "비활성화 중에는 추적 스크립트가 실리지 않으므로 학생 기록이 쌓이지 않는다. 다시 활성화하면 그대로 이어진다.",
+     "플랫폼이 먼저 비활성화되면 애드온 화면과 REST는 열리지 않는다(Requires Plugins)."
+    ]
+   },
+   {
+    "h3": "삭제"
+   },
+   {
+    "ul": [
+     "`uninstall.php`가 테이블 9개(activities, participations, events, activity_links, scores, checks, check_states, daily_statistics, teacher_journal)를 삭제한다.",
+     "옵션 삭제: settings, db_version, statistics_coverage_since, schema_*, audit_log, cleanup_*, student_participation_defaults, 그리고 `focus_tracker_design_*`, `_limit_*`, `_diagnostic_*`, `_privacy_*`, `_assessment_*`, `_activity_archive_*`(1.8.4부터) 패턴.",
+     "크론 해제: cleanup, cleanup_continue, prepare_observation_journal.",
+     "학생 기본 권한: 이 애드온이 부여한 기록이 있을 때만 subscriber 역할에서 `oj_addon_focus_tracker_participate`를 제거한다.",
+     "1.8.3 이하는 `focus_tracker_activity_archive_*` 옵션(보관 상태·이력)이 남았다. 보관 상태는 삭제되는 활동 테이블에만 의미가 있어 1.8.4에서 삭제 범위에 추가했다."
+    ]
+   },
+   {
+    "h4": "개인정보 처리"
+   },
+   {
+    "table": {
+     "head": [
+      "경로",
+      "동작"
+     ],
+     "rows": [
+      [
+       "개인정보 내보내기",
+       "활동·참여·이벤트·점수·확인 문항·통계·교사 기록을 100건씩 페이지로 내보낸다. 확인 문항의 정답(answer) 원문은 제외한다."
+      ],
+      [
+       "개인정보 삭제",
+       "`Privacy_Guard`를 erasing으로 바꿔 새 쓰기를 423으로 막은 뒤 배치 삭제, 끝나면 deleted 묘비를 남긴다."
+      ],
+      [
+       "묘비",
+       "옵션 키는 사용자 ID의 wp_salt HMAC이라 키만으로 사용자를 알 수 없다. 묘비 이전 시각의 이벤트(옛 보관함)는 저장하지 않는다."
+      ],
+      [
+       "계정 삭제",
+       "`delete_user`·`deleted_user`·`wpmu_delete_user`에서 해당 학생 기록을 모두 지운다. 다른 학생과 공유된 활동 자체는 남긴다."
+      ],
+      [
+       "보존 기간",
+       "원시 이벤트 60일, 확인 문항 60일 뒤 정리. 집계는 기본 무제한. 원시 이벤트가 지워진 참여·점수는 `raw_events_expired`로 표시한다."
+      ],
+      [
+       "최소 수집",
+       "주소·제목·본문·입력 내용 미저장. meta는 허용 키만 남긴다."
+      ]
+     ]
+    }
+   }
+  ],
+  "testing": [
+   {
+    "h3": "자동 테스트"
+   },
+   {
+    "table": {
+     "head": [
+      "범주",
+      "파일",
+      "확인 내용"
+     ],
+     "rows": [
+      [
+       "부팅·패키지",
+       "`tests/bootstrap-smoke.php`, `tests/package-smoke.php`",
+       "자동 로드, 활성화 검사, ZIP 포함 목록"
+      ],
+      [
+       "점수",
+       "`tests/scoring.php`, `tests/scoring-service.php`",
+       "구간표, 반올림 0.5, 가중치 상한, 캐시 서명"
+      ],
+      [
+       "이벤트 저장",
+       "`tests/events-storage.php`, `tests/ingest-query-performance.php`",
+       "순번 중복, 시계 오차, 정책 버림, SQL 수"
+      ],
+      [
+       "활동 창",
+       "`tests/activity-gate.php`, `tests/activity-gate-client.cjs`, `tests/activity-gate-browser.cjs`",
+       "임대·다음 변경 시각·클라이언트 간격"
+      ],
+      [
+       "활동 관리",
+       "`tests/activity-schedules.php`, `tests/activity-delete.php`, `tests/activity-delete-statistics.php`, `tests/assessment-archive.php`",
+       "일정 수정, 삭제·보관"
+      ],
+      [
+       "페이지 범주",
+       "`tests/page-context.php`, `tests/page-attribution.php`, `tests/page-statistics.php`, `tests/page-settings-privacy.php`",
+       "토큰 서명, 분류, 설정·개인정보"
+      ],
+      [
+       "확인 문항",
+       "`tests/check-gate.php`, `tests/check-generator.php`, `tests/check-storage.php`, `tests/checks-client.cjs`",
+       "출제 한도·생성기 제한·만료"
+      ],
+      [
+       "통계",
+       "`tests/statistics.php`, `tests/statistics-client.cjs`, `tests/statistics-query-performance.php`",
+       "일별 집계, 범위, 성능"
+      ],
+      [
+       "보안·개인정보",
+       "`tests/privacy-security.php`, `tests/http-security.cjs`",
+       "권한, nonce, 묘비, 423"
+      ],
+      [
+       "정리",
+       "`tests/retention-cleanup.php`",
+       "배치·예산·이어 하기"
+      ],
+      [
+       "플랫폼 연동",
+       "`tests/platform-integration.php`, `tests/assessment-participation.php`, `tests/assessment-sharing.php`, `tests/gradebook-candidates.php`",
+       "매니페스트, 참여 규칙, 공유"
+      ],
+      [
+       "기본값",
+       "`tests/school-defaults.php`, `tests/student-defaults.php`",
+       "학교 기본값, 학생 기본 권한"
+      ],
+      [
+       "릴리스 준비",
+       "`tests/release-readiness.php`, `tests/database-performance.php`, `tests/score-query-performance.php`",
+       "스키마 검사, 503, 인덱스"
+      ],
+      [
+       "브라우저",
+       "`tests/platform-browser.cjs`, `tests/observation-workspace.cjs`, `tests/observation-steps.cjs`, `tests/operations-browser.cjs`, `tests/console-visibility.cjs`",
+       "콘솔 화면 흐름"
+      ],
+      [
+       "실제 MySQL 8",
+       "`tests/real-wordpress/mysql-concurrency-acceptance.php`, `mysql-observation.php`, `mysql-load-http.cjs`, `mysql-load-browser.cjs`, `mysql8-worker-server.cjs`, `db-query-optimization.php`, `upgrade-acceptance.php`",
+       "동시성·부하·업그레이드"
+      ],
+      [
+       "보관·실서버 참여",
+       "`tests/assessment-archive-browser.cjs`, `tests/real-wordpress/participation-acceptance.php`",
+       "학생 보관 가시성과 실제 WordPress 참여 검증. 별도 환경이 필요하며 이번 문서 대조에서는 실행하지 않음"
+      ]
+     ]
+    }
+   },
+   {
+    "p": "실행 예: `D:\\php\\php.exe focus-tracker/tests/scoring.php`, `node focus-tracker/tests/tracker-client.cjs`. 실제 WordPress 시험은 `tests/real-wordpress/README.md`의 준비 절차(provision.php, router.php)를 따른다."
+   },
+   {
+    "h3": "수동 검증 절차"
+   },
+   {
+    "ol": [
+     "교사 계정으로 그룹을 고르고 5분짜리 관찰 활동을 배포한다. 그룹 없이 배포 확정을 누르면 오류가 시트 안에 보이는지 확인한다.",
+     "학생 계정으로 대상 문제를 열어 \"집중도 관찰 · 기록 중\" 표시와 기록 안내를 확인한다. 활동 시간 밖에서는 표시가 없어야 한다.",
+     "학생이 다른 탭으로 30초 이동했다 돌아온다. 교사 화면 **현황 새로고침** 후 이탈 횟수 1, 평균 복귀시간 약 30초가 보이는지 확인한다.",
+     "네트워크를 끊고 1분 풀이 후 다시 연결한다. 보관함 재전송으로 기록이 이어지는지, 공백 표시가 맞는지 확인한다.",
+     "학생 A로 로그인한 브라우저에서 로그아웃 후 학생 B로 로그인한다. A의 보관함이 B로 저장되지 않는지(account_changed) 확인한다.",
+     "활동 종료 후 점수 표, 품질 배지, 타임라인, 교사 기록 준비·승인을 확인한다.",
+     "휴대폰 폭(375px)과 다크 모드에서 대시보드·작업대·내 집중도 요약·확인 문항 카드를 확인한다. 모달 닫기 후 포커스 복귀를 확인한다.",
+     "WordPress 개인정보 삭제를 실행하고, 삭제 중 이벤트 전송이 423으로 막히고 끝난 뒤 옛 보관함이 재생되지 않는지 확인한다."
+    ]
+   },
+   {
+    "h3": "릴리스 검사"
+   },
+   {
+    "ul": [
+     "`_release-kit\\release.cmd check`: 헤더·`plugin-package.php` 버전 일치(1.8.4), UTF-8(BOM 없음), UI 규칙 검사(전역 선택자·플랫폼 셸 CSS·wp-admin 메뉴·WordPress 권한 검사 금지).",
+     "`_release-kit\\release.cmd package -Plugin focus-tracker`: generic 빌더, include(focus-tracker.php, plugin-package.php, uninstall.php, README.md, CHANGELOG.md, docs, src, resources), forbid(tests/, _notes/).",
+     "패키지 후 `tests/real-wordpress/mysql-package-acceptance.php`, `mysql-platform-package.php`로 실제 ZIP 설치 시험을 권장한다.",
+     "설치 안내서 `_release-kit/guides/focus-tracker.md`는 기능·설정·삭제 동작이 바뀌면 같은 작업에서 고친다."
+    ]
+   },
+   {
+    "note": "이번 개발 명세 대조의 실행 범위는 실제 코드·기존 테스트 파일의 정적 확인과 개발 문서 validator다. 제품 회귀 테스트·실서버·부하 검증은 이번 대조에서 재실행하지 않았다. 수치(SQL 감소, 부하 결과)는 `docs/`의 기존 기록이며, 현재 실행 결과로 바꾸어 보고하지 않는다. 전체 릴리스 검사는 루트 작업의 실제 결과를 별도로 확인한다."
+   }
+  ],
+  "evidence": [
+   {
+    "h3": "근거 파일 목록"
+   },
+   {
+    "table": {
+     "head": [
+      "경로",
+      "내용"
+     ],
+     "rows": [
+      [
+       "focus-tracker/focus-tracker.php",
+       "헤더·활성화 검사"
+      ],
+      [
+       "focus-tracker/plugin-package.php",
+       "패키지 버전"
+      ],
+      [
+       "focus-tracker/uninstall.php",
+       "삭제 범위"
+      ],
+      [
+       "focus-tracker/README.md",
+       "개요"
+      ],
+      [
+       "focus-tracker/CHANGELOG.md",
+       "변경 기록"
+      ],
+      [
+       "focus-tracker/docs/DESIGN.md",
+       "설계"
+      ],
+      [
+       "focus-tracker/docs/MYSQL8-LOAD.md",
+       "MySQL 8 부하·교착"
+      ],
+      [
+       "focus-tracker/docs/DB-OPTIMIZATION.md",
+       "인덱스·SQL 수"
+      ],
+      [
+       "focus-tracker/docs/VERIFICATION.md",
+       "검증 기록"
+      ],
+      [
+       "focus-tracker/docs/RC-ACCEPTANCE.md",
+       "RC 인수"
+      ],
+      [
+       "focus-tracker/docs/REAL-WORDPRESS.md",
+       "실제 WordPress 시험"
+      ],
+      [
+       "focus-tracker/src/Core/Plugin.php",
+       "훅 등록"
+      ],
+      [
+       "focus-tracker/src/Database/Installer.php",
+       "스키마·점검"
+      ],
+      [
+       "focus-tracker/src/Database/Activity_Repository.php",
+       "활동 저장·일정 잠금"
+      ],
+      [
+       "focus-tracker/src/Database/Participation_Repository.php",
+       "참여"
+      ],
+      [
+       "focus-tracker/src/Database/Event_Repository.php",
+       "이벤트 종류·meta"
+      ],
+      [
+       "focus-tracker/src/Database/Score_Repository.php",
+       "점수 캐시"
+      ],
+      [
+       "focus-tracker/src/Database/Check_Repository.php",
+       "확인 문항"
+      ],
+      [
+       "focus-tracker/src/Database/Statistics_Repository.php",
+       "일별 집계"
+      ],
+      [
+       "focus-tracker/src/Database/Teacher_Journal.php",
+       "교사 기록"
+      ],
+      [
+       "focus-tracker/src/Database/Assessment_Archive.php",
+       "보관"
+      ],
+      [
+       "focus-tracker/src/Database/Observation_Design.php",
+       "관찰 설계"
+      ],
+      [
+       "focus-tracker/src/Database/Observation_Share.php",
+       "공유"
+      ],
+      [
+       "focus-tracker/src/Database/Observation_Receipts.php",
+       "참여 기록"
+      ],
+      [
+       "focus-tracker/src/Rest/Api.php",
+       "라우트"
+      ],
+      [
+       "focus-tracker/src/Rest/Controllers/Events_Controller.php",
+       "이벤트 수집"
+      ],
+      [
+       "focus-tracker/src/Rest/Controllers/Activities_Controller.php",
+       "활동 REST"
+      ],
+      [
+       "focus-tracker/src/Rest/Controllers/Tracking_Controller.php",
+       "활동 창 상태"
+      ],
+      [
+       "focus-tracker/src/Rest/Controllers/Checks_Controller.php",
+       "확인 문항 REST"
+      ],
+      [
+       "focus-tracker/src/Rest/Controllers/Teacher_Journal_Controller.php",
+       "교사 기록 REST"
+      ],
+      [
+       "focus-tracker/src/Rest/Controllers/Statistics_Controller.php",
+       "통계 REST"
+      ],
+      [
+       "focus-tracker/src/Rest/Controllers/Me_Controller.php",
+       "본인 요약"
+      ],
+      [
+       "focus-tracker/src/Scoring/Score_Calculator.php",
+       "점수식"
+      ],
+      [
+       "focus-tracker/src/Scoring/Activity_Score_Service.php",
+       "점수 캐시·확정"
+      ],
+      [
+       "focus-tracker/src/Tracking/Page_Context.php",
+       "페이지 범주 토큰"
+      ],
+      [
+       "focus-tracker/src/Tracking/Activity_Window_Gate.php",
+       "활동 창 임대"
+      ],
+      [
+       "focus-tracker/src/Tracking/Site_Asset_Config_Provider.php",
+       "클라이언트 설정"
+      ],
+      [
+       "focus-tracker/src/Tracking/Tracked_Page_Enqueuer.php",
+       "테마 대체 로드"
+      ],
+      [
+       "focus-tracker/src/Checks/Check_Service.php",
+       "출제·만료"
+      ],
+      [
+       "focus-tracker/src/Checks/Verified_Question_Generator.php",
+       "문항 생성 제한"
+      ],
+      [
+       "focus-tracker/src/Privacy/Personal_Data.php",
+       "내보내기·삭제"
+      ],
+      [
+       "focus-tracker/src/Privacy/Privacy_Guard.php",
+       "쓰기 차단·묘비"
+      ],
+      [
+       "focus-tracker/src/Jobs/Retention_Cleanup.php",
+       "정리 크론"
+      ],
+      [
+       "focus-tracker/src/Support/Capabilities.php",
+       "권한 키"
+      ],
+      [
+       "focus-tracker/src/Support/Settings.php",
+       "설정 기본값"
+      ],
+      [
+       "focus-tracker/src/Support/School_Defaults.php",
+       "학교 기본값"
+      ],
+      [
+       "focus-tracker/src/Support/Student_Participation_Defaults.php",
+       "학생 기본 권한"
+      ],
+      [
+       "focus-tracker/src/Support/Request_Limiter.php",
+       "요청 한도"
+      ],
+      [
+       "focus-tracker/src/Support/Release_Readiness.php",
+       "503 가드"
+      ],
+      [
+       "focus-tracker/src/Support/Audit_Log.php",
+       "감사 기록"
+      ],
+      [
+       "focus-tracker/src/Addon/Oj_Platform_Registration.php",
+       "매니페스트"
+      ],
+      [
+       "focus-tracker/src/Addon/Workflow_Source.php",
+       "평가 원본"
+      ],
+      [
+       "focus-tracker/src/Addon/Assessment_Participation.php",
+       "참여 규칙"
+      ],
+      [
+       "focus-tracker/src/Addon/Operations_Panel.php",
+       "운영 상태"
+      ],
+      [
+       "focus-tracker/src/Addon/Console_Settings_Page_Handler.php",
+       "설정 화면"
+      ],
+      [
+       "focus-tracker/src/Addon/Self_View_Page_Handler.php",
+       "학생 요약 화면"
+      ],
+      [
+       "focus-tracker/src/Admin/Settings_Page.php",
+       "설정 저장"
+      ],
+      [
+       "focus-tracker/resources/js/tracker.js",
+       "이벤트 수집·보관함"
+      ],
+      [
+       "focus-tracker/resources/js/activity-gate.js",
+       "활동 창 클라이언트"
+      ],
+      [
+       "focus-tracker/resources/js/checks.js",
+       "확인 문항 카드"
+      ],
+      [
+       "focus-tracker/resources/js/self-view.js",
+       "학생 요약"
+      ],
+      [
+       "focus-tracker/resources/js/dashboard.js",
+       "교사 대시보드"
+      ],
+      [
+       "focus-tracker/resources/js/teacher-journal.js",
+       "교사 기록"
+      ],
+      [
+       "focus-tracker/resources/css/console.css",
+       "중단점"
+      ],
+      [
+       "focus-tracker/resources/css/workspace.css",
+       "작업대 중단점"
+      ],
+      [
+       "focus-tracker/tests/scoring.php",
+       "점수 검사"
+      ],
+      [
+       "focus-tracker/tests/events-storage.php",
+       "저장 검사"
+      ],
+      [
+       "focus-tracker/tests/privacy-security.php",
+       "개인정보 검사"
+      ],
+      [
+       "focus-tracker/tests/real-wordpress/mysql-concurrency-acceptance.php",
+       "MySQL 8 동시성"
+      ],
+      [
+       "focus-tracker/tests/real-wordpress/mysql-load-http.cjs",
+       "부하 시험"
+      ],
+      [
+       "focus-tracker/tests/real-wordpress/README.md",
+       "실제 WP 시험 절차"
+      ],
+      [
+       "_release-kit/guides/focus-tracker.md",
+       "설치 안내서 원본"
+      ],
+      [
+       "_release-kit/plugins.json",
+       "빌더·포함 목록"
+      ],
+      [
+       "docs/plugin-lifecycle/00-current-state/focus-tracker.md",
+       "현재 상태 진단"
+      ],
+      [
+       "docs/plugin-lifecycle/05-development/focus-tracker.md",
+       "개발 명세(보조)"
+      ],
+      [
+       "focus-tracker/src/Addon/Learning_Workspace.php",
+       "평가 스냅샷 후보·기본 제외·보관 교사 이력"
+      ],
+      [
+       "focus-tracker/tests/assessment-archive-browser.cjs",
+       "보관 학생 숨김 브라우저 검증"
+      ],
+      [
+       "focus-tracker/tests/real-wordpress/participation-acceptance.php",
+       "실제 WordPress 참여 검증"
+      ]
+     ]
+    }
+   }
+  ]
+ }
+}

@@ -40,6 +40,23 @@ final class ResearchWorkbar
         return '<button class="ojp-button ojp-button--primary" form="'.$form.'" type="submit">'.$label.'</button>';
     }
 
+    public static function archiveControls(\CodingPanda\OjResearch\Application\ResearchService $research,
+        \CodingPanda\OjPlatform\Modules\AccessRouter\Contract\ActionUrlProvider $urls,
+        \CodingPanda\OjPlatform\Modules\AccessRouter\Contract\ActionSecurity $security,int $actor,array $study): string
+    {
+        if(!$research->archiveSupported())return '';
+        if(in_array($study['status'],['archived','cancelled'],true))return '<p class="ojp-notice">종료·익명화된 연구 기록입니다. 기존 참여 연결을 다시 만들지 않으며 교사 기록은 유지합니다.</p>';
+        $state=$research->archiveState($actor,(int)$study['id']);$hidden=$state['archived'];
+        $e=static fn(string $v):string=>htmlspecialchars($v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
+        return '<section class="ojp-workspace__toolbar ojr-archive-controls" aria-label="평가 보관"><p role="status">'
+            .($hidden?'보관됨 · 학생에게 평가·답안·결과를 숨겼습니다.':'학생 공개는 현재 평가 단계·동의·그룹 권한을 따릅니다.')
+            .'</p><form class="ojp-workspace__actions" data-ojp-native-form method="post" action="'.$e($urls->actionUrl()).'">'.$security->hiddenFields('oj_research_command')
+            .'<input type="hidden" name="operation" value="visibility.set"><input type="hidden" name="study_id" value="'.(int)$study['id'].'">'
+            .'<input type="hidden" name="archive_revision" value="'.(int)$state['revision'].'"><input type="hidden" name="archived" value="'.($hidden?'0':'1').'">'
+            .'<input type="hidden" name="command_id" value="research-archive-'.bin2hex(random_bytes(16)).'">'
+            .'<button type="submit" class="ojp-button">'.($hidden?'보관 해제':'평가 보관').'</button></form></section>';
+    }
+
     public static function consent(): string
     {
         return '<p class="ojp-notice ojr-consent" role="status"><strong>참여·자료 수집 동의 확인됨</strong> · 참여 철회를 원하면 담당 교사에게 알려 주세요.</p>';

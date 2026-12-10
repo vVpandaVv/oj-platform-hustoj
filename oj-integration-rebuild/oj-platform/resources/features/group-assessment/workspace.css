@@ -1,6 +1,6 @@
 /* Manual scores and teacher reports: ledger, selected record and document. */
 .ojp-ga { min-width:0; }
-.ojp-ga :is(section,form,fieldset,table,textarea) { min-width:0; }
+.ojp-ga :is(section,form,fieldset,table,textarea,label,input,select) { min-width:0; }
 .ojp-ga section { margin-block:24px; }
 .ojp-ga h2 { margin:0 0 16px; font-size:1.25rem; line-height:1.75rem; }
 .ojp-ga h3 { margin:0 0 12px; font-size:1rem; line-height:1.5rem; }
@@ -17,6 +17,8 @@
 .ojp-ga .ojp-check { display:flex; align-items:center; gap:8px; min-height:44px; }
 .ojp-ga .ojp-check input { flex:none; }
 .ojp-ga__navigation { margin-bottom:24px; }
+.ojp-ga .ojp-ga__navigation { flex-wrap:wrap; max-width:100%; }
+.ojp-ga input[type=file] { width:100%; }
 .ojp-ga__group { display:flex; flex-wrap:wrap; align-items:end; gap:12px; }
 .ojp-ga__manual { display:grid; grid-template-columns:240px minmax(0,1fr); align-items:start; gap:24px; }
 .ojp-ga__manual > section { margin:0; }

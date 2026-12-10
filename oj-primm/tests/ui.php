@@ -100,7 +100,10 @@ $assert(count($builder->aiTasks) === 2 && $builder->aiTasks[0]->key() === 'addon
     && $builder->aiTasks[0]->inputContractVersion() === 'activity_design.v1' && $builder->aiTasks[1]->key() === 'addon.oj_primm.generate_lesson'
     && $builder->aiTasks[1]->inputContractVersion() === 'primm_lesson.v1' && $builder->aiTasks[1]->sourceKind() === 'addon_payload'
     && $builder->aiTasks[1]->instruction() !== null, '설계 검토와 자료 생성은 각각 독립된 작업입니다.');
-$assert(count($GLOBALS['primm_ui_routes']) === 48 && in_array('/teacher/activities/(?P<id>\d+)/reports/bulk',array_column($GLOBALS['primm_ui_routes'],1),true) && in_array('/teacher/activities/(?P<id>\d+)/report-states',array_column($GLOBALS['primm_ui_routes'],1),true) && in_array('/teacher/designs/(?P<id>\d+)/assign',array_column($GLOBALS['primm_ui_routes'],1),true) && in_array('/teacher/activities/(?P<id>\d+)/design-review',array_column($GLOBALS['primm_ui_routes'],1),true) && in_array('/teacher/activities/(?P<id>\d+)/reports/(?P<student>\d+)',array_column($GLOBALS['primm_ui_routes'],1),true) && in_array('/teacher/activities/(?P<id>\d+)/report-settings',array_column($GLOBALS['primm_ui_routes'],1),true), '기존 교사·학생 경로, 설계 검토, 보고서 및 설정 경로가 필요합니다.');
+$assert(count($GLOBALS['primm_ui_routes']) === 49 && in_array('/teacher/activities/(?P<id>\d+)/reports/bulk',array_column($GLOBALS['primm_ui_routes'],1),true) && in_array('/teacher/activities/(?P<id>\d+)/report-states',array_column($GLOBALS['primm_ui_routes'],1),true) && in_array('/teacher/designs/(?P<id>\d+)/assign',array_column($GLOBALS['primm_ui_routes'],1),true) && in_array('/teacher/activities/(?P<id>\d+)/design-review',array_column($GLOBALS['primm_ui_routes'],1),true) && in_array('/teacher/activities/(?P<id>\d+)/reports/(?P<student>\d+)',array_column($GLOBALS['primm_ui_routes'],1),true) && in_array('/teacher/activities/(?P<id>\d+)/report-settings',array_column($GLOBALS['primm_ui_routes'],1),true), '기존 교사·학생 경로, 설계 검토, 보고서 및 설정 경로가 필요합니다.');
+$restoreRoutes = array_values(array_filter($GLOBALS['primm_ui_routes'], static fn($r) => $r[1] === '/teacher/activities/(?P<id>\d+)/restore'));
+$assert(count($restoreRoutes) === 1 && $restoreRoutes[0][2]['methods'] === 'POST'
+    && $restoreRoutes[0][2]['callback'] === [RestController::class, 'restoreActivity'], '동일 평가 복원은 교사 POST 경로와 원래 복원 동작에 연결해야 합니다.');
 $participationStartRoutes = array_values(array_filter($GLOBALS['primm_ui_routes'], static fn($r) => $r[1] === '/activities/(?P<id>\\d+)/start'));
 $assert(count($participationStartRoutes) === 1 && $participationStartRoutes[0][2]['methods'] === 'POST'
     && $participationStartRoutes[0][2]['callback'] === [RestController::class, 'startParticipation'], '참여 시작은 기존 학생 권한 검사를 사용하는 정확한 POST 경로여야 합니다.');
@@ -117,6 +120,7 @@ foreach ($GLOBALS['primm_ui_routes'] as [$namespace, $route, $definition]) {
 $request = new WP_REST_Request();
 $assert(RestController::authorize($request, 'student') instanceof WP_Error, '권한 없는 학생은 거부해야 합니다.');
 $GLOBALS['primm_ui_caps'] = ['oj_addon_oj_primm_learn'];
+$assert($restoreRoutes[0][2]['permission_callback']($request) instanceof WP_Error, '학생은 교사 평가 보관 해제 경로를 열 수 없습니다.');
 $assert($workflowRoutes[0][2]['permission_callback']($request) instanceof WP_Error, '학생 권한으로 내부 교사 평가 API를 열면 안 됩니다.');
 foreach (['/teacher/activities/(?P<id>\d+)/overview','/teacher/activities/(?P<id>\d+)/originals/(?P<student>\d+)'] as $path) {
     $route = array_values(array_filter($GLOBALS['primm_ui_routes'], static fn($r)=>$r[1]===$path));
@@ -126,6 +130,8 @@ $assert(RestController::authorize($request, 'student') === true, '참여 권한�
 $assert(RestController::authorize($request, 'teacher') instanceof WP_Error, '학생 권한으로 교사 API를 열면 안 됩니다.');
 $assert(RestController::authorize(new WP_REST_Request('expired'), 'student') instanceof WP_Error, 'GET·POST 모두 표준 nonce를 확인해야 합니다.');
 $GLOBALS['primm_ui_caps'] = ['oj_addon_oj_primm_teach'];
+$assert($restoreRoutes[0][2]['permission_callback']($request) === true
+    && $restoreRoutes[0][2]['permission_callback'](new WP_REST_Request('expired')) instanceof WP_Error, '평가 보관 해제도 교사 권한과 현재 REST nonce를 모두 확인해야 합니다.');
 $assert($workflowRoutes[0][2]['permission_callback']($request) === true
     && $workflowRoutes[0][2]['permission_callback'](new WP_REST_Request('expired')) instanceof WP_Error, '내부 평가 API도 교사 권한과 표준 nonce를 함께 검사해야 합니다.');
 $assert(RestController::authorize($request, 'teacher') === true && RestController::authorize($request, 'reader') === true, '교사 권한과 읽기 권한을 확인해야 합니다.');

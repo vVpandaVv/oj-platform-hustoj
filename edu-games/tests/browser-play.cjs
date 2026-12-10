@@ -381,7 +381,7 @@ const server = http.createServer( async ( req, res ) => {
 					return registered.styles;
 				}
 				if ( game === 'typing-rhythm' ) {
-					return [ 'blocks/code-typing/style.css', 'assets/typing/rhythm-text.css' ];
+					return [ 'blocks/code-typing/style.css', 'assets/typing/rhythm-text.css', 'assets/typing/rhythm-focus.css' ];
 				}
 				if ( isClassic ) {
 					return [ `blocks/${ game }/style.css`, ...typingStyles ];
@@ -399,7 +399,7 @@ const server = http.createServer( async ( req, res ) => {
 					return registered.scripts;
 				}
 				if ( game === 'typing-rhythm' ) {
-					return [ 'assets/typing/rhythm-text.js', 'assets/typing/rhythm.js' ];
+					return [ 'assets/typing/rhythm-text.js', 'assets/typing/rhythm-focus.js', 'assets/typing/rhythm.js' ];
 				}
 				if ( isClassic ) {
 					return [

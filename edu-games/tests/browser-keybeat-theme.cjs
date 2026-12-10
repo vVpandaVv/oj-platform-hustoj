@@ -153,8 +153,9 @@ async function main() {
 			fullPage: true,
 		} );
 		await page.locator( '[data-song="one-more-stop"]' ).click();
-		await r( 'mode' ).selectOption( 'words' );
-		await r( 'alphabet' ).selectOption( 'ko' );
+		await r( 'board' ).waitFor();
+		await r( 'mode' ).selectOption( 'words', { force: true } );
+		await r( 'alphabet' ).selectOption( 'ko', { force: true } );
 		const text = await r( 'fullText' ).textContent();
 		for ( const width of [ 1280, 834, 390 ] ) {
 			await page.setViewportSize( {

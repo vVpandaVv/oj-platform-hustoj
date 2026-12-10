@@ -1,0 +1,210 @@
+{
+    "plugin":  "oj-science-webzine",
+    "version":  "1.0.0-rc.11",
+    "builder":  "_release-kit generic",
+    "archive":  "oj-science-webzine-1.0.0-rc.11.zip",
+    "sha256":  "7f8960534f21cfe47ac4d190de892542afe1ae8102c7017e6ef1f42fc2390fd6",
+    "fileCount":  40,
+    "files":  [
+                  {
+                      "path":  "oj-science-webzine/assets/webzine.css",
+                      "bytes":  9513,
+                      "sha256":  "e6a717c49182313deaefdf1521d9c55878a7e08fa92a3207bb18f26b1c9a7888"
+                  },
+                  {
+                      "path":  "oj-science-webzine/assets/webzine.js",
+                      "bytes":  7071,
+                      "sha256":  "f4c21b57ab03558d29075687821fe1d7f5c71c99aed8ed957f1def0e421d003c"
+                  },
+                  {
+                      "path":  "oj-science-webzine/CHANGELOG.md",
+                      "bytes":  10561,
+                      "sha256":  "b55d9648622fd4f9e275207fa57d2ceacae5ad8a8c619ac17b578f080bb1dfd1"
+                  },
+                  {
+                      "path":  "oj-science-webzine/EDITORIAL-PULSE.md",
+                      "bytes":  2708,
+                      "sha256":  "3fa05c0d476f75dc7ab1a2f3a0390dd88292634cb655eba3689dfd80021ae36c"
+                  },
+                  {
+                      "path":  "oj-science-webzine/EDITORIAL-STYLE.md",
+                      "bytes":  2320,
+                      "sha256":  "e8bf644a0d26f3d532f2815f7a236d3781635d1a8e5ca9c77063b2bd221fe7ae"
+                  },
+                  {
+                      "path":  "oj-science-webzine/INTEGRATION-V2.md",
+                      "bytes":  4337,
+                      "sha256":  "8dc8d9ebbbd13128f31f7a12253c5a7a4f5a08f4d277970171db3b4859779cfc"
+                  },
+                  {
+                      "path":  "oj-science-webzine/module.php",
+                      "bytes":  177,
+                      "sha256":  "aa36452703ddef13fb7e68587a5f7290a91ce2eff0e4802e13e9a2aaa292fa61"
+                  },
+                  {
+                      "path":  "oj-science-webzine/oj-science-webzine.php",
+                      "bytes":  461,
+                      "sha256":  "7533e6dd3903dad7d2de5c97d2c9c2810a5299bdb51fa1531bd14f3f1cc78959"
+                  },
+                  {
+                      "path":  "oj-science-webzine/OPERATIONS.md",
+                      "bytes":  6658,
+                      "sha256":  "1e8cab87225666ca0094b7ed994feaf3825d3ab6ae9ed36cbc2a1881fafe7b94"
+                  },
+                  {
+                      "path":  "oj-science-webzine/plugin-package.php",
+                      "bytes":  288,
+                      "sha256":  "27a0cfd92c97bbece4c3eaf079901fb4e9d956c417525f67f5349d88b396fcea"
+                  },
+                  {
+                      "path":  "oj-science-webzine/README.md",
+                      "bytes":  7271,
+                      "sha256":  "4eb2aed2283db96b44ea9f4e8fdea2bef425c4163cea57111a9d750c92b54af6"
+                  },
+                  {
+                      "path":  "oj-science-webzine/RELEASE-1.0.md",
+                      "bytes":  5501,
+                      "sha256":  "9827d0922f6924ceb103918eb550e31858fd04ab675f69cb33915c204dc9ee63"
+                  },
+                  {
+                      "path":  "oj-science-webzine/resources/migration/export_sqlite.py",
+                      "bytes":  4635,
+                      "sha256":  "19644b4f9eef6eff6f9a824833816eb41098845901b5be49175a2d461fdab3f7"
+                  },
+                  {
+                      "path":  "oj-science-webzine/resources/server/install.sh",
+                      "bytes":  6927,
+                      "sha256":  "a8fa8767e7973cd3bb848065270519cf4f4aea3dda84b25e84c4df0d077cb024"
+                  },
+                  {
+                      "path":  "oj-science-webzine/resources/server/README.md",
+                      "bytes":  5558,
+                      "sha256":  "238056499af7d9f00be95adc615945a155e48802584f4b9842768c9e1b45a587"
+                  },
+                  {
+                      "path":  "oj-science-webzine/src/Cli.php",
+                      "bytes":  1061,
+                      "sha256":  "49c7e4837d2c58661b25e6fdf068ca13d495de346f344979fc5c0c871e5fadce"
+                  },
+                  {
+                      "path":  "oj-science-webzine/src/Core/Autoloader.php",
+                      "bytes":  719,
+                      "sha256":  "d5d4a437f0e37099660d54447589b8f16ee811f906269cad306cc176848bec37"
+                  },
+                  {
+                      "path":  "oj-science-webzine/src/Core/Plugin.php",
+                      "bytes":  2942,
+                      "sha256":  "c548d6a280a90a945a134efb528b77832a295e039cd5b1ead4094535b4ae47da"
+                  },
+                  {
+                      "path":  "oj-science-webzine/src/Database.php",
+                      "bytes":  7061,
+                      "sha256":  "7ebfe73f03c7abd6482bef84a41b4fb949aacce38620ded100dd38e722e54250"
+                  },
+                  {
+                      "path":  "oj-science-webzine/src/DatabaseStatement.php",
+                      "bytes":  3462,
+                      "sha256":  "e8534c4d070177f9e227c4390a30d6032f5aa539441a261e0df34d8632e65a5f"
+                  },
+                  {
+                      "path":  "oj-science-webzine/src/EditorialPulse.php",
+                      "bytes":  10279,
+                      "sha256":  "a02caf4a2b428e1670cf7372ac7114ec0e705765a06b2b235c6bac441dd2ae2b"
+                  },
+                  {
+                      "path":  "oj-science-webzine/src/EditorialStyle.php",
+                      "bytes":  1640,
+                      "sha256":  "42e2a79aed444ae2909ae62a0dd4b5e02a645e32f85aed38dd274fda0cec6d02"
+                  },
+                  {
+                      "path":  "oj-science-webzine/src/EditorialUi.php",
+                      "bytes":  18615,
+                      "sha256":  "fef073a68abcde4fd45b34730b867fe406880c63a2ad93c7fc7cc82e4c94a000"
+                  },
+                  {
+                      "path":  "oj-science-webzine/src/Feed.php",
+                      "bytes":  3108,
+                      "sha256":  "4d5704ac6d6cddc14f7d55c51e297605d90fd50e170840238bbb0567e252d6c4"
+                  },
+                  {
+                      "path":  "oj-science-webzine/src/FeedCatalog.php",
+                      "bytes":  6469,
+                      "sha256":  "d62e28b56f496df9b1e0ca97b929d8b3c5eb8acbb986c4a7d3c02123048e3648"
+                  },
+                  {
+                      "path":  "oj-science-webzine/src/Installer.php",
+                      "bytes":  4288,
+                      "sha256":  "ac3e86fa900af050aecd5c6e3862604b6e666f8e4e71e53543eb7a72365a2bc0"
+                  },
+                  {
+                      "path":  "oj-science-webzine/src/Issue.php",
+                      "bytes":  7038,
+                      "sha256":  "a2eb990f49735acc73f1253daea0fcb031ff9404dd754d8778e4e4205907639e"
+                  },
+                  {
+                      "path":  "oj-science-webzine/src/Issues.php",
+                      "bytes":  9873,
+                      "sha256":  "cb25df962ee6b1c4877288bad3d732379fd72e8a26fce1c9d781e17c95b362b0"
+                  },
+                  {
+                      "path":  "oj-science-webzine/src/LegacyImport.php",
+                      "bytes":  6448,
+                      "sha256":  "384e4b875a47affd85d60cecf227562793b74d954f1d81e19e4ff4bd462278a7"
+                  },
+                  {
+                      "path":  "oj-science-webzine/src/Registration.php",
+                      "bytes":  10946,
+                      "sha256":  "402e510e9400660b353201d05a80444db342ccdc650b2fb2a178f5ce93fb0a84"
+                  },
+                  {
+                      "path":  "oj-science-webzine/src/Render.php",
+                      "bytes":  4603,
+                      "sha256":  "f3c51475a52c8086170a3954c929509b86a22ea4a2b65457ec34bb89977b7a19"
+                  },
+                  {
+                      "path":  "oj-science-webzine/src/Schedule.php",
+                      "bytes":  1419,
+                      "sha256":  "3f5a8c30e7f492c985f0bbb62a47daba0529d64cae6123d3accf45f6d106f5ab"
+                  },
+                  {
+                      "path":  "oj-science-webzine/src/Schema.php",
+                      "bytes":  3754,
+                      "sha256":  "951b0afa1eb75e72a7e8b2e7d1cd7d56f5e955a08b7cc28d25018a4f696e4ecb"
+                  },
+                  {
+                      "path":  "oj-science-webzine/src/ServerPreparation.php",
+                      "bytes":  3880,
+                      "sha256":  "d8d38913d666172ec3ea6ce49d3941e2a892fbae375d0c37093d953b7d51f68d"
+                  },
+                  {
+                      "path":  "oj-science-webzine/src/Settings.php",
+                      "bytes":  8432,
+                      "sha256":  "a00d5df9c2c3e89a0eb05674ff2db84d34340fca11f6b446593ce7b723188b64"
+                  },
+                  {
+                      "path":  "oj-science-webzine/src/Suggestions.php",
+                      "bytes":  3931,
+                      "sha256":  "8ed45529cd0a3471a0520cc0a386deafad1af07f60ffec68d82cdb54bdf97640"
+                  },
+                  {
+                      "path":  "oj-science-webzine/src/WordPressStorage.php",
+                      "bytes":  4339,
+                      "sha256":  "14d2c0ec61a3ef1ab5471c7f447e7aa3073512a28e1a8bbcf1b59e36e1b2977d"
+                  },
+                  {
+                      "path":  "oj-science-webzine/src/Workflow.php",
+                      "bytes":  15302,
+                      "sha256":  "e3105b15156cf24b200efc1f2d0684ae4a248598f87787dcc78af41d43fe1121"
+                  },
+                  {
+                      "path":  "oj-science-webzine/WORDPRESS-INSTALL.md",
+                      "bytes":  11821,
+                      "sha256":  "548f2c867c4b70a153a1c6cbbcae7f65237d3a5872e7e0a62c3bcde3e74de160"
+                  },
+                  {
+                      "path":  "oj-science-webzine/WORKFLOW-1.0.md",
+                      "bytes":  3320,
+                      "sha256":  "e291d9d2838fbf0d721835c9838b2452b0f6f3c48b8234c9e30912bc8653d9bb"
+                  }
+              ]
+}

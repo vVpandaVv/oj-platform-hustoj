@@ -114,6 +114,8 @@ $authorization = new class implements Authorization {
     public function can(int $userId, string $capability, ?PermissionContext $context = null): bool
     {
         return $capability !== 'oj_addon_dropdown_denied_view'
+            // The teacher fixture has no explicit grant for this learner-only tool.
+            && ! ($userId === 10 && $capability === 'oj_addon_dropdown_learner_view')
             && ($capability !== 'oj_access_console' || $userId === 10);
     }
     public function canAny(int $userId, array $capabilities): bool

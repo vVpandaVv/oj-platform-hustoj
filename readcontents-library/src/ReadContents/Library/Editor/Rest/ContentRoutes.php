@@ -36,6 +36,9 @@ final class ContentRoutes
 
     private readonly TopicSharing $sharing;
 
+    /** @var array<string, array<string, mixed>> */
+    private array $permissionSummaries = [];
+
     public function __construct(private readonly ContentRepository $repository, ?TopicSharing $sharing = null)
     {
         $this->accessPolicy = new ContentAccessPolicy(fn (string $id): ?ContentNode => $this->repository->getNode($id));
@@ -80,6 +83,16 @@ final class ContentRoutes
             [
                 'methods' => WP_REST_Server::READABLE,
                 'callback' => [$this, 'getTopicTree'],
+                'permission_callback' => [$this, 'canReadContent'],
+            ]
+        );
+
+        register_rest_route(
+            self::REST_NAMESPACE,
+            '/topics/(?P<id>[\d]+)/permissions',
+            [
+                'methods' => WP_REST_Server::READABLE,
+                'callback' => [$this, 'getTopicPermissions'],
                 'permission_callback' => [$this, 'canReadContent'],
             ]
         );
@@ -232,11 +245,21 @@ final class ContentRoutes
 
         register_rest_route(
             self::REST_NAMESPACE,
+            '/lessons/(?P<id>[\d]+)/document/reset',
+            [
+                'methods' => WP_REST_Server::CREATABLE,
+                'callback' => [$this, 'resetLessonDocument'],
+                'permission_callback' => [$this, 'canManageContent'],
+            ]
+        );
+
+        register_rest_route(
+            self::REST_NAMESPACE,
             '/nodes/(?P<id>[\d]+)/reimport-from-json',
             [
                 'methods' => WP_REST_Server::CREATABLE,
                 'callback' => [$this, 'reimportLessonFromJson'],
-                'permission_callback' => [$this, 'canPublishContent'],
+                'permission_callback' => [$this, 'canImportServerPackages'],
             ]
         );
 
@@ -246,7 +269,7 @@ final class ContentRoutes
             [
                 'methods' => WP_REST_Server::CREATABLE,
                 'callback' => [$this, 'reimportAllLessonsFromJson'],
-                'permission_callback' => [$this, 'canPublishContent'],
+                'permission_callback' => [$this, 'canImportServerPackages'],
             ]
         );
 
@@ -294,11 +317,11 @@ final class ContentRoutes
 
     /**
      * D-013: only the topic's creator and co-editors change it (any node in it).
-     * Older platforms: no extra check.
+     * Recorded authors remain protected even without the school gateway.
      */
     private function assertCanEditNode(?ContentNode $node): void
     {
-        if (! $node || $this->sharing->canEdit($this->currentUserId(), $node)) {
+        if ($node && $this->canManageContent() && $this->sharing->canEdit($this->currentUserId(), $node)) {
             return;
         }
 
@@ -364,6 +387,61 @@ final class ContentRoutes
         return $this->canManageContent() || $this->canPublishContent();
     }
 
+    /** @return array<string, mixed> */
+    private function nodePermissions(ContentNode $node): array
+    {
+        $topic = $this->sharing->topicOf($node);
+        $key = $topic?->id ?? ('orphan|' . $node->id);
+        return $this->permissionSummaries[$key] ??= [
+            'canEdit' => $this->canManageContent() && $this->sharing->canEdit($this->currentUserId(), $node),
+            'canManageEditors' => $this->canManageContent() && $this->sharing->canManageEditors($this->currentUserId(), $node),
+            'owner' => $this->sharing->owner($node),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function nodeArray(ContentNode $node): array
+    {
+        return $node->toArray() + ['permissions' => $this->nodePermissions($node)];
+    }
+
+    /** Add caller-specific permissions only to hierarchy nodes, never document metadata. */
+    private function treePermissions(array $tree): array
+    {
+        $topic = $this->repository->getNode((string) ($tree['topic']['id'] ?? ''));
+        $permissions = $topic && ContentNodeType::TOPIC === $topic->type ? $this->nodePermissions($topic)
+            : ['canEdit' => false, 'canManageEditors' => false, 'owner' => null];
+        // The repository built this hierarchy under one topic. Its descendants
+        // inherit one decision without undoing the catalog's batched queries.
+        $decorate = static fn (array $data): array => $data + ['permissions' => $permissions];
+        if (is_array($tree['topic'] ?? null)) $tree['topic'] = $decorate($tree['topic']);
+        foreach ($tree['chapters'] ?? [] as $ci => $chapter) {
+            if (is_array($chapter['chapter'] ?? null)) $tree['chapters'][$ci]['chapter'] = $decorate($chapter['chapter']);
+            foreach ($chapter['sections'] ?? [] as $si => $section) {
+                if (is_array($section['section'] ?? null)) $tree['chapters'][$ci]['sections'][$si]['section'] = $decorate($section['section']);
+                foreach ($section['lessons'] ?? [] as $li => $lesson) {
+                    $tree['chapters'][$ci]['sections'][$si]['lessons'][$li] = $decorate($lesson);
+                }
+            }
+        }
+        return $tree;
+    }
+
+    public function getTopicPermissions(WP_REST_Request $request): WP_REST_Response|WP_Error
+    {
+        return $this->respond(function () use ($request): array {
+            $topic = $this->repository->getNode((string) $request['id']);
+            $this->assertReadableNode($topic);
+            if (ContentNodeType::TOPIC !== $topic->type) {
+                throw new InvalidArgumentException(__('주제를 선택한 뒤 편집 권한을 확인해 주세요.', 'readcontents-library'));
+            }
+            $html = $this->canManageContent()
+                ? $this->sharing->panelHtml($this->currentUserId(), $topic, AddonRoutes::consoleEditPath($topic->id)) : '';
+            unset($this->permissionSummaries[$topic->id]);
+            return $this->nodePermissions($topic) + ['sharingHtml' => $html, 'available' => $this->sharing->available()];
+        });
+    }
+
     public function listTopics(WP_REST_Request $request): WP_REST_Response|WP_Error
     {
         return $this->respond(
@@ -386,11 +464,12 @@ final class ContentRoutes
                     $trees = $this->repository->buildTopicTrees($topics);
                     foreach ($topics as $i => $topic) {
                         if (!$this->canSeePrivateNode($topic)) $trees[$i] = $this->publishedTree($trees[$i]);
+                        $trees[$i] = $this->treePermissions($trees[$i]);
                     }
                     return $trees;
                 }
 
-                return $this->repository->nodesToArray($topics);
+                return array_map($this->nodeArray(...), $topics);
             }
         );
     }
@@ -406,7 +485,7 @@ final class ContentRoutes
                 $topic = $this->repository->createNode($payload);
                 $this->sharing->register($this->currentUserId(), $topic);
 
-                return $topic->toArray();
+                return $this->nodeArray($topic);
             },
             201
         );
@@ -421,7 +500,7 @@ final class ContentRoutes
 
                 $tree = $this->repository->buildTopicTree((string) $request['id']);
 
-                return $this->canSeePrivateNode($topic) ? $tree : $this->publishedTree($tree);
+                return $this->treePermissions($this->canSeePrivateNode($topic) ? $tree : $this->publishedTree($tree));
             }
         );
     }
@@ -520,7 +599,7 @@ final class ContentRoutes
                 $filters['includeArchived'] = $this->canViewPrivateContent() && $request->get_param('includeArchived');
                 $nodes = [];
                 foreach ($this->repository->catalogNodes($filters) as $node) {
-                    if ($this->canSeePrivateNode($node) || $this->canReadPublishedNode($node)) $nodes[] = $node->toArray();
+                    if ($this->canSeePrivateNode($node) || $this->canReadPublishedNode($node)) $nodes[] = $this->nodeArray($node);
                 }
                 return $nodes;
             }
@@ -542,7 +621,7 @@ final class ContentRoutes
                     $this->sharing->register($this->currentUserId(), $node);
                 }
 
-                return $node->toArray();
+                return $this->nodeArray($node);
             },
             201
         );
@@ -555,7 +634,7 @@ final class ContentRoutes
                 $node = $this->repository->getNode((string) $request['id']);
                 $this->assertReadableNode($node);
 
-                return $node->toArray();
+                return $this->nodeArray($node);
             }
         );
     }
@@ -576,7 +655,7 @@ final class ContentRoutes
                     $this->assertPublishPermission($this->accessPolicy->statusChangeRequiresPublish($node, $payload['status'] ?? null));
                 }
 
-                return $this->repository->updateNode((string) $request['id'], $payload)->toArray();
+                return $this->nodeArray($this->repository->updateNode((string) $request['id'], $payload));
             }
         );
     }
@@ -633,12 +712,12 @@ final class ContentRoutes
                 $updated = [];
 
                 foreach ($nodes as $node) {
-                    $updated[] = $this->repository->updateNode(
+                    $updated[] = $this->nodeArray($this->repository->updateNode(
                         $node->id,
                         [
                             'status' => $status,
                         ]
-                    )->toArray();
+                    ));
                 }
 
                 return [
@@ -658,7 +737,7 @@ final class ContentRoutes
                 $this->assertCanEditNode($node);
                 $this->assertPublishPermission($this->accessPolicy->removalRequiresPublish($node));
 
-                $result = $this->repository->archiveNode((string) $request['id'])->toArray();
+                $result = $this->nodeArray($this->repository->archiveNode((string) $request['id']));
                 $this->auditNodeAction('archived', $result);
                 return $result;
             }
@@ -688,7 +767,7 @@ final class ContentRoutes
         return $this->respond(
             function () use ($request): array {
                 $this->assertCanEditNode($this->repository->getNode((string) $request['id']));
-                $result = $this->repository->restoreNode((string) $request['id'])->toArray();
+                $result = $this->nodeArray($this->repository->restoreNode((string) $request['id']));
                 $this->auditNodeAction('restored', $result);
                 return $result;
             }
@@ -727,6 +806,17 @@ final class ContentRoutes
         );
     }
 
+    public function resetLessonDocument(WP_REST_Request $request): WP_REST_Response|WP_Error
+    {
+        return $this->respond(
+            function () use ($request): array {
+                $this->assertCanEditNode($this->repository->getNode((string) $request['id']));
+
+                return $this->repository->resetLessonDocument((string) $request['id'])->toArray();
+            }
+        );
+    }
+
     public function reimportLessonFromJson(WP_REST_Request $request): WP_REST_Response|WP_Error
     {
         return $this->respond(
@@ -741,7 +831,7 @@ final class ContentRoutes
     public function reimportAllLessonsFromJson(WP_REST_Request $request): WP_REST_Response|WP_Error
     {
         return $this->respond(
-            fn (): array => (new ContentReimportService($this->repository))->reimportAllLessons()
+            fn (): array => (new ContentReimportService($this->repository, fn (ContentNode $lesson) => $this->assertCanEditNode($lesson)))->reimportAllLessons()
         );
     }
 

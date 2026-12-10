@@ -95,6 +95,9 @@ final class UserDetailPageHandler implements RouteHandler
             . '<div><dt>가입 시각</dt><dd>'
             . $this->escape($this->dates->format($identity->registeredAt())) . '</dd></div>'
             . '<div><dt>이용 상태</dt><dd>' . $this->escape($this->accessStatusLabel($profile->accessStatus())) . '</dd></div>'
+            . '<div><dt>비밀번호 변경 요구</dt><dd>' . ($profile->mustChangePassword()
+                ? '필요 · 학생이 계정 설정에서 비밀번호를 변경해야 평가 결과를 이용할 수 있습니다.'
+                : '없음') . '</dd></div>'
             . '<div><dt>역할</dt><dd>' . $this->escape($this->roleLabels($identity->roles())) . '</dd></div>'
             . $this->schoolRow($userId)
             . '</dl></section>';

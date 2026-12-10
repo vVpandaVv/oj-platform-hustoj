@@ -1,6 +1,6 @@
 {
     "schemaVersion": 1,
-    "platformVersion": "2.18.0",
+    "platformVersion": "2.23.0",
     "addonApiVersion": "1.17.0",
     "namespace": "CodingPanda\\OjPlatform\\AddonApi\\V1",
     "sourceHashFormat": "SHA-256 of UTF-8 source with LF line endings",
@@ -871,7 +871,7 @@
             "interfaces": [],
             "parent": null,
             "source": "src/AddonApi/V1/AddonAiTaskRequestV1.php",
-            "sourceSha256": "d8f2d183a378eb9b85374242fcf11d173c7d068c52a0d4b18c9f53cdc7fde7dd",
+            "sourceSha256": "7abd0ada74ce36540e8732c1fd2ec4acf18dabd4d799e511787c34680f010548",
             "doc": null,
             "constants": [],
             "methods": [
@@ -925,7 +925,7 @@
                         }
                     ],
                     "returnType": null,
-                    "doc": "@param array<string, mixed> $input\n@param list<array{mime:string,data:string}> $images Base64 images for vision models (Addon API 1.12)."
+                    "doc": "@param array<string, mixed> $input\n@param list<array{mime:string,data:string,question_id?:string,attachment_id?:string,purpose?:string,sha256?:string,position?:int}> $images"
                 },
                 {
                     "name": "actorUserId",
@@ -957,7 +957,7 @@
                     "static": false,
                     "parameters": [],
                     "returnType": "array",
-                    "doc": "@return list<array{mime:string,data:string}>"
+                    "doc": "@return list<array{mime:string,data:string,question_id?:string,attachment_id?:string,purpose?:string,sha256?:string,position?:int}>"
                 },
                 {
                     "name": "input",

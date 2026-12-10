@@ -42,7 +42,7 @@ final class Plugin
         if ($networkWide) { wp_die('OJ OS Lab은 사이트별로 활성화해 주세요.'); }
         if (PHP_VERSION_ID < 80300 || !defined('OJ_PLATFORM_VERSION') || version_compare(OJ_PLATFORM_VERSION, '2.18.0', '<')
             || !defined('OJ_PLATFORM_ADDON_API_VERSION') || version_compare(OJ_PLATFORM_ADDON_API_VERSION, '1.17.0', '<')) {
-            wp_die('OJ OS Lab에는 PHP 8.3, OJ Platform 2.5.9 이상과 Addon API 1.9 이상이 필요합니다.');
+            wp_die('OJ OS Lab에는 PHP 8.3, OJ Platform 2.18.0 이상과 Addon API 1.17 이상이 필요합니다.');
         }
         if (!Installer::install()) { wp_die('운영체제 실습 저장소를 만들지 못했습니다. DB 테이블 생성 권한을 확인하세요.'); }
         if (!wp_next_scheduled('oj_os_lab_cleanup')) { wp_schedule_event(time() + 3600, 'daily', 'oj_os_lab_cleanup'); }

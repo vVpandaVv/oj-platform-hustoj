@@ -703,13 +703,17 @@ test('lesson sensor preview and history paging retain the assignment rather than
   await f.app.history(3); namedButton(f.app.results, '다음 페이지').click(); await nextTick(); assert.equal(f.calls.at(-1).route, 'assignments/11/attempts?limit=20&beforeId=20'); assert.equal(new URL(f.window.location.href).searchParams.get('assignmentId'), '11');
 });
 
-test('revoked or missing assignment never loads a general project or submits a general grade', async () => {
-  const f = lessonFixture(), original = f.app.api; f.app.api = async (route, body) => { if (route === 'assignments/11') { f.calls.push({ route }); throw new Error('수업 참여 권한이 없습니다.'); } return original(route, body); };
-  await f.app.navigate({ view: 'solve', assignmentId: 11, exerciseId: 3, beforeId: 0 }); assert.equal(f.calls.length, 1); assert.equal(f.calls[0].route, 'assignments/11'); assert.equal(f.root.querySelector('iframe'), null); assert.match(f.app.status.textContent, /수업 참여 권한/);
+test('revoked, missing or archived assignment never loads a general project or its submission history', async () => {
+  for (const message of ['수업 참여 권한이 없습니다.', '교사가 보관한 수업 문제입니다.']) {
+    for (const view of ['solve', 'history']) {
+      const f = lessonFixture(), original = f.app.api; f.app.api = async (route, body) => { if (route === 'assignments/11') { f.calls.push({ route }); throw new Error(message); } return original(route, body); };
+      await f.app.navigate({ view, assignmentId: 11, exerciseId: 3, beforeId: 0 }); assert.equal(f.calls.length, 1); assert.equal(f.calls[0].route, 'assignments/11'); assert.equal(f.root.querySelector('iframe'), null); assert(f.app.status.textContent.includes(message));
+    }
+  }
 });
 
-test('archived or withdrawn lesson remains read-only with its own submission history', async () => {
-  const f = lessonFixture(); f.app.api = async route => { f.calls.push({ route }); if (route === 'assignments/11') return { assignment: { ...f.assignments[0], archived: true }, exercise: null, sourceAvailable: false, workAvailable: false }; if (route === 'assignments/11/attempts?limit=20') return { items: [{ id: 99, exerciseRevision: 1, result: { status: 'graded', score: 0, passed: false } }], nextBeforeId: null }; throw new Error('Unexpected route ' + route); };
+test('an active lesson with a withdrawn public source retains read-only submission history', async () => {
+  const f = lessonFixture(); f.app.api = async route => { f.calls.push({ route }); if (route === 'assignments/11') return { assignment: { ...f.assignments[0], archived: false }, exercise: null, sourceAvailable: false, workAvailable: false }; if (route === 'assignments/11/attempts?limit=20') return { items: [{ id: 99, exerciseRevision: 1, result: { status: 'graded', score: 0, passed: false } }], nextBeforeId: null }; throw new Error('Unexpected route ' + route); };
   await f.app.openRoute({ view: 'history', assignmentId: 11, exerciseId: 3, beforeId: 0 }, 'replace'); assert.equal(namedButton(f.root, '문제 풀기'), undefined); assert.equal(f.root.querySelector('iframe'), null); assert.match(f.app.results.textContent, /99/);
   await assert.rejects(f.app.openRoute({ view: 'solve', assignmentId: 11, exerciseId: 3, beforeId: 0 }), /중지/); assert.equal(f.calls.some(call => call.route.startsWith('exercises/')), false);
 });
@@ -747,11 +751,11 @@ test('lesson navigation cancellation keeps the exact assignment route and draft 
   await f.app.navigate({ view: 'solve', assignmentId: 12, exerciseId: 3, beforeId: 0 }); assert.equal(f.app.assignment.id, 11); assert.equal(f.app.backupKey(), key); assert.equal(f.window.location.href, href);
 });
 
-test('archived teacher assignment retains result access and reattaches its original lesson record', async () => {
+test('archived teacher assignment retains result access and restores the same lesson ID with its revision', async () => {
   const f = routingFixture('teacher'), calls = []; let active = false;
-  f.app.api = async (route, body) => { calls.push({ route, body }); if (route === 'teacher/classes/7/assignments') { active = true; return { id: 11, revision: 3 }; } return { items: [{ id: 11, classId: 7, exerciseId: 3, title: '공개 문제', exerciseRevision: 2, revision: active ? 3 : 2, archived: !active }], nextBeforeId: null }; };
-  await f.app.openRoute({ view: 'lesson', classId: 7, exerciseId: 0, beforeId: 0 }, 'replace'); assert.match(f.root.textContent, /적용 해제·기록 보관/); assert(namedButton(f.root, '그룹별 결과')); assert(namedButton(f.root, '제출 내역'));
-  namedButton(f.root, '다시 적용').click(); await nextTick(); assert.equal(active, true); const call = calls.find(call => call.body); assert.equal(JSON.stringify(call.body), '{"exerciseId":3,"revision":0}'); assert.equal(namedButton(f.root, '다시 적용'), undefined); assert(namedButton(f.root, '적용 해제'));
+  f.app.api = async (route, body) => { calls.push({ route, body }); if (route === 'teacher/assignments/11/restore') { active = true; return { id: 11, revision: 3 }; } return { items: [{ id: 11, classId: 7, exerciseId: 3, title: '공개 문제', exerciseRevision: 2, revision: active ? 3 : 2, archived: !active }], nextBeforeId: null }; };
+  await f.app.openRoute({ view: 'lesson', classId: 7, exerciseId: 0, beforeId: 0 }, 'replace'); assert.match(f.root.textContent, /보관됨·학생에게 숨김/); assert(namedButton(f.root, '그룹별 결과')); assert(namedButton(f.root, '제출 내역'));
+  namedButton(f.root, '보관 해제').click(); await nextTick(); assert.equal(active, true); const writes = calls.filter(call => call.body); assert.equal(writes.length, 1); assert.equal(writes[0].route, 'teacher/assignments/11/restore'); assert.equal(JSON.stringify(writes[0].body), '{"revision":2}'); assert.equal(namedButton(f.root, '보관 해제'), undefined); assert(namedButton(f.root, '보관')); assert(namedButton(f.root, '그룹별 결과')); assert(namedButton(f.root, '제출 내역')); assert.equal(f.app.lessonAssignments[0].id, 11); assert.equal(f.app.lessonAssignments[0].exerciseRevision, 2);
 });
 
 test('roster change error preserves the existing lesson report without refetching all students or history', async () => {
@@ -769,7 +773,7 @@ test('unavailable roster offers explicit lesson history without silently opening
   await f.app.navigate({ view: 'results', assignmentId: 11, exerciseId: 3, beforeId: 0 }); assert(f.root.querySelector('[data-mb-results-unavailable]')); namedButton(f.root, '수업 제출 내역 확인').click(); await nextTick(); assert.equal(f.calls.at(-1).route, 'teacher/assignments/11/attempts?limit=20');
 });
 
-test('withdrawn or unassigned lessons remain discoverable as read-only submission history', async () => {
+test('active assignments with withdrawn public sources remain discoverable as read-only submission history', async () => {
   const f = lessonFixture(), original = f.app.api; f.app.api = async (route, body) => route === 'assignments?limit=20' ? { items: [{ ...f.assignments[0], workAvailable: false, archived: false }], nextBeforeId: null } : original(route, body);
   await f.app.openRoute({ view: 'lessons', exerciseId: 0, beforeId: 0 }); assert.match(f.root.textContent, /공개 중단·기록 보관/); namedButton(f.root, '수업 제출 내역').click(); await nextTick(); assert.equal(f.calls.at(-1).route, 'assignments/11/attempts?limit=20'); assert.equal(f.app.route.view, 'history');
 });

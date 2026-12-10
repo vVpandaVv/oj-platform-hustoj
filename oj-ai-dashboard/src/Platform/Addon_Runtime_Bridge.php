@@ -46,6 +46,13 @@ final class Addon_Runtime_Bridge implements Platform_Context_Runtime_Port_Interf
 	private $code = 'addon_runtime_not_ready';
 
 	/**
+	 * Stable schema issue codes behind the current unavailable code.
+	 *
+	 * @var array<int,string>
+	 */
+	private array $issues = array();
+
+	/**
 	 * Whether onReady has attempted a connection.
 	 *
 	 * @var bool
@@ -135,7 +142,8 @@ final class Addon_Runtime_Bridge implements Platform_Context_Runtime_Port_Interf
 				if ( $schema ) {
 					$result = $schema->verify();
 					if ( ! $result->is_ready() ) {
-						$this->code = $result->code();
+						$this->code   = $result->code();
+						$this->issues = $result->issue_codes();
 						return;
 					}
 				}
@@ -222,7 +230,8 @@ final class Addon_Runtime_Bridge implements Platform_Context_Runtime_Port_Interf
 			if ( $result->is_ready() ) {
 				return true;
 			}
-			$this->code = $result->code();
+			$this->code   = $result->code();
+			$this->issues = $result->issue_codes();
 		} catch ( Throwable ) {
 			$this->code = 'schema_runtime_verification_failed';
 		}
@@ -241,6 +250,15 @@ final class Addon_Runtime_Bridge implements Platform_Context_Runtime_Port_Interf
 	 */
 	public function code() {
 		return $this->code;
+	}
+
+	/**
+	 * Return the stable schema issue codes that explain an unavailable code.
+	 *
+	 * @return array<int,string>
+	 */
+	public function issues(): array {
+		return self::STATE_READY === $this->state ? array() : $this->issues;
 	}
 
 	/**
@@ -318,6 +336,11 @@ final class Addon_Runtime_Bridge implements Platform_Context_Runtime_Port_Interf
 		if ( array_key_exists( 'assessment_workflow_source', $counts ) ) {
 			$expected_counts['assessment_workflow_source'] = 1;
 		}
+		// OJ Platform 2.18+ counts the participation source this add-on registers; without it every accepted
+		// snapshot looked inconsistent and the whole add-on stayed unavailable (addon_runtime_invalid).
+		if ( array_key_exists( 'participation_source', $counts ) ) {
+			$expected_counts['participation_source'] = 1;
+		}
 		if ( $platform_local_nav ) {
 			// OJ Platform 2.1+ (Addon API 1.3) also counts the local navigation.
 			$expected_counts['console_local_nav'] = Addon_Manifest::local_nav_count();
@@ -331,8 +354,8 @@ final class Addon_Runtime_Bridge implements Platform_Context_Runtime_Port_Interf
 			|| OJ_AI_DASHBOARD_VERSION !== $snapshot->addonVersion()
 			|| Addon_Integration::PLATFORM_RANGE !== $snapshot->requiredPlatform()
 			|| Addon_Integration::ADDON_API_RANGE !== $snapshot->requiredAddonApi()
-			|| ! self::version_in_range( $snapshot->actualPlatform(), '2.17.4', '3.0.0' )
-			|| ! self::version_in_range( $snapshot->actualAddonApi(), '1.16.0', '2.0.0' )
+			|| ! self::version_in_range( $snapshot->actualPlatform(), Addon_Integration::MIN_PLATFORM, Addon_Integration::MAX_PLATFORM )
+			|| ! self::version_in_range( $snapshot->actualAddonApi(), Addon_Integration::MIN_ADDON_API, Addon_Integration::MAX_ADDON_API )
 			|| $counts !== $expected_counts
 		) {
 			throw new RuntimeException( 'The accepted OJ AI add-on Runtime snapshot is inconsistent.' );

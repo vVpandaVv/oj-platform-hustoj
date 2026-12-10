@@ -2,12 +2,12 @@
 set -Eeuo pipefail
 umask 077
 if [ "$(id -u)" -ne 0 ] || [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
-    echo "Run with sudo. Optional argument: nginx site file, or --update to preserve installed settings." >&2; exit 1
+    echo "OJ Realtime Hub: run with sudo and an addon directory. Optional argument: nginx site file, or --update to preserve installed settings." >&2; exit 1
 fi
 UPDATE=0
 if [ "${2:-}" = --update ]; then UPDATE=1; fi
 if [ "$UPDATE" -eq 0 ] && [ -t 0 ]; then
-    printf 'Paste the setup code from the plugin settings: ' >/dev/tty
+    printf 'OJ Realtime Hub: paste this module setup code from plugin settings: ' >/dev/tty
     IFS= read -r -s SETUP_CODE </dev/tty
     printf '\n' >/dev/tty
 elif [ "$UPDATE" -eq 0 ]; then
@@ -63,6 +63,7 @@ active=0; enabled=0; legacy_active=0; legacy_enabled=0; changed=0; stopped=0; sw
 systemctl is-active --quiet oj-realtime-hub && active=1
 systemctl is-enabled --quiet oj-realtime-hub && enabled=1
 app="$(node -e 'console.log(require(process.argv[1]).app)' "$PLUGIN/realtime-addon.json")"
+printf 'OJ Realtime Hub | module: %s | service: oj-realtime-hub.service | endpoint: 127.0.0.1:%s\n' "$app" "$PORT"
 if [ "$app" = oj-code-arena ]; then
     systemctl is-active --quiet oj-code-arena && legacy_active=1
     systemctl is-enabled --quiet oj-code-arena && legacy_enabled=1
@@ -160,4 +161,4 @@ done
 if [ "$healthy" -ne 1 ]; then echo "One or more addon connections failed authentication." >&2; exit 1; fi
 if [ "$UPDATE" -eq 0 ]; then systemctl reload nginx; fi
 if [ "$legacy_enabled" -eq 1 ]; then systemctl disable oj-code-arena; fi
-echo "OJ Realtime Hub updated: $app. Other registered addons preserved. Backup: $BACKUP"
+echo "OJ Realtime Hub updated | module: $app | service: oj-realtime-hub.service. Other registered addons preserved. Backup: $BACKUP"

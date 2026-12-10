@@ -166,11 +166,12 @@ final class AddonAiTaskRuntimeGateway implements AddonAiTaskGatewayV1
         }
 
         try {
-            $internalRequest = new AiTaskRequest($taskKey, $request->contractVersion(), $request->input(), $request->images());
+            $internalRequest = new AiTaskRequest($taskKey, $request->contractVersion(), $request->input(), $request->images(), $request->actorUserId());
         } catch (\InvalidArgumentException $error) {
             return $this->failedResult($taskKey, $correlationId, self::safeMessage($error->getMessage()), false);
         }
-        $imageHash = hash('sha256', implode('|', array_map(static fn (array $image): string => $image['mime'] . ':' . hash('sha256', $image['data']), $request->images())));
+        $imageHash = hash('sha256', json_encode(array_map(static fn (array $image): array =>
+            array_replace($image, ['data' => hash('sha256', $image['data'])]), $request->images()), JSON_THROW_ON_ERROR));
 
         try {
             $invoke = function () use ($assignment, $internalRequest): array {

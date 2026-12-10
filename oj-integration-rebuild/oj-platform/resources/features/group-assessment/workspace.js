@@ -125,6 +125,16 @@
         else if (op === 'report.preview') { reportPreview(form, payload, result); }
         else if (op === 'report.bulk') { var box = el('section'); form.after(box); batchResult(form, box, result, payload); }
         else if (op === 'manual.definition') { location.assign('/oj-console/assessments/manual/' + result.id); }
+        else if (op === 'manual.archive' || op === 'manual.restore') {
+          var archived = result.archived === true;
+          form.dataset.operation = archived ? 'manual.restore' : 'manual.archive';
+          form.dataset.base = JSON.stringify({ id: result.id, revision: result.archiveRevision });
+          form.dataset.commandId = id();
+          button.textContent = archived ? '보관 해제' : '평가 보관';
+          var archiveNote = form.querySelector('[data-ga-archive-note]');
+          if (archiveNote) { archiveNote.textContent = archived ? '보관한 평가입니다. 교사의 제출·점수 조회는 유지되며 학생에게는 숨겨집니다.' : '보관을 해제했습니다. 기존 공개 설정에 따라 학생이 다시 볼 수 있습니다.'; }
+          status(form, archived ? '평가를 보관했습니다. 작성 중인 점수 입력은 그대로 유지됩니다.' : '보관을 해제했습니다. 기존 공개 설정을 유지했습니다.', false);
+        }
         else { location.reload(); }
       }); }).catch(function () {}); };
       if (op === 'report.publish' || op === 'report.revoke') {

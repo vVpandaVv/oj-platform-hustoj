@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OJAI\Dashboard\Submission\Assessment\Infrastructure;
 
 use OJAI\Dashboard\Submission\Assessment\Port\Assessment_Workflow_Source_Port_Interface;
+use OJAI\Dashboard\Submission\Student\Infrastructure\Student_Assessment_Visibility;
 use OJAI\Dashboard\Submission\Assessment\Port\Submission_Evaluation_Query_Port_Interface;
 use OJAI\Dashboard\Submission\Assessment\Application\Manage_Non_Submission_Grade;
 use OJAI\Dashboard\Worksheet\Authoring\Domain\Canonical_Json;
@@ -116,9 +117,9 @@ final class WordPress_Assessment_Workflow_Source implements Assessment_Workflow_
 	 */
 	public function assignment( string $id ): ?array {
 		$rows = $this->rows(
-			"SELECT a.*,p.publication_hash AS published_hash,p.content_hash,
+			'SELECT a.*,p.publication_hash AS published_hash,p.content_hash,
 			p.grading_schema_schema,p.grading_schema_version,p.grading_schema_json,p.grading_schema_hash,
-			w.public_id AS worksheet_public_id
+			w.public_id AS worksheet_public_id,CASE WHEN ' . Student_Assessment_Visibility::sql() . " THEN 1 ELSE 0 END AS student_visible
 			FROM oj_ai_assignments a JOIN oj_ai_worksheet_publications p
 			ON p.public_id=a.worksheet_publication_public_id AND p.publication_hash=a.publication_hash AND p.state='active'
 			JOIN oj_ai_worksheets w ON w.id=p.worksheet_id
@@ -144,7 +145,7 @@ final class WordPress_Assessment_Workflow_Source implements Assessment_Workflow_
 			JOIN oj_ai_assignment_targets t ON t.assignment_id=a.id AND t.learner_user_id=%d AND t.state='active'
 			AND t.target_type=a.context_type AND t.target_context_id=a.context_id AND t.target_context_revision=a.context_revision
 			JOIN oj_ai_worksheet_publications p ON p.public_id=a.worksheet_publication_public_id AND p.publication_hash=a.publication_hash AND p.state='active'
-			WHERE a.state IN ('scheduled','open','closed') AND a.public_id IN (" . implode( ',', array_fill( 0, count( $ids ), '%s' ) ) . ')',
+			WHERE " . Student_Assessment_Visibility::sql() . " AND a.state IN ('scheduled','open','closed') AND a.public_id IN (" . implode( ',', array_fill( 0, count( $ids ), '%s' ) ) . ')',
 			array_merge( array( $student ), $ids )
 		);
 	}

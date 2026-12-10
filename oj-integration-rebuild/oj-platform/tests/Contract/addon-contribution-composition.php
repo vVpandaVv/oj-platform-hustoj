@@ -675,7 +675,12 @@ addonCompAssert($aiCatalog->isAddonTask('addon.stubns.summarize'), '애드온 AI
 addonCompAssert(! $aiCatalog->isAddonTask('submission_feedback'), '핵심 AI 작업은 애드온으로 표시되면 안 됩니다.');
 addonCompAssert($aiCatalog->supportsTask('addon.stubns.summarize'), '애드온 AI 작업을 지원해야 합니다.');
 addonCompSame('스텁 요약', $aiCatalog->taskLabel('addon.stubns.summarize'), '애드온 AI 작업 이름이 그대로 나와야 합니다.');
-addonCompSame(11, count(AiProviderCatalog::TASK_TYPES), '학습 챗봇을 포함한 핵심 AI 작업은 11개여야 합니다.');
+addonCompSame(13, count(AiProviderCatalog::TASK_TYPES), '학습 챗봇과 웹진을 포함한 핵심 AI 작업은 13개여야 합니다.');
+foreach (['webzine_editorial_draft' => '웹진 원고 작성', 'webzine_editorial_factcheck' => '웹진 근거 점검'] as $task => $label) {
+    addonCompAssert(in_array($task, AiProviderCatalog::TASK_TYPES, true), '웹진 작업이 핵심 목록에 등록돼야 합니다: ' . $task);
+    addonCompAssert(! $aiCatalog->isAddonTask($task) && ! $aiCatalog->requiresSubmissionSource($task), '웹진 핵심 작업은 학생 제출 코드 없이 실행돼야 합니다.');
+    addonCompSame($label, $aiCatalog->taskLabel($task), '웹진 작업의 실명이 일치해야 합니다.');
+}
 
 // --- PermissionInstaller must exclude addon-owned capabilities from the admin auto-grant ---
 

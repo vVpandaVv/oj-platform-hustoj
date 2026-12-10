@@ -46,7 +46,10 @@ final class Scores_Controller {
         // A student may always see their own timeline.
         if (Capabilities::can_view_self() && $target_user_id === $user_id) {
             $own_activity = Activity_Repository::find((int) $request->get_param('id'));
-            return $own_activity !== null && $own_activity['status'] !== Activity_Repository::STATUS_DELETED ? true : new WP_Error('focus_tracker_not_found', __('활동을 찾을 수 없습니다.', 'focus-tracker'), array('status' => 404));
+            $teacher=$own_activity&&Capabilities::can_manage()&&Capabilities::can_view()&&(int)$own_activity['owner_user_id']===$user_id;
+            if (!$own_activity || $own_activity['status']===Activity_Repository::STATUS_DELETED || (!$teacher&&\FocusTracker\Database\Assessment_Archive::hidden((int)$own_activity['id']))) return new WP_Error('focus_tracker_not_found', __('활동을 찾을 수 없습니다.', 'focus-tracker'), array('status'=>404));
+            return Context_Resolver::authorize($user_id,$own_activity['context_type'],$own_activity['context_id'],$teacher?'report':'participate',$user_id)!==null
+                ? true : new WP_Error('focus_tracker_context_denied','현재 대상의 결과를 열람할 권한이 없습니다.',['status'=>403]);
         }
 
         if (! Capabilities::can_view()) {

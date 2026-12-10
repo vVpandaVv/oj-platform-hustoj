@@ -38,6 +38,7 @@
 .oj-ai-assignment__target-candidates { max-height: 40dvh; overflow: auto; }
 .oj-ai-assignment__review dl > div { padding-block: var(--ojp-space-2); border-bottom: 1px solid var(--ojp-color-line); }
 .oj-ai-assignment__lifecycle, .oj-ai-assignment__target-dialog { width: min(600px,calc(100vw - 32px)); }
+.oj-ai-assignment__confirmation:not(.oj-ai-assignment__target-dialog) { width: min(440px,calc(100vw - 32px)); }
 .oj-ai-assignment :is(dialog header,dialog footer) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ojp-space-2); }
 .oj-ai-assignment dialog footer { border-top: 1px solid var(--ojp-color-line); margin-block-start: var(--ojp-space-4); padding-block-start: var(--ojp-space-3); }
 .oj-ai-assignment__submission-detail { max-width: 960px; }

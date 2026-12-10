@@ -16,6 +16,7 @@
 .ocl-console .ocl-messages:not(:empty){margin-block:16px}
 .ocl-console .ocl-dataset-search{display:flex;gap:8px;min-width:0;align-items:center;margin-block:16px}
 .ocl-console .ocl-dataset-search .ojp-input{flex:1;min-width:0}
+.ocl-console .ocl-dataset-search .ojp-button{flex:0 0 auto}
 .ocl-console .ocl-dataset-list{display:grid;gap:0}
 .ocl-console .ocl-dataset-row{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding-block:16px;border-bottom:1px solid var(--ojp-color-line);min-width:0}
 .ocl-console .ocl-dataset-row-main{min-width:0;flex:1}
@@ -28,4 +29,4 @@
 .ocl-viewer-cell .ocl-input-echo{color:var(--ojp-color-muted);font:12px/20px var(--ojp-font-mono);padding:8px 16px}
 .ocl-viewer-cell .ocl-output-image{display:block;max-width:100%;height:auto}
 .ocl-viewer-text-cell,.ocl-text-view{padding:16px;font-size:16px;line-height:26px;overflow-wrap:anywhere}
-@media(max-width:767px){.ocl-console .ocl-dataset-search{flex-wrap:wrap}.ocl-console .ocl-dataset-search .ojp-input{flex-basis:100%}}
+

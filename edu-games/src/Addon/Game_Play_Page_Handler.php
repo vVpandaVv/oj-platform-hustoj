@@ -28,7 +28,9 @@ final class Game_Play_Page_Handler implements AddonPageHandlerV1 {
 
     public function handle(AddonPageRequestV1 $request): AddonPageResponseV1 {
         if (\EduGames\Games\Experience_Separation::moved($this->game_id)) return Page_Response::themed('개념 체험',\EduGames\Games\Experience_Separation::notice($this->game_id));
-        if (! Capabilities::can_preview_closed() && ! Game_Visibility::is_open($this->game_id)) {
+        // The code practice page belongs to the cipher vault and closes with it.
+        $gate = 'character-code' === $this->game_id ? array($this->game_id, 'cipher-vault') : array($this->game_id);
+        if (! Capabilities::can_preview_closed() && in_array(false, array_map(array(Game_Visibility::class, 'is_open'), $gate), true)) {
             return Page_Response::denied(__('이 게임은 현재 공개되지 않았습니다.', 'edu-games'));
         }
 

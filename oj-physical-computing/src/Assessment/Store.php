@@ -47,7 +47,9 @@ final class Store
             if (!$pairs) { return ['items'=>[], 'nextBeforeId'=>null]; }
             $rows = $this->rows($this->db->get_results($this->scopeQuery($kind, $pairs, $before, $limit+1), ARRAY_A));
             $more = count($rows)>$limit; $rows=array_slice($rows,0,$limit);
-            return ['items'=>array_map($this->summary(...),$rows), 'nextBeforeId'=>$more?(int)end($rows)['id']:null];
+            $cursor=$more?(int)end($rows)['id']:null;
+            if($kind==='deployment')$rows=array_values(array_filter($rows,static fn(array $row):bool=>$row['state']!=='archived'));
+            return ['items'=>array_map($this->summary(...),$rows), 'nextBeforeId'=>$cursor];
         }
         $where = ['kind=%s']; $args = [$kind];
         foreach ($filters as $k => $v) {

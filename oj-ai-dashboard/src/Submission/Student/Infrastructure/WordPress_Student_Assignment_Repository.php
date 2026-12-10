@@ -164,7 +164,7 @@ final class WordPress_Student_Assignment_Repository implements Student_Assignmen
 			. ' FROM ' . self::TABLE_ASSIGNMENTS . ' a '
 			. 'INNER JOIN ' . self::TABLE_TARGETS . ' t ON t.assignment_id = a.id AND t.learner_user_id = %d AND t.state = %s '
 			. 'LEFT JOIN ' . self::TABLE_SUBMISSIONS . ' s ON s.assignment_id = a.id AND s.learner_user_id = %d '
-			. 'WHERE a.state IN (%s,%s,%s) ORDER BY a.due_at_utc ASC, a.public_id ASC LIMIT %d';
+			. 'WHERE a.state IN (%s,%s,%s) AND ' . Student_Assessment_Visibility::sql() . ' ORDER BY a.due_at_utc ASC, a.public_id ASC LIMIT %d';
 		$rows = $this->get_results(
 			$this->prepare( $sql, array( $actor_user_id, 'active', $actor_user_id, 'scheduled', 'open', 'closed', self::MAX_SCAN_ROWS + 1 ) )
 		);
@@ -232,7 +232,7 @@ final class WordPress_Student_Assignment_Repository implements Student_Assignmen
 			. 'INNER JOIN ' . self::TABLE_TARGETS . ' t ON t.assignment_id = a.id AND t.learner_user_id = %d AND t.state = %s '
 			. 'INNER JOIN ' . self::TABLE_PUBLICATIONS . ' p ON p.public_id = a.worksheet_publication_public_id '
 			. 'LEFT JOIN ' . self::TABLE_SUBMISSIONS . ' s ON s.assignment_id = a.id AND s.learner_user_id = %d '
-			. 'WHERE a.public_id = %s AND a.state IN (%s,%s,%s) LIMIT 1';
+			. 'WHERE a.public_id = %s AND a.state IN (%s,%s,%s) AND ' . Student_Assessment_Visibility::sql() . ' LIMIT 1';
 		$row = $this->get_row(
 			$this->prepare( $sql, array( $actor_user_id, 'active', $actor_user_id, $assignment_id, 'scheduled', 'open', 'closed' ) )
 		);
@@ -283,7 +283,7 @@ final class WordPress_Student_Assignment_Repository implements Student_Assignmen
 		new Public_Id( $assignment_id );
 		$this->actor( $actor_user_id );
 		$sql = 'SELECT a.public_id, a.lock_version, a.context_type, a.context_id, a.context_revision, a.state, t.state AS target_state FROM ' . self::TABLE_ASSIGNMENTS . ' a INNER JOIN ' . self::TABLE_TARGETS . ' t ON t.assignment_id = a.id '
-			. 'WHERE a.public_id = %s AND t.learner_user_id = %d LIMIT 1';
+			. 'WHERE a.public_id = %s AND t.learner_user_id = %d AND ' . Student_Assessment_Visibility::sql() . ' LIMIT 1';
 		$row = $this->get_row( $this->prepare( $sql, array( $assignment_id, $actor_user_id ) ) );
 		if ( null === $row ) {
 			return null;
@@ -754,7 +754,7 @@ final class WordPress_Student_Assignment_Repository implements Student_Assignmen
 	 */
 	private function lock_actor_assignment( string $assignment_id, int $actor_user_id ): ?array {
 		$sql = 'SELECT a.id AS assignment_pk, a.public_id AS assignment_id, a.lock_version AS assignment_lock_version, a.context_type, a.context_id, a.context_revision, a.state AS assignment_state, a.publication_hash, a.opens_at_utc, a.due_at_utc, a.closes_at_utc, a.schedule_version, a.schedule_hash, a.auto_submit_enabled, t.state AS target_state FROM ' . self::TABLE_ASSIGNMENTS . ' a INNER JOIN ' . self::TABLE_TARGETS . ' t ON t.assignment_id = a.id '
-			. 'WHERE a.public_id = %s AND t.learner_user_id = %d LIMIT 1 FOR UPDATE';
+			. 'WHERE a.public_id = %s AND t.learner_user_id = %d AND ' . Student_Assessment_Visibility::sql() . ' LIMIT 1 FOR UPDATE';
 
 		return $this->get_row( $this->prepare( $sql, array( $assignment_id, $actor_user_id ) ) );
 	}

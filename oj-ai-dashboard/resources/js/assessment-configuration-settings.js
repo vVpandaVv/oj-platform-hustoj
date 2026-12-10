@@ -54,6 +54,11 @@
   }
 
   const currentWorksheetPolicy = worksheetPolicyContract();
+  // Operations settings show one switch per purpose instead of a subject toggle with draft revisions.
+  // The policy tab is the worksheet AI check; the review rule applies to both subjects at once.
+  const operations = root.dataset.settingsMode === 'operations';
+  const TAB_SUBJECT = { policy: 'worksheet_quality', 'review-rule': 'student_submission' };
+  const SUBJECTS = ['student_submission', 'worksheet_quality'];
 
   const elements = {
     notice: app.querySelector('[data-config-role="notice"]'),
@@ -186,6 +191,7 @@
   }
 
   function policyUpdateMessage(revision) {
+    if (operations) return '저장하면 현재 평가 방식으로 갱신됩니다.';
     if (!policyUsesActiveReferences(revision)) {
       return '평가 기준 연결을 반영하려면 새 초안을 저장하고 사용해 주세요.';
     }
@@ -297,6 +303,10 @@
 
   function summary(resourceType) {
     const active = activeRevision(resourceType);
+    if (operations && active) {
+      if (resourceType === 'policy') return active.value?.evaluation_enabled === false ? '꺼짐' : '켜짐';
+      return '적용 중';
+    }
     return active ? `사용 중 · ${active.revision_no}차` : '설정 필요';
   }
 
@@ -517,35 +527,50 @@
     applyResourceAvailability();
   }
 
+  async function fetchResources() {
+    let loadedCount = 0;
+    const entries = Object.entries(RESOURCE_PATHS);
+    const results = await Promise.allSettled(entries.map(async ([resourceType, route]) => {
+      const data = await request(route.list);
+      return [resourceType, data[route.key]];
+    }));
+    results.forEach((result, index) => {
+      const resourceType = entries[index][0];
+      if (result.status === 'fulfilled') {
+        state.resources[resourceType] = result.value[1];
+        state.errors[resourceType] = null;
+        loadedCount += 1;
+        return;
+      }
+      state.resources[resourceType] = null;
+      state.errors[resourceType] = result.reason instanceof Error
+        ? result.reason
+        : new Error(`${resourceLabel(resourceType)}을 불러오지 못했습니다.`);
+    });
+    return loadedCount;
+  }
+
+  // The student-submission policy must stay enabled or every deployment is refused.
+  function studentAssessmentDisabled() {
+    if (!operations) return false;
+    const subject = state.resources.policy?.subjects?.find((item) => item.subject_type === 'student_submission');
+    const active = subject?.revisions?.find((revision) => revision.revision_id === subject.active_revision_id);
+    return active?.value?.assessment_enabled === false;
+  }
+
   async function load() {
     let loadedCount = 0;
     state.ready = false;
     setBusy(true);
     showNotice('평가 설정을 불러오는 중입니다.');
     try {
-      const entries = Object.entries(RESOURCE_PATHS);
-      const results = await Promise.allSettled(entries.map(async ([resourceType, route]) => {
-        const data = await request(route.list);
-        return [resourceType, data[route.key]];
-      }));
-      results.forEach((result, index) => {
-        const resourceType = entries[index][0];
-        if (result.status === 'fulfilled') {
-          state.resources[resourceType] = result.value[1];
-          state.errors[resourceType] = null;
-          loadedCount += 1;
-          return;
-        }
-        state.resources[resourceType] = null;
-        state.errors[resourceType] = result.reason instanceof Error
-          ? result.reason
-          : new Error(`${resourceLabel(resourceType)}을 불러오지 못했습니다.`);
-      });
+      loadedCount = await fetchResources();
       state.ready = loadedCount > 0;
       render();
-      const failedCount = entries.length - loadedCount;
+      const failedCount = Object.keys(RESOURCE_PATHS).length - loadedCount;
       if (failedCount === 0) {
-        showNotice('');
+        if (studentAssessmentDisabled()) showNotice('학생 제출물 평가가 꺼져 있어 새 배포가 거부됩니다. 검토·승인 기준을 저장하면 다시 켜집니다.', 'danger');
+        else showNotice('');
       } else if (loadedCount === 0) {
         showNotice('평가 설정을 불러오지 못했습니다. 각 탭의 상태를 확인해 주세요.', 'danger');
       } else {
@@ -625,7 +650,7 @@
     return { subject_type: state.subject, total_points: decimalString(totalUnits), value };
   }
 
-  function policyPayload() {
+  function policyPayload(enabledOverride) {
     const revision = editableRevision('policy');
     const rubric = activeRevision('rubric');
     const review = activeRevision('review_rule');
@@ -634,7 +659,7 @@
     value.rubric_revision_id = rubric.revision_id;
     value.review_rule_revision_id = review.revision_id;
     const enabledKey = state.subject === 'worksheet_quality' ? 'evaluation_enabled' : 'assessment_enabled';
-    value[enabledKey] = elements.policyEnabled.checked;
+    value[enabledKey] = typeof enabledOverride === 'boolean' ? enabledOverride : elements.policyEnabled.checked;
     if (state.subject === 'worksheet_quality') {
       if (!currentWorksheetPolicy) throw new Error('현재 평가 방식을 확인할 수 없습니다.');
       value.prompt = clone(currentWorksheetPolicy.prompt);
@@ -658,11 +683,11 @@
     };
   }
 
-  async function createRevision(resourceType) {
+  async function createRevision(resourceType, options = {}) {
     const subject = subjectData(resourceType);
     if (!subject) throw new Error('설정을 먼저 새로고침해 주세요.');
     const payload = resourceType === 'policy'
-      ? policyPayload()
+      ? policyPayload(options.enabled)
       : resourceType === 'rubric' ? rubricPayload() : reviewRulePayload();
     await request(RESOURCE_PATHS[resourceType].create, {
       method: 'POST',
@@ -680,6 +705,35 @@
       idempotencyKey: token('idem'),
       body: activateRevisionCommand(token('command'), revision, subject.active_revision_id),
     });
+  }
+
+  async function reloadOrFail() {
+    const loaded = await fetchResources();
+    if (loaded !== Object.keys(RESOURCE_PATHS).length) throw new Error('설정을 다시 불러오지 못했습니다. 새로고침해 주세요.');
+  }
+
+  // Save a revision and put it into use in one step. When a rubric or review rule changes, the policy that
+  // pins it is re-pinned too, so no "업데이트 필요" state is left behind.
+  async function saveAndUse(resourceType, subject, options = {}) {
+    state.subject = subject;
+    await createRevision(resourceType, options);
+    await reloadOrFail();
+    state.subject = subject;
+    const draft = (subjectData(resourceType)?.revisions || [])
+      .filter((revision) => revision.state === 'draft')
+      .sort((a, b) => b.revision_no - a.revision_no)[0];
+    if (!draft) throw new Error('저장한 설정을 찾을 수 없습니다. 새로고침해 주세요.');
+    await activateRevision(resourceType, draft.revision_id);
+    await reloadOrFail();
+    state.subject = subject;
+    if (resourceType === 'policy') return;
+    const policy = activeRevision('policy');
+    const enabledKey = subject === 'worksheet_quality' ? 'evaluation_enabled' : 'assessment_enabled';
+    const enabled = typeof options.policyEnabled === 'boolean' ? options.policyEnabled : policy?.value?.[enabledKey] !== false;
+    if (!policyUsesActiveReferences(policy) || policy?.value?.[enabledKey] !== enabled
+      || (subject === 'worksheet_quality' && !policyUsesCurrentContract(policy))) {
+      await saveAndUse('policy', subject, { enabled });
+    }
   }
 
   async function mutate(resourceType, work, successMessage) {
@@ -708,7 +762,11 @@
     });
     elements.panels.forEach((panel) => { panel.hidden = panel.dataset.settingsPanel !== name; });
     app.hidden = !configurationVisible;
-    elements.subjectSwitch.hidden = !configurationVisible;
+    elements.subjectSwitch.hidden = !configurationVisible || operations;
+    if (operations && TAB_SUBJECT[name] && state.subject !== TAB_SUBJECT[name]) {
+      state.subject = TAB_SUBJECT[name];
+      if (state.ready) render();
+    }
     if (elements.refresh) elements.refresh.hidden = !configurationVisible;
   }
 
@@ -748,6 +806,20 @@
     if (!control) return;
     const action = control.dataset.configAction;
     if (action === 'refresh') load();
+    if (action === 'save-policy' && operations) {
+      const enabled = elements.policyEnabled.checked;
+      mutate('policy', () => saveAndUse('policy', 'worksheet_quality', { enabled }), enabled ? 'AI 활동지 점검을 켰습니다.' : 'AI 활동지 점검을 껐습니다.');
+      return;
+    }
+    if (action === 'save-review-rule' && operations) {
+      mutate('review_rule', async () => {
+        for (const subject of SUBJECTS) {
+          await saveAndUse('review_rule', subject, subject === 'student_submission' ? { policyEnabled: true } : {});
+        }
+        state.subject = 'student_submission';
+      }, '검토·승인 기준을 저장했습니다.');
+      return;
+    }
     if (action === 'save-policy') mutate('policy', () => createRevision('policy'), '정책 초안을 저장했습니다.');
     if (action === 'save-rubric') mutate('rubric', () => createRevision('rubric'), '평가 기준 초안을 저장했습니다.');
     if (action === 'save-review-rule') mutate('review_rule', () => createRevision('review_rule'), '검토 기준 초안을 저장했습니다.');

@@ -68,6 +68,15 @@ final class LessonService
         $this->lessons->archiveAssignment($id, $revision); $this->audit('lesson_unassigned', ['assignmentId' => $id, 'classId' => $assignment['classId']]);
         return ['deleted' => true, 'recordsRetained' => true];
     }
+    public function restoreAssignment(int $id, array $input): array
+    {
+        $assignment=$this->context($id,true,false);$this->managedClass($assignment['classId']);
+        $revision=$input['revision']??null;
+        if(!is_int($revision)||$revision!==$assignment['revision']||!$assignment['archived']){throw new OperationError('conflict',409,'수업 적용 상태가 바뀌었습니다. 최신 목록을 확인해 주세요.');}
+        $saved=$this->lessons->restoreAssignment($id,$revision);
+        $this->audit('lesson_restored',['assignmentId'=>$id,'classId'=>$assignment['classId']]);
+        return $saved;
+    }
     public function assignment(int $id, bool $teacher = false): array
     {
         $assignment = $this->context($id, $teacher, false); $exercise = $this->publicSource($assignment['exerciseId'], true);
@@ -85,7 +94,7 @@ final class LessonService
         if ($assignment === null) { throw new OperationError('not_found', 404, '수업 문제를 찾을 수 없습니다.'); }
         // Assignment creator and source author are not lesson access principals.
         $assignment['classTitle'] = $this->rosters->lessonTitle($assignment['classId'], $teacher);
-        if ($working && $assignment['archived']) { throw new OperationError('access_denied', 403, '수업에서 적용 해제한 문제입니다. 이전 제출 기록을 확인할 수 있습니다.'); }
+        if (!$teacher && $assignment['archived']) { throw new OperationError('access_denied', 403, '교사가 보관한 수업 문제입니다. 보관을 해제하면 기존 공개 범위에 따라 다시 표시됩니다.'); }
         return $assignment;
     }
     private function publicSource(int $id, bool $hydrate): ?array

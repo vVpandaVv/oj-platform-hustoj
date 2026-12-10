@@ -34,7 +34,7 @@ final class Registration
                 $addon->registerAssessmentWorkflowSource([\OjPhysicalComputing\Assessment\WorkflowSource::class, 'load']);
             }
             if($addon instanceof \CodingPanda\OjPlatform\AddonApi\V1\AddonParticipationManifestBuilderV1){$addon->registerParticipationSource([\OjPhysicalComputing\Assessment\Participation::class,'authorize']);$addon->registerParticipationResources([\OjPhysicalComputing\Assessment\Participation::class,'resources']);}
-            $addon->manifest('oj_physical_computing', OJ_PHYSICAL_COMPUTING_VERSION, OJ_PHYSICAL_COMPUTING_FILE, '>=2.18.0 <3.0.0', '^1.17', '피지컬 컴퓨팅 문제·실습·객관 채점', 'oj-physical-computing/README.md');
+            $addon->manifest('oj_physical_computing', OJ_PHYSICAL_COMPUTING_VERSION, OJ_PHYSICAL_COMPUTING_FILE, '>=2.18.4 <3.0.0', '^1.17', '피지컬 컴퓨팅 문제·실습·객관 채점', 'oj-physical-computing/README.md');
             $addon->aiTask(\OjPhysicalComputing\Assessment\DesignReview::definition());
             $addon->capability(new AddonCapabilityDefinitionV1('oj_physical_computing_teach', '피지컬 컴퓨팅 문제·수업 관리', 'educator'));
             $addon->capability(new AddonCapabilityDefinitionV1('oj_physical_computing_learn', '피지컬 컴퓨팅 참여', 'learner'));

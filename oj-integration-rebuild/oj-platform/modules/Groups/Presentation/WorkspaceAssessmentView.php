@@ -5,10 +5,21 @@ declare(strict_types=1);
 namespace CodingPanda\OjPlatform\Modules\Groups\Presentation;
 
 use CodingPanda\OjPlatform\Modules\Groups\Contract\GroupAssessmentReader;
+use CodingPanda\OjPlatform\Modules\Groups\Application\GradebookLayoutService;
+use CodingPanda\OjPlatform\Modules\AccessRouter\Contract\{ActionSecurity, ActionUrlProvider};
 
 final class WorkspaceAssessmentView
 {
-    public function __construct(public readonly GroupAssessmentReader $feed) {}
+    public function __construct(public readonly GroupAssessmentReader $feed,
+        private readonly ?GradebookLayoutService $layouts = null,
+        private readonly ?ActionUrlProvider $urls = null,
+        private readonly ?ActionSecurity $security = null) {}
+
+    private function configured(array $data): array
+    {
+        return $this->layouts !== null && isset($data['matrixActor'], $data['matrixGroup']) && !isset($data['gradebookLayout'])
+            ? $this->layouts->apply($data['matrixActor'], $data['matrixGroup'], $data) : $data;
+    }
 
     public function studentToday(int $actor): string
     {
@@ -25,6 +36,7 @@ final class WorkspaceAssessmentView
     public function report(array $data, bool $teacher, int $page, string $base, bool $excel = false): string
     {
         if (!$data['enabled']) { return ''; }
+        if ($teacher) { $data = $this->configured($data); }
         $rows = '';
         foreach ($data['rows'] as $r) {
             if (!$teacher) {
@@ -53,15 +65,18 @@ final class WorkspaceAssessmentView
             .($size === GroupAssessmentReader::MATRIX_STUDENTS ? '' : '&matrix_size='.$size));
         $navigation = ($page > 0 ? '<a class="ojp-action-link" href="'.$link($page-1).'">이전 평가 목록</a> ' : '')
             .($data['more'] ? '<a class="ojp-action-link" href="'.$link($page+1).'">다음 평가 목록</a>' : '');
-        $table = !$rows ? ($data['warnings'] ? '' : '<p>이 페이지에 표시할 평가 활동이 없습니다.</p>')
+        $table = !$rows ? ($data['warnings'] ? '' : (!empty($data['matrixColumns'])
+            ? '<p>선택한 평가의 학생별 평가 기록은 아직 없습니다.</p>' : '<p>이 페이지에 표시할 평가 활동이 없습니다.</p>'))
             : (!$teacher ? self::taskFilter().'<ul class="ojp-task-cards" aria-label="내 평가 기록" data-ojp-task-list>'.$rows.'</ul>'
                 .'<p class="ojp-task-empty" hidden data-ojp-task-empty>이 구분에 해당하는 활동이 없습니다.</p>' : '<div class="ojp-table-wrap"><table class="ojp-table"><caption>'
                 .($excel ? 'Excel 미리보기 · 현재 페이지' : ($teacher ? '그룹 평가 기록' : '내 평가 기록'))
                 .'</caption><thead><tr><th>'.implode('</th><th>', $headers).'</th></tr></thead><tbody>'.$rows.'</tbody></table></div>');
         $download = $teacher && $excel && $rows && !$data['warnings']
-            ? '<a class="ojp-button" href="'.$link($page).'&amp;assessment_excel=1">현재 페이지 내려받기 (Excel용 CSV)</a>' : '';
+            ? '<a class="ojp-button" href="'.$link($page).'&amp;assessment_excel=1">성적표 내려받기 (Excel용 CSV)</a>' : '';
+        $configure = $teacher && isset($data['gradebookLayout'], $data['matrixGroup']) && $this->urls !== null && $this->security !== null
+            ? GradebookLayoutView::render($data['gradebookLayout'], $data['matrixGroup'], $this->urls->actionUrl(), $this->security->hiddenFields('oj_group_assessment')) : '';
         $matrix = $teacher && isset($data['matrixRoster'])
-            ? AssessmentMatrixView::render($data['rows'], $data['matrixRoster'], $base, $download) : '';
+            ? AssessmentMatrixView::render($data['rows'], $data['matrixRoster'], $base, $download, $data['matrixColumnOrder'] ?? [], $configure, $data['matrixColumns'] ?? null) : '';
         return '<section class="ojp-section" id="assessment-gradebook"><h2>'.($teacher ? '그룹 평가 성적표' : '내 평가 활동').'</h2>'
             .($data['more'] || $page > 0 ? '<p>도구별 '.($page + 1).'페이지 · '.(isset($data['matrixRoster'])
                 ? '배포한 평가 단위로 나누어 표시합니다.' : '이 페이지 안에서 평가 상태와 마감순으로 표시합니다.').'</p>' : '')
@@ -109,6 +124,7 @@ final class WorkspaceAssessmentView
     /** Export only the same already-authorized page displayed in the preview. */
     public function excel(array $data): string
     {
+        $data = $this->configured($data);
         if (!$data['enabled'] || $data['warnings']) { throw new \DomainException('일부 평가를 확인할 수 없어 내려받지 않았습니다.'); }
         $stream = fopen('php://temp', 'w+b');
         fwrite($stream, "\xEF\xBB\xBF");

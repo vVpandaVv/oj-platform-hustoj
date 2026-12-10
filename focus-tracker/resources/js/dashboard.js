@@ -44,6 +44,7 @@
         var editTargets = root.querySelector('[data-target-pages="edit"]');
         if (createTargets) createTargets.innerHTML = window.FocusObservation.picker();
         var pendingDeletes = Object.create(null);
+        var pendingArchives = Object.create(null);
         var boundaryTimer = null;
         var clockStart = Number(config.serverNowMs) || Date.now();
         var monoStart = window.performance && window.performance.now ? window.performance.now() : null;
@@ -64,9 +65,9 @@
                 var start = Date.parse(activity.startsAt);
                 var end = Date.parse(activity.endsAt);
                 var status = activity.status === 'closed' || end <= clock ? 'closed' : start > clock ? 'scheduled' : 'active';
-                entry.badge.className = 'ojp-status-badge ojp-status-badge--' + (STATUS_TONE[status] || 'neutral');
-                entry.badge.textContent = STATUS_LABEL[status] || status;
-                entry.end.hidden = status !== 'active';
+                entry.badge.className = 'ojp-status-badge ojp-status-badge--' + (activity.archived ? 'neutral' : (STATUS_TONE[status] || 'neutral'));
+                entry.badge.textContent = activity.archived ? '보관' : (STATUS_LABEL[status] || status);
+                entry.end.hidden = activity.archived || status !== 'active';
                 if (activity.status !== 'closed') {
                     if (start > clock) { next = Math.min(next, start); }
                     if (end > clock) { next = Math.min(next, end); }
@@ -377,6 +378,35 @@
             focusWithoutScroll(cancel);
         }
 
+        function archiveActivity(activity, button) {
+            if (button.disabled) return;
+            var scrollWrap = button.closest('.ojp-table-wrap');
+            var previousScroll = scrollWrap ? scrollWrap.scrollLeft : 0;
+            var pending = pendingArchives[activity.id];
+            if (!pending) {
+                pending = { archived: !activity.archived, revision: activity.archiveRevision,
+                    commandId: window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : 'archive_' + Date.now() + '_' + Math.random().toString(36).slice(2) };
+                pendingArchives[activity.id] = pending;
+            }
+            button.disabled = true;
+            button.setAttribute('aria-busy', 'true');
+            var label = button.textContent; button.textContent = '저장 중…';
+            request('/activities/' + activity.id + '/archive', 'POST', pending).then(function (result) {
+                if (!result || result.id !== activity.id || result.archived !== pending.archived) throw new Error('보관 상태를 확인하지 못했습니다. 다시 시도하세요.');
+                delete pendingArchives[activity.id];
+                showMessage(result.archived ? '평가를 보관했습니다. 학생에게 숨기며 교사 기록은 유지합니다.' : '보관을 해제했습니다. 이전 공개 설정을 유지합니다.', 'success');
+                return loadActivities().then(function () {
+                    var target = activityListEl.querySelector('[data-archive-id="' + activity.id + '"]');
+                    if (target && target.closest('.ojp-table-wrap')) target.closest('.ojp-table-wrap').scrollLeft = previousScroll;
+                    if (target && (document.activeElement === document.body || document.activeElement === button)) focusWithoutScroll(target);
+                });
+            }).catch(function (error) {
+                button.disabled = false;
+                button.removeAttribute('aria-busy'); button.textContent = label;
+                showMessage(error instanceof TypeError || error instanceof SyntaxError ? '저장 결과를 확인하지 못했습니다. 같은 버튼으로 다시 시도하세요.' : error.message, 'error');
+            });
+        }
+
         function loadActivities(changingScope) {
             var requestId = ++activityRequest;
             if (changingScope === true) {
@@ -398,7 +428,7 @@
 
                 var wrap = document.createElement('div');
                 wrap.className = 'ojp-table-wrap';
-                wrap.innerHTML = '<table class="ojp-table"><thead><tr>'
+                wrap.innerHTML = '<table class="ojp-table ftk-activity-table"><thead><tr>'
                     + '<th scope="col">활동</th>'
                     + '<th scope="col">참여 기록</th>'
                     + '<th scope="col">상태</th>'
@@ -415,6 +445,7 @@
                         + '<td class="ftk-row-actions"><div class="ftk-schedule-actions">'
                         + '<button type="button" class="ojp-button ojp-button--small" data-action="edit-activity">시간 수정</button>'
                         + '<button type="button" class="ojp-button ojp-button--small ojp-button--plain" data-action="end-activity">지금 종료</button>'
+                        + '<button type="button" class="ojp-button ojp-button--small ojp-button--plain" data-action="archive-activity"></button>'
                         + '<button type="button" class="ojp-button ojp-button--small ojp-button--plain" data-action="delete-activity">삭제</button></div></td>';
 
                     tr.querySelector('strong').textContent = activity.name;
@@ -424,8 +455,14 @@
                     if ((activity.targetPages || []).length) tr.querySelector('.ftk-activity-window').append(' · 목표: '+activity.targetPages.map(function(t){return t.path;}).join(', '));
                     var badge = tr.querySelector('.ojp-status-badge');
                     var status = activity.effectiveStatus || activity.status;
-                    badge.className = 'ojp-status-badge ojp-status-badge--' + (STATUS_TONE[status] || 'neutral');
-                    badge.textContent = STATUS_LABEL[status] || status;
+                    badge.className = 'ojp-status-badge ojp-status-badge--' + (activity.archived ? 'neutral' : (STATUS_TONE[status] || 'neutral'));
+                    badge.textContent = activity.archived ? '보관' : (STATUS_LABEL[status] || status);
+                    var archive = tr.querySelector('[data-action="archive-activity"]');
+                    archive.hidden = !config.canManage;
+                    archive.textContent = activity.archived ? '보관 해제' : '보관';
+                    archive.setAttribute('data-archive-id', activity.id);
+                    archive.setAttribute('aria-label', activity.name + ' ' + archive.textContent);
+                    archive.addEventListener('click', function () { archiveActivity(activity, archive); });
                     var edit = tr.querySelector('[data-action="edit-activity"]');
                     if (config.teacherJournal) {
                         window.FocusJournal.button(edit.parentNode, '배포 보고서', request, activity, 0, 'report');

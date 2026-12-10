@@ -480,10 +480,15 @@ operationsSame(
     'Gemini 인증 방식은 X-API-Key로 제한해야 합니다.'
 );
 operationsSame(
-    11,
+    13,
     count(AiProviderCatalog::TASK_TYPES),
-    '평가·학습 챗봇을 포함한 AI 작업 유형은 11종이어야 합니다.'
+    '평가·학습 챗봇·웹진을 포함한 AI 작업 유형은 13종이어야 합니다.'
 );
+foreach (['webzine_editorial_draft' => '웹진 원고 작성', 'webzine_editorial_factcheck' => '웹진 근거 점검'] as $task => $label) {
+    operationsAssert(in_array($task, AiProviderCatalog::TASK_TYPES, true), '웹진 핵심 AI 작업이 등록돼야 합니다: ' . $task);
+    operationsAssert($catalog->supportsTask($task) && ! $catalog->requiresSubmissionSource($task), '웹진 작업은 학생 제출 코드 없이 지원돼야 합니다.');
+    operationsSame($label, $catalog->taskLabel($task), '웹진 작업의 실명이 일치해야 합니다.');
+}
 
 $resolver = new OperationsHostResolver([
     'ai.example.com' => ['203.0.113.10'],

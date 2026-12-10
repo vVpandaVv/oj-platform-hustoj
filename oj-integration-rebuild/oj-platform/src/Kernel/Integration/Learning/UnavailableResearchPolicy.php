@@ -9,11 +9,12 @@ use CodingPanda\OjPlatform\Modules\LearningDashboard\Contract\RecommendationPoli
 use CodingPanda\OjPlatform\Modules\PlatformDb\Contract\ApplicationDatabase;
 use CodingPanda\OjPlatform\Modules\Submissions\Contract\AiFeedbackSubmission;
 use CodingPanda\OjPlatform\Modules\Submissions\Contract\SubmissionResearchRecorder;
+use CodingPanda\OjPlatform\Modules\Submissions\Contract\SubmissionArchiveVisibility;
 use CodingPanda\OjPlatform\Shared\Ai\ActorAiAccessPolicy;
 use DomainException;
 
 /** Preserves restrictions across a companion-plugin disable, missing file or upgrade gap. */
-final class UnavailableResearchPolicy implements FeedbackResearchPolicy, ActorAiAccessPolicy, SubmissionResearchRecorder, RecommendationPolicy, AccountErasureParticipant
+final class UnavailableResearchPolicy implements FeedbackResearchPolicy, ActorAiAccessPolicy, SubmissionResearchRecorder, RecommendationPolicy, AccountErasureParticipant, SubmissionArchiveVisibility
 {
     public function __construct(private readonly ApplicationDatabase $db) {}
 
@@ -33,6 +34,14 @@ final class UnavailableResearchPolicy implements FeedbackResearchPolicy, ActorAi
     }
 
     public function bindSubmission(int $actor, int $problemId, int $submissionId): void { $this->assertAiAccess($actor); }
+    public function studentMayViewSubmission(int $actorUserId, int $submissionId): bool
+    {
+        if (!$this->hasTable('research_records')) { return true; }
+        // The companion owns the lifecycle option. Without it, an exact bound
+        // submission fails closed; other attempts at the same problem stay visible.
+        return $this->count('SELECT COUNT(*) FROM research_records WHERE event_key = %s AND kind = %s',
+            [hash('sha256', 'binding:' . $submissionId), 'pilot.submission']) === 0;
+    }
     public function recommendationIds(int $userId): ?array { $this->assertAiAccess($userId); return null; }
     public function record(array $context, string $event, array $data): void
     {

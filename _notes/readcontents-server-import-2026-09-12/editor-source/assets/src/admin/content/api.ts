@@ -1,4 +1,4 @@
-﻿import type {
+import type {
   ContentNode,
   ContentStatus,
   ContentDeleteResult,
@@ -10,11 +10,13 @@
   LessonDocument,
   PackageImportPreviewResult,
   PackageImportResult,
+  TopicPermissions,
 } from "./types";
 
 declare global {
   interface Window {
     contentsEditorAdmin?: {
+      canEdit?: boolean;
       canPublish?: boolean;
       canReimportJson?: boolean;
       canImportServer?: boolean;
@@ -256,14 +258,25 @@ function buildRestUrl(path: string, namespace: string): string | null {
 }
 
 export const contentApi = {
-  listTopics(includeTree = true): Promise<ContentTree[]> {
-    const query = includeTree ? "?includeTree=1" : "";
-
-    return request<ContentTree[]>(`/topics${query}`, {}, []);
+  getTopicPermissions(topicId: string): Promise<TopicPermissions> {
+    return request<TopicPermissions>(`/topics/${encodeURIComponent(topicId)}/permissions`);
   },
 
-  listArchivedNodes(): Promise<ContentNode[]> {
-    return request<ContentNode[]>("/nodes?status=archived", {}, []);
+  async listTopics(includeTree = true): Promise<ContentTree[]> {
+    const query = includeTree ? "?includeTree=1" : "";
+    const topics = await request<unknown>(`/topics${query}`, {}, []);
+    if (!Array.isArray(topics)) {
+      throw new Error("교재 목록 응답 형식을 확인할 수 없습니다. 새로고침 후 다시 시도해 주세요.");
+    }
+    return topics as ContentTree[];
+  },
+
+  async listArchivedNodes(): Promise<ContentNode[]> {
+    const nodes = await request<unknown>("/nodes?status=archived", {}, []);
+    if (!Array.isArray(nodes)) {
+      throw new Error("보관 자료 목록 응답 형식을 확인할 수 없습니다. 새로고침 후 다시 시도해 주세요.");
+    }
+    return nodes as ContentNode[];
   },
 
   createTopic(title: string): Promise<ContentNode> {

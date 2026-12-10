@@ -348,7 +348,7 @@ final class PublicMenuSettingsService
         $roots = [];
         $children = [];
         foreach ($this->entries() as $entry) {
-            if (! $entry->enabled() || ! $this->scopeAllows($entry->scope(), $user)) {
+            if (! $entry->enabled() || ! $this->scopeAllows($entry->scope(), $user, $this->addonMenus->capability($entry->key()))) {
                 continue;
             }
             if ($entry->level() === 1) {
@@ -579,7 +579,7 @@ final class PublicMenuSettingsService
         return $definition;
     }
 
-    private function scopeAllows(string $scope, UserIdentity $user): bool
+    private function scopeAllows(string $scope, UserIdentity $user, ?string $addonCapability = null): bool
     {
         if ($this->permissions->isSuperAdmin($user->userId())) {
             return true;
@@ -594,7 +594,9 @@ final class PublicMenuSettingsService
             $roles = $user->roles();
 
             return in_array('oj_learner', $roles, true)
-                || in_array('subscriber', $roles, true);
+                || in_array('subscriber', $roles, true)
+                // Custom school roles use explicit addon grants, just like the destination route.
+                || ($addonCapability !== null && $this->permissions->can($user->userId(), $addonCapability));
         }
 
         return $this->permissions->can($user->userId(), 'oj_access_console');

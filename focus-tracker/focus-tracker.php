@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Focus Tracker
  * Description: Records scheduled learning-page categories, screen activity and weekly/monthly participation statistics as an OJ Platform addon.
- * Version: 1.8.0
+ * Version: 1.8.4
  * Requires at least: 6.6
  * Requires PHP: 8.3
  * Requires Plugins: oj-platform
@@ -17,7 +17,7 @@ if (! defined('ABSPATH')) {
     exit;
 }
 
-define('FOCUS_TRACKER_VERSION', '1.8.0');
+define('FOCUS_TRACKER_VERSION', '1.8.4');
 define('FOCUS_TRACKER_FILE', __FILE__);
 define('FOCUS_TRACKER_PATH', plugin_dir_path(__FILE__));
 define('FOCUS_TRACKER_URL', plugin_dir_url(__FILE__));
@@ -37,10 +37,10 @@ if (! function_exists('focus_tracker_activate')) {
             || ! interface_exists(\CodingPanda\OjPlatform\AddonApi\V1\AddonIntegrationManifestBuilderV1::class)
             || ! interface_exists(\CodingPanda\OjPlatform\AddonApi\V1\AddonLearningCheckRuntimeContextV1::class)
             || ! defined('OJ_PLATFORM_VERSION')
-            || version_compare((string) OJ_PLATFORM_VERSION, '2.16.0', '<')
+            || version_compare((string) OJ_PLATFORM_VERSION, '2.18.4', '<')
         ) {
             wp_die(
-                esc_html__('Focus Tracker에는 OJ Platform 2.16.0 이상과 Addon API 1.16이 필요합니다.', 'focus-tracker'),
+                esc_html__('Focus Tracker에는 OJ Platform 2.18.4 이상과 Addon API 1.17이 필요합니다.', 'focus-tracker'),
                 esc_html__('Plugin dependency check failed', 'focus-tracker'),
                 array('response' => 500)
             );

@@ -1,0 +1,3515 @@
+{
+ "id": "teaching-tools",
+ "title": "교실 도구 (Teaching Tools)",
+ "version": "1.7.5",
+ "kind": "addon",
+ "source": "teaching-tools",
+ "mainFile": "teaching-tools.php",
+ "summary": "타이머·자리배치·뽑기·사다리·판서·미니 판서·빠른 응답·조 짜기·타임어택·수업 신호·운영 보드 11개 수업 도구를 참여 코드와 그룹 배정, WebSocket 허브(REST 대체)로 묶은 OJ Platform 애드온.",
+ "updated": "2026-12-10",
+ "chapters": {
+  "concept": [
+   {
+    "h3": "목적"
+   },
+   {
+    "p": "교실 도구(`teaching-tools`)는 수업 시간에 교사가 바로 꺼내 쓰는 11가지 수업 보조 도구를 OJ Platform 애드온 하나로 묶은 제품이다. 타이머·자리배치·뽑기·사다리타기·판서·학생 미니 판서·빠른 응답·조 짜기·문제 풀이 타임어택·수업 신호·수업 운영 보드를 제공한다."
+   },
+   {
+    "p": "해결하는 문제는 세 가지다. 첫째, 교사가 수업 중에 여러 외부 사이트(타이머, 랜덤 뽑기, 투표 도구, 판서 도구)를 오가며 학생 명단을 다시 입력하는 부담을 줄인다. 플랫폼의 그룹 명단을 그대로 불러와 자리·뽑기·조 짜기·타임어택에 쓴다. 둘째, 학생 기기와 교사 화면을 6자리 참여 코드 또는 그룹 배정으로 연결해 학생 응답·필기·신호를 실시간으로 모은다. 셋째, 빠른 응답·미니 판서·타임어택·수업 신호 결과를 플랫폼 공통 평가 흐름(D-017)에 원본으로 넘겨 교사가 점수·피드백을 매길 수 있게 한다. 참여·접수 사실을 자동 점수로 바꾸지 않는다."
+   },
+   {
+    "p": "모든 학생 화면 정보는 서버가 역할별로 잘라서 보낸다. 사다리의 결과 매핑, 다른 학생의 자리·응답, 익명 질문의 작성자는 학생에게 내려가지 않는다(`Sessions_Controller::present()`)."
+   },
+   {
+    "h3": "사용자와 역할"
+   },
+   {
+    "table": {
+     "head": [
+      "사용자",
+      "애드온 권한(선언 키)",
+      "단계(D-012/D-014)",
+      "할 수 있는 일"
+     ],
+     "rows": [
+      [
+       "교사·공동 교사",
+       "`teaching_tools_host` (교실 도구 진행)",
+       "educator",
+       "도구 허브와 도구별 진행 화면 열기, 세션 만들기·상태 바꾸기·종료, 명단·그룹 불러오기, 공동 진행자 추가, 평가 설계 저장, 수업안 저장, 평가 보관, CSV 보고서 내려받기"
+      ],
+      [
+       "학생(참여자)",
+       "`teaching_tools_join` (교실 도구 참여)",
+       "learner",
+       "`/oj-addons/teaching-tools/join`에서 코드 입력 또는 배정 목록의 **활동 열기**로 참여, 응답·판서 제출·신호 보내기·사다리 줄 고르기, 수업에서 나가기"
+      ],
+      [
+       "운영자",
+       "`teaching_tools_settings` (교실 도구 관리)",
+       "operator",
+       "설정 화면에서 실시간 서버 주소·비밀키·세션 유지 시간·보존 기간 저장, 서버 버전 확인"
+      ],
+      [
+       "세션 내 역할",
+       "세션별 `teaching_tools_session_hosts.role`",
+       "owner / cohost / observer",
+       "owner·cohost는 상태 쓰기 가능, observer는 읽기만. 소유권 이전은 owner만"
+      ],
+      [
+       "게스트(비로그인)",
+       "없음",
+       "-",
+       "모든 화면과 REST가 로그인과 애드온 권한을 요구하므로 사용 불가"
+      ]
+     ],
+     "caption": "권한은 콘솔 역할과 권한 › 애드온 권한에서 준 역할에만 유효하다. WordPress 관리자 권한으로 우회하지 않는다(`Support/Capabilities.php`)."
+    }
+   },
+   {
+    "h3": "범위(포함·제외)"
+   },
+   {
+    "h4": "포함"
+   },
+   {
+    "ul": [
+     "도구 11종의 교사 진행 화면(콘솔)과 공용 학생 참여 화면 1개",
+     "6자리 참여 코드(혼동 문자 제외 31자 알파벳) 발급, 코드 추측 제한(사용자당 5분 10개 서로 다른 오답 코드)",
+     "그룹 배정 세션: 시작 시점 그룹 명단을 초대 행으로 등록하고 학생이 **활동 열기**로 수락",
+     "공용 WebSocket 허브(`realtime-server/`, 공통 `_shared/oj-realtime-hub`) 연동과 REST 폴링 대체",
+     "자리배치 저장·확정 이력(최근 5회), 수업안(수업 운영 보드 단계) 저장, 빠른 응답·타임어택 평가 설계 저장·공유",
+     "평가 보관·복원, 공통 평가 원본(Workflow Source)·참여 규칙(Participation Source)·학습 작업공간(Learning Workspace) 제공",
+     "WordPress 개인정보 내보내기·삭제, 만료 세션 정리 크론, 판서 이미지·PDF 배경 암호화 저장"
+    ]
+   },
+   {
+    "h4": "제외"
+   },
+   {
+    "ul": [
+     "다른 플러그인의 DB를 직접 읽는 일. 명단·문제·정답 제출·활동 검색은 `AddonIntegrationGatewayV1`/Context 게이트웨이로만 요청한다.",
+     "점수 산정. 평가 점수·피드백은 플랫폼 공통 평가 작업대가 소유한다(`rubricRevision = teaching-unscored-v1`).",
+     "판서 원본 PDF의 권한 변경, 학생 화면 캡처 회수, 브라우저 바깥 앱 통제",
+     "수업 운영 보드의 순서표·표시 설정 서버 저장(교사 브라우저 `localStorage`만 사용), 마이크 녹음·전송",
+     "번역 파일(.po/.mo) 작성(문자열은 `teaching-tools` 텍스트 도메인으로 감싸져 있음)"
+    ]
+   },
+   {
+    "h3": "의존성과 요구 사항"
+   },
+   {
+    "table": {
+     "head": [
+      "항목",
+      "요구",
+      "근거",
+      "없을 때 동작"
+     ],
+     "rows": [
+      [
+       "WordPress",
+       "6.6 이상",
+       "`teaching-tools.php` 헤더",
+       "설치 불가"
+      ],
+      [
+       "PHP",
+       "8.3 이상(OpenSSL은 PDF 배경 공유에 필요)",
+       "헤더, `Whiteboard_Image_Repository::seal_background()`",
+       "배경 공유만 `teaching_tools_background_crypto_unavailable` 오류. 공개 파일로 우회하지 않음"
+      ],
+      [
+       "OJ Platform",
+       "매니페스트 `>=2.18.4 <3.0.0`, Addon API `^1.17`",
+       "`Oj_Platform_Registration::manifest()`, `plugin-package.php`",
+       "플랫폼이 등록을 거부하면 화면이 열리지 않음"
+      ],
+      [
+       "활성화 검사",
+       "`OJ_PLATFORM_VERSION >= 2.18.4`(1.7.4부터 패키지 요구와 같음, 이전 2.16.0), API `>= 1.17.0`, `AddonIntegrationGatewayV1` 존재",
+       "`teaching_tools_activate()`",
+       "`wp_die` 500. 1.7.4부터 같은 요구 버전(2.18.4 / Addon API 1.17)을 안내(이전 문구 \"2.3.0 / API 1.4\")"
+      ],
+      [
+       "WebSocket 허브",
+       "Node.js 24, `ws` 8.22.0, nginx·systemd(Ubuntu/Debian)",
+       "`realtime-server/package.json`, `realtime-server/README.md`",
+       "티켓 응답 `mode: poll`. 판서 600ms, 신호 10초 REST 폴링으로 자동 전환"
+      ],
+      [
+       "Learning Materials",
+       "선택. 활성 시 접근 가능한 PDF를 판서 배경으로 참조",
+       "README 구조 절",
+       "PDF 배경 기능만 비활성"
+      ],
+      [
+       "벤더 라이브러리",
+       "PDF.js(동봉, `.js` 확장자로 제공), qrcode-generator 1.4.4(MIT)",
+       "`resources/vendor/`",
+       "외부 CDN을 쓰지 않음"
+      ],
+      [
+       "플랫폼 게이트웨이",
+       "Context(명단), Integration(문제·제출·활동 검색), Participation, AssessmentWorkflowCommand, Schools",
+       "`Addon/Seating/Runtime_Bridge.php`",
+       "기능별 오류 표시(`teaching_tools_runtime_unavailable`, `teaching_tools_platform_integration_unavailable`). DB 우회 경로를 열지 않음"
+      ]
+     ]
+    }
+   }
+  ],
+  "features": [
+   {
+    "h3": "기능 목록"
+   },
+   {
+    "table": {
+     "head": [
+      "ID",
+      "기능",
+      "사용자",
+      "설명",
+      "근거"
+     ],
+     "rows": [
+      [
+       "F-01",
+       "도구 허브",
+       "교사",
+       "도구 카드 그리드와 도구 찾기. 준비된 도구만 클릭 가능",
+       "`src/Addon/Console_Hub_Page_Handler.php`"
+      ],
+      [
+       "F-02",
+       "타이머",
+       "교사·학생",
+       "분·초 설정, 시작·일시정지·새 타이머, 종료 알림음 5종(없음·차임벨·종소리·알람·딩동)과 미리듣기, 교사 화면만/학생 기기에도 표시",
+       "`src/Addon/Timer/Timer_Host_Page_Handler.php`, `resources/js/host-timer.js`"
+      ],
+      [
+       "F-03",
+       "자리배치",
+       "교사·학생",
+       "행·열(최대 20×20) 설정, 그룹 명단 불러오기 또는 직접 입력, 제외 자리 클릭 지정, 앞자리 1~2행 고정, 떨어뜨려 앉히기·최소 간격·대각선 인접, 두 자리 클릭 교환, 한 명씩 공개, 이미지 저장·인쇄, 학생 \"내 자리 찾기\"",
+       "`resources/js/seating-engine.js`, `resources/js/host-seating.js`"
+      ],
+      [
+       "F-04",
+       "자리배치 저장·불러오기",
+       "교사",
+       "이름을 붙인 배치 저장(교사별, 같은 이름은 덮어씀), 목록·불러오기·삭제",
+       "`src/Rest/Controllers/Seating_Layout_Controller.php`"
+      ],
+      [
+       "F-05",
+       "자리배치 확정 이력",
+       "교사",
+       "**배치 확정** 시 최근 5회만 서버 저장, 직전·최근 자리·짝 반복 회피, 이력 그룹 이름으로 명단이 달라도 연속",
+       "`src/Addon/Seating/Seating_History_Repository.php`"
+      ],
+      [
+       "F-06",
+       "뽑기",
+       "교사·학생",
+       "한 번에 뽑을 인원, 이미 뽑힌 학생 제외, 학생 기기에 \"당신이 뽑혔습니다\" 강조",
+       "`resources/js/picker-engine.js`, `resources/js/host-picker.js`"
+      ],
+      [
+       "F-07",
+       "사다리타기",
+       "교사·학생",
+       "인원수와 결과 목록, 서로소 열 교환으로 항상 순열 보장, 학생이 줄 선점(행 잠금), 본인 경로만 전송, 전체 결과 공개",
+       "`src/Rest/Controllers/Ladder_Controller.php`, `resources/js/ladder-engine.js`"
+      ],
+      [
+       "F-08",
+       "판서",
+       "교사·학생",
+       "1000×600 정규화 벡터 좌표, 펜·지우개·직선·사각형·원·화살표·텍스트·이미지, 페이지별 되돌리기, 최대 500쪽, 전체화면(iPad는 창 안 최대화), PNG 저장, 참여 코드·QR 접기",
+       "`resources/js/host-whiteboard.js`, `resources/js/whiteboard-render.js`"
+      ],
+      [
+       "F-09",
+       "판서 PDF 배경",
+       "교사·학생",
+       "학습자료 PDF 전체·한 쪽 가져오기, 학생 PDF 배경: 기존 자료 열람 권한 유지(기본) / 이 수업 참가자에게 배경 공유(2000×1200 이미지, AES-256-GCM 암호화)",
+       "`resources/js/pdf-pages.js`, `src/Addon/Whiteboard/Whiteboard_Image_Repository.php`"
+      ],
+      [
+       "F-10",
+       "학생 판서 보기",
+       "학생",
+       "화면 맞춤·너비 맞춤·칠판 전체, 25~400% 확대, 드래그 이동, Ctrl+휠 확대",
+       "`resources/js/whiteboard-viewer.js`"
+      ],
+      [
+       "F-11",
+       "학생 미니 판서",
+       "교사·학생",
+       "학생별 펜·지우개 캔버스(5색), 판서 제출, 교사 썸네일 갤러리·크게 보기, 익명 번호 표시, 모두 지우기·학생별 지우기",
+       "`src/Rest/Controllers/Quickboard_Controller.php`, `resources/js/host-quickboard.js`"
+      ],
+      [
+       "F-12",
+       "빠른 응답",
+       "교사·학생",
+       "객관식(보기 2~6, 정답 선택)·척도(1~4/5/7/10)·한줄 응답·워드클라우드·익명 질문(1인 3개), 차단할 표현, 승인한 응답만 집계, 응답 받기/마감, 학생 화면에 결과 공개",
+       "`src/Rest/Controllers/Quiz_Controller.php`, `resources/js/host-quiz.js`"
+      ],
+      [
+       "F-13",
+       "조 짜기",
+       "교사·학생",
+       "조 개수, 무작위 또는 실력 균형(스네이크 드래프트, 정답 문제 수 기반), 학생 \"내 조 확인\"",
+       "`resources/js/grouping-engine.js`, `src/Rest/Controllers/Judge_Controller.php`"
+      ],
+      [
+       "F-14",
+       "문제 풀이 타임어택",
+       "교사·학생",
+       "문제 검색·여러 문제 선택, 시간(분), 세션 시작 이후 정답 제출만 인정, 학생별 해결 현황·문제별 표·완료자 순위",
+       "`src/Rest/Controllers/Judge_Controller.php`, `resources/js/host-timeattack.js`"
+      ],
+      [
+       "F-15",
+       "수업 신호",
+       "교사·학생",
+       "학생 신호 6종(준비됐어요·이해했어요·조금 어려워요·다시 설명해 주세요·도움이 필요해요·활동을 마쳤어요), 접속 현황(30초 기준), 신호 지우기, 활동 보내기(전체 또는 선택 학생 500명까지), 플랫폼 활동 검색, 명단 갱신",
+       "`src/Rest/Controllers/Classroom_Controller.php`, `resources/js/host-classroom.js`"
+      ],
+      [
+       "F-16",
+       "전역 수업 바",
+       "교사·학생",
+       "다른 OJ 화면에도 접이식 신호 바·교사 요약 바 표시, 탭 대표 연결(localStorage 리더 선출), 배정 활동 발견",
+       "`resources/js/global-classroom.js`, `src/Addon/Classroom/Global_Classroom_Bridge.php`"
+      ],
+      [
+       "F-17",
+       "수업 운영 보드",
+       "교사",
+       "수업 순서(단계: 설명·개별·짝·모둠·정리, 1~180분), 교실 신호등, 타이머, 선택형 소음 신호(마이크 로컬 분석), 수업안 저장·불러오기, 단계에 저장한 평가 연결",
+       "`resources/js/host-operations.js`, `src/Rest/Controllers/Lesson_Template_Controller.php`"
+      ],
+      [
+       "F-18",
+       "학생 연결 방식",
+       "교사",
+       "모든 도구 공통: 참여 코드 / 그룹에 배정, 배정 목록에 추천 표시, 참여 링크 복사·QR",
+       "`src/Addon/Ui.php`, `resources/js/host-audience.js`"
+      ],
+      [
+       "F-19",
+       "학생 참여 화면",
+       "학생",
+       "코드 입력·배정 목록·활동 열기(90초 일회용 연결), 전체화면, 수업에서 나가기(100개·24시간 브라우저 기록)",
+       "`src/Addon/Public_Join_Page_Handler.php`, `resources/js/join.js`"
+      ],
+      [
+       "F-20",
+       "공동 진행",
+       "교사",
+       "세션별 공동 진행자(cohost)·관찰(observer) 추가·삭제, 소유권 이전",
+       "`src/Rest/Controllers/Session_Host_Controller.php`"
+      ],
+      [
+       "F-21",
+       "이름 표시 모드",
+       "교사",
+       "이름·관리용 이름·익명 번호. 저장 식별자는 플랫폼 학생 ID 유지",
+       "`resources/js/student-identities.js`"
+      ],
+      [
+       "F-22",
+       "CSV 보고서",
+       "교사",
+       "세션 명단·응답·자리·조·신호를 UTF-8 BOM CSV로 내려받기",
+       "`src/Admin/Session_Report.php`"
+      ],
+      [
+       "F-23",
+       "평가 설계 저장·공유",
+       "교사",
+       "빠른 응답·타임어택 **새 평가로 저장**, 평가 다운로드·업로드(공유 제공자), 수업안 묶음 공유",
+       "`src/Sessions/Assessment_Designs.php`"
+      ],
+      [
+       "F-24",
+       "평가 참여 규칙",
+       "교사·학생",
+       "저장된 빠른 응답·타임어택 평가를 그룹에 배정할 때 **평가 참여 규칙 적용**. 플랫폼 Participation 게이트웨이로 준비·시작·재개",
+       "`src/Sessions/Participation.php`"
+      ],
+      [
+       "F-25",
+       "평가 보관·복원",
+       "교사",
+       "평가 현황·보관함에서 그룹 평가(빠른 응답·미니 판서·타임어택·수업 신호) 보관/해제, revision 비교",
+       "`src/Rest/Controllers/Assessment_Archive_Controller.php`, `src/Sessions/Assessment_Archive.php`"
+      ],
+      [
+       "F-26",
+       "공통 평가 원본",
+       "교사·학생",
+       "Workflow Source로 학생별 응답·판서·타임어택 증거를 제공, 성적표 후보(Workspace Provider)",
+       "`src/Addon/Workflow_Source.php`, `src/Addon/Workspace_Provider.php`"
+      ],
+      [
+       "F-27",
+       "챗봇 판서 문맥",
+       "학생",
+       "선택한 경우 공유 판서 현재 페이지의 텍스트 도형만 챗봇에 제공(Addon API 1.11 chatContextProvider)",
+       "`src/Addon/Oj_Platform_Registration.php`"
+      ],
+      [
+       "F-28",
+       "실시간 서버 설정",
+       "운영자",
+       "WebSocket 사용, 브라우저 접속 주소(ws/wss), 새 비밀키, 진행 세션 만료 시간(1~168시간), 종료 자료 보존 기간(1~365일), 설치·업데이트 명령, 버전 비교",
+       "`src/Addon/Settings_Page_Handler.php`, `src/Admin/Realtime_Settings_Page.php`"
+      ],
+      [
+       "F-29",
+       "개인정보 처리",
+       "운영자",
+       "WordPress 내보내기·삭제, 계정 삭제 시 소유 세션 삭제와 참여 세션의 본인 항목 제거, 플랫폼 개인정보 재고 등록",
+       "`src/Admin/Privacy_Tools.php`"
+      ],
+      [
+       "F-30",
+       "만료 세션 정리",
+       "시스템",
+       "매일 크론, 보존 기간 지난 세션을 250개씩 삭제, 보관 이력 있는 평가는 제외",
+       "`src/Jobs/Session_Cleanup.php`"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "기능 상태와 제한"
+   },
+   {
+    "table": {
+     "head": [
+      "항목",
+      "상태·제한",
+      "근거"
+     ],
+     "rows": [
+      [
+       "세션 대상",
+       "새 세션은 그룹만 대상(`teaching_tools_group_required`). 이전에 수업(class)을 대상으로 만든 세션은 그대로 동작하고 교사 화면에 **이전 수업 대상**으로 표시",
+       "`Sessions_Controller::create_session()`, `Roster_Controller`"
+      ],
+      [
+       "자동 열기",
+       "1.4.3부터 그룹 배정은 초대다. `highlight`(배정 목록에 추천 표시)만 남고 `autoOpen`은 항상 false로 응답. 학생은 **활동 열기**를 눌러야 참여",
+       "`Sessions_Controller::assigned_items()`, `join_session()` `confirmJoin` 검사"
+      ],
+      [
+       "세션 유지",
+       "생성 시 `expires_at` = 지금 + 설정 시간(기본 12시간, 1시간~7일로 제한). 만료 후 상태는 active로 남지만 조회에서 제외",
+       "`Tool_Session_Repository::create()`"
+      ],
+      [
+       "상태 크기",
+       "상태 JSON 512KiB, 깊이 14, 노드 12,000(판서 150,000), 문자열 12,000바이트. 도구별: 좌석 400, 판서 500쪽·쪽당 요소 2,000, 미니 판서 요소 1,000, 응답 2,000, 조 50개·인원 500, 타임어택 명단 500·문제 100, 수업 신호 활동 100",
+       "`Session_State_Policy`"
+      ],
+      [
+       "참여자 데이터",
+       "참가자 행 `data` 256KiB 이하",
+       "`Tool_Session_Repository::MAX_PARTICIPANT_DATA_BYTES`"
+      ],
+      [
+       "미니 판서",
+       "요소 100개, 요소당 점 400개, 총 점 6,000개, 색 5종",
+       "`Quickboard_Controller`"
+      ],
+      [
+       "판서 이미지",
+       "PNG/JPEG/GIF/WEBP 5MB, 8192px, 2,400만 화소. 수업당 삽입 이미지 30개·공유 배경 500개",
+       "`Whiteboard_Image_Repository`"
+      ],
+      [
+       "실시간 티켓",
+       "유효 120초, 사용자 분당 30회·IP 분당 600회",
+       "`Realtime_Ticket`, `Realtime_Controller`"
+      ],
+      [
+       "허브 한도",
+       "방 200, 연결 2,000, IP당 200, 사용자당 8, 메시지 2MiB, 초당 90메시지, 빈 방 4시간, 호스트 부재 5분",
+       "`realtime-server/src/config.js`"
+      ],
+      [
+       "자리배치 알고리즘",
+       "제한된 무작위 탐색. 수학적 최적해나 완전한 무반복을 보장하지 않음",
+       "README 1.2.9"
+      ],
+      [
+       "타임어택 실력 균형",
+       "플랫폼 계약 범위 안에서 공개 문제 100개 표본의 정답 수만 사용",
+       "`Judge_Controller::accepted_counts()`"
+      ],
+      [
+       "수업 운영 보드",
+       "순서표·표시 설정은 교사 브라우저 `localStorage`(`teachingTools.operations.v1`)에만 저장. 다른 기기와 동기화되지 않음",
+       "`resources/js/host-operations.js`"
+      ],
+      [
+       "실기기 검증",
+       "Chrome 자동화 중심. 실제 iPad Safari·Apple Pencil, 운영 네트워크 지연은 측정하지 않음",
+       "README 1.2.6"
+      ],
+      [
+       "CSV 보고서 nonce",
+       "`check_admin_referer('teaching_tools_session_report')`와 세션 진행 역할 확인. 관찰(observer)도 내려받을 수 있음",
+       "`Session_Report::download()`"
+      ]
+     ]
+    }
+   }
+  ],
+  "data": [
+   {
+    "h3": "데이터베이스 테이블"
+   },
+   {
+    "p": "모든 테이블은 `Installer::install()`이 `dbDelta`로 만든다. 스키마 버전은 플러그인 버전과 별개인 `teaching_tools_db_version = '2.5.0'`이다. 외래 키는 쓰지 않고 삭제 순서로 정합성을 맞춘다."
+   },
+   {
+    "h4": "`{prefix}teaching_tools_sessions` — 도구 세션"
+   },
+   {
+    "table": {
+     "head": [
+      "열",
+      "타입",
+      "널",
+      "기본값",
+      "설명"
+     ],
+     "rows": [
+      [
+       "id",
+       "bigint(20) unsigned AUTO_INCREMENT",
+       "N",
+       "-",
+       "기본 키"
+      ],
+      [
+       "join_code",
+       "varchar(8)",
+       "N",
+       "-",
+       "6자리 참여 코드(`ABCDEFGHJKMNPQRSTUVWXYZ23456789`), 대문자"
+      ],
+      [
+       "tool_type",
+       "varchar(40)",
+       "N",
+       "-",
+       "`timer`·`seating`·`picker`·`ladder`·`whiteboard`·`quickboard`·`quiz`·`grouping`·`timeattack`·`classroom`"
+      ],
+      [
+       "mode",
+       "varchar(10)",
+       "N",
+       "'solo'",
+       "`solo`(교사 화면만) / `live`(학생 참여)"
+      ],
+      [
+       "owner_user_id",
+       "bigint(20) unsigned",
+       "N",
+       "-",
+       "소유 교사"
+      ],
+      [
+       "context_type",
+       "varchar(20)",
+       "Y",
+       "NULL",
+       "배정 대상 유형. 새 세션은 `group`만, 과거 `class`"
+      ],
+      [
+       "context_id",
+       "varchar(160)",
+       "Y",
+       "NULL",
+       "예: `group:8`"
+      ],
+      [
+       "state",
+       "longtext",
+       "Y",
+       "NULL",
+       "도구 상태 JSON(아래 JSON 스키마)"
+      ],
+      [
+       "share_design_ref",
+       "char(32)",
+       "Y",
+       "NULL",
+       "시작 설정과 일치하는 저장 평가 설계 ref"
+      ],
+      [
+       "share_definition",
+       "longtext",
+       "Y",
+       "NULL",
+       "시작 시점 평가 정의 JSON(빠른 응답·타임어택)"
+      ],
+      [
+       "status",
+       "varchar(20)",
+       "N",
+       "'active'",
+       "`active` / `ended`"
+      ],
+      [
+       "created_at",
+       "datetime",
+       "N",
+       "-",
+       "UTC. 타임어택 정답 인정 시작 시각"
+      ],
+      [
+       "updated_at",
+       "datetime",
+       "N",
+       "-",
+       "UTC"
+      ],
+      [
+       "expires_at",
+       "datetime",
+       "N",
+       "-",
+       "UTC 만료 시각"
+      ]
+     ]
+    }
+   },
+   {
+    "p": "키: `PRIMARY KEY (id)`, `UNIQUE join_code`, `KEY owner_status (owner_user_id, status)`, `KEY share_design (share_design_ref, tool_type)`, `KEY status_expires (status, expires_at)`. 소유: 교사. 정리: `expires_at`이 보존 기간(기본 30일)보다 오래되면 크론이 삭제(보관 수명 주기 옵션이 있으면 제외), 계정 삭제 시 소유 세션 삭제, 플러그인 삭제 시 DROP."
+   },
+   {
+    "h4": "`{prefix}teaching_tools_session_participants` — 참여자"
+   },
+   {
+    "table": {
+     "head": [
+      "열",
+      "타입",
+      "널",
+      "기본값",
+      "설명"
+     ],
+     "rows": [
+      [
+       "id",
+       "bigint(20) unsigned AUTO_INCREMENT",
+       "N",
+       "-",
+       "기본 키"
+      ],
+      [
+       "session_id",
+       "bigint(20) unsigned",
+       "N",
+       "-",
+       "세션"
+      ],
+      [
+       "user_id",
+       "bigint(20) unsigned",
+       "N",
+       "-",
+       "학생"
+      ],
+      [
+       "joined_at",
+       "datetime",
+       "N",
+       "-",
+       "초대·참여 행 생성 시각"
+      ],
+      [
+       "accepted_at",
+       "datetime",
+       "Y",
+       "NULL",
+       "**활동 열기**로 수락한 시각. NULL이면 명단 초대만 된 상태"
+      ],
+      [
+       "participation_reservation",
+       "varchar(64)",
+       "Y",
+       "NULL",
+       "평가 참여 규칙 사용 시 플랫폼 예약 ID"
+      ],
+      [
+       "data",
+       "longtext",
+       "Y",
+       "NULL",
+       "참여자 데이터 JSON(신호·미니 판서 등, 256KiB 이하)"
+      ]
+     ]
+    }
+   },
+   {
+    "p": "키: `UNIQUE session_user (session_id, user_id)`, `KEY session_id`, `KEY user_sessions (user_id, session_id)`. 초대 INSERT는 `ON DUPLICATE KEY UPDATE id=id`로 기존 수락·제출을 덮지 않는다."
+   },
+   {
+    "h4": "`{prefix}teaching_tools_session_hosts` — 세션 진행자"
+   },
+   {
+    "table": {
+     "head": [
+      "열",
+      "타입",
+      "널",
+      "기본값",
+      "설명"
+     ],
+     "rows": [
+      [
+       "id",
+       "bigint(20) unsigned AUTO_INCREMENT",
+       "N",
+       "-",
+       "기본 키"
+      ],
+      [
+       "session_id",
+       "bigint(20) unsigned",
+       "N",
+       "-",
+       "세션"
+      ],
+      [
+       "user_id",
+       "bigint(20) unsigned",
+       "N",
+       "-",
+       "교사"
+      ],
+      [
+       "role",
+       "varchar(20)",
+       "N",
+       "'observer'",
+       "`owner` / `cohost` / `observer`"
+      ],
+      [
+       "created_at",
+       "datetime",
+       "N",
+       "-",
+       "UTC"
+      ]
+     ]
+    }
+   },
+   {
+    "p": "키: `UNIQUE session_user`, `KEY user_sessions (user_id, session_id)`, `KEY session_role (session_id, role)`. 설치 때 `INSERT IGNORE ... SELECT id, owner_user_id, 'owner'`로 기존 세션 소유자를 채운다. `host_role()`은 행이 없으면 소유자에 한해 owner 행을 다시 만든다."
+   },
+   {
+    "h4": "`{prefix}teaching_tools_seating_layouts` — 저장한 자리배치"
+   },
+   {
+    "table": {
+     "head": [
+      "열",
+      "타입",
+      "널",
+      "기본값",
+      "설명"
+     ],
+     "rows": [
+      [
+       "id",
+       "bigint(20) unsigned AUTO_INCREMENT",
+       "N",
+       "-",
+       "기본 키"
+      ],
+      [
+       "owner_user_id",
+       "bigint(20) unsigned",
+       "N",
+       "-",
+       "교사"
+      ],
+      [
+       "name",
+       "varchar(191)",
+       "N",
+       "-",
+       "배치 이름. 같은 교사·같은 이름은 덮어씀"
+      ],
+      [
+       "rows_count",
+       "smallint(5) unsigned",
+       "N",
+       "-",
+       "행 수(`ROWS`가 MySQL 8 예약어라 이름 변경)"
+      ],
+      [
+       "cols_count",
+       "smallint(5) unsigned",
+       "N",
+       "-",
+       "열 수"
+      ],
+      [
+       "seats",
+       "longtext",
+       "N",
+       "-",
+       "좌석 배열 JSON(최대 400석)"
+      ],
+      [
+       "created_at / updated_at",
+       "datetime",
+       "N",
+       "-",
+       "UTC"
+      ]
+     ]
+    }
+   },
+   {
+    "p": "키: `KEY owner_name (owner_user_id, name)`. 정리: 계정 삭제·개인정보 삭제·플러그인 삭제."
+   },
+   {
+    "h4": "`{prefix}teaching_tools_seating_history` — 확정 자리 이력"
+   },
+   {
+    "table": {
+     "head": [
+      "열",
+      "타입",
+      "널",
+      "기본값",
+      "설명"
+     ],
+     "rows": [
+      [
+       "id",
+       "bigint(20) unsigned AUTO_INCREMENT",
+       "N",
+       "-",
+       "기본 키"
+      ],
+      [
+       "owner_user_id",
+       "bigint(20) unsigned",
+       "N",
+       "-",
+       "교사"
+      ],
+      [
+       "scope_key",
+       "char(64)",
+       "N",
+       "-",
+       "명단 식별자 집합(또는 이력 그룹 이름)의 해시"
+      ],
+      [
+       "confirmation_key",
+       "char(36)",
+       "N",
+       "-",
+       "결과별 UUID. 재확정·재시도는 같은 행을 갱신"
+      ],
+      [
+       "rows_count / cols_count",
+       "smallint(5) unsigned",
+       "N",
+       "-",
+       "1~20"
+      ],
+      [
+       "positions",
+       "longtext",
+       "N",
+       "-",
+       "`[{id, row, col}]` — 이름 없이 식별자(`u:<학생ID>` 또는 이름 기반)와 좌석만"
+      ],
+      [
+       "created_at",
+       "datetime",
+       "N",
+       "-",
+       "확정 시각"
+      ]
+     ]
+    }
+   },
+   {
+    "p": "키: `UNIQUE owner_confirmation (owner_user_id, confirmation_key)`, `KEY owner_scope (owner_user_id, scope_key, id)`. 범위별 최근 5회(`LIMIT = 5`)만 남기고 이전 행 삭제."
+   },
+   {
+    "h4": "`{prefix}teaching_tools_lesson_templates` — 수업안"
+   },
+   {
+    "table": {
+     "head": [
+      "열",
+      "타입",
+      "널",
+      "기본값",
+      "설명"
+     ],
+     "rows": [
+      [
+       "id",
+       "bigint(20) unsigned AUTO_INCREMENT",
+       "N",
+       "-",
+       "기본 키"
+      ],
+      [
+       "owner_user_id",
+       "bigint(20) unsigned",
+       "N",
+       "-",
+       "교사"
+      ],
+      [
+       "name",
+       "varchar(191)",
+       "N",
+       "-",
+       "수업안 이름(120자 제한)"
+      ],
+      [
+       "steps",
+       "longtext",
+       "N",
+       "-",
+       "단계 배열 JSON(30단계, 128KiB 이하)"
+      ],
+      [
+       "created_at / updated_at",
+       "datetime",
+       "N",
+       "-",
+       "UTC"
+      ]
+     ]
+    }
+   },
+   {
+    "p": "키: `KEY owner_updated (owner_user_id, updated_at)`."
+   },
+   {
+    "h3": "옵션·설정"
+   },
+   {
+    "table": {
+     "head": [
+      "옵션",
+      "타입",
+      "기본값",
+      "뜻"
+     ],
+     "rows": [
+      [
+       "`teaching_tools_db_version`",
+       "string",
+       "'2.5.0'",
+       "설치된 스키마 버전. 다르면 `plugins_loaded`(우선순위 12)에서 재설치. 관리자 요청에서는 세션·이력 테이블 존재도 확인"
+      ],
+      [
+       "`teaching_tools_realtime`",
+       "array(autoload no)",
+       "`enabled` true, `public_url` 사이트 호스트 기준 `ws(s)://<host>/classroom-live`, `secret` 48자 hex",
+       "WebSocket 설정. `configured()`는 enabled·주소·32자 이상 비밀키"
+      ],
+      [
+       "`teaching_tools_retention_days`",
+       "int",
+       "30 (1~365)",
+       "만료 후 세션·응답·판서 보존 일수"
+      ],
+      [
+       "`teaching_tools_active_session_hours`",
+       "int",
+       "12 (1~168)",
+       "새 세션의 만료 시간"
+      ],
+      [
+       "`teaching_tools_design_<user>_<tool>_<ref>`",
+       "JSON(autoload no)",
+       "-",
+       "저장한 평가 설계(빠른 응답·타임어택). ref는 32자 hex"
+      ],
+      [
+       "`teaching_tools_assessment_lifecycle_<sessionId>`",
+       "JSON(autoload no)",
+       "-",
+       "평가 보관 상태 `{version:1, sessionId, revision, archived, history[≤20]}`. 있으면 정리 크론 제외"
+      ]
+     ]
+    }
+   },
+   {
+    "p": "설정 저장은 `admin-post.php?action=teaching_tools_realtime_save`이며 사이트 정책 변경은 플랫폼 운영 › 변경 기록(Addon API 1.14 Schools 게이트웨이)에 남긴다. 비밀키는 값 없이 변경 사실만 기록한다."
+   },
+   {
+    "h3": "메타·임시 데이터"
+   },
+   {
+    "table": {
+     "head": [
+      "이름",
+      "종류",
+      "수명",
+      "내용"
+     ],
+     "rows": [
+      [
+       "`httt_code_guard_v2_<user>`",
+       "transient",
+       "300초 창",
+       "`{codes: {sha256(코드): true}, expiresAt}` 서로 다른 오답 코드 10개까지"
+      ],
+      [
+       "`htt_open_<sha256(user:session:token)>`",
+       "transient",
+       "90초",
+       "활동 열기 일회용 연결. 도착 화면이 `X-Teaching-Tools-Open` 헤더로 소비"
+      ],
+      [
+       "`htt_rt_<md5(identity:분)>`",
+       "transient",
+       "2분",
+       "실시간 티켓 발급 횟수(사용자·IP)"
+      ],
+      [
+       "user meta `nickname`",
+       "읽기 전용",
+       "-",
+       "참여 시 관리용 이름 기본값"
+      ],
+      [
+       "파일 `uploads/teaching-tools-whiteboard/<session_id>/`",
+       "파일",
+       "세션 종료·정리·삭제까지",
+       "삽입 이미지(png/jpg/webp)와 배경 `bg-*.bin`(AES-256-GCM, 키 = sha256(wp_salt('auth')), AAD = `세션ID:파일명`). 디렉터리 보호 파일 생성"
+      ],
+      [
+       "브라우저 localStorage",
+       "클라이언트",
+       "다양",
+       "`teachingTools.classroom.active.v2`, `teachingTools.classroom.dismissed.v1`(8시간), `teachingTools.classroom.leader.v1.<uid>`, `teachingTools.classroom.relay.v1.<uid>`, `teachingTools.operations.v1`, `httStudentNameMode`, 나간 코드·연 코드 기록(최대 100개·24시간)"
+      ]
+     ]
+    }
+   },
+   {
+    "p": "커스텀 포스트 타입은 없다. WordPress 미디어 라이브러리에도 넣지 않는다."
+   },
+   {
+    "h3": "JSON 스키마"
+   },
+   {
+    "h4": "세션 `state` 공통·도구별 필드"
+   },
+   {
+    "code": "공통(서버가 관리, 클라이언트 쓰기 무시)\n  context:  { type: \"group\", id: \"group:8\", revision: \"...\", label: \"3반\" }\n  audience: { mode: \"context\", type, id, label, memberCount, highlight: bool }\n  participationPolicyVersion: 1            # 평가 참여 규칙 사용 시\n  participationRequiredResources: [{source, kind:\"problem\", id, revision, operations:[view,submit,result]}]\n  nameMode: \"display\" | \"management\" | \"anonymous\"\n\ntimer      : { remainingSeconds, running, sound, endsAt ... }  # 클라이언트 정의\nseating    : { rows, cols, seats: [{id,row,col,disabled,locked,student:{id,name}}] }\npicker     : { latest: [{id,name}], drawCount, ... }\nladder     : { participantCount, results: [..], rungs: [[bool..]..], mapping: [..], claims: [{column,id,name,result}] }\nwhiteboard : { pages: [{elements:[{type,points|x,y,w,h,text,src,color,width}], background?}], materialSharing: \"session\"|..., revision }\nquickboard : { prompt, anonymous }\nquiz       : { responseType: choice|scale|text|wordcloud|qna, question, options[2..6], correctIndex,\n               scaleMin:1, scaleMax:4|5|7|10, scaleLowLabel, scaleHighLabel, blockedWords[≤50],\n               moderationRequired, revealed, acceptingResponses,\n               responses: [{id, student:{id}, submittedAt, optionIndex|value|text, status: pending|approved|dismissed}],\n               votes: [{student:{id}, optionIndex}] }   # 이전 클라이언트 호환\ngrouping   : { groups: [{name, members:[{id,name}]}] }\ntimeattack : { problems: [{problemId,title}], roster: [{id,name}], remainingSeconds, running }\nclassroom  : { activities: [{id,title,url,note,sentAt,target:{type:\"all\"|\"ids\", ids:[]}}] }"
+   },
+   {
+    "h4": "참여자 `data`"
+   },
+   {
+    "code": "{ lastSeenAt: epoch초, signal: \"\"|ready|understood|unsure|repeat|help|done, signalAt,\n  autoEnrolled: bool, displayName, managementName,\n  quickboard: { elements: [{points:[[x,y]..], color, width, tool}], revision, submittedAt },\n  timeattack: { ... } }"
+   },
+   {
+    "h4": "학생에게 보내는 세션 응답(`present`)"
+   },
+   {
+    "code": "{ sessionId, joinCode, toolType, mode, role: \"host\"|\"participant\", status, state, updatedAt,\n  hostRole?, participantCount?,                 # 교사만\n  participationScope?, assessmentParticipation? }\n학생용 state 잘라내기\n  ladder     -> { participantCount, results, claims }            # rungs/mapping 제외\n  seating    -> 본인 좌석만 이름, 나머지는 \"배정 완료\"\n  picker     -> latest[{name, mine}], drawCount\n  grouping   -> groups[{name, members[{name, mine}]}]\n  timeattack -> { problems, remainingSeconds, running }\n  quiz       -> { responseType, question, options, scale*, revealed, acceptingResponses, myResponses, myVote,\n                  approvedQuestions(qna) | counts/correctIndex(choice) | counts(scale) | words(wordcloud) | items(text) }\n  quickboard -> { prompt, myBoard{elements,revision,submittedAt} }\n  classroom  -> { activity(본인 대상 최신 1건), mySignal }"
+   },
+   {
+    "h4": "주요 REST 본문"
+   },
+   {
+    "code": "POST /sessions   { toolType, mode, state, context?: {type:\"group\", id, revision, label},\n                   highlight?, designRef?, participationAssessment?: bool }\nPOST /sessions/{code}/join   { confirmJoin: true, handoff?: bool, participation?: {...} }\n  -> handoff: { joinCode, openToken }  |  present(...)\nPOST /sessions/{code}/realtime-ticket { role?: \"host\"|\"viewer\" }\n  -> { mode:\"poll\" } | { mode:\"websocket\", url, ticket, channel, expiresIn:120 }\nPOST /sessions/{code}/quiz-response { optionIndex | value | text }\nPOST /sessions/{code}/quickboard-response { elements, revision }\nPOST /sessions/{code}/activity { title≤100, url(http/https 또는 /경로), note≤240, targetIds[≤500] | clear:true }\nPOST /seating-history  { roster:[{id}], historyGroup≤240, confirmationKey(UUID), rows, cols, positions:[{id,row,col}] }\nPOST /lesson-templates { name≤120, steps:[{text≤120, mode, minutes 1~180, activity?:\"quiz:<ref>\"}] ≤30 }\nPOST /sessions/assessments/{id}/archive { revision:int, archived:bool }\n실시간 티켓 = base64url(JSON{v:1, app:\"teaching-tools\", channel, room:\"<channel>:<id>\", role, uid, iat, exp}) + \".\" + base64url(HMAC-SHA256)"
+   }
+  ],
+  "code": [
+   {
+    "h3": "파일 구조"
+   },
+   {
+    "code": "teaching-tools/\n├─ teaching-tools.php            메인(상수·활성화·비활성화 훅)\n├─ plugin-package.php            패키지 메타(oj-platform:^2.18.4)\n├─ uninstall.php                 삭제 시 테이블·옵션·업로드 폴더 정리\n├─ realtime-addon.json           허브 모듈 메타(protocol 1, version 1.2.3)\n├─ realtime-server/              허브 어댑터·설치 스크립트·테스트(Node 24)\n│  └─ src/ hub.js index.js ticket.js realtime-adapter.js config.js setup.js install-nginx.js\n├─ src/\n│  ├─ Core/        Plugin.php Autoloader.php\n│  ├─ Database/    Installer.php\n│  ├─ Support/     Capabilities.php Realtime_Settings.php Realtime_Ticket.php Realtime_Env.php Realtime_Versions.php\n│  ├─ Sessions/    Tool_Session_Repository.php Session_Code_Guard.php Session_State_Policy.php\n│  │               Participation.php Assessment_Designs.php Assessment_Archive.php Lesson_Template_Repository.php\n│  ├─ Rest/        Api.php Controllers/*_Controller.php (16개)\n│  ├─ Addon/       Oj_Platform_Registration.php Ui.php Console_Hub_Page_Handler.php Settings_Page_Handler.php\n│  │               Public_Join_Page_Handler.php Workflow_Source.php Workspace_Provider.php\n│  │               Timer/ Seating/ Picker/ Ladder/ Whiteboard/ Quickboard/ Quiz/ Grouping/ Timeattack/ Classroom/ Operations/\n│  ├─ Admin/       Realtime_Settings_Page.php Session_Report.php Privacy_Tools.php\n│  └─ Jobs/        Session_Cleanup.php\n├─ resources/css/  workspace.css console.css public.css 도구별 css\n├─ resources/js/   host-*.js join.js global-classroom.js realtime-client.js 엔진·렌더러\n├─ resources/vendor/ pdfjs/ qrcode-generator/\n└─ tests/          *.php *.cjs verify-registration.ps1"
+   },
+   {
+    "h3": "주요 클래스·함수"
+   },
+   {
+    "table": {
+     "head": [
+      "클래스/함수",
+      "파일",
+      "책임",
+      "주요 메서드"
+     ],
+     "rows": [
+      [
+       "`Plugin`",
+       "`src/Core/Plugin.php`",
+       "훅 등록 진입점",
+       "`boot()`, `load_textdomain()`"
+      ],
+      [
+       "`Installer`",
+       "`src/Database/Installer.php`",
+       "6개 테이블 생성·백필, 스키마 버전",
+       "`maybe_install()`, `install()`, `*_table()`"
+      ],
+      [
+       "`Capabilities`",
+       "`src/Support/Capabilities.php`",
+       "선언 권한 → WordPress 권한 매핑 검사",
+       "`can_host()`, `can_join()`, `can_manage_settings()`, `user_can_host()`"
+      ],
+      [
+       "`Tool_Session_Repository`",
+       "`src/Sessions/Tool_Session_Repository.php`",
+       "세션·참여자·진행자 저장, 요청 내 읽기 캐시, 행 잠금 원자 갱신",
+       "`create()`, `find_active_by_code()`, `update_state()`, `atomic_update_by_code()`, `accept_invitation()`, `invite_participant()`, `update_participant_data()`, `host_role()`, `transfer_ownership()`, `end()`"
+      ],
+      [
+       "`Session_Code_Guard`",
+       "`src/Sessions/Session_Code_Guard.php`",
+       "코드 추측 제한(배정·소유 세션은 통과)",
+       "`check()`, `record_failed_attempt()`"
+      ],
+      [
+       "`Session_State_Policy`",
+       "`src/Sessions/Session_State_Policy.php`",
+       "상태 크기·형식 검사",
+       "`accepts()`"
+      ],
+      [
+       "`Participation`",
+       "`src/Sessions/Participation.php`",
+       "평가 참여 규칙(플랫폼 Participation 게이트웨이)",
+       "`authorize()`, `mark()`, `freeze()`, `prepare()`, `bind()`, `assetsHtml()`"
+      ],
+      [
+       "`Assessment_Designs`",
+       "`src/Sessions/Assessment_Designs.php`",
+       "평가 설계 저장·검증·공유 제공자",
+       "`checked()`, `sessionDefinition()`, `matchingDesign()`, `providers()`, `listing()`, `save()`"
+      ],
+      [
+       "`Assessment_Archive`",
+       "`src/Sessions/Assessment_Archive.php`",
+       "보관 상태 CAS 저장, 학생 목록 필터",
+       "`change()`, `fresh()`, `visible()`, `many()`"
+      ],
+      [
+       "`Sessions_Controller`",
+       "`src/Rest/Controllers/Sessions_Controller.php`",
+       "세션 생성·조회·참여·종료와 역할별 표시",
+       "`create_session()`, `join_session()`, `get_session()`, `present()`"
+      ],
+      [
+       "`Classroom_Controller`",
+       "`src/Rest/Controllers/Classroom_Controller.php`",
+       "수업 신호·발견·활동 보내기·명단 갱신",
+       "`discover()`, `update_activity()`, `roster_refresh()`"
+      ],
+      [
+       "`Roster_Controller`",
+       "`src/Rest/Controllers/Roster_Controller.php`",
+       "그룹 목록·명단(최대 20쪽 페이지 조회)",
+       "`list_contexts()`, `students_for_context()`, `latest_context()`"
+      ],
+      [
+       "`Realtime_Controller`",
+       "`src/Rest/Controllers/Realtime_Controller.php`",
+       "WebSocket 티켓·허브 상태",
+       "`ticket()`, `status()`"
+      ],
+      [
+       "`Whiteboard_Image_Repository`",
+       "`src/Addon/Whiteboard/Whiteboard_Image_Repository.php`",
+       "이미지 검증·저장·암호화·삭제",
+       "`save_upload()`, `find()`, `delete_for_session()`"
+      ],
+      [
+       "`Oj_Platform_Registration`",
+       "`src/Addon/Oj_Platform_Registration.php`",
+       "Addon API 매니페스트 전체",
+       "`manifest()`, `register_console()`, `register_public_join()`"
+      ],
+      [
+       "`Ui`",
+       "`src/Addon/Ui.php`",
+       "공통 머리말·아이콘·학생 연결 조작부",
+       "`page()`, `tool_header()`, `audience_control()`"
+      ],
+      [
+       "`Workflow_Source`",
+       "`src/Addon/Workflow_Source.php`",
+       "공통 평가 원본 로딩(학생 응답 증거)",
+       "`load()`, `authorizeBatch()`"
+      ],
+      [
+       "`Workspace_Provider`",
+       "`src/Addon/Workspace_Provider.php`",
+       "학습 작업공간·성적표 후보",
+       "`query()`, `destination()`"
+      ],
+      [
+       "`Runtime_Bridge`",
+       "`src/Addon/Seating/Runtime_Bridge.php`",
+       "`onReady` 런타임 보관, 게이트웨이 접근",
+       "`connect()`, `contexts()`, `integrations()`, `participation()`, `schools()`"
+      ],
+      [
+       "`Privacy_Tools`",
+       "`src/Admin/Privacy_Tools.php`",
+       "내보내기·삭제·계정 삭제",
+       "`export_personal_data()`, `erase_user()`, `scrub_state()`"
+      ],
+      [
+       "`Session_Cleanup`",
+       "`src/Jobs/Session_Cleanup.php`",
+       "만료 세션 일일 정리",
+       "`maybe_schedule()`, `run()`"
+      ],
+      [
+       "`seating-engine.js`",
+       "`resources/js/seating-engine.js`",
+       "제약 조건 자리 배치 순수 함수",
+       "배치·반복 회피 점수"
+      ],
+      [
+       "`realtime-client.js`",
+       "`resources/js/realtime-client.js`",
+       "티켓 요청(8초 제한), 소켓, ping/pong, 재연결",
+       "-"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "REST 엔드포인트"
+   },
+   {
+    "p": "네임스페이스는 `teaching-tools/v1`, 코드 경로 패턴은 `(?P<code>[A-Za-z0-9]{6})`다. 코드 경로의 대부분은 `Session_Code_Guard::check()`를 먼저 통과해야 하며 실패하면 `teaching_tools_session_not_found` 404로 같은 응답을 돌려 존재 여부를 숨긴다."
+   },
+   {
+    "table": {
+     "head": [
+      "메서드",
+      "경로",
+      "권한 검사",
+      "요청",
+      "응답",
+      "근거"
+     ],
+     "rows": [
+      [
+       "POST",
+       "/sessions",
+       "`can_host`",
+       "toolType·mode·state·context·designRef",
+       "present(host)",
+       "`Sessions_Controller.php`"
+      ],
+      [
+       "GET",
+       "/sessions/{code}",
+       "`can_view`(host 또는 join) + 진행자/수락 참여자 + 코드 가드",
+       "헤더 `X-Teaching-Tools-Open`(선택)",
+       "present(역할별)",
+       "`Sessions_Controller.php`"
+      ],
+      [
+       "POST",
+       "/sessions/{code}/state",
+       "`can_host` + owner/cohost",
+       "{state}",
+       "present(host)",
+       "`Sessions_Controller.php`"
+      ],
+      [
+       "POST",
+       "/sessions/{code}/join",
+       "`can_join` + live + 배정 명단(대상 세션)",
+       "{confirmJoin, handoff, participation}",
+       "{joinCode, openToken} 또는 present",
+       "`Sessions_Controller.php`"
+      ],
+      [
+       "POST",
+       "/sessions/{code}/end",
+       "`can_host` + owner/cohost",
+       "-",
+       "{ended:true}",
+       "`Sessions_Controller.php`"
+      ],
+      [
+       "GET",
+       "/sessions/assigned",
+       "`can_join`",
+       "-",
+       "{items:[{joinCode,toolType,label,contextLabel,highlight,autoOpen:false}]}",
+       "`Sessions_Controller.php`"
+      ],
+      [
+       "GET",
+       "/sessions/{code}/participation",
+       "`can_join` + 명단/참여자",
+       "-",
+       "{managed, scope, needsPrepare}",
+       "`Sessions_Controller.php`"
+      ],
+      [
+       "GET·POST·DELETE",
+       "/sessions/{code}/hosts",
+       "`can_host`(쓰기는 owner)",
+       "{id, role}",
+       "{hosts:[{id,role,name}]}",
+       "`Session_Host_Controller.php`"
+      ],
+      [
+       "POST",
+       "/sessions/{code}/hosts/transfer",
+       "`can_host` + owner",
+       "{id}",
+       "{transferred, id}",
+       "`Session_Host_Controller.php`"
+      ],
+      [
+       "GET",
+       "/contexts",
+       "`can_host`",
+       "-",
+       "{items:[{type:'group',id,label,revision}]}",
+       "`Roster_Controller.php`"
+      ],
+      [
+       "GET",
+       "/contexts/{type}/{id}/roster",
+       "`can_host`, 그룹만",
+       "?revision(필수)",
+       "학생 목록(id·표시 이름·관리용 이름)",
+       "`Roster_Controller.php`"
+      ],
+      [
+       "GET·POST",
+       "/seating-layouts",
+       "`can_host`",
+       "{name, rows, cols, seats}",
+       "목록 / 저장 결과",
+       "`Seating_Layout_Controller.php`"
+      ],
+      [
+       "GET·DELETE",
+       "/seating-layouts/{id}",
+       "`can_host` + 소유자",
+       "-",
+       "배치 / 삭제",
+       "`Seating_Layout_Controller.php`"
+      ],
+      [
+       "POST",
+       "/seating-history/query",
+       "`can_host`",
+       "{roster, historyGroup}",
+       "{items, studentKeys, limit:5}",
+       "`Seating_History_Controller.php`"
+      ],
+      [
+       "POST",
+       "/seating-history",
+       "`can_host`",
+       "{roster, historyGroup, confirmationKey, rows, cols, positions}",
+       "{confirmed:true}",
+       "`Seating_History_Controller.php`"
+      ],
+      [
+       "POST",
+       "/sessions/{code}/ladder-claim",
+       "`can_join` + 수락 참여자",
+       "{column}",
+       "{column, result, path}",
+       "`Ladder_Controller.php`"
+      ],
+      [
+       "POST",
+       "/sessions/{code}/quiz-vote",
+       "`can_join`",
+       "{optionIndex}",
+       "응답 결과(이전 호환)",
+       "`Quiz_Controller.php`"
+      ],
+      [
+       "POST",
+       "/sessions/{code}/quiz-response",
+       "`can_join` + 수락 참여자",
+       "{optionIndex|value|text}",
+       "저장 결과",
+       "`Quiz_Controller.php`"
+      ],
+      [
+       "POST",
+       "/sessions/{code}/quiz-moderate",
+       "`can_host` + owner/cohost",
+       "{responseId, status}",
+       "{ok, responseId, status}",
+       "`Quiz_Controller.php`"
+      ],
+      [
+       "POST",
+       "/sessions/{code}/quiz-reveal",
+       "`can_host` + owner/cohost",
+       "{revealed}",
+       "{ok, revealed}",
+       "`Quiz_Controller.php`"
+      ],
+      [
+       "POST",
+       "/sessions/{code}/quiz-accepting",
+       "`can_host` + owner/cohost",
+       "{accepting}",
+       "{ok, accepting}",
+       "`Quiz_Controller.php`"
+      ],
+      [
+       "POST",
+       "/sessions/{code}/quickboard-response",
+       "`can_join` + 참여자",
+       "{elements, revision}",
+       "{ok, revision, submittedAt}",
+       "`Quickboard_Controller.php`"
+      ],
+      [
+       "GET",
+       "/sessions/{code}/quickboard-responses",
+       "`can_host` + 진행자",
+       "-",
+       "{responses, participantCount, submittedCount}",
+       "`Quickboard_Controller.php`"
+      ],
+      [
+       "POST",
+       "/sessions/{code}/quickboard-responses/clear",
+       "`can_host` + 진행자",
+       "{id?}",
+       "{ok, id}",
+       "`Quickboard_Controller.php`"
+      ],
+      [
+       "GET",
+       "/classroom/active",
+       "`can_host` 또는 `can_join`",
+       "-",
+       "{active, joinCode, role, sessions}",
+       "`Classroom_Controller.php`"
+      ],
+      [
+       "GET",
+       "/discovery",
+       "`can_host` 또는 `can_join`",
+       "-",
+       "{classroom, items}",
+       "`Classroom_Controller.php`"
+      ],
+      [
+       "POST",
+       "/sessions/{code}/participant-state",
+       "`can_join` + 수업 신호 참여자",
+       "{signal?}",
+       "{ok, state}",
+       "`Classroom_Controller.php`"
+      ],
+      [
+       "GET",
+       "/sessions/{code}/participants",
+       "`can_host` + 진행자(관찰 포함)",
+       "-",
+       "{participants, participantCount, onlineCount}",
+       "`Classroom_Controller.php`"
+      ],
+      [
+       "POST",
+       "/sessions/{code}/signals/clear",
+       "`can_host` + owner/cohost",
+       "{id?}",
+       "참여자 목록",
+       "`Classroom_Controller.php`"
+      ],
+      [
+       "POST",
+       "/sessions/{code}/activity",
+       "`can_host` + owner/cohost",
+       "{title,url,note,targetIds}|{clear}",
+       "{ok, activity, delivery, participantActivity}",
+       "`Classroom_Controller.php`"
+      ],
+      [
+       "GET·POST",
+       "/sessions/{code}/roster-refresh",
+       "`can_host` + owner/cohost",
+       "-",
+       "{addedIds, removedIds, memberCount, revision, applied}",
+       "`Classroom_Controller.php`"
+      ],
+      [
+       "GET",
+       "/integrations/activities",
+       "`can_host`",
+       "?search&kinds",
+       "{items:[{key,title,description,url,kind,source,contentType}]}",
+       "`Integration_Controller.php`"
+      ],
+      [
+       "GET",
+       "/oj/problems",
+       "`can_host`",
+       "?search",
+       "{items:[{problemId,title,submitted,accepted}]}",
+       "`Judge_Controller.php`"
+      ],
+      [
+       "POST",
+       "/oj/accepted-counts",
+       "`can_host`",
+       "{ids[≤500], context}",
+       "{counts:{id:n}}",
+       "`Judge_Controller.php`"
+      ],
+      [
+       "GET",
+       "/sessions/{code}/timeattack-status",
+       "`can_host` + 진행자",
+       "-",
+       "학생·문제별 정답 제출",
+       "`Judge_Controller.php`"
+      ],
+      [
+       "POST",
+       "/sessions/{code}/whiteboard-image",
+       "`can_host` + 진행자",
+       "multipart 이미지, background 여부",
+       "{url, width, height}",
+       "`Whiteboard_Controller.php`"
+      ],
+      [
+       "POST",
+       "/sessions/{code}/realtime-ticket",
+       "`can_view` + live + 판서·수업 신호·미니 판서",
+       "{role?}",
+       "{mode, url, ticket, channel, expiresIn}",
+       "`Realtime_Controller.php`"
+      ],
+      [
+       "GET",
+       "/realtime/status",
+       "`can_manage_settings`",
+       "-",
+       "허브 인증 상태·버전 보고",
+       "`Realtime_Controller.php`"
+      ],
+      [
+       "GET·POST",
+       "/lesson-templates",
+       "`can_host`",
+       "{name, steps}",
+       "목록 / 저장",
+       "`Lesson_Template_Controller.php`"
+      ],
+      [
+       "GET·DELETE",
+       "/lesson-templates/{id}",
+       "`can_host` + 소유자",
+       "-",
+       "수업안 / {deleted}",
+       "`Lesson_Template_Controller.php`"
+      ],
+      [
+       "GET·POST",
+       "/assessment-designs/{quiz|timeattack}",
+       "`can_host`",
+       "설계 본문",
+       "[{ref,data}] / {ref}",
+       "`Assessment_Designs.php`"
+      ],
+      [
+       "GET",
+       "/sessions/assessments",
+       "`can_host` + X-WP-Nonce",
+       "?beforeId&archived",
+       "{items, nextBeforeId}",
+       "`Assessment_Archive_Controller.php`"
+      ],
+      [
+       "POST",
+       "/sessions/assessments/{id}/archive",
+       "`can_host` + nonce + 소유자 + 그룹 report 권한",
+       "{revision, archived}",
+       "보관 상태",
+       "`Assessment_Archive_Controller.php`"
+      ],
+      [
+       "POST",
+       "/workflow/{evaluation}",
+       "`can_host` + X-WP-Nonce",
+       "{command:{action,context,...}}",
+       "공통 평가 게이트웨이 결과(no-store)",
+       "`Workflow_Controller.php`"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "AJAX·폼 액션"
+   },
+   {
+    "table": {
+     "head": [
+      "액션",
+      "방식",
+      "nonce",
+      "권한",
+      "동작",
+      "근거"
+     ],
+     "rows": [
+      [
+       "`teaching_tools_realtime_save`",
+       "admin-post POST",
+       "`teaching_tools_realtime_save`",
+       "`can_manage_settings`",
+       "실시간 설정·보존 기간 저장, 변경 기록, 설정 화면으로 `saved=1` 리다이렉트",
+       "`src/Admin/Realtime_Settings_Page.php`"
+      ],
+      [
+       "`teaching_tools_session_report`",
+       "admin-post GET",
+       "`teaching_tools_session_report`",
+       "세션 진행 역할(owner·cohost·observer)",
+       "CSV 내려받기(`teaching-tools-<code>.csv`)",
+       "`src/Admin/Session_Report.php`"
+      ],
+      [
+       "`teaching_tools_whiteboard_image`",
+       "admin-post GET",
+       "없음(로그인 쿠키·세션 권한 검사)",
+       "진행자 또는 수락 참여자, 배경은 공유 설정·live",
+       "이미지 응답(`no-cache`, `nosniff`)",
+       "`src/Rest/Controllers/Whiteboard_Controller.php`"
+      ],
+      [
+       "REST 공통",
+       "fetch",
+       "`X-WP-Nonce`(wp_rest)",
+       "-",
+       "모든 REST 호출. 보관·워크플로는 콜백에서 nonce를 다시 검사",
+       "`Workflow_Controller::authorize()`"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "훅·필터·플랫폼 계약"
+   },
+   {
+    "table": {
+     "head": [
+      "구분",
+      "이름",
+      "설명"
+     ],
+     "rows": [
+      [
+       "action",
+       "`oj_platform_register_addons`",
+       "`teaching-tools` 매니페스트 등록"
+      ],
+      [
+       "action",
+       "`plugins_loaded`(12)",
+       "`Installer::maybe_install()`"
+      ],
+      [
+       "action",
+       "`rest_api_init`",
+       "16개 컨트롤러 + 평가 설계 경로 등록"
+      ],
+      [
+       "action",
+       "`init`",
+       "텍스트 도메인, 정리 크론 예약"
+      ],
+      [
+       "cron",
+       "`teaching_tools_cleanup_sessions`(daily)",
+       "만료 세션 정리"
+      ],
+      [
+       "filter",
+       "`wp_privacy_personal_data_exporters` / `_erasers`",
+       "개인정보 내보내기·삭제"
+      ],
+      [
+       "action",
+       "`delete_user`",
+       "계정 삭제 시 데이터 정리"
+      ],
+      [
+       "filter",
+       "`oj_assessment_share_providers_v2`",
+       "`teaching-tools-quiz`, `teaching-tools-timeattack`, `teaching-tools-lesson` 공유 제공자"
+      ],
+      [
+       "action(소비)",
+       "`oj_assessment_share_upload_button`",
+       "공유 업로드 버튼 출력(있을 때만)"
+      ],
+      [
+       "action(발생)",
+       "`teaching_tools_assessment_archive_changed`",
+       "($id, $actor, $revision, $archived)"
+      ],
+      [
+       "filter",
+       "`plugin_action_links_<basename>`",
+       "플러그인 목록에 **실시간 설정** 링크"
+      ],
+      [
+       "Addon API",
+       "capability ×3",
+       "host(educator), join(learner), settings(operator)"
+      ],
+      [
+       "Addon API",
+       "consolePage ×13, consoleMenu, consoleLocalNav ×13",
+       "메뉴 \"교실 도구\"(classes 앵커, 순서 70), 로컬 내비 마지막이 **설정**"
+      ],
+      [
+       "Addon API",
+       "publicPage `/oj-addons/teaching-tools/join`, publicMenu \"수업 참여\"",
+       "학생 참여 화면"
+      ],
+      [
+       "Addon API",
+       "siteAsset `addon.teaching_tools.global_classroom`",
+       "모든 인증 화면에 전역 수업 바 설정 `htt-global-classroom-config`"
+      ],
+      [
+       "Addon API",
+       "privacyData `addon.teaching_tools.privacy_sessions`",
+       "처리 항목 5종과 보존 설명"
+      ],
+      [
+       "Addon API",
+       "chatContextProvider `addon.teaching_tools.chat`",
+       "판서 텍스트 도형만 제공(1.11)"
+      ],
+      [
+       "Addon API",
+       "registerAssessmentWorkflowSource / registerParticipationSource / registerLearningWorkspace('교실 도구')",
+       "공통 평가·참여·작업공간"
+      ],
+      [
+       "Addon API",
+       "onReady → `Runtime_Bridge::connect()`",
+       "Context·Integration·Participation·Workflow·Schools 게이트웨이"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "권한 검사"
+   },
+   {
+    "table": {
+     "head": [
+      "권한 이름",
+      "허용 행동",
+      "검사 위치"
+     ],
+     "rows": [
+      [
+       "`teaching_tools_host`",
+       "도구 화면, 세션 생성·상태·종료, 명단, 자리·수업안·설계 저장, 보고서·보관",
+       "`Capabilities::can_host()` — 각 REST `permission_callback`, consolePage 권한"
+      ],
+      [
+       "세션 owner/cohost",
+       "상태 쓰기, 종료, 신호 지우기, 활동 보내기, 명단 갱신, 응답 중재·공개·마감",
+       "`Tool_Session_Repository::host_role()` — 각 컨트롤러 `owner_session()`"
+      ],
+      [
+       "세션 observer",
+       "읽기(참여자 목록, 타임어택 현황, 실시간 viewer 티켓, CSV)",
+       "`host_role()` in array 검사"
+      ],
+      [
+       "세션 owner 전용",
+       "공동 진행자 추가·삭제, 소유권 이전, 평가 보관",
+       "`Session_Host_Controller::host_session(.., true)`, `Assessment_Archive::change()`"
+      ],
+      [
+       "`teaching_tools_join`",
+       "참여 화면, 참여·응답·신호·미니 판서·사다리",
+       "`Capabilities::can_join()` + `is_participant()`/`on_roster()`"
+      ],
+      [
+       "그룹 명단 소속",
+       "배정 세션 참여",
+       "`join_session()`의 `on_roster()`; 공통 평가는 Context 게이트웨이 `participate`/`report` 재확인"
+      ],
+      [
+       "`teaching_tools_settings`",
+       "설정 화면, 설정 저장, 허브 상태 확인",
+       "`Settings_Page_Handler`, `Realtime_Settings_Page::save()`, `/realtime/status`"
+      ],
+      [
+       "공동 교사 후보",
+       "추가 대상이 host 권한을 가진 계정인지",
+       "`Capabilities::user_can_host()`"
+      ]
+     ]
+    }
+   }
+  ],
+  "flows": [
+   {
+    "h3": "교사 흐름"
+   },
+   {
+    "h4": "공통: 세션 시작부터 종료까지"
+   },
+   {
+    "ol": [
+     "콘솔 사이드바 수업 그룹의 **교실 도구**(`/oj-console/addons/teaching-tools`)에서 도구 카드를 누른다.",
+     "도구 화면 상단 **학생 연결**에서 **참여 코드** 또는 **그룹에 배정**을 고른다. 그룹이면 `GET /contexts`로 목록을 불러오고 필요 시 **목록 새로고침**, **배정 목록에 추천 표시**를 고른다.",
+     "도구 설정(시간, 명단, 질문 등)을 입력하고 시작 버튼을 누르면 `POST /sessions`가 호출된다. 서버는 그룹 명단을 다시 확인하고(`students_for_context`) live 모드면 학생을 초대 행(`accepted_at` NULL)으로 넣는다.",
+     "화면에 참여 코드·참여 인원·**참여 링크 복사**·QR이 보인다. 진행 중 상태 변경은 `POST /sessions/{code}/state`(타이머·타임어택은 2초 간격 푸시).",
+     "결과를 확인한다(도구별 현황 영역, CSV 보고서). 끝나면 종료 버튼 → `POST /sessions/{code}/end`. 판서는 이미지 폴더도 삭제한다."
+    ]
+   },
+   {
+    "h4": "빠른 응답"
+   },
+   {
+    "ol": [
+     "응답 방식(객관식·척도·한줄 응답·워드클라우드·익명 질문)과 질문, 선택지 또는 척도, 차단할 표현, **교사가 승인한 응답만 집계·공개**를 고른다.",
+     "필요하면 **새 평가로 저장**(`POST /assessment-designs/quiz`)하고 **평가 참여 규칙 적용**을 체크한다(그룹 배정일 때만).",
+     "시작 후 1초 간격으로 세션을 폴링하며 **응답 현황**을 본다. 익명 질문·중재 대상은 승인/숨김(`/quiz-moderate`).",
+     "**응답 마감**(`/quiz-accepting`), **학생 화면에 결과 공개**(`/quiz-reveal`)."
+    ]
+   },
+   {
+    "h4": "판서"
+   },
+   {
+    "ol": [
+     "진행 방식(단일 화면/동시 참여)과 **학습자료 PDF 배경**(전체 페이지·선택한 한 쪽, 시작 쪽)을 고른 뒤 **칠판 열기**.",
+     "live면 `POST /sessions/{code}/realtime-ticket`으로 host 티켓을 받아 WebSocket 연결. 실패하면 REST 저장으로 대체.",
+     "펜·도형·텍스트·이미지 삽입(`/whiteboard-image`), 페이지 추가, 되돌리기, 전체화면. **학생 PDF 배경**에서 **이 수업 참가자에게 배경 공유**를 고르면 현재·다음 쪽을 이미지로 올린다.",
+     "**이미지로 저장**(PNG, PDF 배경 제외), **칠판 닫기**."
+    ]
+   },
+   {
+    "h4": "자리배치"
+   },
+   {
+    "ol": [
+     "명단 준비(그룹 불러오기 또는 직접 입력) → 배치 설정(행·열, 제외할 자리, 선택 조건) → **자리 배치 실행**.",
+     "`POST /seating-history/query`로 최근 확정 이력을 받아 반복을 줄인 후보를 만든다.",
+     "두 자리를 눌러 교환, **배치 확정**(`POST /seating-history`), **이 배치 저장**(`/seating-layouts`), **이미지 저장**·**인쇄**, 동시 참여면 학생이 \"내 자리 찾기\"."
+    ]
+   },
+   {
+    "h4": "수업 신호"
+   },
+   {
+    "ol": [
+     "참여 방식(코드 / 그룹에 배정)을 고르고 **실시간 수업 시작**. 같은 교사의 다른 활성 수업 신호 세션은 종료된다.",
+     "참여 학생 목록을 5초마다 갱신(`/participants`), 실시간 이벤트로 신호 즉시 반영.",
+     "**활동 보내기**: 활동 이름·주소·짧은 안내, 대상(참여 학생 전체/선택한 학생), **플랫폼 활동 검색**(`/integrations/activities`) → **학생에게 보내기**(`/activity`).",
+     "**명단 갱신**(`/roster-refresh` GET 미리보기 → POST 적용), **신호 모두 지우기**, **공동 진행**에서 사용자 ID와 역할 추가, **CSV 보고서**, **수업 종료**."
+    ]
+   },
+   {
+    "h4": "평가 보관"
+   },
+   {
+    "ol": [
+     "빠른 응답·타임어택 등 도구 머리말의 **평가 현황·보관함**을 연다(`GET /sessions/assessments`).",
+     "현재 평가/보관함을 전환하고 보관 또는 보관 해제(`POST /sessions/assessments/{id}/archive`, revision 포함).",
+     "409면 목록을 다시 불러온다."
+    ]
+   },
+   {
+    "h3": "학생 흐름"
+   },
+   {
+    "ol": [
+     "상단 메뉴 **수업 참여**(`/oj-addons/teaching-tools/join`)를 연다. 배정된 활동이 있으면 **배정된 활동** 목록에 보인다(`/discovery`, 5초 간격).",
+     "코드 링크·QR로 들어오면 코드만 채워진다. **활동 열기**를 누르면 `POST /sessions/{code}/join {confirmJoin:true}`. 평가 참여 규칙 세션이면 먼저 `GET /participation`으로 준비 여부 확인.",
+     "다른 OJ 화면의 공통 알림에서 열면 `handoff:true`로 90초 일회용 `openToken`을 받아 이동하고, 도착 화면이 `X-Teaching-Tools-Open` 헤더로 한 번만 복원한다.",
+     "도구별 활동: 응답 보내기, 판서 그려 **판서 제출**, 사다리 줄 선택(**시작할 줄을 선택하세요.**), 신호 버튼(**지금 상태를 알려주세요**), 판서 보기 맞춤·확대.",
+     "폴링 간격: 기본 1.5초, 판서 600ms(소켓 연결 시 5초 백업), 수업 신호 10초, 미니 판서 5초. 수업 신호 heartbeat 10초.",
+     "**수업에서 나가기**: 소켓·폴링·heartbeat를 정리하고 코드 입력으로 돌아간다. 제출 기록은 지우지 않는다. 나간 코드는 브라우저에 기록되어 자동 참가하지 않는다.",
+     "다른 OJ 화면에서는 전역 수업 바로 신호를 계속 보낸다(heartbeat 15초, 참여자 폴링 30초)."
+    ]
+   },
+   {
+    "h3": "운영자 흐름"
+   },
+   {
+    "ol": [
+     "콘솔 **교실 도구 › 설정**(`/oj-console/addons/teaching-tools/settings`)을 연다. 관리 권한이 없으면 **설정 권한이 필요합니다**.",
+     "**WebSocket 실시간 전송 사용**, **브라우저 접속 주소**(wss://.../classroom-live), 필요 시 **저장할 때 새 비밀키 만들기**, **진행 중 세션 만료 시간**, **종료 자료 보존 기간**을 입력하고 **설정 저장**.",
+     "**서버 설치·복구** 창(또는 fallback 상세)에서 `sudo bash '<플러그인경로>/realtime-server/install.sh'`를 복사해 SSH에서 실행하고 설정 코드(`ojhub1.` 접두)를 숨김 입력에 붙인다.",
+     "플러그인 ZIP 업데이트 뒤에는 `--update` 명령으로 기존 설정을 유지하며 모듈만 갱신한다.",
+     "**버전·연결 다시 확인**(`GET /realtime/status`)으로 플러그인·서버 모듈·공통 허브 버전과 일치/업데이트 필요/상위/확인 불가를 확인한다.",
+     "개인정보 문구는 **플랫폼 동의 문서 관리**에서 관리한다."
+    ]
+   },
+   {
+    "h3": "상태 전이"
+   },
+   {
+    "h4": "세션"
+   },
+   {
+    "table": {
+     "head": [
+      "상태",
+      "뜻",
+      "들어오는 조건",
+      "나가는 전이"
+     ],
+     "rows": [
+      [
+       "active",
+       "진행 중",
+       "`POST /sessions` 성공",
+       "종료 버튼 → ended / 같은 교사의 새 수업 신호 시작 → ended / `expires_at` 경과 → 만료(조회 제외)"
+      ],
+      [
+       "만료(active + expires_at 경과)",
+       "상태 값은 active지만 모든 활성 조회에서 제외",
+       "시간 경과",
+       "보존 기간 경과 → 삭제"
+      ],
+      [
+       "ended",
+       "종료됨, 학생 접근 불가",
+       "`/end`, `end_other_active_classrooms_for_owner()`",
+       "보존 기간 경과 → 삭제"
+      ],
+      [
+       "보관(옵션)",
+       "평가 보관. 학생 목록·참여·응답 저장에서 숨김",
+       "`/archive {archived:true}`",
+       "보관 해제 / 삭제 크론 대상에서 제외"
+      ],
+      [
+       "삭제",
+       "행 없음",
+       "크론·개인정보 삭제·플러그인 삭제",
+       "-"
+      ]
+     ]
+    }
+   },
+   {
+    "code": "active ──종료/새 수업 신호──▶ ended ─┐\n   │                                  ├─(expires_at + retention_days)─▶ 삭제\n   └──expires_at 경과(조회 제외)───────┘\n보관 옵션: archived=false ⇄ archived=true (revision +1, history ≤20)  # 보관 이력이 있으면 크론 삭제 제외"
+   },
+   {
+    "h4": "참여자"
+   },
+   {
+    "table": {
+     "head": [
+      "상태",
+      "뜻",
+      "들어오는 조건",
+      "나가는 전이"
+     ],
+     "rows": [
+      [
+       "초대",
+       "그룹 명단 행, `accepted_at` NULL",
+       "세션 생성·명단 갱신 POST",
+       "활동 열기 → 수락 / 명단 갱신에서 제외 → 삭제"
+      ],
+      [
+       "수락",
+       "`accepted_at` 기록",
+       "`/join` 성공(코드 세션은 바로 INSERT)",
+       "개인정보 삭제·세션 삭제"
+      ]
+     ]
+    }
+   },
+   {
+    "h4": "빠른 응답 응답 항목"
+   },
+   {
+    "code": "(제출) ─ choice/scale/중재 없는 text·wordcloud ─▶ submitted(상태 없음)\n(제출) ─ qna 또는 moderationRequired ─▶ pending ⇄ approved / dismissed   (교사 /quiz-moderate)\n세션: acceptingResponses true ⇄ false,  revealed false ⇄ true"
+   },
+   {
+    "h4": "사다리 줄"
+   },
+   {
+    "code": "열 상태: 비어 있음 ─학생 claim(행 잠금)─▶ 선점(claims[]에 column,id,name,result)\n충돌: column_taken 409 \"이미 다른 학생이 선택한 줄입니다.\" / already_claimed 409 \"이미 참여했습니다.\""
+   }
+  ],
+  "ui": [
+   {
+    "h3": "화면 목록"
+   },
+   {
+    "table": {
+     "head": [
+      "화면",
+      "사용자",
+      "D-015 틀(T1~T9,S1~S3)",
+      "경로/진입점",
+      "근거"
+     ],
+     "rows": [
+      [
+       "도구 허브",
+       "교사",
+       "T1 목록",
+       "`/oj-console/addons/teaching-tools`",
+       "`Console_Hub_Page_Handler.php`"
+      ],
+      [
+       "타이머",
+       "교사",
+       "T6 실시간 진행",
+       "`.../teaching-tools/timer`",
+       "`Timer/Timer_Host_Page_Handler.php`"
+      ],
+      [
+       "자리배치",
+       "교사",
+       "T6",
+       "`.../seating`",
+       "`Seating/Seating_Host_Page_Handler.php`"
+      ],
+      [
+       "뽑기",
+       "교사",
+       "T6",
+       "`.../picker`",
+       "`Picker/Picker_Host_Page_Handler.php`"
+      ],
+      [
+       "사다리타기",
+       "교사",
+       "T6",
+       "`.../ladder`",
+       "`Ladder/Ladder_Host_Page_Handler.php`"
+      ],
+      [
+       "판서",
+       "교사",
+       "T6(편집 성격은 T8)",
+       "`.../whiteboard`",
+       "`Whiteboard/Whiteboard_Host_Page_Handler.php`"
+      ],
+      [
+       "학생 미니 판서",
+       "교사",
+       "T6 + T4 제출 현황",
+       "`.../quickboard`",
+       "`Quickboard/Quickboard_Host_Page_Handler.php`"
+      ],
+      [
+       "빠른 응답",
+       "교사",
+       "T6 + T4",
+       "`.../quiz`",
+       "`Quiz/Quiz_Host_Page_Handler.php`"
+      ],
+      [
+       "조 짜기",
+       "교사",
+       "T6",
+       "`.../grouping`",
+       "`Grouping/Grouping_Host_Page_Handler.php`"
+      ],
+      [
+       "타임어택",
+       "교사",
+       "T6 + T4",
+       "`.../timeattack`",
+       "`Timeattack/Timeattack_Host_Page_Handler.php`"
+      ],
+      [
+       "수업 신호",
+       "교사",
+       "T6",
+       "`.../classroom`",
+       "`Classroom/Classroom_Host_Page_Handler.php`"
+      ],
+      [
+       "수업 운영 보드",
+       "교사",
+       "T6",
+       "`.../operations`",
+       "`Operations/Operations_Host_Page_Handler.php`"
+      ],
+      [
+       "평가 현황·보관함",
+       "교사",
+       "T1(모달)",
+       "도구 머리말 버튼",
+       "`Ui::tool_header()`"
+      ],
+      [
+       "설정",
+       "운영자",
+       "T9 설정",
+       "`.../settings` (로컬 내비 마지막)",
+       "`Settings_Page_Handler.php`"
+      ],
+      [
+       "수업 참여",
+       "학생",
+       "S2 응시·작성 / S3 보기",
+       "`/oj-addons/teaching-tools/join`",
+       "`Public_Join_Page_Handler.php`"
+      ],
+      [
+       "전역 수업 바",
+       "교사·학생",
+       "공통 셸 슬롯",
+       "모든 인증 화면 siteAsset",
+       "`resources/js/global-classroom.js`"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "화면별 구조"
+   },
+   {
+    "h4": "도구 허브"
+   },
+   {
+    "code": "┌ 교실 도구 ──────────────────────────────────────────┐\n│ [도구 찾기 ____________]  n개 도구                      │\n│ ┌ [아이콘] 타이머 ───────┐ ┌ [아이콘] 자리배치 ──────┐   │\n│ │ 수업 활동 시간을 재고… │ │ 그룹 명단으로 자리를…   │   │\n│ └────────────────────────┘ └─────────────────────────┘   │\n│ … 뽑기 · 사다리타기 · 판서 · 학생 미니 판서 · 빠른 응답 │\n│ … 조 짜기 · 문제 풀이 타임어택 · 수업 신호 · 수업 운영 보드 │\n└──────────────────────────────────────────────────────────┘"
+   },
+   {
+    "p": "상태: 준비되지 않은 도구는 **준비 중** 배지와 비활성 카드. 검색 결과 없음은 빈 상태. 아이콘은 Lucide 계열 인라인 SVG(`Ui::ICONS`), 이모지 없음."
+   },
+   {
+    "h4": "도구 진행 화면 공통 틀"
+   },
+   {
+    "code": "┌ ‹ 교실 도구 │ 빠른 응답        [평가 현황·보관함] [사용법] ┐\n├ 학생 연결 [참여 코드 ▾]                                    ┤\n│ 참여 코드 모드: 그룹·추천 표시·목록 새로고침은 숨김          │\n│ 그룹에 배정 모드: [배정 대상▾] □추천 표시 [목록 새로고침]   │\n├ 내 평가 [선택▾] [제목] [저장][다운로드][업로드]              ┤\n│ 주 작업: 질문·선택지·설계 본문 │ 진행 방식·옵션              │\n│ 짧은 명단·검색·선택+실행은 가로 조작 행, 본문 편집은 세로 폼 │\n│ 진행 중: 참여 코드 ABC123 · 12명 [참여 링크 복사] [QR]       │\n└─────────────────────────────────────────────────────────┘"
+   },
+   {
+    "p": "머리말은 `ojp-workspace__header`/`data-ojp-workbar`, 학생 연결은 `ojp-workspace__toolbar`이다. `Ui::audience_controls()`의 그룹·추천 표시·새로고침은 참여 코드 모드에서 `[hidden]`으로 숨기며 `.htt-workspace.ojp-workspace [hidden]` 규칙이 라벨 레이아웃보다 우선한다. 짧은 명단·문제 검색과 실행은 `.htt-control-row`, 내 평가 선택·제목·저장·다운로드·업로드는 `.htt-assessment-designs`로 묶는다. 그룹 목록의 로딩·실패는 role=status로 알린다."
+   },
+   {
+    "h4": "타이머"
+   },
+   {
+    "code": "설정: 활동 시간 [ 5 ]분 : [ 0 ]초  [시작]   │ 진행 방식 ○교사 화면만 ○학생 기기에도 표시\n                                             │ 종료 알림음 [차임벨 ▾] [미리듣기]\n진행: 참여 코드 XXXXXX · n명 [참여 링크 복사]\n      ┌──────── 04:59 ────────┐  (종료 시 \"시간이 종료되었습니다\")\n      [일시정지] [새 타이머]"
+   },
+   {
+    "h4": "판서"
+   },
+   {
+    "code": "┌ 도구모음: [펜][지우개][직선][사각형][원][화살표][텍스트] 굵기 ▭ 색 ▭ [이미지 삽입]\n│           [되돌리기][다시하기][전체 지우기] ‹ 1 / 12 › [페이지 추가][전체화면][칠판 닫기]\n├ 참여 코드 · QR [접기]   학생 PDF 배경: (●자료 권한 유지 ○수업 배경 공유) [배경 공유 다시 시도]\n│ ┌──────────────── 캔버스 1000×600 정규화(배경 PDF + 필기 레이어 + 미리보기 레이어) ┐\n│ └─────────────────────────────────────────────────────────────────────────────────┘\n└ [이미지로 저장]"
+   },
+   {
+    "p": "상태: PDF 모듈 로딩 30초 제한 후 재시도, 권한 거부·파일 오류·모듈 오류를 구분해 표시. 실시간 연결 상태 표시. 캔버스는 테마와 관계없이 흰색."
+   },
+   {
+    "h4": "수업 신호"
+   },
+   {
+    "code": "┌ 수업 상태: 참여 코드 ABC123 · 접속 18/25 [CSV 보고서] [수업 종료]\n├ 참여 학생 ───────────────────┐ ┌ 활동 보내기 ─────────────────────┐\n│ 이름      신호        최근   │ │ 활동 이름 [예: 오늘의 읽기자료]   │\n│ 학생 01   도움 필요   3초 전 │ │ 활동 주소 [______] [검색]          │\n│ …         [내리기]           │ │ 짧은 안내 [선택 사항]              │\n│ [신호 모두 지우기][명단 갱신]│ │ 대상 ○참여 학생 전체 ○선택한 학생 │\n└──────────────────────────────┘ │ [학생에게 보내기]  현재 활동 …     │\n 공동 진행: 사용자 ID [__] 역할[관찰▾][추가]  └──────────────────────────┘"
+   },
+   {
+    "p": "빈 상태: **아직 참여한 학생이 없습니다.** 실시간 준비 중: **실시간 연결을 준비하고 있습니다.**"
+   },
+   {
+    "h4": "수업 참여(학생)"
+   },
+   {
+    "code": "┌ 수업 참여하기 ─────────────────────────────┐\n│ 참여 코드 [______] [활동 열기]               │\n│ 배정된 활동: • 빠른 응답 · 3반  [활동 열기]  │\n└──────────────────────────────────────────────┘\n참여 후: [전체화면] [수업에서 나가기]   (도구별 영역)\n수업 신호: 지금 상태를 알려주세요\n  [준비됐어요][이해했어요][조금 어려워요][다시 설명해 주세요][도움이 필요해요][활동을 마쳤어요]\n  현재 활동: 제목 · 안내 [열기]  /  지금은 안내된 활동이 없습니다."
+   },
+   {
+    "h4": "설정(운영자)"
+   },
+   {
+    "code": "‹ 교실 도구 │ 설정                                           [설정 저장]\n설치 버전: 티칭툴 플러그인 1.7.5 / 서버의 티칭툴 모듈 확인 전 · 동봉 1.2.3 / 공통 실시간 서버 확인 전\n[버전·연결 다시 확인]\n실시간 연결: □WebSocket 실시간 전송 사용  브라우저 접속 주소 [wss://…/classroom-live]  □새 비밀키\n자료 보존: 진행 중 세션 만료 시간 [12] 종료 자료 보존 기간 [30]\n개인정보 안내 [플랫폼 동의 문서 관리]\n서버 설치 [서버 설치·복구] (dialog: 명령 복사 → SSH 실행 → 설정 코드 → 연결 확인)"
+   },
+   {
+    "h3": "공통 컴포넌트와 상태"
+   },
+   {
+    "table": {
+     "head": [
+      "컴포넌트",
+      "클래스·속성",
+      "비고"
+     ],
+     "rows": [
+      [
+       "작업 화면 틀",
+       "`.htt-workspace.ojp-workspace` + `--lab`/`--editor`",
+       "D-010/D-015 공통 작업면"
+      ],
+      [
+       "머리말·뒤로",
+       "`.ojp-workspace__header`, `.ojp-workbar-back`(`data-ojp-return`)",
+       "\"교실 도구\"로 돌아가기"
+      ],
+      [
+       "버튼",
+       "`.ojp-button`, `--primary`, `--plain`",
+       "주 행동은 primary 하나"
+      ],
+      [
+       "입력",
+       "`.ojp-input`, `.ojp-select`, `.ojp-field`, `.ojp-fieldset`, `.ojp-toggle-row`",
+       "-"
+      ],
+      [
+       "알림·빈 상태",
+       "`.ojp-notice--success`, `.ojp-empty-state`",
+       "설정 저장, 권한 없음"
+      ],
+      [
+       "진행 방식 토글",
+       "`.htt-mode-toggle`",
+       "선택 시 `--htt-primary-tint` 배경"
+      ],
+      [
+       "사용법 모달",
+       "`resources/js/usage-modal.js`",
+       "`document.body`에 붙는 공용 모달, 화면 안내 문구를 모음"
+      ],
+      [
+       "색 토큰",
+       "`--htt-*` → `--ojp-color-*` 매핑",
+       "`workspace.css` 3~7행"
+      ],
+      [
+       "짧은 조작·평가 설계",
+       "`.htt-control-row`, `.htt-assessment-designs`, `.htt-classroom-activity-search`",
+       "본문 편집 폼의 세로 규칙과 분리하여 입력·실행 버튼이 전체 폭으로 늘어지지 않게 한다."
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "넓은 화면·휴대폰"
+   },
+   {
+    "ul": [
+     "중단점: `workspace.css` 767px·640px, `console.css` 782px·640px·600px, `classroom.css`·`operations.css` 1100px·600px, `quiz.css` 720px, `quickboard.css` 620px, `whiteboard.css` 640px, `public.css` 600px, `global-classroom.css` 720px·380px.",
+     "390px 기준: 머리말 행동 버튼이 줄바꿈되고 inspector가 본문 아래로 내려간다. 수업 신호 버튼은 2열 격자, 판서 학생 보기는 화면 맞춤 기본.",
+     "1.7.3부터 짧은 선택·검색 조작은 flex-wrap과 8px 간격, 평가 설계 조작은 8px/12px 간격과 44px 터치 높이를 쓴다. 767px 이하 평가 설계는 선택·제목을 전체 폭, 실행 버튼을 2열로 배치한다. 수업 활동 검색은 가로 행과 최대 560px, 활동 편집은 별도의 세로 폼을 사용한다. 좁은 자리 미리보기는 해당 영역 안에서 스크롤한다.",
+     "넓은 화면: 도구 화면 레이아웃 `wide`(`Ui::page(..., 'wide')`), 판서는 전체화면 또는 창 안 최대화.",
+     "인쇄: `seating.css`의 `@media print`로 자리배치 결과만 출력.",
+     "`global-classroom.css`는 `prefers-reduced-motion: reduce`에서 애니메이션을 끈다."
+    ]
+   },
+   {
+    "h3": "다크 모드"
+   },
+   {
+    "p": "도구 화면은 `Ui::page($title, $body, $layout, true)`로 플랫폼 다크 모드를 받는다. 색은 `--htt-*` 변수가 `--ojp-color-surface`/`ink`/`muted`/`line`/`primary`/`warning`/`danger` 등 플랫폼 토큰을 가리키므로 별도 `prefers-color-scheme` 분기가 없다. 판서 캔버스는 펜 색과 지우개 합성이 밝은 배경을 전제해 항상 흰색이다. 0.8.3부터 OS 다크 설정 대신 OJ Platform 화면 모드를 따른다."
+   },
+   {
+    "note": "`ladder.css`, `picker.css`, `seating.css`, `grouping.css`, `timeattack.css`, `quiz.css`는 `var(--ojp...)` 직접 참조가 0건이다(`--htt-*` 경유 여부는 파일별로 다시 확인 필요). 다크 모드 실제 대비는 브라우저로 확인해야 한다."
+   }
+  ],
+  "ux": [
+   {
+    "h3": "UX 원칙"
+   },
+   {
+    "table": {
+     "head": [
+      "원칙(AGENT.md 6-1)",
+      "적용 상태"
+     ],
+     "rows": [
+      [
+       "첫 화면에는 주 작업·핵심 상태·주 행동만",
+       "도구 화면은 설정 → 실행 결과 순서, 안내 문구는 **사용법** 모달로 이동(0.1.7). 선택 조건은 `<details>`로 접힘(0.1.6)"
+      ],
+      [
+       "핵심 옵션을 깊숙이 숨기지 않음",
+       "학생 연결 방식·진행 방식은 머리말 아래 고정 줄과 inspector에 노출"
+      ],
+      [
+       "현재 상태를 짧고 눈에 띄게",
+       "참여 코드·참여 인원·응답 건수·제출 인원·완료 인원 표시. 건수를 누르면 해당 현황으로 이동(1.4.5)"
+      ],
+      [
+       "임의 자동 스크롤·화면 밖 포커스 금지",
+       "학생 자동 이동을 1.4.3에서 제거하고 명시적 **활동 열기**로 바꿈. 판서 입력 중 휠 스크롤 차단"
+      ],
+      [
+       "모달 키보드·닫기·포커스 복귀",
+       "사용법 모달·서버 설치 dialog. 1.4.4 이후 공통 조작부 사용"
+      ],
+      [
+       "작은 화면·라이트·다크",
+       "중단점과 토큰 적용. 실기기 확인은 남음"
+      ],
+      [
+       "프로젝터 노출 보호",
+       "학생 이름이 드러나는 선택 조건을 접어서 시작, 이름 표시 모드(이름·관리용 이름·익명 번호)"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "표준 용어 적용"
+   },
+   {
+    "table": {
+     "head": [
+      "표준 용어",
+      "이 제품에서 쓰는 곳",
+      "현재 코드 문구(다르면)"
+     ],
+     "rows": [
+      [
+       "배포",
+       "학생 연결의 그룹 대상 지정",
+       "\"그룹에 배정\", \"배정 대상\", \"배정 목록에 추천 표시\", \"배정된 활동\" (옛 용어 \"배정\")"
+      ],
+      [
+       "그룹",
+       "명단·배정 대상",
+       "그대로. 이전 세션은 \"이전 수업 대상\""
+      ],
+      [
+       "결과 공개",
+       "빠른 응답·사다리",
+       "\"학생 화면에 결과 공개\", \"전체 결과 공개\""
+      ],
+      [
+       "보고서",
+       "세션 CSV",
+       "\"CSV 보고서\""
+      ],
+      [
+       "제출 현황",
+       "미니 판서·빠른 응답·타임어택",
+       "\"판서 현황\", \"학생별 판서 현황\", \"응답 현황\", \"학생별 해결 현황\""
+      ],
+      [
+       "새로고침",
+       "그룹 목록",
+       "\"목록 새로고침\"(글자 버튼, 표준은 아이콘 버튼)"
+      ],
+      [
+       "설정 구획",
+       "로컬 내비 마지막 **설정**",
+       "그대로"
+      ],
+      [
+       "애드온 권한",
+       "설정 권한 없음 안내",
+       "\"애드온 권한 화면에서 교실 도구 관리 단계를 받은 역할만…\""
+      ],
+      [
+       "평가",
+       "평가 설계·보관",
+       "\"새 평가로 저장\", \"평가 현황·보관함\", \"평가 참여 규칙 적용\""
+      ],
+      [
+       "기록",
+       "-",
+       "해당 없음(점수·기록 저장은 공통 평가가 소유)"
+      ],
+      [
+       "작업본 / 배포본",
+       "-",
+       "해당 없음(설계는 저장 즉시 사용)"
+      ],
+      [
+       "배포 시트·7단계 줄",
+       "-",
+       "미적용: 도구 화면 안의 선택 상자로 대상 지정"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "화면 문구"
+   },
+   {
+    "table": {
+     "head": [
+      "위치",
+      "문구"
+     ],
+     "rows": [
+      [
+       "메뉴",
+       "교실 도구 / 수업 참여 / 로컬 내비: 전체 도구·타이머·자리배치·뽑기·사다리타기·판서·미니 판서·빠른 응답·조 짜기·타임어택·수업 신호·운영 보드·설정"
+      ],
+      [
+       "공통 머리말",
+       "사용법, 평가 현황·보관함, 학생 연결, 참여 코드, 그룹에 배정, 배정 대상, 그룹 선택, 목록 새로고침, 배정 목록에 추천 표시, 화면에 표시할 이름(이름·관리용 이름·익명 번호)"
+      ],
+      [
+       "진행 방식",
+       "교사 화면만 / 단일 화면, 학생 기기에도 표시 / 동시 참여, 혼자 진행"
+      ],
+      [
+       "타이머",
+       "활동 시간, 분, 초, 시작, 종료 알림음(없음(무음)·차임벨·종소리·알람·딩동), 미리듣기, 일시정지, 새 타이머, 시간이 종료되었습니다"
+      ],
+      [
+       "자리배치",
+       "명단 준비, 명단 불러오기, 명단 직접 입력 (한 줄에 한 명), 배치 설정, 가로 줄 수, 세로 칸 수, 제외할 자리 (클릭해서 선택), 선택 조건 (선택 사항), 떨어뜨려 앉히기, 최소 간격, 대각선도 가깝다고 간주, 배치 이력 그룹 (선택), 자리 배치 실행, 배치 확정, 이 배치 저장, 저장된 배치 불러오기, 이미지 저장, 인쇄, 모두 공개, 새로 배치하기"
+      ],
+      [
+       "뽑기",
+       "뽑기 설정, 한 번에 뽑을 인원수, 이미 뽑힌 학생 제외 (모두 뽑힐 때까지 중복 없음), 뽑기 시작, 뽑기!, 새로 시작"
+      ],
+      [
+       "사다리",
+       "참여 인원수 (줄 수), 결과 목록 (한 줄에 하나, 인원수와 같아야 함), 사다리 생성, 전체 결과 공개"
+      ],
+      [
+       "판서",
+       "칠판 열기, 칠판 닫기, 빈 칠판, PDF 자료, 가져올 범위(전체 페이지·선택한 한 쪽), 학생 PDF 배경, 기존 자료 열람 권한 유지, 이 수업 참가자에게 배경 공유, 배경 공유 다시 시도, 이미지 삽입, 이미지로 저장, 페이지 추가, 전체 지우기, 접기/펼치기"
+      ],
+      [
+       "빠른 응답",
+       "응답 방식(객관식·척도·한줄 응답·워드클라우드·익명 질문), 질문 또는 안내, 선택지 추가, 정답이 있는 퀴즈, 낮은 값 설명, 높은 값 설명, 차단할 표현(쉼표로 구분), 교사가 승인한 응답만 집계·공개, 응답 받기, 응답 마감, 학생 화면에 결과 공개, 응답 현황"
+      ],
+      [
+       "평가 설계",
+       "내 평가, 평가 제목, 새 평가로 저장, 평가 다운로드, 평가 참여 규칙 적용"
+      ],
+      [
+       "미니 판서",
+       "판서 주제, 학생에게 보여줄 질문 또는 안내, 교사 화면에서도 이름 대신 응답 번호로 표시, 미니 판서 시작, 판서 현황, 모두 지우기, 크게 보기 닫기 / 학생: 그린 뒤 제출하세요., 판서 제출"
+      ],
+      [
+       "조 짜기·타임어택",
+       "조 개수, 조 짜기 실행, 새로 짜기 / 문제 검색 (번호 또는 제목), 문제 선택 (여러 문제 추가 가능), 시간(분), 타임어택 시작, 학생별 해결 현황, 종료"
+      ],
+      [
+       "수업 신호",
+       "실시간 수업 시작, 수업 종료, 참여 학생, 신호 모두 지우기, 명단 갱신, 활동 보내기, 활동 이름, 활동 주소, 짧은 안내, 플랫폼 활동 검색, 학생에게 보내기, 공동 진행, CSV 보고서"
+      ],
+      [
+       "학생 신호",
+       "준비됐어요, 이해했어요, 조금 어려워요, 다시 설명해 주세요, 도움이 필요해요, 활동을 마쳤어요"
+      ],
+      [
+       "설정",
+       "설정 저장, 실시간 전송, 설치 버전, 버전·연결 다시 확인, WebSocket 실시간 전송 사용, 브라우저 접속 주소, 저장할 때 새 비밀키 만들기 (서버도 다시 설치해야 합니다), 진행 중 세션 만료 시간, 종료 자료 보존 기간, 플랫폼 동의 문서 관리, 서버 설치·복구"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "오류·빈 상태 문구"
+   },
+   {
+    "table": {
+     "head": [
+      "코드/상황",
+      "HTTP",
+      "문구"
+     ],
+     "rows": [
+      [
+       "`teaching_tools_session_not_found`",
+       "404",
+       "참여 코드를 확인해 주세요. / 수업 세션을 확인해 주세요."
+      ],
+      [
+       "`teaching_tools_too_many_attempts`",
+       "429",
+       "잘못된 참여 코드가 반복 입력되었습니다. 배정된 수업은 바로 참여할 수 있으며, 다른 코드는 잠시 뒤 다시 입력해 주세요."
+      ],
+      [
+       "`teaching_tools_join_confirmation`",
+       "409",
+       "참여 화면에서 활동 열기를 선택하세요."
+      ],
+      [
+       "`teaching_tools_handoff_expired`",
+       "409",
+       "연결을 복원하지 못했습니다. 활동을 다시 열어 주세요."
+      ],
+      [
+       "`teaching_tools_group_required`",
+       "400",
+       "배정 대상은 그룹만 선택할 수 있습니다. 그룹을 선택해 주세요."
+      ],
+      [
+       "`teaching_tools_empty_context`",
+       "400",
+       "선택한 그룹에 참여할 학생이 없습니다. / 선택한 명단을 다시 불러와 주세요."
+      ],
+      [
+       "`teaching_tools_context_revision_required`",
+       "-",
+       "그룹 정보가 오래되었습니다. 목록을 다시 불러와 주세요."
+      ],
+      [
+       "`teaching_tools_roster_too_large`",
+       "-",
+       "그룹 인원이 너무 많아 한 번에 불러올 수 없습니다."
+      ],
+      [
+       "`teaching_tools_session_state_rejected`",
+       "400",
+       "세션 상태가 허용된 크기나 형식을 벗어났습니다."
+      ],
+      [
+       "`teaching_tools_quiz_responses_closed`",
+       "409",
+       "응답 접수가 마감되었습니다."
+      ],
+      [
+       "`teaching_tools_quiz_blocked_response`",
+       "400",
+       "응답에 사용할 수 없는 표현이 포함되어 있습니다."
+      ],
+      [
+       "quiz 중복·한도",
+       "409",
+       "이미 응답했습니다. / 익명 질문은 한 수업에서 3개까지 보낼 수 있습니다."
+      ],
+      [
+       "`teaching_tools_ladder_claim_failed`",
+       "409",
+       "이미 다른 학생이 선택한 줄입니다. / 이미 참여했습니다."
+      ],
+      [
+       "`teaching_tools_quickboard_invalid`",
+       "400",
+       "그림 데이터가 너무 크거나 올바르지 않습니다."
+      ],
+      [
+       "`teaching_tools_whiteboard_upload_invalid`",
+       "400",
+       "5MB 이하 PNG/JPEG/GIF/WEBP 이미지만 사용할 수 있습니다. 수업당 삽입 이미지 30개·공유 배경 500개 한도…"
+      ],
+      [
+       "`teaching_tools_background_crypto_unavailable`",
+       "-",
+       "배경 공유를 위해 서버 PHP의 OpenSSL 확장을 활성화해 주세요."
+      ],
+      [
+       "`teaching_tools_realtime_ticket_rate_limited`",
+       "429",
+       "실시간 연결 요청이 너무 많습니다. 잠시 뒤 다시 시도해 주세요."
+      ],
+      [
+       "`teaching_tools_realtime_publish_forbidden`",
+       "403",
+       "수업 진행 권한이 없습니다."
+      ],
+      [
+       "`teaching_tools_realtime_unreachable` / `_bad_response`",
+       "502",
+       "실시간 서버에 연결하지 못했습니다. / 공통 서버의 티칭툴 등록·인증을 확인하지 못했습니다…"
+      ],
+      [
+       "`teaching_tools_activity_target_invalid`",
+       "400",
+       "현재 수업에 참여하지 않은 학생이 대상에 포함되어 있습니다."
+      ],
+      [
+       "`teaching_tools_platform_integration_unavailable`",
+       "-",
+       "OJ Platform을 업데이트한 뒤 이 기능을 사용할 수 있습니다."
+      ],
+      [
+       "평가 보관 충돌",
+       "409",
+       "보관 상태가 변경되었습니다. 목록을 다시 불러오세요."
+      ],
+      [
+       "빈 상태",
+       "-",
+       "아직 참여한 학생이 없습니다. / 응답을 기다리고 있습니다. / 지금은 안내된 활동이 없습니다. / 이 도구는 아직 준비 중입니다."
+      ]
+     ]
+    }
+   }
+  ],
+  "lifecycle": [
+   {
+    "h3": "설치"
+   },
+   {
+    "ol": [
+     "`teaching_tools_activate()`가 플랫폼 상수·API 버전·`AddonIntegrationGatewayV1`을 확인한다(실패 시 `wp_die` 500).",
+     "`Installer::install()`: 세션·참여자·진행자·자리 저장·자리 이력·수업안 6개 테이블 생성, 기존 세션 소유자를 진행자 표에 백필, `teaching_tools_db_version = 2.5.0`.",
+     "`Realtime_Settings::ensure_secret()`: 48자 hex 비밀키 생성(옵션 autoload no).",
+     "`Session_Cleanup::maybe_schedule()`: 1시간 뒤 첫 실행, 매일.",
+     "플랫폼 등록은 `oj_platform_register_addons`에서 매 요청 매니페스트로 수행. 콘솔 **운영 → 시스템 상태 → 애드온 → 기술 정보**에서 \"승인 · 런타임 준비\" 확인(설치 안내서).",
+     "권한 부여는 콘솔 **사용자 › 역할과 권한 › 애드온 권한**에서 운영자가 한다. 애드온은 자동 부여하지 않는다."
+    ]
+   },
+   {
+    "p": "실시간 서버는 선택이다. 설치 안내서 18-2단계(공통 실시간 서버의 티칭툴 모듈)로 진행하며, 설치하지 않아도 REST 방식으로 동작한다(`_release-kit/guides/teaching-tools.md`)."
+   },
+   {
+    "h3": "서버 준비·설치 스크립트"
+   },
+   {
+    "h4": "개요"
+   },
+   {
+    "p": "세 실시간 애드온(코드 아레나·교실 도구·교육 게임)의 서버 설치는 모두 **공통 실시간 서버**(`oj-realtime-hub`, 런타임 1.0.1)에 애드온 모듈을 등록하는 방식이다. 각 애드온의 `install.sh`는 짧은 호환 래퍼이고 실제 작업은 공통 설치기 `_shared/oj-realtime-hub/install.sh`가 한다. 배포 ZIP에는 공통 런타임이 애드온 폴더의 `common-server/`로 동봉되므로(교실 도구는 `_release-kit/plugins.json`의 `sharedBundles`, 코드 아레나는 `tools/release/pack.ps1`, 교육 게임은 `scripts/build-release.ps1`이 복사) 어느 애드온을 먼저 설치해도 되고 하나만 운영해도 된다. 서버 한 대에 허브 하나가 `127.0.0.1:3210`에서 동작하며, 앱마다 경로·비밀키·채널이 분리된다."
+   },
+   {
+    "p": "교실 도구는 판서·학생 미니 판서·수업 신호를 WebSocket으로 보낼 때 이 허브를 쓴다. 공통 허브 런타임(`_shared/oj-realtime-hub`)은 원래 교실 도구의 실시간 서버에서 출발했으므로 교실 도구의 nginx 스니펫 이름이 허브 이름(`oj-realtime-hub.conf`)과 같다."
+   },
+   {
+    "table": {
+     "head": [
+      "경로",
+      "용도",
+      "실행 위치·권한"
+     ],
+     "rows": [
+      [
+       "`teaching-tools/realtime-server/install.sh`",
+       "공통 설치기 호출 호환 래퍼. 플러그인 경로를 첫 인수로 붙여 넘긴다.",
+       "WordPress와 같은 Ubuntu/Debian 서버의 SSH, `sudo bash`(root). 배포 ZIP에 포함."
+      ],
+      [
+       "`teaching-tools/realtime-addon.json`",
+       "모듈 매니페스트: 앱 ID `teaching-tools`, 모듈 버전 1.2.3, 비밀키 환경변수 `REALTIME_SECRET`, 어댑터, 복사할 `include` 목록.",
+       "설치기가 읽는다."
+      ],
+      [
+       "`_shared/oj-realtime-hub/install.sh`(ZIP에서는 `common-server/install.sh`)",
+       "공통 실시간 서버 설치·등록·업데이트·되돌리기 본체.",
+       "래퍼가 `exec`로 실행. root."
+      ],
+      [
+       "`_shared/oj-realtime-hub/src/prepare.js`, `update.js`, `registration.js`, `nginx.js`, `check.js`",
+       "등록 병합·설정 유지 업데이트·설정 검증·nginx 스니펫 생성·서명 인증 확인. 설치기가 `node`로 호출한다.",
+       "root(설치기 안에서)."
+      ],
+      [
+       "`_shared/oj-realtime-hub/deploy/oj-realtime-hub.service`",
+       "설치기가 복사하는 systemd 유닛 원본.",
+       "—"
+      ],
+      [
+       "`teaching-tools/realtime-server/deploy/oj-realtime-hub.service`",
+       "예전 교실 도구 단독 허브용 유닛(`/opt/oj-realtime-hub`, `UMask`·`ReadWritePaths` 없음). 공통 설치기는 이 파일이 아니라 공통 런타임의 `deploy/oj-realtime-hub.service`를 설치한다.",
+       "수동 배치 참고용."
+      ],
+      [
+       "`teaching-tools/realtime-server/deploy/nginx-realtime.conf`",
+       "예전 단독 허브용 location 예시(`/classroom-live` → `127.0.0.1:3210`, 읽기·쓰기 제한 3600초). 공통 설치기가 만드는 스니펫은 120초 제한이다.",
+       "수동 배치 참고용."
+      ],
+      [
+       "`teaching-tools/realtime-server/src/setup.js`",
+       "예전 단독 허브 설정 도우미. 설정 코드 `ojrt1.`(`Realtime_Env::setup_code()`)을 표준 입력으로만 받는다(README).",
+       "공통 설치기에서는 쓰지 않는다."
+      ]
+     ],
+     "caption": "교실 도구 실시간 서버 스크립트",
+     "columnWeights": [
+      4,
+      5.5,
+      3
+     ]
+    }
+   },
+   {
+    "p": "이 애드온의 값(같은 허브를 쓰는 다른 애드온과 다른 점):"
+   },
+   {
+    "table": {
+     "head": [
+      "항목",
+      "값"
+     ],
+     "rows": [
+      [
+       "래퍼",
+       "`teaching-tools/realtime-server/install.sh` (공통 런타임 누락 시 `OJ Realtime Hub module runtime is missing...`; 시작 시 모듈 이름 표시)"
+      ],
+      [
+       "앱 ID / 모듈 버전",
+       "`teaching-tools` / 1.2.3"
+      ],
+      [
+       "공개 경로(`WS_PATH`)",
+       "설정의 공개 주소 경로, 비어 있으면 `/classroom-live`(`Realtime_Env::build()`)"
+      ],
+      [
+       "nginx 스니펫",
+       "`/etc/nginx/snippets/oj-realtime-hub.conf`"
+      ],
+      [
+       "비밀키 환경변수",
+       "`REALTIME_SECRET`(`Realtime_Settings::secret()`, 옵션 `teaching_tools_realtime`, 48자 hex 자동 생성)"
+      ],
+      [
+       "설정 코드 환경값",
+       "`REALTIME_SECRET`, `ALLOWED_ORIGINS`(사이트 origin), `PORT=3210`, `HOST=127.0.0.1`, `WS_PATH`. `WP_API`는 보내지 않으며 nginx 계획은 origin을 대신 쓴다."
+      ],
+      [
+       "모듈에 복사되는 파일",
+       "`realtime-server/src`, `realtime-server/package.json`, `realtime-server/LICENSE.txt`"
+      ],
+      [
+       "`dataPath`",
+       "없음"
+      ],
+      [
+       "설정 코드·명령 생성",
+       "`Realtime_Env::install_code()`(설정 코드), `Settings_Page_Handler`(명령 `sudo bash '<플러그인>/realtime-server/install.sh'`와 `--update` 명령)"
+      ],
+      [
+       "설정 화면",
+       "**교실 도구 → 설정**(`teaching_tools_settings` 관리 단계) → 실시간 전송, **서버 원클릭 설치**, **기존 설정 유지 업데이트 → 업데이트 명령 복사**, **버전·연결 다시 확인**"
+      ],
+      [
+       "이전 배치 이전",
+       "`/opt/oj-realtime-hub/.env`만 있는 예전 단독 허브를 `legacy-relay.js` 어댑터 등록으로 옮긴다(`migrateRelay`). `--update`에서도 `.env`를 읽어 이전한다."
+      ],
+      [
+       "서버 없을 때",
+       "WordPress REST 폴링(연결이 끊기면 600ms 자동 조회). 실시간 연결 중에도 5초 간격 저장본 확인을 유지한다."
+      ]
+     ],
+     "caption": "교실 도구 모듈 등록값",
+     "columnWeights": [
+      3,
+      8
+     ]
+    }
+   },
+   {
+    "h4": "필요한 경우·선택 여부"
+   },
+   {
+    "ul": [
+     "**선택**이다. 서버가 없거나 연결이 끊기면 REST 폴링으로 자동 대체되므로 모든 도구가 동작한다. 판서·미니 판서·수업 신호를 거의 지연 없이 주고받으려면 설치한다(안내서 18-2단계).",
+     "설정 화면의 **설치 버전**은 서명 인증된 서버 모듈·공통 서버 버전을 플러그인 동봉 버전과 비교해 낮으면 **업데이트 필요**와 `--update` 명령을 보여 준다(인터넷 최신 버전 조회가 아님).",
+     "101쪽 이후 PDF 펜 미리보기처럼 서버 모듈 갱신이 필요한 기능은 안내서에 따로 표시되어 있다. 화면·DB만 바뀐 업데이트는 서버를 다시 설치하지 않는다."
+    ]
+   },
+   {
+    "h4": "전제 조건"
+   },
+   {
+    "ul": [
+     "Ubuntu 또는 Debian(`/etc/debian_version`)과 systemd, root(`sudo`).",
+     "이미 동작하는 nginx 사이트 파일(기본 `/etc/nginx/sites-enabled/default`)과 그 안에서 사이트 주소의 포트(HTTPS 443 또는 HTTP 80)를 `listen`하는 server 블록. 자동 편집 전에 `nginx -t`가 통과해야 한다.",
+     "`curl`, `ss`(iproute2), `npm`. Node.js 24 이상(없으면 설치기가 NodeSource로 설치하므로 외부 HTTPS 접속 필요).",
+     "`127.0.0.1:3210`이 비어 있거나 이미 `oj-realtime-hub`가 쓰고 있어야 한다.",
+     "WordPress 설정 화면에서 공개 주소를 먼저 저장하고, 그 화면의 **설정 코드**(`ojhub1.`)를 준비한다. 코드의 내부 주소는 반드시 `127.0.0.1:3210`이어야 한다.",
+     "허브 재시작이 다른 앱 연결도 끊으므로 수업·경기가 없는 시간."
+    ]
+   },
+   {
+    "h4": "실행 명령과 옵션"
+   },
+   {
+    "p": "1.7.5의 공통 설치 안내는 설치된 최신 코어의 `resources/server/install.sh realtime`을 사용한다. WordPress 경로·PHP 버전·`--addon teaching-tools`를 지정하며, 기존 `teaching-tools/realtime-server/install.sh`도 같은 공통 허브를 호출하는 호환 진입점이다. 설정 코드는 숨김 입력 또는 표준 입력으로 전달한다."
+   },
+   {
+    "code": "sudo bash /home/judge/src/web/wp-content/plugins/oj-platform/resources/server/install.sh realtime /home/judge/src/web 8.3 --apply --addon teaching-tools\nsudo bash /home/judge/src/web/wp-content/plugins/oj-platform/resources/server/install.sh realtime /home/judge/src/web 8.3 --apply --addon teaching-tools --update"
+   },
+   {
+    "p": "설치·업데이트 출력은 `OJ Realtime Hub`, 현재 모듈 `teaching-tools`, 서비스 `oj-realtime-hub.service`를 함께 표시한다. `prepare.js`가 실제 앱 ID를 `nginx.js`에 넘기며, nginx 계획은 소문자 영숫자로 시작하는 최대 48자의 영숫자·하이픈 모듈 ID만 허용하고 해당 이름을 스니펫 주석에 남긴다. 잘못된 모듈 ID는 nginx 계획 전에 오류로 거절한다."
+   },
+   {
+    "code": "sudo bash /home/judge/src/web/wp-content/plugins/teaching-tools/realtime-server/install.sh\nsudo bash /home/judge/src/web/wp-content/plugins/teaching-tools/realtime-server/install.sh /etc/nginx/sites-enabled/oj.school.kr\nsudo bash /home/judge/src/web/wp-content/plugins/teaching-tools/realtime-server/install.sh --update"
+   },
+   {
+    "p": "**교실 도구 → 설정**의 **서버 원클릭 설치**는 일반 명령을, **기존 설정 유지 업데이트**는 같은 명령 끝에 `--update`를 붙인 명령을 보여 준다. 설정 코드는 별도 칸에서 복사해 설치기가 요청할 때 붙여 넣는다."
+   },
+   {
+    "table": {
+     "head": [
+      "옵션",
+      "기본값",
+      "뜻"
+     ],
+     "rows": [
+      [
+       "(인수 없음)",
+       "—",
+       "최초 설치·재등록. 설정 코드를 입력받고 `/etc/nginx/sites-enabled/default`의 server 블록에 스니펫을 연결한다."
+      ],
+      [
+       "`<nginx 사이트 파일>`",
+       "`/etc/nginx/sites-enabled/default`",
+       "스니펫을 연결할 사이트 파일. 심볼릭 링크면 실제 파일로 해석한다. 일반 모드에서만 쓴다."
+      ],
+      [
+       "`--update`",
+       "꺼짐",
+       "설정 유지 업데이트. 설정 코드를 받지 않고 주소·비밀키·포트·환경값·데이터를 유지한 채 모듈 코드만 바꾼다. nginx·유닛 파일·자동 시작 설정은 바꾸지 않는다. 인수는 하나만 받으므로 사이트 파일과 함께 쓸 수 없다."
+      ],
+      [
+       "표준 입력",
+       "—",
+       "터미널이 아니면 설정 코드 한 줄을 표준 입력에서 읽는다(자동화용). 터미널이면 숨김 입력."
+      ]
+     ],
+     "columnWeights": [
+      2.6,
+      3,
+      6.4
+     ]
+    }
+   },
+   {
+    "h4": "설치되는 것"
+   },
+   {
+    "table": {
+     "head": [
+      "대상",
+      "구분",
+      "내용"
+     ],
+     "rows": [
+      [
+       "Node.js 24 (`nodejs`)",
+       "NodeSource 저장소",
+       "없거나 24 미만일 때만 설치. 이미 24 이상이면 손대지 않는다."
+      ],
+      [
+       "`/opt/oj-realtime-hub/`",
+       "공통 런타임",
+       "`src/`, `deploy/`, `node_modules/`(`ws`), `package.json`, `package-lock.json`, `install.sh`, `LICENSE.txt`. `root:root`, 다른 사용자 읽기 가능."
+      ],
+      [
+       "`/opt/oj-realtime-hub/config.json`",
+       "앱 등록",
+       "`protocol:1`, `host:127.0.0.1`, `port:3210`, `apps[]`(앱마다 `id`·`version`·`adapter`·`secret`·`path`·`origins`·`env`·선택 `dataPath`). 비밀키가 들어 있으므로 `root:www-data` 0640이며 웹에 공개하지 않는다."
+      ],
+      [
+       "`/opt/oj-realtime-hub/modules/<앱 ID>/`",
+       "애드온 모듈",
+       "매니페스트 `include` 목록의 파일만 들어간다."
+      ],
+      [
+       "`/etc/systemd/system/oj-realtime-hub.service`",
+       "서비스",
+       "`User=www-data`, `Restart=always`(3초), `NoNewPrivileges`, `PrivateTmp`, `ProtectHome`, `ProtectSystem=strict`, 쓰기 허용 `ReadWritePaths=/opt/oj-realtime-hub/modules`, `UMask=0027`. 최초 설치 때만 쓴다."
+      ],
+      [
+       "`/etc/nginx/snippets/<스니펫>.conf`",
+       "역방향 프록시",
+       "`location = <경로>`와 `location ^~ <경로>/`를 `http://127.0.0.1:3210`으로 전달. `Upgrade`·`Connection \"upgrade\"`·`Host`·`X-Forwarded-For` 헤더, 읽기·쓰기 제한 120초."
+      ],
+      [
+       "사이트 파일(기본 `/etc/nginx/sites-enabled/default`)",
+       "include 한 줄",
+       "선택된 server 블록 끝에 `include /etc/nginx/snippets/<스니펫>.conf;`"
+      ],
+      [
+       "`/opt/.oj-realtime-backup.XXXXXX/`",
+       "백업",
+       "`site`, `unit`, `snippets/`, `new-snippets/`, 이전 서버 `server/`, 실패 시 `failed-server/`. 자동으로 지우지 않는다."
+      ],
+      [
+       "포트",
+       "`127.0.0.1:3210`",
+       "루프백만. 브라우저는 nginx(80/443)를 거쳐 `ws://`·`wss://`로 접속한다. 방화벽에서 3210을 열 필요가 없다."
+      ],
+      [
+       "로그",
+       "표준 출력(JSON 한 줄)",
+       "`server-started`, `connection-opened`, `connection-closed`, `upgrade-rejected`(origin 불일치·연결 수 초과), `http-error`. systemd 서비스이므로 저널에서 본다."
+      ],
+      [
+       "`/opt/oj-realtime-hub/modules/teaching-tools/`",
+       "이 애드온 모듈",
+       "`realtime-server/src/`, `realtime-server/package.json`, `realtime-server/LICENSE.txt`(GPL 전문 — 지우지 않는다, 안내서). 예전 단독 허브에서 이전한 경우 `legacy-relay.js`와 이전 `src`가 들어간다."
+      ],
+      [
+       "`/etc/nginx/snippets/oj-realtime-hub.conf`",
+       "이 애드온 스니펫",
+       "`location = /classroom-live`, `location ^~ /classroom-live/` → `127.0.0.1:3210`."
+      ]
+     ],
+     "columnWeights": [
+      4,
+      2,
+      6
+     ]
+    }
+   },
+   {
+    "h4": "단계별 동작 순서"
+   },
+   {
+    "p": "공통 실시간 서버 설치 절차(세 실시간 애드온 문서에 같은 표현으로 적는다):"
+   },
+   {
+    "ol": [
+     "래퍼(`teaching-tools/realtime-server/install.sh`)가 자기 위치에서 플러그인 폴더를 찾고, `<플러그인>/common-server/install.sh`(배포 ZIP 동봉본)를, 없으면 저장소 배치용 `<플러그인>/../_shared/oj-realtime-hub/install.sh`를 고른다. 둘 다 없으면 `Common server runtime is missing; install the complete Teaching Tools ZIP.`로 끝난다. 찾으면 플러그인 경로를 첫 인수로 덧붙여 `exec bash <공통 설치기> <플러그인 경로> [사용자 인수]`로 넘긴다.",
+     "root가 아니거나 인수(플러그인 경로 포함)가 1~2개가 아니면 `Run with sudo. Optional argument: nginx site file, or --update to preserve installed settings.`로 끝난다. 두 번째 인수가 `--update`이면 설정 유지 업데이트 모드다.",
+     "최초 설치(일반 모드)에서는 설정 코드를 받는다. 터미널이면 `/dev/tty`에 `Paste the setup code from the plugin settings: `를 표시하고 화면에 보이지 않게 한 줄 읽으며, 터미널이 아니면 표준 입력에서 한 줄 읽는다. `ojhub1.`로 시작하지 않으면 `Invalid setup code.` 코드는 명령줄 인수나 셸 기록에 남지 않는다.",
+     "`/etc/debian_version`과 `systemctl`이 없으면 `Ubuntu/Debian with systemd and an existing nginx site is required.` 설치 위치는 `/opt/oj-realtime-hub`, 이전 단독 아레나 위치는 `/opt/oj-code-arena-server`이다. 일반 모드에서는 사이트 파일 인수(없으면 `/etc/nginx/sites-enabled/default`)를 `readlink -f`로 실제 파일로 바꾼다. 사이트 파일이 없거나, 플러그인에 `realtime-addon.json`이 없거나, `/opt/oj-realtime-hub`가 심볼릭 링크이면 `Invalid site/module installation path.`",
+     "`/run/lock/oj-realtime-hub-install.lock`을 비차단 잠금으로 연다(실패 시 `Another realtime installation is running.`). 포트는 3210이다. `--update`에서는 `node`와 기존 유닛 파일이 있어야 하며(없으면 `Run the initial installer first.`) `src/update.js port`로 기존 설정의 포트를 읽는다. 이 애드온이 아직 등록되지 않았으면 `This addon is not installed. Run the initial installer with its setup code first.`",
+     "`node` 주 버전이 24 미만이거나 없으면 `apt-get update` → `ca-certificates curl gnupg` 설치 → NodeSource `https://deb.nodesource.com/setup_24.x` 스크립트를 임시 파일로 내려받아 root로 실행 → `nodejs` 설치를 한다. 이어서 `npm`·`ss`(일반 모드는 `nginx`·`curl`도)가 없으면 `Install nginx, curl, iproute2 and Node.js with npm first.`",
+     "이미 설치된 허브(`/opt/oj-realtime-hub/config.json` 존재)의 `package.json` 버전이 동봉 런타임보다 높으면 설치본 런타임을 그대로 쓴다(공통 런타임을 낮추지 않음).",
+     "일반 모드: 설정 코드를 `src/registration.js`의 `decode()`로 검증하고 `nginx -t`로 현재 nginx 설정이 정상인지 확인한다.",
+     "현재 `oj-realtime-hub` 서비스의 실행·자동 시작 상태를 기록한다(앱이 `oj-code-arena`이면 이전 `oj-code-arena` 서비스 상태도). 허브가 꺼져 있는데 3210 포트를 다른 프로그램이 쓰면 `The realtime port is occupied by another service.`로 중단하며 그 프로그램을 멈추지 않는다.",
+     "작업 폴더 `/opt/.oj-realtime-stage.XXXXXX`와 백업 폴더 `/opt/.oj-realtime-backup.XXXXXX`를 만들고 사이트 파일(일반 모드)·기존 유닛을 백업한 뒤, 실패 시 되돌리는 `rollback` 처리를 건다.",
+     "공통 런타임의 `src`, `deploy`, `package.json`, `package-lock.json`, `install.sh`, `LICENSE.txt`를 작업 폴더로 복사한다.",
+     "앱 등록. 일반 모드는 설정 코드를 표준 입력으로 `src/prepare.js register`에 넘긴다. 기존 `config.json`이 있으면 다른 앱 모듈을 그대로 복사하고, 없고 예전 교실 도구 단독 허브(`.env`의 `REALTIME_SECRET`)가 있으면 그것을 `legacy-relay.js` 어댑터 등록으로 이전한다. 설정 코드의 `HOST`가 `127.0.0.1`·`PORT`가 3210이 아니면 `Common hub uses 127.0.0.1:3210. Update the internal URL before installing.`, 이미 등록된 앱과 사이트 주소(origin)나 `WP_API`가 다르면 `This hub belongs to a different site.` 통과하면 이 앱의 등록만 교체하고, 매니페스트 `include` 목록만 `modules/<앱 ID>/`로 복사한다(`node_modules`·`.git`·`.env`·`.env.bak`·심볼릭 링크 제외). `dataPath`가 있으면 기존 데이터를 보존해 되돌려 놓고, 운영자가 넣은 환경값(`env`)은 새 값과 합친다. `--update`는 `src/update.js prepare`가 설치된 등록의 비밀키·경로·origin으로 내부 설정 코드를 다시 만들어 같은 절차를 거친 뒤, host·port·다른 앱 등록은 그대로 두고 이 앱의 `version`·`adapter`만 바꾼다. 매니페스트의 `dataPath`가 설치본과 다르면 `The addon data layout changed. Use the initial installer to migrate it.`",
+     "작업 폴더에서 `npm ci --omit=dev --ignore-scripts --no-audit --no-fund`로 의존성(`ws` 8.22.0)을 설치하고, `src/host.js`의 `createHost()`로 설정과 모든 어댑터를 실제로 불러온 뒤 닫아 본다.",
+     "일반 모드: `src/prepare.js nginx`가 **등록된 모든 앱**의 스니펫을 다시 만들고, 사이트 파일에서 앱 origin의 포트(443/80)를 `listen`하고 `server_name`이 사이트 호스트와 맞는 server 블록 하나를 찾아 그 블록 끝에 `include /etc/nginx/snippets/<스니펫>.conf;`를 넣는다(이미 있으면 재사용). 기존 스니펫을 백업하고 새 스니펫을 0644로 복사한 뒤 사이트 파일을 바꾸고 `nginx -t`를 실행한다.",
+     "허브(와 이전 아레나 서비스)를 멈추고 `src/prepare.js data`로 설치본의 `dataPath` 데이터를 작업 폴더에 최신화한다(아레나는 설치본이 없을 때 `/opt/oj-code-arena-server/game-server/.env`의 `WP_API`가 같으면 그 환경값과 `game-server/data`를 옮긴다. 다르면 `Legacy arena belongs to a different site`).",
+     "기존 `/opt/oj-realtime-hub`를 백업 폴더의 `server`로 옮기고 작업 폴더를 그 자리로 옮긴다. 전체를 `root:root`·`u=rwX,go=rX`로, `config.json`을 `root:www-data` 0640으로, 각 앱의 `dataPath`를 `www-data` 소유·`u=rwX,g=rX,o=`로 맞춘다.",
+     "일반 모드: `deploy/oj-realtime-hub.service`를 `/etc/systemd/system/oj-realtime-hub.service`로 복사하면서 `/usr/bin/node`를 실제 `node` 실행 경로로 바꾸고 0644, `daemon-reload`, `enable`한다.",
+     "`systemctl restart oj-realtime-hub` 후 `src/check.js`가 등록된 **모든 앱**의 `<경로>/status`에 HMAC 서명 요청을 보내 `service=oj-realtime-hub`·앱 ID·`authenticated`를 확인한다(1초 간격 최대 5회). 실패하면 `One or more addon connections failed authentication.`으로 끝나고 되돌리기가 실행된다.",
+     "일반 모드: `systemctl reload nginx`. 이전 `oj-code-arena` 서비스가 자동 시작이었으면 `disable`한다. 끝으로 `OJ Realtime Hub updated: <앱 ID>. Other registered addons preserved. Backup: <백업 경로>`를 출력한다.",
+     "실패하면(EXIT 트랩): 교체가 끝났으면 서비스를 멈추고 새 서버를 백업 폴더 `failed-server`로 옮긴 뒤 이전 서버를 복구하고, nginx 사이트·스니펫·유닛·자동 시작 상태를 되돌리고, 멈췄던 서비스를 다시 시작하고, `nginx -t` 성공 시 nginx를 다시 불러온다. `Installation failed; previous configuration restored where available. Backup: <경로>`를 출력한다. 작업 폴더는 항상 지운다."
+    ]
+   },
+   {
+    "h4": "다시 실행·업데이트·제거"
+   },
+   {
+    "ul": [
+     "**같은 설정 다시 등록**: 일반 명령을 다시 실행하면 이 앱 등록만 새 설정 코드로 교체하고 다른 앱 등록·비밀키·데이터는 보존한다. 주소나 비밀키를 바꿀 때 쓴다.",
+     "**설정 유지 업데이트**: 새 플러그인 ZIP을 올린 뒤 `--update`를 실행한다. 설정 코드를 다시 입력하지 않고 모듈 코드·모듈 버전만 바꾸며, 백업·재시작·서명 인증 확인에 실패하면 이전 서버를 복구한다.",
+     "**런타임 갱신**: 동봉 공통 런타임이 설치본보다 새것이면 어느 애드온의 설치·업데이트에서든 런타임이 함께 바뀐다. 설치본이 더 새것이면 그대로 둔다.",
+     "예전 교실 도구 단독 `.env` 허브도 `--update` 한 번으로 공통 허브 형식으로 바뀐다(안내서).",
+     "WordPress 플러그인 비활성화·삭제는 허브를 멈추거나 등록을 지우지 않는다. 제거 스크립트는 없고, 안내서 18단계 **서버 등록을 제거할 때**의 수동 절차를 따른다.",
+     "순서: `config.json`을 `config.json.before-remove`로 복사 → `sudo vi /opt/oj-realtime-hub/config.json`에서 `apps` 배열의 해당 앱 객체만 삭제 → `node -e 'require(\"/opt/oj-realtime-hub/src/registration\").validateConfig(...)'`로 검사(실패하면 백업 복구) → 사이트 파일에서 이 앱의 include 줄 제거 → `nginx -t` → `systemctl restart oj-realtime-hub` → `systemctl reload nginx`.",
+     "`apps`가 비고 다른 모듈이 없을 때만 `sudo systemctl disable --now oj-realtime-hub`로 서비스를 멈춘다. 모듈 폴더·백업은 자동 삭제하지 않는다."
+    ]
+   },
+   {
+    "note": "설치기가 실제로 넣는 줄은 절대 경로 `include /etc/nginx/snippets/oj-realtime-hub.conf;`이다. 안내서 18단계의 제거 예시는 `include snippets/oj-realtime-hub.conf;`(교실 도구 스니펫, 상대 경로)로 적혀 있으므로 사이트 파일에서 `/oj-realtime-hub`로 찾아 실제 줄을 지운다."
+   },
+   {
+    "h4": "설치 후 확인"
+   },
+   {
+    "code": "sudo systemctl status oj-realtime-hub --no-pager\ncurl http://127.0.0.1:3210/classroom-live/healthz\nsudo nginx -t\nsudo journalctl -u oj-realtime-hub -n 50 --no-pager"
+   },
+   {
+    "ul": [
+     "`systemctl status`가 `active (running)`이다.",
+     "`healthz`가 `{\"ok\":true,\"service\":\"oj-realtime-hub\",\"protocol\":1,\"version\":\"1.0.1\",\"app\":\"teaching-tools\"}`를 돌려준다(서명이 필요 없는 공개 확인 경로).",
+     "서명 없이 `<경로>/status`를 요청하면 401 `{\"ok\":false,\"why\":\"bad-signature\"}`이 정상이다. 서명 검사까지 포함한 확인은 플러그인 설정 화면의 연결 확인 버튼이 한다.",
+     "저널에 `server-started` 기록이 있고 `apps` 수가 등록한 앱 수와 같다.",
+     "**버전·연결 다시 확인**에서 앱 등록·비밀키 인증까지 성공하고, 설치된 모듈·공통 서버가 동봉 버전보다 낮지 않은지 확인한다. 참여 코드로 학생을 연결해 교사 판서가 전달되는지 확인한다."
+    ]
+   },
+   {
+    "h4": "주의·알려진 한계"
+   },
+   {
+    "ul": [
+     "허브 재시작은 등록된 **모든 앱**의 실시간 연결을 끊는다. 설치·업데이트는 수업·경기가 없는 시간에 실행한다(안내서 18단계).",
+     "허브 하나는 한 사이트 전용이다. 등록된 앱들의 origin이 모두 같아야 하며 다른 사이트의 설정 코드는 거부한다.",
+     "nginx 자동 편집은 사이트 파일에서 server 블록을 하나로 특정할 수 있을 때만 한다. 특정하지 못하면 `Cannot identify one nginx server block for this site. Specify its site file or configure the proxy manually.`, 같은 경로의 location을 직접 써 두었으면 `An inline location already uses the arena path. Remove that old location or use manual installation.`로 중단한다. 이 오류 문구와 생성 스니펫 첫 줄 주석(`# OJ Code Arena - managed by game-server/install.sh`)은 아레나 시절 문구가 모든 앱에 그대로 쓰인다.",
+     "nginx 스니펫은 최초 설치(일반 모드)에서만 다시 만든다. 공개 경로를 바꾸려면 `--update`가 아니라 새 설정 코드로 일반 설치를 다시 해야 한다.",
+     "Node가 없거나 24 미만이면 NodeSource 설치 스크립트를 내려받아 root로 실행한다. 외부 저장소를 허용하지 않는 서버는 Node 24를 먼저 준비한다.",
+     "설정 코드(`ojhub1.` + base64url JSON)에는 앱 비밀키가 그대로 들어 있다. 채팅·이슈·화면 공유에 붙이지 않는다.",
+     "백업 폴더 `/opt/.oj-realtime-backup.*`는 쌓이기만 하고 자동 정리하지 않는다.",
+     "허브 기본값: 전체 동시 연결 2000(`maxConnections`), 메시지 최대 크기는 어댑터가 정하지 않으면 8192바이트, 20초마다 ping으로 무응답 연결을 끊는다(`src/host.js`).",
+     "`teaching-tools/realtime-server/deploy/`의 유닛·nginx 예시는 예전 단독 허브 기준이라 공통 설치기가 만드는 결과(쓰기 허용 경로, 120초 제한)와 다르다. 공통 허브 위에 직접 덮어쓰지 않는다.",
+     "필기 공유는 세션당 512KiB 한도이며 초과 시 저장 오류를 표시한다(안내서). 허브의 메시지 최대 크기는 어댑터가 정한다."
+    ]
+   },
+   {
+    "h3": "업그레이드·마이그레이션"
+   },
+   {
+    "table": {
+     "head": [
+      "단계",
+      "내용"
+     ],
+     "rows": [
+      [
+       "스키마",
+       "`plugins_loaded`에서 `teaching_tools_db_version`이 `2.5.0`과 다르면 `install()` 재실행(dbDelta로 열·인덱스 추가). 관리자 요청에서는 세션·자리 이력 테이블 존재도 확인해 복구"
+      ],
+      [
+       "진행자 백필",
+       "`INSERT IGNORE`로 매번 소유자 행 보충"
+      ],
+      [
+       "이전 수업 대상 세션",
+       "자동 변환하지 않음. 교사 화면에 \"이전 수업 대상\""
+      ],
+      [
+       "빠른 응답 `votes`",
+       "`responses`로 읽고 쓰기 때 `votes`도 함께 갱신(이전 페이지 호환)"
+      ],
+      [
+       "자동 열기 옵션",
+       "`autoOpen` 저장값은 `highlight`와 같은 뜻으로 읽음"
+      ],
+      [
+       "실시간 모듈",
+       "ZIP 갱신 후 설정 화면의 `--update` 명령. 모듈 1.2.3·공통 허브 동봉 버전과 비교"
+      ],
+      [
+       "업데이트 순서",
+       "일반 코어 또는 Judge0 코어를 2.18.4로 먼저 올린 뒤 애드온 갱신(README·안내서)"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "비활성화"
+   },
+   {
+    "p": "`teaching_tools_deactivate()`가 정리 크론(`teaching_tools_cleanup_sessions`)만 해제한다. 테이블·옵션·업로드 파일은 그대로 남아 재활성화 시 저장 자리배치·수업안이 유지된다. 실시간 서버(systemd 서비스)는 플러그인과 별개로 계속 실행된다."
+   },
+   {
+    "h3": "삭제"
+   },
+   {
+    "table": {
+     "head": [
+      "지우는 것",
+      "남기는 것"
+     ],
+     "rows": [
+      [
+       "테이블 6개 DROP(참여자 → 진행자 → 세션 → 자리 저장 → 자리 이력 → 수업안), 평가 설계 옵션 `teaching_tools_design_*`(1.7.4부터)",
+       "플랫폼 공유 자료로 내보낸 평가 사본(플랫폼 소관)"
+      ],
+      [
+       "옵션 `teaching_tools_db_version`, `teaching_tools_realtime`, `teaching_tools_retention_days`, `teaching_tools_active_session_hours`",
+       "transient `htt_open_*`, `htt_rt_*`(만료로 사라짐)"
+      ],
+      [
+       "`teaching_tools_assessment_lifecycle_*` 옵션",
+       "서버의 `/opt/oj-realtime-hub` 설치본, nginx 설정, systemd 유닛"
+      ],
+      [
+       "`_transient_httt_code_guard_*`, `_transient_timeout_httt_code_guard_*`",
+       "역할에 준 애드온 권한(플랫폼 소관)"
+      ],
+      [
+       "`uploads/teaching-tools-whiteboard/` 폴더 전체",
+       "크론은 비활성화 때 이미 해제"
+      ]
+     ]
+    }
+   },
+   {
+    "note": "1.7.3 이하는 삭제가 `teaching_tools_design_*` 옵션을 남겼다. 다른 전용 데이터와 같이 지우는 것이 삭제 정책에 맞아 1.7.4에서 `uninstall.php`에 추가했다(설치 안내서 '삭제 시'도 갱신)."
+   }
+  ],
+  "testing": [
+   {
+    "h3": "자동 테스트"
+   },
+   {
+    "p": "1.7.5 공통 허브 검증: `_shared/oj-realtime-hub/test/dispatcher.test.js`, `integration.test.js`, `real-addons.test.js`, `update.test.js`의 Node 회귀 27개가 통과했다. 설치 위임·설정 코드의 argv 미노출·잘못된 범위/옵션·래퍼 호환·nginx 중복과 모듈 충돌·설정 유지 업데이트를 합성 파일·로컬 WebSocket으로 확인했다. 공식 릴리스 킷의 PHP 등록 검사와 패키징이 통과했고, 새 ZIP의 351개 파일 목록·바이트별 SHA-256·압축 CRC와 원본을 양방향 대조했다. 이전 1.7.4 ZIP의 SHA-256도 유지됨을 확인했다. 운영 Ubuntu의 APT·nginx·systemd나 실제 수업 서버를 변경·검증한 결과는 아니다."
+   },
+   {
+    "p": "PHP 테스트는 `D:\\php\\php.exe tests/<파일>.php`, Node 테스트는 `node tests/<파일>.cjs`로 실행한다(teaching-tools 폴더 기준). 브라우저 테스트는 로컬 Chrome/Edge가 필요하다. 실시간 서버는 `realtime-server`에서 `npm test`(`node --test test/*.test.js`)."
+   },
+   {
+    "table": {
+     "head": [
+      "파일",
+      "다루는 범위"
+     ],
+     "rows": [
+      [
+       "`tests/registration-contract.php`",
+       "매니페스트 등록 계약(릴리스 preScript `verify-registration.ps1`이 실행)"
+      ],
+      [
+       "`tests/session-admission.php`",
+       "그룹 배정·참여 수락·코드 가드"
+      ],
+      [
+       "`tests/roster-groups.php`",
+       "그룹만 대상, 이전 수업 대상 호환"
+      ],
+      [
+       "`tests/participation-native.php`, `tests/participation-timeattack.php`",
+       "평가 참여 규칙"
+      ],
+      [
+       "`tests/archive-visibility.php`",
+       "평가 보관·학생 숨김"
+      ],
+      [
+       "`tests/gradebook-candidates.php`",
+       "성적표 후보(Workspace Provider)"
+      ],
+      [
+       "`tests/seating-history.php`, `tests/seating-history-engine.cjs`, `tests/seating-distribution.cjs`",
+       "확정 이력·반복 회피·분포"
+      ],
+      [
+       "`tests/whiteboard-policy.php`, `tests/whiteboard-sharing.php`, `tests/whiteboard-render.cjs`",
+       "판서 한도·배경 공유 암호화·렌더러"
+      ],
+      [
+       "`tests/board-chat-access.php`, `tests/board-chat.cjs`",
+       "챗봇 판서 문맥 접근"
+      ],
+      [
+       "`tests/query-load.php`",
+       "요청 내 읽기 재사용·쿼리 수"
+      ],
+      [
+       "`tests/realtime-status.php`, `tests/realtime-ticket.cjs`, `tests/realtime-client.cjs`, `tests/realtime-latency.cjs`",
+       "버전 보고·티켓·클라이언트 재연결·지연"
+      ],
+      [
+       "`tests/settings-update.php`, `tests/site-policy-log.php`",
+       "설정 저장·변경 기록"
+      ],
+      [
+       "`tests/packaged-versions.php`",
+       "ZIP 안 `common-server/package.json` 버전 읽기"
+      ],
+      [
+       "`tests/discovery-client.cjs`, `tests/activity-navigation.cjs`, `tests/workbar.cjs`",
+       "발견 폴링 간격·활동 이동·작업줄"
+      ],
+      [
+       "`tests/browser-activities.cjs`, `tests/browser-realtime.cjs`, `tests/browser-seating.cjs`",
+       "실제 브라우저 흐름(PDF, 판서, 전역 수업, 자리)"
+      ],
+      [
+       "`teaching-tools/realtime-server/test/*.test.js`",
+       "허브·nginx·서버·설정·티켓"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "수동 검증 절차"
+   },
+   {
+    "ol": [
+     "교사 계정(host 권한)으로 **교실 도구**를 열어 도구 카드 11개와 로컬 내비 마지막 **설정**을 확인한다. 기대: 설정은 관리 권한이 없으면 \"설정 권한이 필요합니다\".",
+     "타이머를 동시 참여로 시작하고 학생 계정(다른 브라우저)에서 코드로 참여한다. 기대: 학생 화면에 같은 시간이 2초 이내로 반영, 종료 시 \"시간이 종료되었습니다\".",
+     "그룹에 배정으로 빠른 응답(객관식)을 시작한다. 그룹 밖 학생은 코드를 알아도 404, 그룹 학생은 배정 목록에서 **활동 열기** 후 응답. 결과 공개 전에는 학생에게 집계가 보이지 않음.",
+     "익명 질문 3개 초과 제출 → \"익명 질문은 한 수업에서 3개까지…\". 교사 화면에 작성자 이름이 없음.",
+     "사다리: 두 학생이 같은 줄을 동시에 누르면 한 명만 성공. 학생 응답에 rungs/mapping이 없는지 네트워크 탭으로 확인.",
+     "판서: 실시간 서버가 있으면 펜 미리보기가 학생에게 즉시, 서버를 끄면 600ms 폴링으로 전환. PDF 배경 공유 on/off 시 학생 배경 표시·거부 사유.",
+     "수업 신호: 학생 신호 → 교사 목록 반영, 활동 보내기(선택한 학생) → 해당 학생만 \"현재 활동\" 표시. 다른 OJ 화면에서 전역 수업 바 확인.",
+     "자리배치: 같은 명단으로 두 번 **배치 확정** 후 세 번째 배치에서 직전 짝 반복이 줄어드는지, 이력이 5회를 넘지 않는지.",
+     "넓은 화면(1440px)·휴대폰(390px)·라이트/다크 모드에서 도구 화면, 참여 화면, 설정 화면을 열어 버튼 잘림·대비·키보드 포커스를 확인한다.",
+     "**수업에서 나가기** 후 같은 탭에서 자동 재참가가 일어나지 않는지, 코드 재입력으로는 다시 들어갈 수 있는지.",
+     "참여 코드 모드에서 그룹 선택·추천 표시·목록 새로고침이 숨겨지고 그룹 배정 모드에서만 나타나는지 확인한다. 390px에서 내 평가·명단·검색·동적 선택지·화면 이름 선택이 공통 조작부와 간격을 유지하는지 확인한다."
+    ]
+   },
+   {
+    "h3": "릴리스 검사"
+   },
+   {
+    "ul": [
+     "`_release-kit\\release.cmd check`: 버전 일치(`teaching-tools.php` 헤더 1.7.5 = `plugin-package.php`), UTF-8·BOM, 체크섬, 출력 위치, UI 규칙(`lib/UiLint.ps1`).",
+     "빌더 `generic` + `preScript: tests/verify-registration.ps1`(PHP로 `registration-contract.php` 실행). 포함 목록: 메인·패키지·uninstall·README·CHANGELOG·src·resources·languages·realtime-server·realtime-addon.json, 공유 번들 `_shared/oj-realtime-hub` → `common-server`.",
+     "플랫폼 요구 `>=2.18.4 <3.0.0`(`_release-kit/plugins.json`).",
+     "기능·설정·삭제 동작을 바꾸면 `_release-kit/guides/teaching-tools.md`를 같은 작업에서 고친다."
+    ]
+   }
+  ],
+  "evidence": [
+   {
+    "h3": "근거 파일 목록"
+   },
+   {
+    "table": {
+     "head": [
+      "경로",
+      "내용"
+     ],
+     "rows": [
+      [
+       "teaching-tools/teaching-tools.php",
+       "메인 헤더(버전 1.7.5), 활성화·비활성화"
+      ],
+      [
+       "teaching-tools/plugin-package.php",
+       "패키지 요구"
+      ],
+      [
+       "teaching-tools/uninstall.php",
+       "삭제 동작"
+      ],
+      [
+       "teaching-tools/README.md",
+       "버전별 변경과 구조 설명"
+      ],
+      [
+       "teaching-tools/CHANGELOG.md",
+       "변경 기록"
+      ],
+      [
+       "teaching-tools/realtime-addon.json",
+       "허브 모듈 메타"
+      ],
+      [
+       "teaching-tools/realtime-server/src/config.js",
+       "허브 한도"
+      ],
+      [
+       "teaching-tools/realtime-server/src/hub.js",
+       "허브 메시지 종류"
+      ],
+      [
+       "teaching-tools/realtime-server/README.md",
+       "허브 설치·업데이트"
+      ],
+      [
+       "teaching-tools/src/Core/Plugin.php",
+       "훅 진입점"
+      ],
+      [
+       "teaching-tools/src/Database/Installer.php",
+       "테이블 정의"
+      ],
+      [
+       "teaching-tools/src/Support/Capabilities.php",
+       "권한"
+      ],
+      [
+       "teaching-tools/src/Support/Realtime_Settings.php",
+       "실시간 옵션"
+      ],
+      [
+       "teaching-tools/src/Support/Realtime_Ticket.php",
+       "티켓 형식"
+      ],
+      [
+       "teaching-tools/src/Support/Realtime_Env.php",
+       "설치 코드"
+      ],
+      [
+       "teaching-tools/src/Support/Realtime_Versions.php",
+       "버전 비교"
+      ],
+      [
+       "teaching-tools/src/Sessions/Tool_Session_Repository.php",
+       "세션 저장소"
+      ],
+      [
+       "teaching-tools/src/Sessions/Session_Code_Guard.php",
+       "코드 추측 제한"
+      ],
+      [
+       "teaching-tools/src/Sessions/Session_State_Policy.php",
+       "상태 한도"
+      ],
+      [
+       "teaching-tools/src/Sessions/Participation.php",
+       "평가 참여 규칙"
+      ],
+      [
+       "teaching-tools/src/Sessions/Assessment_Designs.php",
+       "평가 설계·공유"
+      ],
+      [
+       "teaching-tools/src/Sessions/Assessment_Archive.php",
+       "보관 상태"
+      ],
+      [
+       "teaching-tools/src/Sessions/Lesson_Template_Repository.php",
+       "수업안"
+      ],
+      [
+       "teaching-tools/src/Rest/Api.php",
+       "REST 등록"
+      ],
+      [
+       "teaching-tools/src/Rest/Controllers/Sessions_Controller.php",
+       "세션 REST·역할별 표시"
+      ],
+      [
+       "teaching-tools/src/Rest/Controllers/Classroom_Controller.php",
+       "수업 신호 REST"
+      ],
+      [
+       "teaching-tools/src/Rest/Controllers/Quiz_Controller.php",
+       "빠른 응답 REST"
+      ],
+      [
+       "teaching-tools/src/Rest/Controllers/Quickboard_Controller.php",
+       "미니 판서 REST"
+      ],
+      [
+       "teaching-tools/src/Rest/Controllers/Ladder_Controller.php",
+       "사다리 REST"
+      ],
+      [
+       "teaching-tools/src/Rest/Controllers/Judge_Controller.php",
+       "문제·정답 REST"
+      ],
+      [
+       "teaching-tools/src/Rest/Controllers/Roster_Controller.php",
+       "그룹 명단 REST"
+      ],
+      [
+       "teaching-tools/src/Rest/Controllers/Realtime_Controller.php",
+       "티켓·상태 REST"
+      ],
+      [
+       "teaching-tools/src/Rest/Controllers/Whiteboard_Controller.php",
+       "이미지 업로드·제공"
+      ],
+      [
+       "teaching-tools/src/Rest/Controllers/Seating_Layout_Controller.php",
+       "자리 저장 REST"
+      ],
+      [
+       "teaching-tools/src/Rest/Controllers/Seating_History_Controller.php",
+       "자리 이력 REST"
+      ],
+      [
+       "teaching-tools/src/Rest/Controllers/Session_Host_Controller.php",
+       "공동 진행 REST"
+      ],
+      [
+       "teaching-tools/src/Rest/Controllers/Lesson_Template_Controller.php",
+       "수업안 REST"
+      ],
+      [
+       "teaching-tools/src/Rest/Controllers/Integration_Controller.php",
+       "활동 검색 REST"
+      ],
+      [
+       "teaching-tools/src/Rest/Controllers/Assessment_Archive_Controller.php",
+       "보관 REST"
+      ],
+      [
+       "teaching-tools/src/Rest/Controllers/Workflow_Controller.php",
+       "공통 평가 명령"
+      ],
+      [
+       "teaching-tools/src/Addon/Oj_Platform_Registration.php",
+       "매니페스트"
+      ],
+      [
+       "teaching-tools/src/Addon/Ui.php",
+       "공통 UI"
+      ],
+      [
+       "teaching-tools/src/Addon/Console_Hub_Page_Handler.php",
+       "도구 허브"
+      ],
+      [
+       "teaching-tools/src/Addon/Settings_Page_Handler.php",
+       "설정 화면"
+      ],
+      [
+       "teaching-tools/src/Addon/Public_Join_Page_Handler.php",
+       "학생 참여 화면"
+      ],
+      [
+       "teaching-tools/src/Addon/Workflow_Source.php",
+       "평가 원본"
+      ],
+      [
+       "teaching-tools/src/Addon/Workspace_Provider.php",
+       "작업공간·성적표 후보"
+      ],
+      [
+       "teaching-tools/src/Addon/Seating/Runtime_Bridge.php",
+       "게이트웨이 연결"
+      ],
+      [
+       "teaching-tools/src/Addon/Seating/Seating_History_Repository.php",
+       "이력 저장"
+      ],
+      [
+       "teaching-tools/src/Addon/Whiteboard/Whiteboard_Image_Repository.php",
+       "이미지·배경 저장"
+      ],
+      [
+       "teaching-tools/src/Addon/Timer/Timer_Host_Page_Handler.php",
+       "타이머 화면"
+      ],
+      [
+       "teaching-tools/src/Addon/Classroom/Classroom_Host_Page_Handler.php",
+       "수업 신호 화면"
+      ],
+      [
+       "teaching-tools/src/Addon/Classroom/Global_Classroom_Bridge.php",
+       "전역 수업 바 설정"
+      ],
+      [
+       "teaching-tools/src/Admin/Realtime_Settings_Page.php",
+       "설정 저장 액션"
+      ],
+      [
+       "teaching-tools/src/Admin/Session_Report.php",
+       "CSV 보고서"
+      ],
+      [
+       "teaching-tools/src/Admin/Privacy_Tools.php",
+       "개인정보"
+      ],
+      [
+       "teaching-tools/src/Jobs/Session_Cleanup.php",
+       "정리 크론"
+      ],
+      [
+       "teaching-tools/resources/css/workspace.css",
+       "토큰 매핑·중단점"
+      ],
+      [
+       "teaching-tools/resources/js/join.js",
+       "학생 폴링 간격·나가기"
+      ],
+      [
+       "teaching-tools/resources/js/global-classroom.js",
+       "전역 수업 바"
+      ],
+      [
+       "teaching-tools/resources/js/host-operations.js",
+       "운영 보드 localStorage"
+      ],
+      [
+       "teaching-tools/resources/js/realtime-client.js",
+       "실시간 클라이언트"
+      ],
+      [
+       "teaching-tools/tests/verify-registration.ps1",
+       "릴리스 preScript"
+      ],
+      [
+       "teaching-tools/tests/session-admission.php",
+       "참여 검사"
+      ],
+      [
+       "_release-kit/guides/teaching-tools.md",
+       "설치 안내서 원본"
+      ],
+      [
+       "_release-kit/plugins.json",
+       "빌더·포함 목록"
+      ],
+      [
+       "docs/plugin-lifecycle/00-current-state/teaching-tools.md",
+       "현재 상태 진단"
+      ],
+      [
+       "docs/plugin-lifecycle/05-development/teaching-tools.md",
+       "개발 명세(보조)"
+      ],
+      [
+       "teaching-tools/resources/css/classroom.css",
+       "활동 검색과 본문 편집 분리"
+      ],
+      [
+       "teaching-tools/realtime-server/install.sh",
+       "현재 교실 도구 모듈을 표시하는 공통 허브 호환 설치 진입점"
+      ],
+      [
+       "teaching-tools/realtime-server/deploy/oj-realtime-hub.service",
+       "예전 단독 허브 유닛(수동 배치 참고)"
+      ],
+      [
+       "teaching-tools/realtime-server/deploy/nginx-realtime.conf",
+       "예전 단독 허브 nginx 예시"
+      ],
+      [
+       "_shared/oj-realtime-hub/install.sh",
+       "모듈·서비스 이름을 표시하는 공통 허브 설치·등록·설정 유지 업데이트"
+      ],
+      [
+       "_shared/oj-realtime-hub/README.md",
+       "설치된 코어의 공통 설치 명령·모듈별 경로·업데이트 안내"
+      ],
+      [
+       "_shared/oj-realtime-hub/package.json",
+       "공통 런타임 버전 1.0.1, Node 24 이상, `ws` 8.22.0"
+      ],
+      [
+       "_shared/oj-realtime-hub/deploy/oj-realtime-hub.service",
+       "설치기가 복사하는 공통 허브 systemd 유닛"
+      ],
+      [
+       "_shared/oj-realtime-hub/src/prepare.js",
+       "등록된 app.id를 nginx 계획으로 전달"
+      ],
+      [
+       "_shared/oj-realtime-hub/src/update.js",
+       "설정 유지 업데이트(`--update`)"
+      ],
+      [
+       "_shared/oj-realtime-hub/src/registration.js",
+       "설정 코드 해독·허브 설정 검증·사이트 일치 검사"
+      ],
+      [
+       "_shared/oj-realtime-hub/src/nginx.js",
+       "실제 모듈 ID 형식 검증과 모듈 이름이 있는 nginx 스니펫 생성"
+      ],
+      [
+       "_shared/oj-realtime-hub/src/check.js",
+       "설치 후 앱별 서명 `/status` 인증 확인"
+      ],
+      [
+       "_shared/oj-realtime-hub/src/host.js",
+       "`/healthz`·`/status` 응답, 연결 수·ping 기본값"
+      ],
+      [
+       "_release-kit/guides/_server.md",
+       "서버 준비 안내서(13·15·18·19·21·22단계) — 서버 준비·설치 스크립트 절 대조"
+      ],
+      [
+       "_shared/oj-realtime-hub/test/dispatcher.test.js",
+       "1.7.5 동봉 공통 허브의 로컬 회귀 검사"
+      ],
+      [
+       "_shared/oj-realtime-hub/test/integration.test.js",
+       "1.7.5 동봉 공통 허브의 로컬 회귀 검사"
+      ],
+      [
+       "_shared/oj-realtime-hub/test/real-addons.test.js",
+       "1.7.5 동봉 공통 허브의 로컬 회귀 검사"
+      ],
+      [
+       "_shared/oj-realtime-hub/test/update.test.js",
+       "1.7.5 동봉 공통 허브의 로컬 회귀 검사"
+      ]
+     ]
+    }
+   }
+  ]
+ }
+}

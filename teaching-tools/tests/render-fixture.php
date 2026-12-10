@@ -48,6 +48,8 @@ namespace {
     function home_url(string $value): string { return $value; }
     function get_current_user_id(): int { return 2; }
     function sanitize_text_field(string $value): string { return $value; }
+    function admin_url(string $value): string { return '/wp-admin/' . $value; }
+    function wp_nonce_url(string $value, string $action): string { return $value . '&_wpnonce=fixture'; }
 
     $base = dirname(__DIR__);
     require $base . '/src/Sessions/Participation.php';
@@ -57,7 +59,7 @@ namespace {
     $share = in_array($tool, ['quiz', 'timeattack', 'operations'], true);
     if ($share) {
         function has_action($key): bool { return $key === 'oj_assessment_share_upload_button'; }
-        function do_action($key, $kind): void { echo '<button type="button" data-oj-share-kind="'.esc_attr($kind).'">평가 업로드</button>'; }
+        function do_action($key, $kind): void { echo '<button type="button" class="ojp-button" data-oj-share-kind="'.esc_attr($kind).'">평가 업로드</button>'; }
         $name = ucfirst($tool);
         require $base.'/src/Sessions/Assessment_Designs.php';
         require $base.'/src/Addon/'.$name.'/'.$name.'_Host_Page_Handler.php';
@@ -79,7 +81,14 @@ namespace {
     } elseif (($argv[1] ?? '') === 'seating') {
         require $base . '/src/Addon/Seating/Seating_Host_Page_Handler.php';
         $handler = new TeachingTools\Addon\Seating\Seating_Host_Page_Handler();
-        $scripts = array('student-identities', 'seating-engine', 'host-seating');
+        $scripts = array('host-audience', 'student-identities', 'seating-engine', 'host-seating');
+    } elseif (in_array($tool, ['classroom', 'picker', 'grouping', 'ladder'], true)) {
+        $name = ucfirst($tool);
+        require $base . '/src/Addon/' . $name . '/' . $name . '_Host_Page_Handler.php';
+        $class = 'TeachingTools\\Addon\\' . $name . '\\' . $name . '_Host_Page_Handler';
+        $handler = new $class();
+        $scripts = ['host-audience', 'student-identities', $tool . '-engine', 'host-' . $tool];
+        if ($tool === 'classroom') $scripts = ['student-identities', 'host-classroom'];
     } elseif ($is_host) {
         require $base . '/src/Sessions/Session_State_Policy.php';
         require $base . '/src/Addon/Whiteboard/Whiteboard_Host_Page_Handler.php';
@@ -97,7 +106,7 @@ namespace {
     $registration = (string) file_get_contents($base . '/src/Addon/Oj_Platform_Registration.php');
     $fixture_tool = $tool === 'host' ? 'whiteboard' : $tool;
     $bundle_ids = $fixture_tool === 'hub' ? ['console_assets']
-        : (in_array($fixture_tool, ['timer','seating','quickboard','quiz','timeattack','operations','whiteboard'], true)
+        : (in_array($fixture_tool, ['timer','seating','quickboard','quiz','timeattack','operations','whiteboard','classroom','picker','grouping','ladder'], true)
             ? [$fixture_tool . '_host_assets'] : ['join_base_assets','join_assets','join_quickboard_assets']);
     $styles = [];
     foreach ($bundle_ids as $bundle_id) {

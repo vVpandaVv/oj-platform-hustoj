@@ -142,6 +142,7 @@ final class ResearchPageHandler implements RouteHandler
         $roster = $this->research->roster($actor, $id);
         $names = static fn (array $member): string => $roster[$member['user_id']]['name'] ?? '계정 ' . $member['user_id'];
         $html = ResearchWorkbar::render($s['title'],ResearchProtocol::PHASES[$s['status']].' · '.$s['data']['lesson'].' / '.count($p['lessons']).'차시','/oj-console/research?legacy=1','<a class="ojp-button" href="/research">학생 활동</a>');
+        $html .= ResearchWorkbar::archiveControls($this->research,$this->urls,$this->security,$actor,$s);
         $plan = '<details data-oj-research-modal><summary>연구 계획과 공통 과제 확인</summary><p>지연검사 간격 ' . $p['delay_days']
             . '일 · 독립 평가자 계정 ' . implode(', ', $p['raters']) . ' · 차시당 최대 3개 제출에 AI 피드백 생성</p>';
         foreach ($p['lessons'] as $index => $lesson) { $plan .= '<h3>' . ($index + 1) . '차시 · 학습 문제 ' . implode(', ', $lesson['problems']) . '</h3><p>' . nl2br($this->e($lesson['check'])) . '</p>'; }
@@ -164,7 +165,7 @@ final class ResearchPageHandler implements RouteHandler
         if (! in_array($s['status'], ['locked', 'archived', 'cancelled'], true)) { $options[] = 'cancelled'; }
         if ($options !== []) {
             $html .= '<section class="ojp-workspace__section"><h2>다음 단계</h2>' . $this->form('transition', $s) . '<label class="ojr-field">진행 단계 <select class="ojp-select" name="next_phase">';
-            foreach ($options as $phase) { $html .= '<option value="' . $phase . '">' . $this->e(ResearchProtocol::PHASES[$phase]) . '</option>'; }
+            foreach ($options as $phase) { $html .= '<option value="' . $phase . '">' . $this->e($phase==='archived'?'연구 종료·익명화 보관(학생 참여 복원 불가)':ResearchProtocol::PHASES[$phase]) . '</option>'; }
             $html .= '</select></label>' . $this->field('중단·재개 사유', 'reason') . $this->button('단계 적용') . '</form><p>첫 풀이·독립 검사·중단 중에는 학생의 제출 AI가 제한됩니다. 모든 연결 그룹이 같은 단계를 진행합니다.</p></section>';
         }
         $rows = '';

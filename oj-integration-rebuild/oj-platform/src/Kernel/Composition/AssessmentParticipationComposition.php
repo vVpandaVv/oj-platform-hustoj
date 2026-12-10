@@ -16,9 +16,9 @@ final class AssessmentParticipationComposition
 {
     public function assemble(PhpConfigLoader $loader,DefinitionRegistry $schemas,ApplicationDatabase $database,AcceptedAddonCatalog $addons,AccountShellBundle $accounts,Authorization $permissions,FeatureFlags $features,array $assets):array
     {
-        $native=new AssessmentParticipationSources($addons,$accounts->currentAccounts(),$permissions,$features);
+        $native=new AssessmentParticipationSources($addons,$accounts->currentAccounts(),$permissions,$features,$accounts->users(),$accounts->profiles());
         $sources=new SourceRegistry($native->load(...),$native->resource(...),$native->resourceSources(...));
-        $repository=new SqlParticipationRepository($database);$service=new ParticipationService($repository,$sources,null,$native->actor(...));
+        $repository=new SqlParticipationRepository($database);$service=new ParticipationService($repository,$sources,null,$native->actor(...),$native->aiActor(...));
         $accounts->accountErasureParticipants()->register(new \CodingPanda\OjPlatform\Modules\AssessmentParticipation\Infrastructure\ParticipationAccountErasure($database));
         $runtime=new AssessmentParticipationRuntime($service,$accounts->currentAccounts(),$assets);
         $runtime->attachPageRenderer($accounts->documents()->render(...));

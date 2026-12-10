@@ -106,10 +106,13 @@ final class GeminiClient implements AiProviderClient, \CodingPanda\OjPlatform\Mo
                 continue;
             }
             $parts = [];
+            $hasMetadata = array_filter($message['images'] ?? [], static fn (array $image): bool => \CodingPanda\OjPlatform\Shared\Ai\AiImagePayload::metadata($image) !== []) !== [];
+            if ($hasMetadata) { $parts[] = ['text' => $message['content']]; }
             foreach ($message['images'] ?? [] as $image) {
+                if ($hasMetadata) { $parts[] = ['text' => \CodingPanda\OjPlatform\Shared\Ai\AiImagePayload::label($image)]; }
                 $parts[] = ['inline_data' => ['mime_type' => $image['mime'], 'data' => $image['data']]];
             }
-            $parts[] = ['text' => $message['content']];
+            if (!$hasMetadata) { $parts[] = ['text' => $message['content']]; }
             $contents[] = [
                 'role' => $message['role'] === 'assistant' ? 'model' : 'user',
                 'parts' => $parts,

@@ -25,7 +25,7 @@ final class Device_Matching_Renderer extends Abstract_Game_Renderer {
                     <div class="ojp-workspace__actions oj-device-actions">
                         <a class="ojp-button ojp-button--plain oj-device-button oj-device-button-ghost" data-device-team-link href="<?php echo esc_url(home_url('/oj-addons/edu-games/device-team')); ?>"><?php esc_html_e('실시간 팀전','edu-games'); ?></a>
                         <button type="button" class="ojp-button ojp-button--primary oj-device-button oj-device-button-primary" data-action="start"><?php esc_html_e('도전 시작', 'edu-games'); ?></button>
-                        <button type="button" class="ojp-button ojp-button--plain oj-device-button oj-device-button-ghost" data-action="next-stage" hidden><?php esc_html_e('다음 단계', 'edu-games'); ?></button>
+                        <button type="button" class="ojp-button ojp-button--plain oj-device-button oj-device-button-ghost" data-action="next-stage" hidden><?php esc_html_e('바로 다음 단계', 'edu-games'); ?></button>
                     </div>
                 </header>
                 <p data-field="challenge-goal" aria-live="polite"></p>

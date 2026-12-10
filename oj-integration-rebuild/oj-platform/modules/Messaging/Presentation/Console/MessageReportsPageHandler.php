@@ -97,7 +97,7 @@ final class MessageReportsPageHandler implements RouteHandler
             : '';
 
         return '<div class="ojp-command-group">' . $threadLink . $accountLink . '</div>'
-            . '<form class="ojp-command-group" method="post" action="' . $this->escape($this->actionUrls->actionUrl()) . '">'
+            . '<form class="ojp-command-group ojp-command-group--stack" method="post" action="' . $this->escape($this->actionUrls->actionUrl()) . '">'
             . $this->security->hiddenFields('oj_message_report_resolve')
             . '<input type="hidden" name="report_id" value="' . $report->id() . '">'
             . '<select class="ojp-input" name="resolution">'

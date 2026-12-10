@@ -142,4 +142,22 @@ foreach ( array(
 	$check( 'unavailable' === $response->kind() && 503 === $response->status() && 'addon_runtime_unavailable' === $response->code(), 'Storage failure must return a supported 503 response' );
 	$check( $public_message === $response->message() && null === $response->body(), 'Storage details must stay out of the response' );
 }
+$down_policy = new class() implements Access_Policy_Port_Interface {
+	/**
+	 * Deny everything as an unavailable runtime does.
+	 *
+	 * @param Access_Policy_Request $request Request.
+	 * @return Access_Policy_Decision
+	 */
+	public function authorize( Access_Policy_Request $request ): Access_Policy_Decision {
+		return Access_Policy_Decision::denied( 503, 'addon_runtime_not_ready', $request->correlation_id() );
+	}
+};
+$down_bridge = new \OJAI\Dashboard\Platform\Addon_Runtime_Bridge();
+$down_bridge->mark_unavailable( 'schema_catalog_drift' );
+$down      = ( new Assessment_Project_Page_Handler( $down_policy, $repository, $down_bridge ) )->handle( $request( array() ) );
+$down_body = (string) $down->body();
+$check( 503 === $down->status(), 'Unavailable runtime must not be reported as a permission denial' );
+$check( ! str_contains( $down_body, '권한이 없습니다' ) && str_contains( $down_body, '시스템 점검' ), 'Unavailable runtime must say a system check is needed' );
+$check( str_contains( $down_body, '<code>schema_catalog_drift</code>' ) && str_contains( $down_body, '/oj-console/addons/oj-ai-dashboard/settings' ), 'Unavailable runtime must show its code and the system status link' );
 echo "Project workspace page contract passed: seven stages, actor/worksheet isolation, malformed parameters and both storage failure responses.\n";

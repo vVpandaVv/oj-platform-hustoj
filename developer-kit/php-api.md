@@ -1,6 +1,6 @@
 # PHP 애드온 API
 
-기준: **OJ Platform 2.18.0 · Addon API 1.17.0 · PHP 8.3 이상 · WordPress 6.6 이상**. [API 형식](api-reference.json)은 공개 타입 127개를 포함한다.
+기준: **OJ Platform 2.23.0 · Addon API 1.17.0 · PHP 8.3 이상 · WordPress 6.6 이상**. [API 형식](api-reference.json)은 공개 타입 127개를 포함한다.
 공개 타입의 namespace는 `CodingPanda\OjPlatform\AddonApi\V1`이다. `V1`은 API 주 버전이며, 실제 부 버전은 `OJ_PLATFORM_ADDON_API_VERSION`으로 확인한다.
 
 [개발 시작](README.md) · [전체 생성자·메서드·기본값 목록](api-reference.json) · [공개 PHP 타입 원본](../oj-integration-rebuild/oj-platform/src/AddonApi/V1/)
@@ -281,12 +281,32 @@ $runtime->aiTasks()->snapshot(string $taskKey): AddonAiTaskRoutingSnapshotV1;
 $runtime->aiTasks()->execute(AddonAiTaskRequestV1 $request): AddonAiTaskResultV1;
 
 new AddonAiTaskRequestV1(string $taskKey, string $contractVersion,
-    int $actorUserId, string $idempotencyKey, array $input);
+    int $actorUserId, string $idempotencyKey, array $input, array $images = []);
 ```
 
 `sourceKind`는 `none`, `addon_payload`, `platform_submission`이다. `input`은 문자열 key를 가진 JSON 맵(최대 1MiB), `idempotencyKey`는 128바이트 이내 안전한 토큰이다. 같은 생성 작업의 재조회에는 같은 키와 같은 입력을 보내고, 새 생성에는 새 키를 쓴다. `instruction`의 지시문은 UTF-8 16KiB 이내다.
 
+`images`는 최대 4개의 순서 있는 이미지 목록이다. 각 항목은 다음 형식을 사용한다.
+
+| 필드 | 형식과 검사 |
+| --- | --- |
+| `mime` | 필수. `image/png`, `image/jpeg`, `image/webp` |
+| `data` | 필수. 원본 바이트의 정규 base64 문자열. 개별 6MiB·합계 12MiB 이내 |
+| `question_id` | 선택. 문항 식별자, 191바이트 이내 |
+| `attachment_id` | 선택. 첨부 식별자, 191바이트 이내. 한 요청에서 중복 불가 |
+| `purpose` | 선택. 용도 식별자, 64바이트 이내 |
+| `sha256` | 선택. 디코딩한 원본 바이트와 일치하는 소문자 16진수 64자리 |
+| `position` | 선택. 이미지 목록의 0부터 시작하는 위치와 같은 정수 |
+
+세 식별자 필드는 영문·숫자로 시작하며 영문·숫자·마침표·밑줄·콜론·하이픈을 사용한다. 정의되지 않은 필드는 거부한다. 애드온은 현재 요청자의 원본 자료 접근 권한과 전송 동의를 확인한 뒤 바이트를 구성한다. 실제 공통 전송·제공자의 이미지 예산은 이 DTO보다 엄격할 수 있으므로 실행 결과의 오류를 처리한다.
+
+원문: [공개 요청 DTO](../oj-integration-rebuild/oj-platform/src/AddonApi/V1/AddonAiTaskRequestV1.php), [코어 내부 이미지 검증](../oj-integration-rebuild/oj-platform/src/Shared/Ai/AiImagePayload.php).
+
 결과의 `isSuccessful()`을 확인한 뒤 `output()`의 JSON 맵을 읽는다. `routingSnapshot()`, `correlationId()`, `problem()`도 제공한다. `addon_ai_request_pending`은 진행 중이며, `addon_ai_outcome_uncertain`은 외부 호출 결과가 확정되지 않은 상태다. 후자의 `retryable=false`를 존중하고 자동으로 새 생성 키를 발급하지 않는다.
+
+플랫폼 2.23.0의 AI 업무 자동 카탈로그와 서명 위임 v2는 코어 내부 전송 경계다. 코어가 승인된 업무 ID·분류·입력 계약과 현재 요청자·정확한 HTTP 본문을 연결한다. 애드온은 공개 `aiTasks()` gateway와 원래 권한·동의 검사를 유지하며, 코어의 비밀키나 위임 헤더를 직접 취급하지 않는다. Addon API 버전은 1.17.0이다.
+
+내부 구현 원문: [업무 카탈로그](../oj-integration-rebuild/oj-platform/modules/Settings/Application/AiManagerTaskCatalog.php), [서명 위임](../oj-integration-rebuild/oj-platform/modules/Settings/Application/AiManagerSigner.php). 이 내부 클래스는 애드온에서 직접 호출하는 공개 계약에 포함되지 않는다.
 
 ## 6. 플랫폼·애드온 간 조회
 
@@ -453,7 +473,7 @@ new AddonSubmissionDraftRequestV1(int $actorUserId, int $problemId,
 | --- | --- | --- |
 | 1.10 | 현재 화면의 허용된 텍스트·코드를 학습 채팅에 제공 | `AddonChatContextManifestBuilderV1::chatContextProvider()`와 [제공자](../oj-integration-rebuild/oj-platform/src/AddonApi/V1/AddonChatContextProviderV1.php) |
 | 1.11 | 학생이 명시적으로 선택한 작업영역의 필드만 제공 | [AddonChatSnapshotProviderV1::snapshot()](../oj-integration-rebuild/oj-platform/src/AddonApi/V1/AddonChatSnapshotProviderV1.php) |
-| 1.12 | AI 작업에 PNG·JPEG·WebP 이미지 첨부 | [AddonAiTaskRequestV1](../oj-integration-rebuild/oj-platform/src/AddonApi/V1/AddonAiTaskRequestV1.php)의 선택 인자 `images = []`. 항목은 `{mime, data}`이며 `data`는 base64 문자열 |
+| 1.12 | AI 작업에 PNG·JPEG·WebP 이미지 첨부 | [AddonAiTaskRequestV1](../oj-integration-rebuild/oj-platform/src/AddonApi/V1/AddonAiTaskRequestV1.php)의 선택 인자 `images = []`. 필수 필드는 `{mime, data}`이며 현재 코어의 문항·첨부·용도·해시·순서 선택 필드는 위 AI 작업 형식을 따른다 |
 | 1.13 | 콘솔 메뉴 하나와 로컬 내비, 명시적 애드온 권한 | [메뉴·권한 계약](../oj-integration-rebuild/oj-platform/docs/addon-api-1.13.md) |
 | 1.14 | 학교 소속·학교 기본값·교사 분기·공유 자료 | `AddonSchoolRuntimeContextV1::schools()`와 [학교 계약](../oj-integration-rebuild/oj-platform/docs/addon-api-1.14.md) |
 | 1.15 | 수업 활동·평가 목록 제공과 학습 Context 조회 | [registerLearningWorkspace()](../oj-integration-rebuild/oj-platform/src/AddonApi/V1/AddonLearningWorkspaceManifestBuilderV1.php), [listLearningContexts()](../oj-integration-rebuild/oj-platform/src/AddonApi/V1/AddonLearningContextGatewayV1.php) |

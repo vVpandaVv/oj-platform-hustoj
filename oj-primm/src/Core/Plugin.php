@@ -159,10 +159,10 @@ final class Plugin
     public static function activate(bool $networkWide = false): void
     {
         if ($networkWide) { wp_die('OJ PRIMM은 네트워크 전체 활성화를 지원하지 않습니다. 각 사이트에서 활성화해 주세요.'); }
-        if (PHP_VERSION_ID < 80300 || ! defined('OJ_PLATFORM_VERSION') || version_compare((string) OJ_PLATFORM_VERSION, '2.18.0', '<')
+        if (PHP_VERSION_ID < 80300 || ! defined('OJ_PLATFORM_VERSION') || version_compare((string) OJ_PLATFORM_VERSION, '2.18.4', '<')
             || ! defined('OJ_PLATFORM_ADDON_API_VERSION') || version_compare((string) OJ_PLATFORM_ADDON_API_VERSION, '1.17.0', '<')
             || ! interface_exists(\CodingPanda\OjPlatform\AddonApi\V1\AddonPracticeRuntimeContextV1::class)) {
-            wp_die('OJ PRIMM에는 PHP 8.3, OJ Platform 2.4.3 이상과 Addon API 1.7이 필요합니다.');
+            wp_die('OJ PRIMM에는 PHP 8.3, OJ Platform 2.18.4 이상과 Addon API 1.17 이상이 필요합니다.');
         }
         if (! Installer::install()) { wp_die('OJ PRIMM 학습 기록 테이블을 만들지 못했습니다. 데이터베이스 권한을 확인해 주세요.'); }
         self::scheduleCleanup();

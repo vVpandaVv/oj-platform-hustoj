@@ -1,0 +1,205 @@
+{
+    "plugin":  "learning-materials",
+    "version":  "1.4.2",
+    "builder":  "_release-kit generic",
+    "archive":  "learning-materials-1.4.2.zip",
+    "sha256":  "64cb5fe1376609b9790ed185233b6a622f39d5aed1bae6c6f07964d86e47c681",
+    "fileCount":  39,
+    "files":  [
+                  {
+                      "path":  "learning-materials/CHANGELOG.md",
+                      "bytes":  2641,
+                      "sha256":  "043a2f6699f54b8d381f044ddfc053b37f5d4bf8a83c8af9466ab82c7a7f9573"
+                  },
+                  {
+                      "path":  "learning-materials/learning-materials.php",
+                      "bytes":  1866,
+                      "sha256":  "9c4bd5450dee541033eb00267c11532d45141fbbae53cd9f6fca0ac1af86e8a8"
+                  },
+                  {
+                      "path":  "learning-materials/plugin-package.php",
+                      "bytes":  289,
+                      "sha256":  "1db2954e7162943d3c2547b0892df20aa1e7c21ace9cf086668348c843b72bbc"
+                  },
+                  {
+                      "path":  "learning-materials/resources/css/catalog.css",
+                      "bytes":  1540,
+                      "sha256":  "9993c985b4df57930ff6a996072a1adceab399b0728f61cc5ea42e9e37200fe8"
+                  },
+                  {
+                      "path":  "learning-materials/resources/css/console.css",
+                      "bytes":  712,
+                      "sha256":  "e4e6b98dbf257d0802e599d4cfa5040ff14adc19b20fa0e794a91bda87831d6c"
+                  },
+                  {
+                      "path":  "learning-materials/resources/css/public.css",
+                      "bytes":  1835,
+                      "sha256":  "7978d3492d092f6cf3117af82760c72ffe50c74880a182b5c24509fa1272787b"
+                  },
+                  {
+                      "path":  "learning-materials/resources/css/workspace.css",
+                      "bytes":  7698,
+                      "sha256":  "db93d69dd1e4ac8c2ee7796351e0ab2ec579c736a3026f3b9e9904bd07f7d4d5"
+                  },
+                  {
+                      "path":  "learning-materials/resources/js/edit-form.js",
+                      "bytes":  693,
+                      "sha256":  "839a87c1d91296c63b9b804bcd93d6367719d1528962756fa07baf491139716c"
+                  },
+                  {
+                      "path":  "learning-materials/resources/js/preview.js",
+                      "bytes":  8089,
+                      "sha256":  "1791929e6fb45965870b901680a67c6f2121006911698226d7de06efac8b8f89"
+                  },
+                  {
+                      "path":  "learning-materials/src/Addon/ChatContextProvider.php",
+                      "bytes":  2942,
+                      "sha256":  "c07002b45f5a333ceaa439946fa7081195f485f1efce84303574ed24d71d4f13"
+                  },
+                  {
+                      "path":  "learning-materials/src/Addon/Console_Form_Page_Handler.php",
+                      "bytes":  13325,
+                      "sha256":  "38af10aeb920be01be8188fa18adc2d779320973de4e7ef00535778d998e7e3b"
+                  },
+                  {
+                      "path":  "learning-materials/src/Addon/Console_List_Page_Handler.php",
+                      "bytes":  9382,
+                      "sha256":  "778fe3f426446ad84a4d2536666d638845b949a3cc336d2f25807324229a53ac"
+                  },
+                  {
+                      "path":  "learning-materials/src/Addon/Material_Activity_Provider.php",
+                      "bytes":  2957,
+                      "sha256":  "ea751a32cf06e38169eae3c54d029296c3b766dc1d81338493012aaba92d4f89"
+                  },
+                  {
+                      "path":  "learning-materials/src/Addon/Material_List_Ui.php",
+                      "bytes":  8035,
+                      "sha256":  "8228eeee42ede8fdc56bdeb31254a68325bad9dd0d49772a31cf096c1973185b"
+                  },
+                  {
+                      "path":  "learning-materials/src/Addon/Oj_Platform_Registration.php",
+                      "bytes":  7297,
+                      "sha256":  "887723e3d8a423f7dd03ae966630b2467baf373f2217b9d4b4414b9bd19d153a"
+                  },
+                  {
+                      "path":  "learning-materials/src/Addon/Page_Response.php",
+                      "bytes":  1279,
+                      "sha256":  "2bcc3e813d8df87d044ba5f5cc16d68fdfed47ef696b689fb02535db50a69e7c"
+                  },
+                  {
+                      "path":  "learning-materials/src/Addon/Participation_Resources.php",
+                      "bytes":  7611,
+                      "sha256":  "50c904d0dcea7e7fe8fb247bd2c392948f807858778636c61c007aef8b6c5c6e"
+                  },
+                  {
+                      "path":  "learning-materials/src/Addon/Public_Detail_Page_Handler.php",
+                      "bytes":  9553,
+                      "sha256":  "bd7fdbab3c4654681e53804488baa97e8e3b34cddcd1d675dbf9635e5508a445"
+                  },
+                  {
+                      "path":  "learning-materials/src/Addon/Public_List_Page_Handler.php",
+                      "bytes":  4085,
+                      "sha256":  "d6ef511bc304ab16720c092d248a4a8d07c8fcd84a30d2d16a00f90cf80547f4"
+                  },
+                  {
+                      "path":  "learning-materials/src/Addon/Runtime_Bridge.php",
+                      "bytes":  1538,
+                      "sha256":  "2a60d23b48c642d78720d26d521abe93da76cbe0aa673da04462c7fbd9c7ab44"
+                  },
+                  {
+                      "path":  "learning-materials/src/Addon/Workspace_Provider.php",
+                      "bytes":  3899,
+                      "sha256":  "61037b5498006fdf72f1113dc9b79426ee3e522213dffcddf09e425a2915c4a6"
+                  },
+                  {
+                      "path":  "learning-materials/src/Core/Autoloader.php",
+                      "bytes":  687,
+                      "sha256":  "d388a91f1b1e7a4ed2e9f34473ce3144cfacb326f00fdd20409310816496848c"
+                  },
+                  {
+                      "path":  "learning-materials/src/Core/Plugin.php",
+                      "bytes":  833,
+                      "sha256":  "424eb15c9ff846cf2021f2f1a597c2cb6cab930dca651ae191c323b56860c6e7"
+                  },
+                  {
+                      "path":  "learning-materials/src/Database/Installer.php",
+                      "bytes":  3059,
+                      "sha256":  "2a74b6d9f2323be7a3bf20bc5b00c73de739f2e88f363892a1a5302c09552dcf"
+                  },
+                  {
+                      "path":  "learning-materials/src/Http/Materials_Action_Controller.php",
+                      "bytes":  17550,
+                      "sha256":  "e5221f390f501144705b0ea25318a4e0025314b571379e184dd8976307b79488"
+                  },
+                  {
+                      "path":  "learning-materials/src/Http/Preview_Diagnostics_Controller.php",
+                      "bytes":  1539,
+                      "sha256":  "3b7c0ede7f17c74f274ceea2f6d6dd67292825687c053d2b5f5d0bccbb64fdc5"
+                  },
+                  {
+                      "path":  "learning-materials/src/Materials/Assessment_Share.php",
+                      "bytes":  4451,
+                      "sha256":  "3e08ac0d35acc39c8afd7a3840a49f6ac90fc8ff057be957838cf15321a1f06d"
+                  },
+                  {
+                      "path":  "learning-materials/src/Materials/Google_Link.php",
+                      "bytes":  2990,
+                      "sha256":  "9578a655128af5d4fa3b680de06673412c5771e73e9a4de9aa7635830b8f6b3e"
+                  },
+                  {
+                      "path":  "learning-materials/src/Materials/Material.php",
+                      "bytes":  5184,
+                      "sha256":  "b64975be76b00dc8806ca61432bc37343d56633c8b0799fc5ec3cc5ae850094b"
+                  },
+                  {
+                      "path":  "learning-materials/src/Materials/Material_Access.php",
+                      "bytes":  7339,
+                      "sha256":  "fb9d39b4ef761cb15c3ca8f8cde4b9bdcff424603e401442670acfb5353f2475"
+                  },
+                  {
+                      "path":  "learning-materials/src/Materials/Material_Catalog.php",
+                      "bytes":  5853,
+                      "sha256":  "45c889cd791c2b584a7b4201425b071af69125d7b43c5ec3ae63f31df8161058"
+                  },
+                  {
+                      "path":  "learning-materials/src/Materials/Material_Repository.php",
+                      "bytes":  12423,
+                      "sha256":  "8c3a26433ca5a21f2b63561908343d61c14b78e3a6bf5c2b4b0d57deb150f1a3"
+                  },
+                  {
+                      "path":  "learning-materials/src/Materials/Material_Settings.php",
+                      "bytes":  4045,
+                      "sha256":  "02a94472a1e8ac38d1e9045828a813a2ab3161eca41ce79cd1f14181bf931610"
+                  },
+                  {
+                      "path":  "learning-materials/src/Materials/Material_Sharing.php",
+                      "bytes":  5191,
+                      "sha256":  "d929442ff3a4b9c9af1356bfd07baf46c980a658d0fcc59ea90ac329596278b6"
+                  },
+                  {
+                      "path":  "learning-materials/src/Materials/Material_Storage.php",
+                      "bytes":  11273,
+                      "sha256":  "243a4da5b048e7e62c768ec0624c74f4e5e3c766897ce0ce5cc804a28ba07bff"
+                  },
+                  {
+                      "path":  "learning-materials/src/Materials/Preview_Diagnostics.php",
+                      "bytes":  6115,
+                      "sha256":  "1b594e4e2877407298fe26772bc4c327f0169a9c02dce3606c4a68e211ab5993"
+                  },
+                  {
+                      "path":  "learning-materials/src/Materials/Preview_Link.php",
+                      "bytes":  2223,
+                      "sha256":  "2974d5d557cad62011752874c8288e22ef2fefa37317c3f63b3713ad2115689f"
+                  },
+                  {
+                      "path":  "learning-materials/src/Support/Capabilities.php",
+                      "bytes":  906,
+                      "sha256":  "f7dc964da5dac819a609d960f9a64738e7f9157b872fe9b3e50055fff9913e44"
+                  },
+                  {
+                      "path":  "learning-materials/uninstall.php",
+                      "bytes":  1605,
+                      "sha256":  "698a44f1060e8796da6276c8c945141748dbb098080bc5a4631c3a5b77f2f011"
+                  }
+              ]
+}

@@ -196,7 +196,7 @@ final class Project_Schema {
         }
         $notes = Special_Notes::policy($input['specialNotes'] ?? $current['specialNotes'] ?? null);
         if (is_wp_error($notes)) { return $notes; }
-        return array(
+        $settings = array(
             'participationRequired'=>($current['participationRequired']??false)===true,
             'specialNotes' => $notes,
             'dueAt' => $due,
@@ -206,6 +206,23 @@ final class Project_Schema {
             'reflection' => $reflection,
             'verification' => $verification,
         );
+        // Server-owned lifecycle bookkeeping never accepts a value from an editor payload.
+        if (array_key_exists('_lifecycleRevisionOffset', $current ?? [])) {
+            $offset = $current['_lifecycleRevisionOffset'];
+            if (!is_int($offset) || $offset < 0) { return self::invalid('평가의 보관 메타를 확인할 수 없습니다.'); }
+            $settings['_lifecycleRevisionOffset'] = $offset;
+        }
+        return $settings;
+    }
+
+    /** Preserve existing source hashes while archive-only transitions still advance the CAS revision. */
+    public static function content_revision(array $project): int|WP_Error {
+        $revision = $project['revision'];
+        $offset = $project['settings']['_lifecycleRevisionOffset'] ?? 0;
+        if (!is_int($revision) || $revision < 1 || !is_int($offset) || $offset < 0 || $offset >= $revision) {
+            return self::invalid('평가의 원본 판과 보관 메타를 확인할 수 없습니다.');
+        }
+        return $revision - $offset;
     }
 
     /** @return list<array<string, mixed>> */

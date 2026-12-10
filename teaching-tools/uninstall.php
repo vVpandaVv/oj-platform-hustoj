@@ -37,6 +37,9 @@ delete_option('teaching_tools_db_version');
 delete_option('teaching_tools_realtime');
 delete_option('teaching_tools_retention_days');
 delete_option('teaching_tools_active_session_hours');
+$wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name LIKE %s",$wpdb->esc_like('teaching_tools_assessment_lifecycle_').'%'));
+// Teachers' saved assessment designs (Assessment_Designs: teaching_tools_design_<user>_<tool>_<ref>).
+$wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name LIKE %s",$wpdb->esc_like('teaching_tools_design_').'%'));
 
 // Session_Code_Guard's rate-limit transients expire on their own within
 // minutes, but clean them up anyway rather than leaving stray rows behind.

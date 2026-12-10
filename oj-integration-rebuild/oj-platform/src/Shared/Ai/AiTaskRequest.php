@@ -11,14 +11,18 @@ final class AiTaskRequest
 {
     /**
      * @param array<string, mixed> $input
-     * @param list<array{mime:string,data:string}> $images
+     * @param list<array{mime:string,data:string,question_id?:string,attachment_id?:string,purpose?:string,sha256?:string,position?:int}> $images
      */
     public function __construct(
         private readonly string $taskType,
         private readonly string $contractVersion,
         private readonly array $input,
-        private readonly array $images = []
+        private readonly array $images = [],
+        private readonly ?int $actorUserId = null
     ) {
+        if ($this->actorUserId !== null && $this->actorUserId < 1) {
+            throw new InvalidArgumentException('AI 요청자 번호가 올바르지 않습니다.');
+        }
         if (
             preg_match(
                 '/^(?:[a-z][a-z0-9_]*|addon\.[a-z][a-z0-9_]{2,63}\.[a-z][a-z0-9_.-]*)$/D',
@@ -39,22 +43,7 @@ final class AiTaskRequest
         if (strlen($encoded) > 1048576) {
             throw new InvalidArgumentException('AI 작업 입력은 1MB를 초과할 수 없습니다.');
         }
-        if (! array_is_list($this->images) || count($this->images) > 4) {
-            throw new InvalidArgumentException('AI 작업 이미지는 4개까지 보낼 수 있습니다.');
-        }
-        $total = 0;
-        foreach ($this->images as $image) {
-            $mime = is_array($image) ? ($image['mime'] ?? null) : null;
-            $data = is_array($image) ? ($image['data'] ?? null) : null;
-            if (! in_array($mime, ['image/png', 'image/jpeg', 'image/webp'], true) || ! is_string($data) || $data === ''
-                || strlen($data) > 6291456 || strspn($data, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=') !== strlen($data)) {
-                throw new InvalidArgumentException('AI 작업 이미지 형식이 올바르지 않습니다.');
-            }
-            $total += strlen($data);
-        }
-        if ($total > 12582912) {
-            throw new InvalidArgumentException('AI 작업 이미지는 모두 합해 12MB를 넘을 수 없습니다.');
-        }
+        AiImagePayload::validate($this->images);
     }
 
     public function taskType(): string
@@ -76,10 +65,12 @@ final class AiTaskRequest
     }
 
     /**
-     * @return list<array{mime:string,data:string}>
+     * @return list<array{mime:string,data:string,question_id?:string,attachment_id?:string,purpose?:string,sha256?:string,position?:int}>
      */
     public function images(): array
     {
         return $this->images;
     }
+
+    public function actorUserId(): ?int { return $this->actorUserId; }
 }

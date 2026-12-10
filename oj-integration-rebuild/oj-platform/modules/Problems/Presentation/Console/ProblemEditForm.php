@@ -48,7 +48,7 @@ final class ProblemEditForm
         $selectedTopics = $metadata?->topicKeys() ?? [];
         $schema = $metadata?->completionSchema() ?? $this->emptySchema();
 
-        return $this->draftReviews(
+        return '<div class="ojp-problem-authoring">' . $this->draftReviews(
             $problem,
             $metadata,
             $metadataDraft,
@@ -68,7 +68,7 @@ final class ProblemEditForm
             . '<a class="ojp-button" href="/oj-console/problems">취소</a>'
             . '<button class="ojp-button ojp-button--primary" type="submit">저장</button>'
             . '</div><span data-ojp-form-status role="status"></span></div>'
-            . '<div class="ojp-authoring-layout"><nav class="ojp-authoring-nav" aria-label="문제 작성 구역">'
+            . '<div class="ojp-authoring-layout"><nav class="ojp-authoring-nav" data-ojp-authoring-nav aria-label="문제 작성 구역">'
             . '<a href="#ojp-authoring-basic">기본 정보</a><a href="#ojp-authoring-content">문제 내용</a>'
             . '<a href="#ojp-authoring-classification">분류 정보</a><a href="#ojp-authoring-code">코드 제출 조건</a>'
             . '</nav><div class="ojp-authoring-content">'
@@ -183,7 +183,7 @@ final class ProblemEditForm
                 . '</div>'
             )
             . '</div></div><div class="ojp-form-actions"><button class="ojp-button ojp-button--primary"'
-            . ' type="submit">문제 저장</button></div></form>';
+            . ' type="submit">문제 저장</button></div></form></div>';
     }
 
     private function visualGradingSelector(?ProblemMetadata $metadata): string
@@ -590,7 +590,7 @@ final class ProblemEditForm
         ?JudgeProblem $problem,
         ?ProblemMetadata $metadata
     ): string {
-        return '<section class="ojp-form-section">'
+        return '<section class="ojp-form-section ojp-problem-ai-draft">'
             . '<div class="ojp-section-heading"><div><h2>AI 문제 초안</h2>'
             . '<p>Jobs가 초안을 만들며 현재 문제에는 자동으로 반영하지 않습니다.</p>'
             . '</div></div>'
@@ -639,7 +639,7 @@ final class ProblemEditForm
         string $label,
         CodeEntryMode $current
     ): string {
-        return '<label><input type="radio" name="code_entry_mode" value="'
+        return '<label class="ojp-choice ojp-segmented__item"><input type="radio" name="code_entry_mode" value="'
             . $value . '"' . ($current->value === $value ? ' checked' : '')
             . '><span>' . $this->html->escape($label) . '</span></label>';
     }

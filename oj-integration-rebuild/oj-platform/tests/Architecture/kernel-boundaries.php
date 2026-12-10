@@ -171,3 +171,5 @@ fwrite(
         count($sourceFiles)
     )
 );
+
+require __DIR__ . '/webzine-wordpress-boundary.php';

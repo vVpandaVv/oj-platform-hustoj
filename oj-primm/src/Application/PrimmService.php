@@ -158,8 +158,7 @@ final class PrimmService
         $attempt = $readOnly ? $this->emptyAttempt($id) : ($this->records->findAttempt($id, $this->platform->actorId()) ?? $this->emptyAttempt($id));
         $withdrawn = false;
         if (! $readOnly && ($activity['status'] ?? 'active') !== 'active') {
-            if (($activity['status'] ?? '') !== 'withdrawn' || $attempt['id'] === 0) { throw new DomainException('아직 공개되지 않았거나 회수된 수업 자료입니다.'); }
-            $withdrawn = true;
+            throw new DomainException('아직 공개되지 않았거나 회수된 수업 자료입니다.',403);
         }
         if ($reviewStage !== null && (! in_array($reviewStage, array_column(self::STAGES, 'key'), true)
             || (! $readOnly && ! in_array($reviewStage, $attempt['completed_stages'], true)))) {

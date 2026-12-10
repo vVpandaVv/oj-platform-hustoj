@@ -62,4 +62,19 @@ final class WordPress_Worksheet_Evaluation_Execution_Consent implements Workshee
 			return false;
 		}
 	}
+
+	/**
+	 * Recheck explicit original-image approval immediately before transmission.
+	 *
+	 * @param Worksheet_Evaluation_Work_Item $item Queued actor and routing.
+	 * @return bool
+	 */
+	public function allows_images( Worksheet_Evaluation_Work_Item $item ): bool {
+		try {
+			$record = External_Ai_Consent_Record::from_array( ( $this->loader )(), $this->canonical );
+			return $record->matches_routing( $item->planned_routing() ) && $record->allows_images();
+		} catch ( Throwable ) {
+			return false;
+		}
+	}
 }

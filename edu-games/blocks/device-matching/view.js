@@ -1,6 +1,8 @@
 ( () => {
 	const STORAGE_KEY = 'edu-games-device-matching-best';
-	const SCRIPT_VERSION = 'card-table-20261118';
+	const SCRIPT_VERSION = 'card-table-20261208';
+	// How long a cleared stage's result stays before the next stage starts.
+	const STAGE_ADVANCE_MS = 1600;
 	const escapeHtml = ( value ) =>
 		String( value || '' )
 			.replace( /&/g, '&amp;' )
@@ -469,8 +471,11 @@
 			this.state.endReason = '';
 			this.render();
 			this.setFeedback(
-				`${ stage.stage }단계 완료. 실수 ${ this.state.stageMistakes }회, 별 ${ stars }개, 보너스 +${ bonus }점입니다.`
+				`${ stage.stage }단계 완료. 실수 ${ this.state.stageMistakes }회, 별 ${ stars }개, 보너스 +${ bonus }점입니다. 곧 ${ stage.stage + 1 }단계가 시작됩니다.`
 			);
+			// Move on by itself after a short look at the result; the button
+			// only lets a player skip the pause.
+			this.delay( () => this.nextStage(), STAGE_ADVANCE_MS );
 		}
 		nextStage() {
 			if ( this.state.status !== 'stage-clear' ) {
@@ -614,7 +619,42 @@
 			this.renderDeck();
 			this.fields.startButton.textContent =
 				this.state.status === 'idle' ? '도전 시작' : '다시 시작';
-			this.fields.nextButton.hidden = this.state.status !== 'stage-clear';
+			const stageClear = this.state.status === 'stage-clear';
+			this.fields.nextButton.hidden = ! stageClear;
+			// While a stage result is shown, the next stage is the main action
+			// and restarting is the quiet one.
+			this.fields.startButton.classList.toggle(
+				'ojp-button--primary',
+				! stageClear
+			);
+			this.fields.startButton.classList.toggle(
+				'oj-device-button-primary',
+				! stageClear
+			);
+			this.fields.startButton.classList.toggle(
+				'ojp-button--plain',
+				stageClear
+			);
+			this.fields.startButton.classList.toggle(
+				'oj-device-button-ghost',
+				stageClear
+			);
+			this.fields.nextButton.classList.toggle(
+				'ojp-button--primary',
+				stageClear
+			);
+			this.fields.nextButton.classList.toggle(
+				'oj-device-button-primary',
+				stageClear
+			);
+			this.fields.nextButton.classList.toggle(
+				'ojp-button--plain',
+				! stageClear
+			);
+			this.fields.nextButton.classList.toggle(
+				'oj-device-button-ghost',
+				! stageClear
+			);
 		}
 		renderStats() {
 			const goal = this.root.querySelector(
@@ -687,7 +727,7 @@
 			if ( this.state.status === 'stage-clear' ) {
 				this.fields.stageMeta.textContent = `${ this.currentStage().stage }단계 완료`;
 				this.fields.stageTitle.textContent =
-					'다음 단계로 넘어갈 준비가 되었습니다';
+					'잠시 후 다음 단계가 자동으로 시작됩니다';
 				return;
 			}
 			if ( this.state.status === 'completed' ) {

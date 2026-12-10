@@ -124,7 +124,7 @@ final class WordPress_Student_Submission_Query {
 			. 'a.public_id AS assignment_id, a.context_type, a.context_id, a.context_revision, a.state AS assignment_state, t.state AS target_state '
 			. 'FROM ' . self::TABLE_SUBMISSIONS . ' s INNER JOIN ' . self::TABLE_ASSIGNMENTS . ' a ON a.id = s.assignment_id '
 			. 'INNER JOIN ' . self::TABLE_TARGETS . ' t ON t.assignment_id = a.id '
-			. 'WHERE s.public_id = %s AND s.learner_user_id = %d AND t.learner_user_id = %d LIMIT 1';
+			. 'WHERE s.public_id = %s AND s.learner_user_id = %d AND t.learner_user_id = %d AND ' . Student_Assessment_Visibility::sql() . ' LIMIT 1';
 		$row = $this->get_row( $this->prepare( $sql, array( $submission_id, $actor_user_id, $actor_user_id ) ) );
 		if ( null === $row ) {
 			return null;
@@ -173,7 +173,7 @@ final class WordPress_Student_Submission_Query {
 			. 't.state AS target_state FROM ' . self::TABLE_SUBMISSIONS . ' s '
 			. 'INNER JOIN ' . self::TABLE_ASSIGNMENTS . ' a ON a.id = s.assignment_id '
 			. 'INNER JOIN ' . self::TABLE_TARGETS . ' t ON t.assignment_id = a.id '
-			. 'WHERE s.public_id = %s AND s.learner_user_id = %d AND t.learner_user_id = %d AND t.state = %s LIMIT 1';
+			. 'WHERE s.public_id = %s AND s.learner_user_id = %d AND t.learner_user_id = %d AND t.state = %s AND ' . Student_Assessment_Visibility::sql() . ' LIMIT 1';
 		$row = $this->get_row( $this->prepare( $sql, array( $submission_id, $actor_user_id, $actor_user_id, 'active' ) ) );
 		if (
 			null === $row

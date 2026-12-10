@@ -29,11 +29,11 @@ final class Picker_Host_Page_Handler implements AddonPageHandlerV1 {
                         <p class="htt-configuration-title"><?php esc_html_e('명단 준비', 'teaching-tools'); ?></p>
                         <label>
                             <?php esc_html_e('명단 가져오기', 'teaching-tools'); ?>
-                            <select class="ojp-select" data-field="context-select">
+                            <span class="htt-control-row"><select class="ojp-select" data-field="context-select">
                                 <option value=""><?php esc_html_e('그룹 선택', 'teaching-tools'); ?></option>
                             </select>
                             <button type="button" class="ojp-button ojp-button--plain" data-action="load-contexts"><?php esc_html_e('목록 새로고침', 'teaching-tools'); ?></button>
-                            <button type="button" class="ojp-button" data-action="load-roster"><?php esc_html_e('명단 불러오기', 'teaching-tools'); ?></button>
+                            <button type="button" class="ojp-button" data-action="load-roster"><?php esc_html_e('명단 불러오기', 'teaching-tools'); ?></button></span>
                         </label>
 
                         <?php echo Ui::student_name_mode_control(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?>

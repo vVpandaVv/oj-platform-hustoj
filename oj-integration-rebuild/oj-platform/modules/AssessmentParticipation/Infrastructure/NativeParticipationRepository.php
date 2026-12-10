@@ -19,7 +19,7 @@ final class NativeParticipationRepository
         $scope=Context::scope($scope);$key=Context::key($scope);$old=$this->deployment($scope);$actual=$old['revision']??0;
         if($actual!==$expectedRevision){throw new DomainException('평가 참여 배포 판이 변경되었습니다.',409);}
         $state=['scope'=>$scope,'revision'=>$actual+1]+$data;
-        if($old===null){$changed=$this->db->insert('assessment_participation_native_deployments',['scope_key'=>$key,'source_id'=>$scope['source'],'revision'=>1,'state_json'=>self::json($state)]);}
+        if($old===null){try{$this->db->insert('assessment_participation_native_deployments',['scope_key'=>$key,'source_id'=>$scope['source'],'revision'=>1,'state_json'=>self::json($state)]);}catch(\Throwable $e){throw new DomainException('평가 참여 배포를 고정하지 못했습니다.',409,$e);}$changed=1;}
         else{$changed=$this->db->update('assessment_participation_native_deployments',['revision'=>$actual+1,'state_json'=>self::json($state)],['scope_key'=>$key,'revision'=>$actual]);}
         if($changed!==1){throw new DomainException('평가 참여 배포를 고정하지 못했습니다.',409);}return $state;
     }
@@ -32,7 +32,7 @@ final class NativeParticipationRepository
         $old=$this->findRun($context);if($old!==null){if($old['reservationId']!==$reservationId){throw new DomainException('다른 준비에서 만든 원본 응시입니다.',409);}return $old;}
         $bound=$this->reservationRun($reservationId);if($bound!==null){throw new DomainException('이 준비는 다른 원본 응시에 연결되어 있습니다.',409);}
         $state=['context'=>$context,'reservationId'=>$reservationId,'status'=>'active','revision'=>1,'startedAt'=>time(),'finishedAt'=>null,'metadata'=>$metadata];
-        if($this->db->insert('assessment_participation_native_runs',['context_key'=>Context::key($context),'scope_key'=>Context::key(Context::scope($context)),'actor_id'=>$context['student'],'reservation_id'=>$reservationId,'status'=>'active','revision'=>1,'state_json'=>self::json($state)])!==1){throw new DomainException('원본 응시 참여를 연결하지 못했습니다.',409);}return $state;
+        try{$this->db->insert('assessment_participation_native_runs',['context_key'=>Context::key($context),'scope_key'=>Context::key(Context::scope($context)),'actor_id'=>$context['student'],'reservation_id'=>$reservationId,'status'=>'active','revision'=>1,'state_json'=>self::json($state)]);}catch(\Throwable $e){throw new DomainException('원본 응시 참여를 연결하지 못했습니다.',409,$e);}return $state;
     }
     public function finishRun(array $context,string $reason='student_finished'):array
     {

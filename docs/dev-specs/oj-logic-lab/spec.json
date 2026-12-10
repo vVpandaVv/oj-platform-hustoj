@@ -1,0 +1,2326 @@
+{
+ "id": "oj-logic-lab",
+ "title": "OJ Logic Lab",
+ "version": "1.2.1",
+ "kind": "addon",
+ "source": "oj-logic-lab",
+ "mainFile": "oj-logic-lab.php",
+ "summary": "논리게이트·플립플롭·버스 회로를 브라우저에서 편집하고 초보(이상적 논리)·고급(정수 ns 이벤트 타이밍) 모드로 시뮬레이션하는 실습실 애드온. 회로는 브라우저에만 저장하며, 교사는 현재 회로를 수업 자료로 저장해 배포할 수 있습니다.",
+ "updated": "2026-12-07",
+ "chapters": {
+  "concept": [
+   {
+    "h3": "목적"
+   },
+   {
+    "p": "OJ Logic Lab은 정보·컴퓨터 수업에서 논리게이트·플립플롭·버스 회로를 브라우저에서 직접 그리고, 입력에 따른 출력과 시간에 따른 신호 변화를 관찰하게 하는 **실습실형 애드온**입니다. 회로 편집·시뮬레이션·저장이 모두 브라우저 안에서 일어나며 서버에는 회로를 저장하지 않습니다."
+   },
+   {
+    "ul": [
+     "조합회로 학습: 스위치 0/1을 바꾸면 지연 없이 출력이 바뀌는 **초보 모드**, 진리표 자동 생성, 6단계 실습 과제와 정답 검사.",
+     "순차회로·타이밍 학습: 정수 ns 이벤트 기반 시뮬레이션(전파 지연, 관성 지연, tCQ, setup/hold, 클록 주기·듀티비·위상)과 타이밍 다이어그램을 제공하는 **고급 모드**.",
+     "컴퓨터구조 학습: 2·4·8·16비트 버스, 버스 가산기·레지스터, 직접 만든 회로를 재사용하는 **내 부품**, 4비트 ALU·레지스터 전송·데이터패스 예제.",
+     "수업 연계: 교사가 현재 회로를 **수업 자료(시작 회로)** 로 저장하면 플랫폼의 실습 템플릿(`oj_lab_design` 비공개 글)으로 보관되고, 수업·평가 구성에서 그 자료를 골라 학생에게 배포할 수 있습니다.",
+     "평가 참여 자료 어댑터: 부모 평가가 실제로 배정한 실습 자료만 열리도록 자료 식별자·판(revision)·허용 작업을 확인합니다. 이 애드온은 자체 응시·점수를 만들지 않습니다."
+    ]
+   },
+   {
+    "h3": "사용자와 역할"
+   },
+   {
+    "table": {
+     "head": [
+      "사용자",
+      "필요 권한",
+      "할 수 있는 일",
+      "근거"
+     ],
+     "rows": [
+      [
+       "학생(학습자)",
+       "애드온 권한 `oj_logic_lab_learn`(논리회로 실습 참여, 범위 `learner`)",
+       "실습 메뉴에서 논리회로 실습 열기, 회로 편집·시뮬레이션, 브라우저 저장·JSON 내보내기, 배정된 수업 자료 열기",
+       "`oj-logic-lab/src/Addon/Registration.php`"
+      ],
+      [
+       "교사(수업 편집자)",
+       "`oj_access_console` + `oj_logic_lab_learn` 둘 다",
+       "학생 기능 전체 + **현재 회로를 수업 자료로 저장**, 공유 실습 자료(업로드·다운로드·실습 열기), 수업·평가 구성에서 자료 선택",
+       "`oj-logic-lab/src/Addon/PracticeTemplates.php`"
+      ],
+      [
+       "운영자",
+       "플랫폼 콘솔 **역할과 권한 › 애드온 권한**",
+       "`oj_logic_lab_learn`을 역할에 부여, 플러그인 설치·업데이트·삭제",
+       "`oj-integration-rebuild/oj-platform/docs/d-014-roles.html`"
+      ],
+      [
+       "무권한 사용자·게스트",
+       "없음",
+       "학습 경로 접근 시 플랫폼이 403 처리(애드온은 공개 페이지 권한으로 `oj_logic_lab_learn` 지정)",
+       "`oj-logic-lab/tests/workbar-verification.md`"
+      ]
+     ]
+    }
+   },
+   {
+    "note": "별도의 '논리회로 교사' 권한은 없습니다. 교사 판정은 `oj_access_console`(콘솔 접근)과 학습 권한의 조합입니다. 애드온은 WordPress 권한(`manage_options` 등)으로 기능을 열지 않으며(D-012), 학습 권한은 `oj_platform_unprivileged_addon_capabilities` 필터로 '일반 사용자에게 줄 수 있는 애드온 권한' 목록에 넣습니다."
+   },
+   {
+    "h3": "범위(포함·제외)"
+   },
+   {
+    "h4": "포함"
+   },
+   {
+    "ul": [
+     "31종 기본 장치(입력·출력 6, 논리게이트 9, 조합회로 4, 플립플롭·래치 6, 버스 6)와 내 부품(CUSTOM).",
+     "A* 직교 자동 배선, 수동 경로·꺾임점·경유점 편집, 신호 이름, 주석, 다중 선택·복사·붙여넣기·정렬, 실행 취소/다시 실행.",
+     "초보 모드(이상적 논리, 수동 클록)와 고급 모드(이벤트 기반 타이밍), 입력 시나리오, 타이밍 다이어그램·A/B 커서·CSV.",
+     "진리표·상태표와 CSV, 회로 검사(진단), 6단계 실습 과제와 정답 검사, 회로도 SVG 내보내기.",
+     "브라우저 확정 저장·자동 임시 저장·최근 작업 3개 보관·부품함·과제 복원 사본, 회로 JSON 가져오기/내보내기.",
+     "플랫폼 연동: 공개 페이지·메뉴·학습 권한·자산 묶음·학습 작업 공간·실습 템플릿(수업 자료)·평가 참여 자원 해석·학습 챗봇 문맥."
+    ]
+   },
+   {
+    "h4": "제외"
+   },
+   {
+    "ul": [
+     "서버 DB 회로 저장, 서버 성적표·제출함·평가 기록(과제 통과 여부는 회로 JSON 안에만 있음).",
+     "진리표에서 게이트 회로 자동 합성, 한 입력에 여러 출력을 묶는 버스 충돌 모델, 물리적 메타안정성·아날로그 파형·소자 편차.",
+     "자체 평가 응시 생성·점수 변경. 참여 관찰 신호를 부정행위 판정·자동 감점에 쓰지 않음.",
+     "wp-admin 메뉴·설정 화면(설정 구획 없음), 크론, 외부 서비스 호출."
+    ]
+   },
+   {
+    "h3": "의존성과 요구 사항"
+   },
+   {
+    "table": {
+     "head": [
+      "항목",
+      "요구",
+      "근거"
+     ],
+     "rows": [
+      [
+       "PHP",
+       "8.3 이상 (`Requires PHP: 8.3`, 활성화 시 `PHP_VERSION_ID < 80300`이면 중단)",
+       "`oj-logic-lab/oj-logic-lab.php`"
+      ],
+      [
+       "WordPress",
+       "6.6 이상 (`Requires at least: 6.6`), 멀티사이트 네트워크 활성화 금지",
+       "`oj-logic-lab/src/Core/Plugin.php`"
+      ],
+      [
+       "OJ Platform",
+       "`>=2.18.0 <3.0.0` (`plugin-package.php`의 `oj-platform:^2.18.0`, 헤더 `Requires Plugins: oj-platform`)",
+       "`_release-kit/plugins.json`"
+      ],
+      [
+       "Addon API",
+       "`^1.17` (`OJ_PLATFORM_ADDON_API_VERSION` 1.17.0 이상)",
+       "`oj-logic-lab/src/Addon/Registration.php`"
+      ],
+      [
+       "브라우저",
+       "ES 모듈 동적 `import()`, `structuredClone`, `ResizeObserver`, `<dialog>`, `localStorage`, 모듈 Worker(선택)",
+       "`oj-logic-lab/resources/js/bootstrap.js`"
+      ],
+      [
+       "외부 라이브러리",
+       "없음 (자체 JS·SVG 렌더링)",
+       "`oj-logic-lab/resources/js/app.js`"
+      ]
+     ]
+    }
+   },
+   {
+    "h4": "선택 기능과 대체 동작"
+   },
+   {
+    "table": {
+     "head": [
+      "선택 기능",
+      "조건",
+      "없을 때 동작"
+     ],
+     "rows": [
+      [
+       "수업 자료 저장·공유",
+       "`AddonPracticeTemplateV1` 클래스 존재",
+       "저장 버튼·공유 컨트롤을 출력하지 않고 `oj_lab_design` 글 유형도 등록하지 않음. 실습실은 그대로 사용"
+      ],
+      [
+       "학습 작업 공간 등록",
+       "빌더에 `registerLearningWorkspace` 메서드와 `AddonPracticeWorkspaceV1` 존재",
+       "등록 생략"
+      ],
+      [
+       "평가 참여 자원",
+       "빌더가 `AddonParticipationManifestBuilderV1`",
+       "`registerParticipationResources` 생략, 페이지 가드는 `managed:false`로 통과"
+      ],
+      [
+       "학습 챗봇 문맥",
+       "`AddonChatContextCallbackV1` 클래스와 빌더 지원, 화면에 `window.OJP.chatContext`",
+       "문맥 공급자 미등록. 기본은 학생이 '현재 실습 상태 포함'을 고른 질문에만 전송"
+      ],
+      [
+       "드래그 Worker",
+       "큰 회로(장치 40개 또는 배선 60개 초과)와 Worker 사용 가능",
+       "같은 검증을 주 스레드에서 계산"
+      ],
+      [
+       "브라우저 저장",
+       "`localStorage` 사용 가능",
+       "저장 실패 문구를 표시하고 전환 전 사본은 현재 창 메모리에만 유지, JSON 내보내기 안내"
+      ]
+     ]
+    }
+   }
+  ],
+  "features": [
+   {
+    "h3": "기능 목록"
+   },
+   {
+    "table": {
+     "head": [
+      "ID",
+      "기능",
+      "사용자",
+      "설명",
+      "근거"
+     ],
+     "rows": [
+      [
+       "F-01",
+       "실습실 페이지",
+       "학생·교사",
+       "`/oj-addons/oj-logic-lab/learn` 몰입형(immersive) 페이지. JS가 루트 `[data-logic-lab]` 안에 작업면을 그림",
+       "`oj-logic-lab/src/Addon/PageHandler.php`"
+      ],
+      [
+       "F-02",
+       "초보 모드",
+       "학생",
+       "이상적 논리 사본(지연 0, setup/hold 0, 상승 에지, 클록→수동 클록)으로 계산. 0/1 입력 카드와 출력 카드, **클록 한 번**",
+       "`oj-logic-lab/resources/js/modes.js`"
+      ],
+      [
+       "F-03",
+       "고급 모드",
+       "학생",
+       "정수 ns 이벤트 시뮬레이션: 실행/정지(Space), 스텝(ns), 다음 이벤트, 초기화, 재생 속도",
+       "`oj-logic-lab/resources/js/engine.js`"
+      ],
+      [
+       "F-04",
+       "장치 라이브러리",
+       "학생",
+       "31종 장치 검색·클릭 추가(보이는 빈 곳)·드래그 추가. 초보 모드 기본 목록 + '다른 장치도 보기'",
+       "`oj-logic-lab/resources/js/model.js`"
+      ],
+      [
+       "F-05",
+       "배선",
+       "학생",
+       "출력 핀→입력 핀 드래그, 핀 두 번 클릭, 핀에서 Enter. 입력 하나에 출력 하나만, 폭 다른 핀 새 연결 거절",
+       "`oj-logic-lab/resources/js/app.js`"
+      ],
+      [
+       "F-06",
+       "자동 직교 배선",
+       "학생",
+       "A* 12px 격자 배선, 장치 우회, 같은 신호 공통 구간 공유·분기점 표시, 다른 신호 교차는 점프 곡선",
+       "`oj-logic-lab/resources/js/router.js`"
+      ],
+      [
+       "F-07",
+       "수동 경로 편집",
+       "학생",
+       "가로 구간 상하·세로 구간 좌우 드래그, 꺾임점·경유점 이동·추가·삭제, **자동 경로로 되돌리기**. 연결당 2~64 좌표",
+       "`oj-logic-lab/resources/js/wire-move.js`"
+      ],
+      [
+       "F-08",
+       "그룹 편집",
+       "학생",
+       "Shift+클릭·Shift+빈 공간 드래그 다중 선택, 전체 선택, 복사·붙여넣기(내부 연결·부품 정의 포함), 왼쪽·위쪽·가로 중심 정렬, 방향키 이동",
+       "`oj-logic-lab/resources/js/editing.js`"
+      ],
+      [
+       "F-09",
+       "신호 이름·주석",
+       "학생",
+       "배선 이름 40자, 주석 300자·최대 100개. 시뮬레이션에 영향 없음",
+       "`oj-logic-lab/resources/js/model.js`"
+      ],
+      [
+       "F-10",
+       "실행 취소·다시 실행",
+       "학생",
+       "각 방향 최대 60회·약 12 MiB. 배치·주석·파형 보기 변경은 실행 시간 유지",
+       "`oj-logic-lab/resources/js/app.js`"
+      ],
+      [
+       "F-11",
+       "장치 속성",
+       "학생",
+       "이름, 지연, 초기 Q, 에지, setup/hold, 클록 주기·듀티비·위상, 비트 수, 입력 값",
+       "`oj-logic-lab/resources/js/app.js`"
+      ],
+      [
+       "F-12",
+       "타이밍 다이어그램",
+       "학생",
+       "기본 400ns 창, 확대·축소(10~1,000,000ns), 이전·다음 구간, 최신 시각 따라가기, 관찰 신호 선택, A/B 커서 Δt, 파형 CSV",
+       "`oj-logic-lab/resources/js/waveform.js`"
+      ],
+      [
+       "F-13",
+       "입력 시나리오",
+       "학생(고급)",
+       "시각·입력·값 예약 최대 256개(0~1,000,000ns), 지정 시각까지 실행",
+       "`oj-logic-lab/resources/js/tools-ui.js`"
+      ],
+      [
+       "F-14",
+       "진리표·상태표",
+       "학생(초보)",
+       "입력 비트+상태 비트 ≤ 8(최대 256행), 표 CSV, 행별 **입력만 적용**",
+       "`oj-logic-lab/resources/js/analysis.js`"
+      ],
+      [
+       "F-15",
+       "회로 검사",
+       "학생",
+       "미연결 입력·클록 누락·SR 금지 입력·폭 불일치·조합 피드백·배선 통로 없음·setup/hold 위반, 해당 장치·핀 보기",
+       "`oj-logic-lab/resources/js/analysis.js`"
+      ],
+      [
+       "F-16",
+       "실습 과제",
+       "학생(초보)",
+       "AND·XOR·반가산기·전가산기·D 플립플롭·2비트 카운터 6단계, 단계별 힌트, 정답 검사, 원래 회로로 돌아가기",
+       "`oj-logic-lab/resources/js/exercises.js`"
+      ],
+      [
+       "F-17",
+       "내 부품",
+       "학생(고급)",
+       "현재 회로를 포트 지정 부품으로 저장(입출력 각 16개 이하), 부품함, 중첩 4단계, 최대 24종",
+       "`oj-logic-lab/resources/js/compile.js`"
+      ],
+      [
+       "F-18",
+       "다중 비트 버스",
+       "학생(고급)",
+       "2·4·8·16비트 입력·출력·분리·결합·가산기·레지스터, 게이트·버퍼·3상·MUX의 비트 수",
+       "`oj-logic-lab/resources/js/model.js`"
+      ],
+      [
+       "F-19",
+       "예제 회로 9종",
+       "학생",
+       "반가산기·전가산기·D 플립플롭·2비트 카운터·글리치·8비트 버스 가산기·4비트 ALU·레지스터 전송·데이터패스",
+       "`oj-logic-lab/resources/js/examples.js`"
+      ],
+      [
+       "F-20",
+       "회로도 SVG",
+       "학생",
+       "현재 배치·핀·배선·접속점·교차 점프·신호값을 독립 SVG 파일로",
+       "`oj-logic-lab/resources/js/schematic.js`"
+      ],
+      [
+       "F-21",
+       "브라우저 저장·복구",
+       "학생",
+       "확정 저장, 0.5초 자동 임시 저장, 복구 배너, 최근 작업 3개, 저장 회로 복원, 브라우저 저장 삭제",
+       "`oj-logic-lab/resources/js/project-state.js`"
+      ],
+      [
+       "F-22",
+       "JSON 가져오기·내보내기",
+       "학생",
+       "`logic-lab.json` 내보내기, 이전 형식(0.1~RC) 불러오기, 새 형식 거절",
+       "`oj-logic-lab/resources/js/model.js`"
+      ],
+      [
+       "F-23",
+       "수업 자료 저장",
+       "교사",
+       "**현재 회로를 수업 자료로 저장** → AJAX `oj_logic_save_design` → 비공개 `oj_lab_design` 글 → 새 자료 URL로 이동",
+       "`oj-logic-lab/resources/js/share-design.js`"
+      ],
+      [
+       "F-24",
+       "공유 실습 자료",
+       "교사",
+       "플랫폼 컨트롤: 실습 업로드, 자료별 다운로드, 실습 열기. 공유 제공자 `oj_assessment_share_providers_v2`",
+       "`oj-integration-rebuild/oj-platform/src/Kernel/WordPress/WordPressPracticeTemplate.php`"
+      ],
+      [
+       "F-25",
+       "수업 배정 자료 열기",
+       "학생",
+       "`lab_ref`·`lab_owner`·`lab_ticket`이 있는 URL로 시작 회로를 받아 열기. 저장 키는 자료별로 분리",
+       "`oj-logic-lab/src/Addon/PageHandler.php`"
+      ],
+      [
+       "F-26",
+       "평가 참여 자원 해석",
+       "플랫폼(부모 평가)",
+       "자료 선택 목록(choices), 해석·열기, 요청 허용 판정, 판(revision) 검증",
+       "`oj-logic-lab/src/Addon/ParticipationResources.php`"
+      ],
+      [
+       "F-27",
+       "학습 챗봇 문맥",
+       "학생",
+       "회로 장치·배선, 현재 신호·시각, 경고 3항목을 텍스트로 제공",
+       "`oj-logic-lab/src/Addon/Registration.php`"
+      ],
+      [
+       "F-28",
+       "좁은 화면 영역 전환",
+       "학생",
+       "768px 미만에서 **장치 / 회로·관측 / 선택 속성** 버튼으로 한 영역만 표시",
+       "`oj-logic-lab/resources/js/workbench-view.js`"
+      ],
+      [
+       "F-29",
+       "작업 공간 넓히기",
+       "학생",
+       "속성 열을 아래로 내려 회로 영역을 넓힘(`ll-expanded`)",
+       "`oj-logic-lab/resources/css/logic-lab.css`"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "기능 상태와 제한"
+   },
+   {
+    "table": {
+     "head": [
+      "항목",
+      "한도·상태",
+      "근거"
+     ],
+     "rows": [
+      [
+       "장치·배선",
+       "최상위 장치 100개, 배선 240개, 장치 간 최소 간격 24px",
+       "`oj-logic-lab/resources/js/model.js`"
+      ],
+      [
+       "펼친 회로",
+       "부품을 펼친 뒤 장치 600개, 연결 1,800개, 중첩 4단계, 자기 참조 거부",
+       "`oj-logic-lab/resources/js/compile.js`"
+      ],
+      [
+       "부품",
+       "최대 24종, 포트 각 16개, 출력 1개 이상, 포트 폭 1·2·4·8·16",
+       "`oj-logic-lab/resources/js/model.js`"
+      ],
+      [
+       "시뮬레이션",
+       "이벤트 대기열 20,000개, 같은 시각 델타 사이클 10,000회 초과 시 오류 중단",
+       "`oj-logic-lab/resources/js/engine.js`"
+      ],
+      [
+       "파형 기록",
+       "신호별 최대 3,000 전이, 전체 약 100,000(신호 수로 나눈 값), 경고 최근 200개",
+       "`oj-logic-lab/resources/js/engine.js`"
+      ],
+      [
+       "작업 영역",
+       "24,576 × 24,576 (좌표 −12,288~12,288), 격자 12px",
+       "`oj-logic-lab/resources/js/model.js`"
+      ],
+      [
+       "시간 값",
+       "클록 주기 2~1,000,000ns, 듀티비 1~99%, 지연·setup·hold·위상 0~1,000,000, 스텝 1~100,000, 속도 1~10,000",
+       "`oj-logic-lab/resources/js/model.js`"
+      ],
+      [
+       "수업 자료 크기",
+       "서버 검증: JSON 2 MiB 이하, `schema`=1, 장치 100·배선 240 이하, 제목 480바이트 이하",
+       "`oj-logic-lab/src/Addon/PracticeTemplates.php`"
+      ],
+      [
+       "기본 제공 자료",
+       "`workbench`(반가산기) 1종",
+       "`oj-logic-lab/src/Addon/PracticeTemplates.php`"
+      ],
+      [
+       "알려진 한계",
+       "1.2.1부터 활성화 실패 문구가 실제 검사값(PHP 8.3, OJ Platform 2.18.0, Addon API 1.17)을 안내(이전 판은 옛 값 2.5.9 / 1.9)",
+       "`oj-logic-lab/src/Core/Plugin.php`"
+      ],
+      [
+       "알려진 한계",
+       "실습 엔진 지문(JS 파일 해시)이 바뀌면 이전 판에서 저장한 수업 자료는 '실습 실행 버전이 바뀌었습니다'로 열리지 않음(교사가 다시 확인 필요)",
+       "`oj-integration-rebuild/oj-platform/src/Kernel/WordPress/WordPressPracticeTemplate.php`"
+      ],
+      [
+       "알려진 한계",
+       "독립 미리보기 `index.html`은 캐시 무효화 값이 `v=1.1.0`으로 고정",
+       "`oj-logic-lab/index.html`"
+      ],
+      [
+       "알려진 한계",
+       "회로 진행·과제 통과는 서버에 남지 않아 교사가 학생 회로를 서버에서 볼 수 없음. 필요하면 JSON·CSV·SVG를 별도 제출 경로로 수집",
+       "`oj-logic-lab/README.md`"
+      ]
+     ]
+    }
+   }
+  ],
+  "data": [
+   {
+    "h3": "데이터베이스 테이블"
+   },
+   {
+    "p": "해당 없음: 애드온은 자체 테이블을 만들지 않습니다(`tests/wordpress.php`가 `tablesAddedByAddon: 0`을 검사). 회로는 브라우저 `localStorage`에만 저장합니다."
+   },
+   {
+    "p": "단, 교사가 수업 자료로 저장한 시작 회로는 플랫폼 실습 템플릿이 WordPress 기본 `wp_posts` 표에 아래처럼 한 행으로 씁니다."
+   },
+   {
+    "table": {
+     "head": [
+      "열",
+      "타입",
+      "널",
+      "기본값",
+      "설명"
+     ],
+     "rows": [
+      [
+       "`ID`",
+       "bigint unsigned",
+       "아니오",
+       "자동 증가",
+       "자료 식별자. 참조는 `design:<ID>`"
+      ],
+      [
+       "`post_type`",
+       "varchar(20)",
+       "아니오",
+       "-",
+       "`oj_lab_design`"
+      ],
+      [
+       "`post_status`",
+       "varchar(20)",
+       "아니오",
+       "-",
+       "`private` 고정"
+      ],
+      [
+       "`post_author`",
+       "bigint unsigned",
+       "아니오",
+       "-",
+       "저장한 교사 ID(소유자, `lab_owner`)"
+      ],
+      [
+       "`post_excerpt`",
+       "text",
+       "아니오",
+       "-",
+       "제품 종류 `oj-logic-lab`(BINARY 비교)"
+      ],
+      [
+       "`post_title`",
+       "text",
+       "아니오",
+       "-",
+       "회로 제목 `start.title`"
+      ],
+      [
+       "`post_content`",
+       "longtext",
+       "아니오",
+       "-",
+       "base64(JSON `{engine, start}`), 아래 JSON 스키마"
+      ],
+      [
+       "`post_date`",
+       "datetime",
+       "아니오",
+       "현재",
+       "목록 정렬 `post_date DESC, ID DESC`"
+      ]
+     ],
+     "caption": "`oj_lab_design` 행 (WordPress 표준 `wp_posts`)"
+    }
+   },
+   {
+    "ul": [
+     "인덱스·키: WordPress 기본 `type_status_date`, `post_author` 인덱스를 사용. 목록 조회는 `post_type='oj_lab_design' AND post_status='private' AND post_author=%d AND BINARY post_excerpt=%s`.",
+     "글 유형 등록: `init`에서 `AddonPracticeTemplateV1`이 있고 아직 등록되지 않았을 때 `register_post_type('oj_lab_design', public=false, show_ui=false, show_in_rest=false, supports=[], capability_type='oj_lab_template', map_meta_cap=true)`. 다른 실습 애드온과 같은 글 유형을 공유하며 `post_excerpt`로 구분합니다.",
+     "소유·정리: 저장한 교사 소유. 애드온 삭제 시 지우지 않습니다(`uninstall.php` 없음). 평가 공유 롤백 시 `oj_assessment_share_on_rollback`으로 캐시만 정리합니다."
+    ]
+   },
+   {
+    "h3": "옵션·설정"
+   },
+   {
+    "p": "해당 없음: `add_option`·`update_option`을 쓰지 않으며 버전 옵션·설정 화면이 없습니다. 실행 설정(모드·스텝·속도·파형 보기)은 회로 JSON의 `settings`에 들어갑니다."
+   },
+   {
+    "table": {
+     "head": [
+      "상수",
+      "값",
+      "뜻"
+     ],
+     "rows": [
+      [
+       "`OJ_LOGIC_LAB_VERSION`",
+       "`1.2.1`",
+       "자산 버전·매니페스트 버전"
+      ],
+      [
+       "`OJ_LOGIC_LAB_FILE`",
+       "메인 파일 경로",
+       "자산 루트·엔진 지문 계산 기준"
+      ],
+      [
+       "`Registration::LEARN`",
+       "`oj_logic_lab_learn`",
+       "애드온 권한 키"
+      ],
+      [
+       "`ParticipationResources::SOURCE`",
+       "`oj-logic-lab`",
+       "참여 자원 출처 식별자"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "메타·임시 데이터"
+   },
+   {
+    "p": "user meta·post meta·transient·크론은 쓰지 않습니다. 브라우저 `localStorage` 키는 아래와 같습니다. `<k>`는 PHP가 `data-storage-key`로 넘기는 값 `sha256(home_url('/') . ':' . 사용자ID [. ':lesson:' . lab_ref])`이며, 독립 미리보기는 `standalone`, 값이 없으면 `local`입니다."
+   },
+   {
+    "table": {
+     "head": [
+      "키",
+      "내용",
+      "쓰는 시점",
+      "지우는 시점"
+     ],
+     "rows": [
+      [
+       "`oj-logic-lab:v1:<k>`",
+       "확정 저장 회로 JSON(문자열)",
+       "**저장** 버튼",
+       "도움말 **이 브라우저의 저장 회로 삭제**"
+      ],
+      [
+       "`oj-logic-lab:v1:<k>:draft`",
+       "`{time, project}` 자동 임시 사본",
+       "확정된 편집 후 0.5초, 창을 떠날 때 flush",
+       "같음"
+      ],
+      [
+       "`oj-logic-lab:v1:<k>:backups`",
+       "`[{time, project}]` 최대 3개(최신 먼저)",
+       "새 회로·예제·파일로 전환하기 직전 미저장 회로",
+       "같음"
+      ],
+      [
+       "`oj-logic-lab:v1:<k>:components`",
+       "부품 정의 배열(부품함)",
+       "부품 저장·부품함에서 삭제",
+       "같음"
+      ],
+      [
+       "`oj-logic-lab:v1:<k>:practice-return`",
+       "과제 시작 전 회로",
+       "실습 과제 첫 시작",
+       "같음"
+      ]
+     ]
+    }
+   },
+   {
+    "note": "자료별 저장 키: 수업 자료 URL로 연 경우 `:lesson:<lab_ref>`가 키에 섞여 개인 작업 회로와 분리됩니다. 시작 자료로 연 경우 자동 임시 사본 복구 배너와 저장 회로 자동 복원을 하지 않고 시작 회로를 엽니다."
+   },
+   {
+    "h4": "내보내는 파일"
+   },
+   {
+    "table": {
+     "head": [
+      "파일명",
+      "형식",
+      "내용"
+     ],
+     "rows": [
+      [
+       "`logic-lab.json`",
+       "application/json",
+       "현재 회로 전체(들여쓰기 2)"
+      ],
+      [
+       "`logic-lab-waveform.csv`",
+       "text/csv UTF-8, CRLF",
+       "남아 있는 파형 기록 전체"
+      ],
+      [
+       "`logic-lab-table.csv`",
+       "text/csv UTF-8, CRLF",
+       "진리표·상태표. 머리글: 입력 라벨, `<라벨> current Q`, `<라벨> next Q`, 출력 라벨"
+      ],
+      [
+       "`logic-lab-schematic.svg`",
+       "image/svg+xml",
+       "회로도"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "JSON 스키마"
+   },
+   {
+    "h4": "회로 프로젝트 (formatVersion 1)"
+   },
+   {
+    "code": "{\n  \"schema\": 1,               // 1보다 크면 거절\n  \"formatVersion\": 1,        // 1보다 크면 거절, 없으면 1로 보정\n  \"title\": \"새 회로\",          // 80자 자름\n  \"nodes\": [ {\n    \"id\": \"a\",                // /^[\\w-]{1,80}$/ 고유\n    \"type\": \"SWITCH\",          // TYPES 키 31종 + CUSTOM\n    \"x\": 120, \"y\": 120,        // 12px 격자로 반올림\n    \"label\": \"A\",              // 40자\n    \"config\": { \"delay\":2, \"initial\":0, \"value\":0, \"period\":40, \"duty\":50,\n                \"phase\":0, \"edge\":\"rising\", \"setup\":1, \"hold\":1, \"width\":1,\n                \"componentId\":\"c…\", \"ports\":{inputs:[…],outputs:[…]} }  // CUSTOM만\n  } ],\n  \"wires\": [ { \"id\":\"w0\", \"from\":{\"node\":\"a\",\"pin\":\"Q\"}, \"to\":{\"node\":\"x\",\"pin\":\"A\"},\n              \"path\":[{\"x\":168,\"y\":144},{\"x\":336,\"y\":144,\"waypoint\":true}] } ],  // path 선택, 2~64점\n  \"components\": [ { \"id\":\"c…\", \"name\":\"…\", \"nodes\":[…], \"wires\":[…],\n                   \"inputs\":[{\"name\":\"I0\",\"node\":\"sw\",\"label\":\"A\",\"width\":1,\"clock\":false}],\n                   \"outputs\":[{\"name\":\"O0\",\"node\":\"led\",\"label\":\"Y\",\"width\":1,\"clock\":false}] } ],\n  \"stimuli\": [ { \"id\":\"s0\", \"time\": 40, \"node\":\"a\", \"value\": 1 } ],\n  \"netNames\": { \"a:Q\": \"SUM\" },     // 출력 키 node:pin, 240개 이하\n  \"notes\": [ { \"id\":\"note0\", \"text\":\"…\", \"x\":0, \"y\":0 } ],   // 100개 이하\n  \"exercise\": { \"id\":\"half\", \"attempts\":0, \"solved\":false } | null,\n  \"settings\": { \"mode\":\"beginner|advanced\", \"step\":10, \"speed\":20,\n                \"wave\": { \"span\":400, \"start\":null, \"signals\":null } }\n}"
+   },
+   {
+    "table": {
+     "head": [
+      "필드",
+      "검증·보정 규칙"
+     ],
+     "rows": [
+      [
+       "`nodes[].config` 숫자",
+       "`delay`·`setup`·`hold`·`phase` 0~1,000,000 반올림, `period` 2~1,000,000(기본 40), `duty` 1~99(기본 50)"
+      ],
+      [
+       "`edge`",
+       "`falling`이 아니면 `rising`"
+      ],
+      [
+       "`width`",
+       "버스 장치 2·4·8·16(기본 4), 폭 지정 가능 게이트 1·2·4·8·16(기본 1), 그 밖 1"
+      ],
+      [
+       "`initial`·`value`",
+       "`signal()`로 정규화: 1비트는 0·1·X·Z, 다중 비트는 길이=폭인 `[01XZ]` 문자열. `WREG` 초기값과 `BUS_IN` 값만 다중 비트"
+      ],
+      [
+       "배치",
+       "`canPlace`: 작업 영역 가장자리 36px 안, 장치 폭 120 + 간격 24, 높이 `max(72, (max(입력수,출력수)+1)*24)` + 간격 24로 겹치지 않음"
+      ],
+      [
+       "`wires`",
+       "출력 핀 → 입력 핀만, 입력 핀당 하나. id는 `w<순번>`으로 다시 매김. `path`는 정수·12의 배수·작업 영역 안·인접 점이 직각이고 같은 점 반복 금지"
+      ],
+      [
+       "`stimuli`",
+       "최대 256개, `SWITCH`·`BUS_IN`만, 시각 0~1,000,000 정수, 같은 시각·같은 입력 중복 금지, 값은 `parseSignal`(2진·10진·`0x`·`0b`·X/Z). id는 `s<순번>`"
+      ],
+      [
+       "`notes`",
+       "id 형식이 틀리거나 중복이면 `note<n>`으로 재부여, 텍스트 300자, 좌표는 격자·영역 안으로 보정"
+      ],
+      [
+       "`exercise`",
+       "id가 `and|xor|half|full|dff|counter`일 때만 유지, `attempts` 0~9999"
+      ],
+      [
+       "`settings`",
+       "`mode` 없으면 `advanced`(이전 파일 호환), `step` 1~100,000(기본 10), `speed` 1~10,000(기본 20), `wave.span` 10~1,000,000(기본 400), `wave.start` null=따라가기, `wave.signals` null=전체·[]=없음·최대 600"
+      ]
+     ]
+    }
+   },
+   {
+    "h4": "저장 형식 버전 변화 (테스트 픽스처 근거)"
+   },
+   {
+    "table": {
+     "head": [
+      "앱 판",
+      "최상위 필드",
+      "추가된 것"
+     ],
+     "rows": [
+      [
+       "0.1.0",
+       "`schema`, `title`, `nodes`, `wires`, `settings{step,speed}`",
+       "config에 `width` 없음, 모드 없음 → 불러오면 고급 모드"
+      ],
+      [
+       "0.2.0",
+       "+ `settings.mode`",
+       "초보/고급 모드"
+      ],
+      [
+       "0.3.0",
+       "+ `components`, `stimuli`, `exercise`",
+       "config `width`, 내 부품·시나리오·과제"
+      ],
+      [
+       "0.4.0~0.5.0",
+       "같음",
+       "`wires[].path` 수동 경로, 0.5.0에서 `waypoint:true`"
+      ],
+      [
+       "1.0.0-rc.1 이후(현재)",
+       "+ `formatVersion:1`, `netNames`, `notes`, `settings.wave`",
+       "신호 이름·주석·파형 보기. RC 파일은 가져온 뒤 바이트 단위로 같아야 함(`rcExact`)"
+      ]
+     ]
+    }
+   },
+   {
+    "h4": "수업 자료(`oj_lab_design.post_content` 복호화 후)"
+   },
+   {
+    "code": "{\n  \"engine\": \"<sha256: resources 아래 js/json/mjs/wasm 상대경로→sha256 맵(키 정렬)의 JSON 해시>\",\n  \"start\":  { \"title\": \"회로 제목\", \"project\": \"<회로 JSON 문자열>\" }\n          | { \"title\": \"반가산기\", \"builtin\": \"workbench\" }\n}"
+   },
+   {
+    "h4": "AJAX `oj_logic_save_design`"
+   },
+   {
+    "code": "요청 (multipart/form-data, POST admin-ajax.php)\n  action=oj_logic_save_design\n  nonce=<wp_create_nonce('oj_logic_save_design')>\n  project=<회로 JSON 문자열; exercise.attempts=0, solved=false로 초기화해 보냄>\n성공 200  {\"success\":true, \"data\":{\"ref\":\"design:123\",\n           \"url\":\"/oj-addons/oj-logic-lab/learn?lab_ref=design%3A123&lab_owner=5&lab_ticket=…\"}}\n실패 422  {\"success\":false, \"data\":{\"message\":\"회로 설계와 교사 권한을 확인하세요.\"}}\nnonce 실패: check_ajax_referer 기본 동작(-1, 403)"
+   },
+   {
+    "h4": "페이지 시작 자료 `data-start`"
+   },
+   {
+    "p": "`pageState()`가 돌려준 `start` 객체를 JSON으로 `data-start` 속성에 넣습니다. JS는 `start.project`가 있으면 `validateProject(JSON.parse(start.project))`로 열고, 없으면(`builtin: workbench`) 기본 반가산기 예제를 엽니다."
+   },
+   {
+    "h4": "평가 참여 자원 참조"
+   },
+   {
+    "code": "{ \"source\": \"oj-logic-lab\", \"kind\": \"workspace\", \"id\": \"workbench\" | \"design:123\",\n  \"revision\": sha256(JSON{engine: 엔진지문, start: 시작상태}),\n  \"operations\": [\"view\",\"execute\",\"import\",\"export\"] }\n해석 응답: { authorized:true, resource:<위 참조>, title, url, [operation:'view', requestAllowed:bool] }\n선택 목록: { authorized:true, items:[참조+title+url], nextCursor:'' | '<offset+20>' }"
+   },
+   {
+    "h4": "학습 챗봇 문맥"
+   },
+   {
+    "code": "circuit : JSON{mode, nodes:[{id,type,label,config}], wires}\nsignals : JSON{time, cycles, signals:[{id,label,value}]}  // SWITCH·LED·PROBE·BUS_IN·BUS_OUT·CLOCK\nwarnings: 화면 메시지 | 엔진 fault | '현재 보고된 경고 없음'\n연결 키: provider_key=addon.oj_logic_lab.chat, page_key=addon.oj_logic_lab.learn,\n         resource_type=workspace, resource_id=current"
+   }
+  ],
+  "code": [
+   {
+    "h3": "파일 구조"
+   },
+   {
+    "code": "oj-logic-lab/\n├─ oj-logic-lab.php            헤더(Version 1.2.1), 상수, 오토로더, Plugin::boot, 활성화 훅\n├─ plugin-package.php          패키지 메타(id, version, requires oj-platform:^2.18.0, provides logic_circuit_simulation)\n├─ README.md · CHANGELOG.md\n├─ index.html                  독립 미리보기(storage key 'standalone')\n├─ src/\n│  ├─ Core/Autoloader.php      OjLogicLab\\ → src/ PSR-4 유사 로더\n│  ├─ Core/Plugin.php          boot(), activate() 요구 사항 검사\n│  └─ Addon/\n│     ├─ Registration.php      Addon API 등록(매니페스트·권한·자산·페이지·메뉴·작업 공간·챗봇·참여 자원)\n│     ├─ PageHandler.php       학습 페이지 응답(시작 자료·가드·교사 저장 버튼)\n│     ├─ PracticeTemplates.php 실습 템플릿 어댑터, AJAX 저장, oj_lab_design 등록, 공유 제공자 필터\n│     └─ ParticipationResources.php 평가 참여 자원 해석·가드·지문\n├─ resources/\n│  ├─ css/logic-lab.css        작업면 스타일(컨테이너 쿼리, --ojp-* 토큰)\n│  └─ js/\n│     ├─ bootstrap.js          app.js 동적 import, 실패 문구\n│     ├─ app.js                LogicLab 클래스: 화면·입력·편집·렌더링·저장 연결\n│     ├─ workbench-view.js     작업면 HTML 틀, 좁은 화면 영역 전환, 도움말\n│     ├─ tools-ui.js           LabTools: 진리표·검사·과제·부품·시나리오·커서·SVG 대화상자\n│     ├─ model.js              장치 정의, 신호 값, 배치 규칙, 프로젝트 검증·정규화\n│     ├─ engine.js             이벤트 기반 시뮬레이터\n│     ├─ modes.js              BeginnerEngine(이상적 논리), createEngine\n│     ├─ compile.js            내 부품 펼치기, 부품 만들기\n│     ├─ analysis.js           진단, 조합 피드백 탐지, 진리표·상태표, 표 CSV\n│     ├─ exercises.js          6단계 과제·정답 검사\n│     ├─ examples.js           예제 9종\n│     ├─ router.js             A* 직교 자동 배선\n│     ├─ wire-move.js · wire-points.js  수동 경로·꺾임점·경유점 편집 미리보기\n│     ├─ editing.js            그룹 이동·정렬·복사·붙여넣기\n│     ├─ move.js · drag-planner.js · drag-worker.js  드래그 미리보기와 Worker\n│     ├─ project-state.js      RecoveryStore(저장·임시 사본), simulationSignature\n│     ├─ waveform.js · viewport.js · symbols.js · schematic.js · share-design.js\n│     └─ package.json          빈 파일(엔진 지문에 포함)\n├─ scripts/ verify.ps1 · wordpress-check.ps1 · preview.mjs   (패키지 제외)\n└─ tests/  *.mjs · *.php · fixtures/*.json …                  (패키지 제외)"
+   },
+   {
+    "h3": "주요 클래스·함수"
+   },
+   {
+    "h4": "PHP"
+   },
+   {
+    "table": {
+     "head": [
+      "클래스/함수",
+      "파일",
+      "책임",
+      "주요 메서드"
+     ],
+     "rows": [
+      [
+       "`Plugin`",
+       "`oj-logic-lab/src/Core/Plugin.php`",
+       "부트와 활성화 검사",
+       "`boot()`, `activate(bool $networkWide)`"
+      ],
+      [
+       "`Registration`",
+       "`oj-logic-lab/src/Addon/Registration.php`",
+       "플랫폼 등록 전부",
+       "`register()`, `build(AddonRegistrationGatewayV1)`"
+      ],
+      [
+       "`PageHandler`",
+       "`oj-logic-lab/src/Addon/PageHandler.php`",
+       "`AddonPageHandlerV1` 구현, 학습 페이지 HTML",
+       "`handle(AddonPageRequestV1)`"
+      ],
+      [
+       "`PracticeTemplates`",
+       "`oj-logic-lab/src/Addon/PracticeTemplates.php`",
+       "`AddonPracticeTemplateV1` 생성(종류 `oj-logic-lab`, 경로, 자산 루트, 교사 판정, sources·snapshot·validate 콜백)",
+       "`host()`, `register()`, `sources()`, `snapshot()`, `validate()`"
+      ],
+      [
+       "`ParticipationResources`",
+       "`oj-logic-lab/src/Addon/ParticipationResources.php`",
+       "부모 평가용 자료 해석과 페이지 가드",
+       "`resolve()`, `guard()`, `revision()`, `parentFingerprint()`, `parentKey()`"
+      ],
+      [
+       "`WordPressPracticeTemplate`(플랫폼)",
+       "`oj-integration-rebuild/oj-platform/src/Kernel/WordPress/WordPressPracticeTemplate.php`",
+       "설계 저장·읽기·URL 발급·티켓 검증·공유 제공자",
+       "`saveStart`, `restore`, `pack`, `pageState`, `workspace`, `controls`, `providers`"
+      ]
+     ]
+    }
+   },
+   {
+    "h4": "JavaScript"
+   },
+   {
+    "table": {
+     "head": [
+      "클래스/함수",
+      "파일",
+      "책임",
+      "주요 메서드"
+     ],
+     "rows": [
+      [
+       "`LogicLab`",
+       "`oj-logic-lab/resources/js/app.js`",
+       "루트별 앱 인스턴스. 상태(project, selection, history, future, running, zoom 0.8, view), 100ms 타이머, 렌더링",
+       "`shell`, `bind`, `update`, `renderCanvas`, `mutate`, `say`, `fit`, `download`, `trimHistory`"
+      ],
+      [
+       "`LabTools`",
+       "`oj-logic-lab/resources/js/tools-ui.js`",
+       "분석·과제·부품·시나리오·커서·SVG 대화상자, 이슈 요약",
+       "`refresh`, `open`, `practice`, `forget`"
+      ],
+      [
+       "`Engine`",
+       "`oj-logic-lab/resources/js/engine.js`",
+       "이벤트 큐 시뮬레이터",
+       "`push`, `advanceTo`, `step`, `next`, `setInput`, `evaluate`, `schedule`, `scheduleState`, `record`, `rebind`, `value`, `input`"
+      ],
+      [
+       "`BeginnerEngine`",
+       "`oj-logic-lab/resources/js/modes.js`",
+       "이상적 논리 사본, 수동 클록",
+       "`pulse`, `setInput`, `rebind`"
+      ],
+      [
+       "`validateProject`",
+       "`oj-logic-lab/resources/js/model.js`",
+       "불러오기·복원 공통 정규화",
+       "-"
+      ],
+      [
+       "`compileProject`·`makeComponent`·`componentNode`",
+       "`oj-logic-lab/resources/js/compile.js`",
+       "부품 펼치기·정의 생성",
+       "-"
+      ],
+      [
+       "`routeCircuit`",
+       "`oj-logic-lab/resources/js/router.js`",
+       "배선 경로·선분·접속점·실패 목록",
+       "-"
+      ],
+      [
+       "`diagnose`·`truthTable`·`tableCSV`·`feedbackNodes`",
+       "`oj-logic-lab/resources/js/analysis.js`",
+       "검사와 표",
+       "-"
+      ],
+      [
+       "`EXERCISES`·`exerciseProject`·`gradeExercise`",
+       "`oj-logic-lab/resources/js/exercises.js`",
+       "과제",
+       "-"
+      ],
+      [
+       "`RecoveryStore`·`simulationSignature`",
+       "`oj-logic-lab/resources/js/project-state.js`",
+       "저장·임시 사본·백업, 시뮬레이션 영향 판정",
+       "`draft`, `backups`, `archive`, `schedule`, `flush`, `save`, `dirty`"
+      ],
+      [
+       "`DragPlanner`·`previewMove`",
+       "`oj-logic-lab/resources/js/drag-planner.js`",
+       "Worker 요청 1개 + 최신 위치 1개만 유지(무한 대기열 없음)",
+       "`request`, `close`"
+      ],
+      [
+       "`schematicSVG`",
+       "`oj-logic-lab/resources/js/schematic.js`",
+       "회로도 SVG 문자열",
+       "-"
+      ],
+      [
+       "`bindTeacherDesign`",
+       "`oj-logic-lab/resources/js/share-design.js`",
+       "수업 자료 저장 버튼",
+       "-"
+      ]
+     ]
+    }
+   },
+   {
+    "h4": "장치 정의(model.js `TYPES`)"
+   },
+   {
+    "table": {
+     "head": [
+      "그룹",
+      "타입(이름) · 입력 → 출력"
+     ],
+     "rows": [
+      [
+       "입력 · 출력",
+       "`SWITCH`(입력 스위치) → Q · `CLOCK`(클록) → Q · `ZERO`/`ONE`(상수) → Q · `LED` A → · `PROBE` A →"
+      ],
+      [
+       "논리게이트",
+       "`AND` `OR` `NAND` `NOR` `XOR` `XNOR` A,B → Q · `NOT` `BUF` A → Q · `TRI`(3상) A,EN → Q"
+      ],
+      [
+       "조합회로",
+       "`MUX`(2:1) A,B,S → Q · `DEMUX`(1:2) A,S → Y0,Y1 · `HA` A,B → S,C · `FA` A,B,CI → S,CO"
+      ],
+      [
+       "플립플롭 · 래치",
+       "`DFF` D,CLK,RST · `JKFF` J,K,CLK,RST · `TFF` T,CLK,RST · `SRFF` S,R,CLK,RST · `DLATCH` D,EN,RST · `SRLATCH` S,R,RST → 모두 Q,QB"
+      ],
+      [
+       "버스 · 다중 비트",
+       "`BUS_IN` → Q · `BUS_OUT` A → · `JOIN` B0..Bn-1 → Q · `SPLIT` A → B0..Bn-1 · `WADD` A,B,CI → Q,CO · `WREG` D,CLK,RST → Q,QB"
+      ],
+      [
+       "내 부품",
+       "`CUSTOM` 포트 I0..·O0.. (정의의 inputs/outputs)"
+      ]
+     ]
+    }
+   },
+   {
+    "p": "새 장치 기본 config: `delay 2, initial 0, value 0, period 40, duty 50, phase 0, edge rising, setup 1, hold 1, width`(버스 그룹 4, 나머지 1). 장치 폭 120px, 입력 핀은 왼쪽 x, 출력 핀은 x+120, 핀 y는 `y + (순번+1)*24`. CLK·RST·EN·S·CI·CO와 JOIN 입력·SPLIT 출력은 항상 1비트."
+   },
+   {
+    "h4": "시뮬레이션 알고리즘(engine.js)"
+   },
+   {
+    "ol": [
+     "생성: `compileProject`로 부품을 펼쳐 평면 회로를 만들고, 초보 모드면 모든 장치를 `delay/setup/hold=0, edge=rising`, CLOCK을 `manualClock` 스위치로 바꿉니다. 표·채점용 `initialState`가 있으면 초기 Q를 덮어씁니다.",
+     "초기화: 모든 출력은 X, 순차 장치의 Q=초기값·QB=반전, SWITCH·BUS_IN은 저장 값, ONE=1, ZERO·CLOCK=0. 각 장치를 한 번 평가하고 CLOCK마다 `phase` 시각에 상승 이벤트를 넣습니다. 고급 모드면 `stimuli`를 `source` 이벤트로 넣습니다.",
+     "이벤트 큐: (time, serial) 순 이진 삽입. 종류 `source`(입력 변경), `clock`(클록 토글), `output`(게이트 출력), `state-output`(순차 출력, epoch 포함). 20,000개 초과 시 fault.",
+     "`advanceTo(target, deadline)`: 같은 시각 이벤트를 한 배치로 꺼내 출력 값을 반영하고, 바뀐 출력의 fanout 장치를 모아 바뀐 입력 핀 집합과 함께 `evaluate`. 같은 시각 반복이 10,000회를 넘으면 조합 피드백 fault. 시각이 바뀔 때만 deadline으로 양보. 끝나면 `now=target`.",
+     "클록: 상승 이벤트 처리 시 `high = clamp(round(period*duty/100), 1, period-1)` 뒤 하강, 하강 뒤 `period-high`에 상승을 다시 예약.",
+     "조합 장치: `combinational()` 4값 논리(AND는 0 우선, OR는 1 우선, XOR은 X 전파, MUX는 S가 X여도 A=B면 그 값, TRI는 EN=0이면 Z, BUF는 Z→X). 다중 비트는 비트별 계산. 결과는 `now+delay`에 `output` 이벤트. **관성 지연**: 출력별 대기 이벤트를 하나만 두고, 다른 값이 오면 이전 대기 이벤트를 큐에서 지웁니다(짧은 펄스 소거).",
+     "순차 장치: RST=1 → Q=0, RST가 X·Z → Q=X(미연결 RST는 0). 플립플롭은 선택한 에지에서 D/T/JK/SR 규칙으로 Q를 정하고, 에지 직전 `setup`ns 안에 데이터 입력이 바뀌었으면 setup 위반, 마지막 에지 후 `hold`ns 안에 바뀌면 hold 위반 → Q=X와 경고. D 래치는 EN=1 투명, SR 래치는 11=X. 결과는 `scheduleState`가 내부 상태를 즉시 바꾸고 `now+delay`(tCQ)에 `state-output`을 예약. 리셋·위반은 epoch를 올려 이전 대기 캡처를 무효화합니다.",
+     "기록: 매 배치 후 표시 회로의 출력 핀(출력 없는 장치는 입력 핀) 값이 바뀌면 `{time,value}` 추가, 같은 시각이면 교체, 한도 초과 시 오래된 것부터 삭제.",
+     "실행: `LogicLab`이 100ms마다 `running`이면 `engine.step(settings.speed)` 후 화면만 갱신. fault면 정지. 스텝 버튼은 `settings.step`ns, 다음 이벤트는 큐 첫 시각까지."
+    ]
+   },
+   {
+    "h4": "초보 모드 클록과 표·채점"
+   },
+   {
+    "ul": [
+     "`BeginnerEngine.pulse()`: 수동 클록 전부에 값 1 → `now+1`, 값 0 → 다시 `now+1`을 한 배치로 넣어 진행하므로 장치 순서와 무관하게 같은 에지 전 상태를 샘플링. `cycles` 증가.",
+     "입력 변경은 원본 프로젝트의 스위치 값에도 반영(이름·스위치 변경은 원본에 남음), 고급 타이밍은 원본에 보존.",
+     "`truthTable`: 시나리오 제거 → 펼친 회로에 조합 피드백이 있으면 거절 → 입력 비트+상태 비트 ≤ 8 → 플립플롭이 있으면 CLOCK 장치에서 CLK까지 경로 확인 → 출력은 LED·PROBE·BUS_OUT, 없으면 연결 안 된 출력 핀 → 상태(바깥 루프)×입력(안쪽 루프) 조합마다 사본을 만들어 `BeginnerEngine` 실행, 상태가 있으면 `pulse()` 한 번 → 행 `{values, initial, next, outputs}`. 마지막 입력 장치가 최하위 비트.",
+     "`gradeExercise`: 필수 입출력 장치 id·type이 남아 있어야 함. 조합 과제는 모든 입력 조합에서 기대값 비교, `dff`는 클록 전 유지·클록 저장·비동기 리셋 7단계, `counter`는 클록 4회 진행 후 01·10·11 각 상태에서 리셋·해제 확인. 실패 메시지 최대 12개, `{passed, checks, failures}`."
+    ]
+   },
+   {
+    "h4": "자동 배선 알고리즘(router.js)"
+   },
+   {
+    "ol": [
+     "장치 사각형 안의 12px 격자점을 막힘으로 표시. 각 배선의 출력 핀→+12px, 입력 핀−12px 짧은 고정 구간을 그 신호(net = `출력노드:핀`) 단말로 예약.",
+     "수동 경로(`path`)를 먼저 '척추'로 예약. 경유점은 다른 신호 단말과 겹치면 실패. 척추 선분은 격자·영역 안·막힘 없음·다른 신호의 같은 방향 점유 없음·다른 신호와의 교차점에서 꺾임 없음을 만족해야 함.",
+     "A* 탐색: 상태 = (점, 진행 방향). 이동 비용 1(같은 신호가 이미 쓴 선분은 0.35), 꺾임 +0.7, 다른 신호와의 직각 교차 +3. 다른 신호의 같은 선분·같은 방향 점 통과 금지, 교차점에서 꺾기 금지. 휴리스틱 = 맨해튼/12 × 0.35(원래 시트 밖 장거리면 1.05). 방문 18만 회 제한. 먼저 원래 시트(2400×1440) 안에서, 실패하면 전체 작업 영역에서 다시 찾음.",
+     "배선 처리 순서: net 키 정렬. 척추가 있으면 시작→척추 첫 점, 척추 끝→끝을 따로 탐색해 잇습니다. 못 찾으면 `failures`에 넣고 선을 그리지 않음.",
+     "출력: 물리 선분을 net·방향·고정 좌표별로 합쳐 `segments`(SVG path `d`), 같은 신호의 차수 3 이상 점은 `junctions`(접속점), 가로 선분이 다른 신호의 세로 선분과 만나는 점에 반원 점프(`H x-5 Q x,y-10 x+5,y`)."
+    ]
+   },
+   {
+    "h4": "편집·저장 흐름(app.js)"
+   },
+   {
+    "ul": [
+     "모든 변경은 `mutate(fn, resetsSimulation)`로: 스냅샷을 history에 넣고 future를 비우며 `trimHistory`(60개·12 MiB)로 자름. 변경 전후 `simulationSignature`(장치 id·type·config, 배선 from/to, 부품, 시나리오, 모드)가 같으면 `engine.rebind()`로 시간·상태 유지, 다르면 새 엔진(0ns).",
+     "드래그 미리보기는 프레임당 한 번, 격자 위치가 바뀔 때만 경로 재계산. 겹침·통로 없음이면 마지막 유효 배치 유지 + `ll-drag-invalid` 빨간 테두리, 놓으면 원위치 복원, Esc 취소. 큰 회로는 `DragPlanner` Worker(`group`/`route`/`point` 세 종류).",
+     "확정 편집 후 `RecoveryStore.schedule()`가 0.5초 뒤 `:draft`에 기록, 창을 떠나거나 루트가 사라지면 `flush()`. 저장 버튼은 `save()`로 확정 키에 쓰고 draft도 갱신. 새 회로·예제·파일 전환 전에는 `archive()`로 최근 3개 보관."
+    ]
+   },
+   {
+    "h3": "REST 엔드포인트"
+   },
+   {
+    "p": "해당 없음: 이 애드온은 `register_rest_route`를 쓰지 않습니다. 회로 저장·시뮬레이션 API가 없고 작업 중 서버 요청을 만들지 않습니다. 페이지는 플랫폼 애드온 경로로 제공됩니다."
+   },
+   {
+    "table": {
+     "head": [
+      "메서드",
+      "경로",
+      "권한 검사",
+      "요청",
+      "응답",
+      "근거"
+     ],
+     "rows": [
+      [
+       "GET",
+       "`/oj-addons/oj-logic-lab/learn`",
+       "플랫폼: 공개 페이지 권한 `oj_logic_lab_learn`. 애드온: `pageState` 티켓 검증, 참여 가드",
+       "선택 쿼리 `lab_ref`, `lab_owner`, `lab_ticket`(nonce `oj-logic-lab:<owner>:<ref>`)",
+       "200 실습 페이지(immersive) / 403 '접근 제한' / 403·409·423·503 '평가 참여 제한'",
+       "`oj-logic-lab/src/Addon/PageHandler.php`"
+      ]
+     ],
+     "caption": "플랫폼 라우터가 처리하는 애드온 페이지 경로"
+    }
+   },
+   {
+    "h3": "AJAX·폼 액션"
+   },
+   {
+    "table": {
+     "head": [
+      "액션",
+      "nonce",
+      "권한 검사",
+      "입력",
+      "결과",
+      "근거"
+     ],
+     "rows": [
+      [
+       "`wp_ajax_oj_logic_save_design` (로그인 사용자만)",
+       "`check_ajax_referer('oj_logic_save_design','nonce')`",
+       "`saveStart` → `check()`: 현재 사용자 = actor, `oj_access_console` + `oj_logic_lab_learn`",
+       "`project`(JSON 문자열, `wp_unslash`)",
+       "성공 `{ref,url}` / 실패 422 `회로 설계와 교사 권한을 확인하세요.`",
+       "`oj-logic-lab/src/Addon/PracticeTemplates.php`"
+      ]
+     ]
+    }
+   },
+   {
+    "p": "공유 실습 자료의 업로드·다운로드(`data-oj-share-kind`, `data-oj-share-ref`)는 플랫폼 공유 UI가 처리하며 이 애드온은 `oj_assessment_share_providers_v2` 필터로 제공자만 등록합니다(`can_import`, `export`=pack, `import`=restore, `from_workspace`, `to_workspace`). 업로드는 엔진 지문이 같고 첨부 파일이 없을 때만 받습니다."
+   },
+   {
+    "h3": "훅·필터·플랫폼 계약"
+   },
+   {
+    "table": {
+     "head": [
+      "종류",
+      "이름",
+      "내용",
+      "근거"
+     ],
+     "rows": [
+      [
+       "활성화 훅",
+       "`register_activation_hook` → `Plugin::activate`",
+       "네트워크 활성화·PHP<8.3·플랫폼<2.18.0·API<1.17.0이면 `wp_die`",
+       "`oj-logic-lab/src/Core/Plugin.php`"
+      ],
+      [
+       "액션",
+       "`oj_platform_register_addons`",
+       "`Registration::build`로 매니페스트 등록",
+       "`oj-logic-lab/src/Addon/Registration.php`"
+      ],
+      [
+       "필터",
+       "`oj_platform_unprivileged_addon_capabilities`",
+       "`AddonCapabilityKeyV1::wordpress('oj_logic_lab_learn')` 추가",
+       "`oj-logic-lab/src/Addon/Registration.php`"
+      ],
+      [
+       "필터",
+       "`oj_assessment_share_providers_v2`",
+       "실습 템플릿 공유 제공자 추가",
+       "`oj-logic-lab/src/Addon/PracticeTemplates.php`"
+      ],
+      [
+       "액션",
+       "`init`",
+       "`oj_lab_design` 글 유형 등록(조건부)",
+       "`oj-logic-lab/src/Addon/PracticeTemplates.php`"
+      ],
+      [
+       "액션",
+       "`wp_ajax_oj_logic_save_design`",
+       "수업 자료 저장",
+       "`oj-logic-lab/src/Addon/PracticeTemplates.php`"
+      ]
+     ]
+    }
+   },
+   {
+    "h4": "Addon API 등록 내용"
+   },
+   {
+    "table": {
+     "head": [
+      "등록",
+      "값"
+     ],
+     "rows": [
+      [
+       "`manifest`",
+       "키 `oj_logic_lab`, 버전 `OJ_LOGIC_LAB_VERSION`, 플랫폼 `>=2.18.0 <3.0.0`, API `^1.17`, 설명 '논리회로·컴퓨터구조 타이밍 실습', 문서 `oj-logic-lab/README.md`"
+      ],
+      [
+       "`capability`",
+       "`oj_logic_lab_learn` · '논리회로 실습 참여' · 범위 `learner`"
+      ],
+      [
+       "`assetBundle`",
+       "`addon.oj_logic_lab.ui` · 핸들 `oj-logic-lab-ui` · CSS `resources/css/logic-lab.css` · JS `resources/js/bootstrap.js` · 버전 1.2.0"
+      ],
+      [
+       "`publicPage`",
+       "`addon.oj_logic_lab.learn` · `/oj-addons/oj-logic-lab/learn` · `PageHandler` · 권한 `oj_logic_lab_learn` · 자산 `addon.oj_logic_lab.ui`"
+      ],
+      [
+       "`publicMenu`",
+       "`addon.oj_logic_lab.menu` · '논리회로 실습' · 그룹 `practice`(실습) · 페이지 `addon.oj_logic_lab.learn` · 권한 `oj_logic_lab_learn` · 순서 77 · 대상 `learner`"
+      ],
+      [
+       "`registerLearningWorkspace`",
+       "'논리회로 실습', 템플릿 `workspace(...)` 콜백(없으면 `AddonPracticeWorkspaceV1::page`), 세 번째 인자 `false`"
+      ],
+      [
+       "`chatContextProvider`",
+       "`addon.oj_logic_lab.chat`, 페이지 `addon.oj_logic_lab.learn`, workspace 콜백 '논리회로 실습' + 안내문 + 필드 `circuit`·`signals`·`warnings`(모두 text)"
+      ],
+      [
+       "`registerParticipationResources`",
+       "`ParticipationResources::resolve`"
+      ],
+      [
+       "`onReady`",
+       "런타임 문맥을 `ParticipationResources::$runtime`에 보관(참여 게이트웨이 접근용)"
+      ]
+     ]
+    }
+   },
+   {
+    "h4": "평가 참여 자원 해석(`resolve`)"
+   },
+   {
+    "ol": [
+     "공통: actor가 현재 사용자이고 `oj_logic_lab_learn`을 가져야 함(아니면 403). 템플릿 호스트가 없으면 503.",
+     "`choices`: 교사(`allowed`)만. 커서는 `''` 또는 0~999999 정수, 20개씩 `workspace(scope=choices)` 결과를 `pack`해 참조·제목·URL 목록과 `nextCursor` 반환.",
+     "그 밖의 작업은 `resource.source='oj-logic-lab'`, `kind='workspace'`, 문자열 id 필요. id가 `workbench`면 기본 반가산기. 교사가 `resolve`·`open`이면 자기 소유 자료만 `pack`.",
+     "학생 경로: `authorizedParentResource` 증명이 있어야 함 — `classId`≥1, `ref`=id, `parentContext.student`=actor, 참조 5필드 일치, 부모 문맥 `source`·`assignment`·`deployment`가 비어 있지 않고 scope와 일치, `url` 경로가 학습 경로이고 호스트 없음, 쿼리 `lab_ref`=id·`lab_owner`=증명의 `ownerId`, `pageState(query)` 성공.",
+     "판 검증: 요청의 `revision`·`operations`가 현재 계산값과 다르면 409 '실습의 실행 버전 또는 시작 자료가 바뀌었습니다.'",
+     "`request`: GET이고 경로가 학습 경로이며, workbench는 `lab_ref` 없음, 자료는 `lab_ref`·`lab_owner` 일치일 때 `requestAllowed=true`, `operation='view'`."
+    ]
+   },
+   {
+    "p": "`guard()`는 참여 게이트웨이가 있으면 `gateway->guard(사용자, {kind:'route', key, method:'GET', path, parameters, query})` 결과가 `allowed:true`가 아니면 그 메시지·상태(기본 423)로 예외. `parentKey()`는 관리 중인 가드에서 부모 참여가 `active`이고 학생 본인일 때 `parentFingerprint`(부모 문맥 5필드 + 자원 5필드 sha256)를 돌려줍니다."
+   },
+   {
+    "h3": "권한 검사"
+   },
+   {
+    "table": {
+     "head": [
+      "권한",
+      "허용 행동",
+      "검사 위치"
+     ],
+     "rows": [
+      [
+       "`oj_logic_lab_learn`",
+       "학습 페이지 열기, 실습 메뉴 표시",
+       "플랫폼 라우터·메뉴(`publicPage`·`publicMenu` 등록값)"
+      ],
+      [
+       "`oj_logic_lab_learn`",
+       "참여 자원 해석 전제",
+       "`ParticipationResources::actor()`"
+      ],
+      [
+       "`oj_access_console` + `oj_logic_lab_learn`",
+       "교사 판정: 수업 자료 저장 버튼·공유 컨트롤, 자료 선택 목록, 자기 자료 열기, 업로드",
+       "`PracticeTemplates::host()` 교사 콜백 → `WordPressPracticeTemplate::allowed/check`"
+      ],
+      [
+       "티켓 nonce `oj-logic-lab:<owner>:<ref>`",
+       "수업 자료 URL로 시작 회로 받기(학생은 배정받은 URL만)",
+       "`WordPressPracticeTemplate::pageState` (실패 시 403 '수업 화면에서 이 실습을 다시 열어 주세요.')"
+      ],
+      [
+       "AJAX nonce `oj_logic_save_design`",
+       "수업 자료 저장 요청 위조 방지",
+       "`check_ajax_referer`"
+      ],
+      [
+       "부모 평가 참여 상태",
+       "평가 중 허용 화면만 열기",
+       "`ParticipationResources::guard()`"
+      ]
+     ]
+    }
+   }
+  ],
+  "flows": [
+   {
+    "h3": "교사 흐름"
+   },
+   {
+    "h4": "수업 자료 만들기"
+   },
+   {
+    "ol": [
+     "플랫폼 **실습 › 논리회로 실습**(`/oj-addons/oj-logic-lab/learn`)을 엽니다.",
+     "회로를 만들거나 **프로젝트·예제**에서 예제·JSON을 불러옵니다. 과제 회로라면 시도 횟수·통과는 저장 때 초기화됩니다.",
+     "**프로젝트·예제** 대화상자 아래 '공유 실습 자료'와 **현재 회로를 수업 자료로 저장** 버튼을 누릅니다 → JS가 `validateProject` 후 `admin-ajax.php`에 `oj_logic_save_design` POST.",
+     "성공하면 응답 `url`(티켓 포함)로 이동해 저장된 시작 회로를 확인합니다. 실패하면 대화상자 아래 `[data-file-error]`와 상태 문구에 오류를 표시합니다.",
+     "수업·평가 구성에서 학습 작업 공간 선택 목록(기본 반가산기 + 내 설계, 최신순)으로 자료를 고르고 그룹에 배포합니다.",
+     "다른 교사와 나누려면 '공유 실습 자료'의 **다운로드**로 파일을 받고, 받는 교사가 **실습 업로드**합니다(엔진 판이 같아야 함)."
+    ]
+   },
+   {
+    "h4": "수업 진행"
+   },
+   {
+    "ol": [
+     "초보/고급 모드와 예제를 수업 목표에 맞게 안내합니다(모드는 회로 JSON에 저장).",
+     "학생의 회로 결과는 서버에 남지 않으므로 필요하면 학생에게 JSON·CSV·SVG를 내보내 별도 제출 경로로 내게 합니다.",
+     "평가 안에서 실습을 쓰는 경우 부모 평가의 참여 규칙에서 실제 배정한 자료를 고르고, 참여 현황은 부모 평가 화면에서 확인합니다."
+    ]
+   },
+   {
+    "h3": "학생 흐름"
+   },
+   {
+    "h4": "자유 실습"
+   },
+   {
+    "ol": [
+     "메뉴 **논리회로 실습** → 저장 회로가 있으면 자동 복원, 임시 사본이 있으면 복구 배너(**이전 작업 복구** / **사본 보관하고 닫기**), 없으면 반가산기 예제.",
+     "라이브러리에서 장치를 클릭(보이는 빈 곳에 추가)하거나 캔버스로 드래그합니다.",
+     "출력 핀에서 입력 핀으로 끌어 배선합니다. 자동 경로가 그려지고 실패하면 '배선 통로가 부족합니다…' 문구.",
+     "초보 모드: 입력 카드의 0/1을 눌러 출력 카드를 확인, 클록 회로는 **클록 한 번**. 고급 모드: **실행**/Space, 스텝, **다음 이벤트**, 파형 관찰.",
+     "**회로 검사**로 문제를 확인하고 **해당 장치·핀 보기**로 이동해 고칩니다.",
+     "**저장**(브라우저 확정 저장) 또는 **프로젝트·예제 › 회로 JSON 내보내기**."
+    ]
+   },
+   {
+    "h4": "실습 과제"
+   },
+   {
+    "ol": [
+     "초보 모드 도구 줄 **실습 과제** → 과제 선택 → **과제용 회로 열기**(첫 시작 시 현재 회로를 `:practice-return`에 보관).",
+     "입력·출력만 있는 회로에 게이트와 배선을 직접 추가합니다. 힌트는 단계별로 하나씩 엽니다.",
+     "**정답 검사** → 통과면 '통과! N개 조건을 모두 만족합니다.', 실패면 조건별 실제값·정답 목록. 시도 횟수 증가.",
+     "구조·타이밍을 바꾸면 통과 표시가 해제됩니다. **원래 회로로 돌아가기**로 과제 전 회로를 복원합니다."
+    ]
+   },
+   {
+    "h4": "배정된 수업 자료"
+   },
+   {
+    "ol": [
+     "수업·평가 화면의 링크(`lab_ref`·`lab_owner`·`lab_ticket`)로 엽니다. 다른 학생 링크나 만료된 티켓이면 403 '수업 화면에서 이 실습을 다시 열어 주세요.'",
+     "시작 회로가 열리고 저장 키는 자료별로 분리됩니다. 평가 중이면 참여 가드가 허용하지 않은 경우 '평가 참여 제한' 화면."
+    ]
+   },
+   {
+    "h3": "운영자 흐름"
+   },
+   {
+    "ol": [
+     "`_release-kit\\release.cmd package -Plugin oj-logic-lab`로 만든 ZIP(`_releases/latest/packages/`)을 WordPress 플러그인 업로드로 설치·활성화합니다(사이트별, 네트워크 활성화 금지).",
+     "플랫폼 콘솔 **역할과 권한 › 애드온 권한**에서 학생 역할에 '논리회로 실습 참여'를 줍니다. 교사는 콘솔 접근 + 같은 권한이 필요합니다.",
+     "업데이트는 새 ZIP 업로드로 덮어씁니다. 엔진 JS가 바뀌면 이전 수업 자료는 교사가 다시 저장·확인해야 합니다.",
+     "삭제 전 학생에게 브라우저 회로를 JSON으로 내보내거나 도움말 **이 브라우저의 저장 회로 삭제**를 안내합니다."
+    ]
+   },
+   {
+    "h3": "상태 전이"
+   },
+   {
+    "h4": "시뮬레이션 실행 상태"
+   },
+   {
+    "table": {
+     "head": [
+      "상태",
+      "뜻",
+      "들어오는 조건",
+      "나가는 전이"
+     ],
+     "rows": [
+      [
+       "일시 정지(0ns)",
+       "새 엔진, 시각 0",
+       "로드·회로/입력 이력/타이밍 변경·모드 전환·초기화",
+       "실행 → 실행 중, 스텝/다음 이벤트 → 일시 정지(t>0)"
+      ],
+      [
+       "실행 중",
+       "100ms마다 `speed`ns 진행",
+       "**실행** 또는 Space(고급)",
+       "정지 → 일시 정지, fault → 오류 정지, 구조 변경 → 일시 정지(0ns)"
+      ],
+      [
+       "일시 정지(t>0)",
+       "시간 유지",
+       "정지·스텝·다음 이벤트·시나리오 실행",
+       "배치·주석·파형 보기 변경은 유지, 구조 변경은 0ns"
+      ],
+      [
+       "오류 정지(fault)",
+       "이벤트 한도·델타 사이클 초과",
+       "엔진 fault",
+       "초기화 또는 회로 수정 → 0ns"
+      ]
+     ]
+    }
+   },
+   {
+    "code": "[0ns 정지] --실행--> [실행 중] --정지--> [t>0 정지]\n    ^  \\--스텝/다음 이벤트--> [t>0 정지]      |\n    |                         ^ 배치·주석 변경(유지)\n    +--- 구조·입력이력·타이밍 변경 / 모드 전환 / 초기화 ---+\n[실행 중] --fault--> [오류 정지] --초기화/수정--> [0ns 정지]"
+   },
+   {
+    "h4": "저장 상태 표시"
+   },
+   {
+    "table": {
+     "head": [
+      "상태",
+      "뜻",
+      "들어오는 조건",
+      "나가는 전이"
+     ],
+     "rows": [
+      [
+       "저장됨",
+       "현재 회로 = 확정 저장본",
+       "저장 버튼, 저장본 복원",
+       "편집 → 미저장"
+      ],
+      [
+       "미저장",
+       "확정본과 다름",
+       "편집",
+       "0.5초 대기 → 임시 저장 중"
+      ],
+      [
+       "미저장 · 임시 저장 중",
+       "draft 예약됨",
+       "`schedule()`",
+       "flush 성공 → 임시 사본 저장됨, 실패 → 오류 문구"
+      ],
+      [
+       "미저장 · 임시 사본 저장됨",
+       "draft에 기록 완료",
+       "flush 성공",
+       "저장 → 저장됨, 편집 → 임시 저장 중"
+      ],
+      [
+       "저장 실패",
+       "저장 공간 제한·초과",
+       "`setItem` 예외",
+       "JSON 내보내기 안내, 재시도"
+      ]
+     ]
+    }
+   },
+   {
+    "h4": "실습 과제"
+   },
+   {
+    "code": "(과제 없음) --과제용 회로 열기--> [진행 중 attempts=0]\n[진행 중] --정답 검사 실패--> [진행 중 attempts+1]\n[진행 중] --정답 검사 통과--> [통과 ✓ solved=true]\n[통과 ✓] --구조·타이밍 수정--> [진행 중]\n어느 상태든 --원래 회로로 돌아가기--> (과제 전 회로)"
+   },
+   {
+    "h4": "수업 자료(`oj_lab_design`)"
+   },
+   {
+    "code": "(없음) --저장/업로드--> [private 글, engine=현재 지문]\n[private] --엔진 JS 변경(플러그인 업데이트)--> [열 수 없음: 실행 버전 바뀜]\n수정·삭제 화면 없음(새 자료로 다시 저장)"
+   }
+  ],
+  "ui": [
+   {
+    "h3": "화면 목록"
+   },
+   {
+    "table": {
+     "head": [
+      "화면",
+      "사용자",
+      "D-015 틀(T1~T9,S1~S3)",
+      "경로/진입점",
+      "근거"
+     ],
+     "rows": [
+      [
+       "논리회로 실습 작업면",
+       "학생·교사",
+       "T7 실습실 (학생 보기는 S3 둘러보기·보기)",
+       "메뉴 실습 › 논리회로 실습, `/oj-addons/oj-logic-lab/learn`",
+       "`oj-logic-lab/resources/js/workbench-view.js`"
+      ],
+      [
+       "배정 자료 작업면",
+       "학생",
+       "T7 / S3",
+       "`…/learn?lab_ref=…&lab_owner=…&lab_ticket=…`",
+       "`oj-logic-lab/src/Addon/PageHandler.php`"
+      ],
+      [
+       "프로젝트 도구 대화상자",
+       "학생·교사",
+       "T7 안 모달",
+       "작업줄 **프로젝트·예제**",
+       "`oj-logic-lab/resources/js/app.js`"
+      ],
+      [
+       "분석·실습 도구 대화상자(진리표, 회로 검사, 실습 과제, 부품 저장, 내 부품함, 입력 시나리오, 파형 측정)",
+       "학생",
+       "T7 안 모달",
+       "도구 줄 버튼",
+       "`oj-logic-lab/resources/js/tools-ui.js`"
+      ],
+      [
+       "사용 안내 대화상자",
+       "학생",
+       "T7 안 모달",
+       "작업줄 ? 아이콘",
+       "`oj-logic-lab/resources/js/workbench-view.js`"
+      ],
+      [
+       "접근 제한·평가 참여 제한",
+       "학생",
+       "플랫폼 오류 페이지",
+       "티켓 실패 403 / 가드 거절 403·409·423·503",
+       "`oj-logic-lab/src/Addon/PageHandler.php`"
+      ],
+      [
+       "독립 미리보기",
+       "개발자",
+       "-",
+       "`node oj-logic-lab/scripts/preview.mjs` → `index.html`",
+       "`oj-logic-lab/scripts/preview.mjs`"
+      ]
+     ]
+    }
+   },
+   {
+    "p": "목록(T1)·배포 시트(T3)·제출 현황(T4)·보고서(T5)·설정(T9) 화면은 없습니다. 배포·평가는 부모 수업·평가 화면이 맡습니다."
+   },
+   {
+    "h3": "화면별 구조"
+   },
+   {
+    "h4": "실습 작업면 (넓은 화면 ≥ 1101px)"
+   },
+   {
+    "code": "┌ 회로 작업줄 ojp-workspace__header ─────────────────────────────────────────┐\n│ 회로 이름 [새 회로______]  저장됨      [저장] [프로젝트·예제] (?)          │\n│ [초보 모드|고급 모드]  입력을 바꾸면 출력이 바로 갱신됩니다.                │\n├ (복구 배너) 이전 작업의 임시 사본이 있습니다. [이전 작업 복구][사본 보관하고 닫기]┤\n├ 장치 148px ─┬ 회로·관측 ─────────────────────────────┬ 선택 속성 220~260px ┤\n│ 장치        │ ▸편집 도구  [작업 공간 넓히기]          │ 회로 확인 · N건      │\n│ [장치 검색] │ [▶실행][10 ns][다음 이벤트][↺]  ● 일시 정지 0 ns │ 선택 속성     │\n│ 선택하거나  │ [↶][🗑]          [−] 80% [+] [⛶]      │  이름·지연·초기 Q…  │\n│ 회로로 끌기 │ ┌ SVG 캔버스(격자, 장치, 배선) ──────┐ │ 시간 설정(고급)      │\n│ [SW][CLK]   │ │                                      │ │  스텝 간격 [10] ns   │\n│ [LED][AND]  │ │  빈 공간 드래그 · 휠 확대/축소 …     │ │  재생 속도 [20] ns/0.1초│\n│ ▸다른 장치도│ └──────────────────────────────────────┘ │  경고 목록           │\n│ 내 부품(고급)│ 장치 n · 배선 m   1 HIGH 0 LOW X 미정 Z   │                      │\n│             │ [진리표·상태표][회로 검사 0][실습 과제]…[회로도 SVG]│               │\n│             │ 입력과 출력(초보) / 타이밍 다이어그램(고급) │                      │\n│             │ 상태 메시지(aria-live)                    │                      │\n└─────────────┴───────────────────────────────────────────┴──────────────────────┘"
+   },
+   {
+    "ul": [
+     "작업줄: 회로 이름 입력(80자), 저장 상태(`[data-save-status]`, role=status), 주 행동 **저장**, **프로젝트·예제**, 도움말 아이콘. 모드 전환은 `aria-pressed` 두 버튼.",
+     "편집 도구 `<details>`: 전체 선택·복사·붙여넣기·왼쪽/위쪽/가로 중심 정렬·주석 추가·최근 작업 복구·다시 실행. 배선 선택 시 경유점 추가·선택한 점 삭제·자동 경로로 되돌리기가 속성 영역에 나타납니다.",
+     "실행 줄: 초보는 **클록 한 번**만(`data-beginner-only`), 고급은 실행·스텝·다음 이벤트(`data-advanced-only`). 초기화 아이콘과 현재 시각(ns, 고정폭 글꼴).",
+     "캔버스: `<svg role=application tabindex=0>`. 장치 본체·핀·라벨·기호(게이트·플립플롭 실제 기호: 클록 삼각형, 하강 에지 반전 원, QB 반전 출력), 배선(신호값에 따라 굵기·점선), 접속점, 점프, 주석, 선택 사각형.",
+     "하단 패널: 초보 **입력과 출력**(입력 카드 0/1 토글, 버스 값 입력, 출력 카드, 시작 안내), 고급 **타이밍 다이어그램**(범위 표시, CSV 내보내기, ◀ ▶ 파형 확대·축소·최신 시각 따라가기·관찰 신호 선택, A/B 커서).",
+     "상태: 빈 회로면 '첫 회로를 만들어 보세요' 빈 상태, JS 로딩 중 '논리회로 실습을 준비하고 있습니다.', JS 없으면 noscript 문구, 모듈 로드 실패 시 '실습을 불러오지 못했습니다. 페이지를 새로 고침해 주세요.'"
+    ]
+   },
+   {
+    "h4": "중간 폭 (768~1100px)과 작업 공간 넓히기"
+   },
+   {
+    "code": "┌ 작업줄 ─────────────────────────────────────────┐\n├ 장치 148px ┬ 회로·관측 ─────────────────────────┤\n│            │ 캔버스·입출력/파형                  │\n├────────────┴─────────────────────────────────────┤\n│ 선택 속성 (2열 그리드)  │ 시간 설정·경고          │\n└──────────────────────────────────────────────────┘"
+   },
+   {
+    "h4": "휴대폰 (390px)"
+   },
+   {
+    "code": "┌ 390px ─────────────────────┐\n│ 회로 이름 [________]        │\n│ 저장됨                      │\n│ [저장][프로젝트·예제](?)    │\n│ [초보 모드|고급 모드]       │\n│ [장치][회로·관측*][선택 속성]│  ← ll-mobile-views (768px 미만)\n├─────────────────────────────┤\n│ (선택한 한 영역만 표시)     │\n│  회로·관측: 실행 줄·캔버스  │\n│  ·입력과 출력/파형          │\n└─────────────────────────────┘"
+   },
+   {
+    "ul": [
+     "`bindLogicPanels`가 `ResizeObserver`로 루트 폭 768px 미만을 감지해 `data-logic-narrow=true`, 선택하지 않은 패널에 `hidden`.",
+     "장치 버튼을 누르거나 끌기 시작하면 놓기 전에 회로 영역으로 전환해 보드 크기를 측정, 클릭 후 캔버스에 초점(`preventScroll`).",
+     "영역 전환은 회로 배치와 실행 상태를 유지합니다."
+    ]
+   },
+   {
+    "h4": "대화상자"
+   },
+   {
+    "code": "┌ 프로젝트 도구 ───────── [닫기] ┐   ┌ (도구 제목) ───────── [닫기] ┐\n│ [회로 JSON 내보내기]           │   │ 오류 문구(role=status)         │\n│ [회로 JSON 불러오기]           │   │ 표 / 이슈 카드 / 과제 / 폼…    │\n│ 예제 회로 01~09 ↗              │   └────────────────────────────────┘\n│ [+ 빈 회로 만들기][저장한 회로 복원]│\n│ ▸공유 실습 자료(교사)          │   ┌ Logic Lab 사용 안내 ─── [×] ┐\n│ [현재 회로를 수업 자료로 저장] │   │ 1. … 사용법 목록              │\n│ 오류(role=alert)               │   │ [이 브라우저의 저장 회로 삭제]│\n└────────────────────────────────┘   └────────────────────────────────┘"
+   },
+   {
+    "ul": [
+     "진리표: 설명, **표 CSV 내보내기**, 스크롤 표(입력·현재 Q·다음 Q·출력·적용), 행마다 **입력만 적용**.",
+     "회로 검사: 이슈 카드(메시지·수정 방법·**해당 장치·핀 보기**), 없으면 '연결 누락·버스 폭·조합 피드백·현재 타이밍 위반이 발견되지 않았습니다.'",
+     "실습 과제: 과제 선택, **과제용 회로 열기**, **원래 회로로 돌아가기**, 목표·검사 횟수·상태, **정답 검사**, 힌트.",
+     "부품 저장: 이름, 입력 포트/출력 포트 체크와 포트 이름(20자). 내 부품함: 부품 카드(입력·출력·내부 장치 수, 캔버스에 추가, 삭제).",
+     "입력 시나리오: 시각(ns)·입력·값(`0 / 1 / 0xA / 0101`) + **변경 예약 추가**, 예약 표(시각·입력·값·삭제), **이 시각까지 실행**.",
+     "파형 측정: A·B 커서(ns) 입력, Δt 표시."
+    ]
+   },
+   {
+    "h3": "공통 컴포넌트와 상태"
+   },
+   {
+    "table": {
+     "head": [
+      "컴포넌트",
+      "클래스",
+      "비고"
+     ],
+     "rows": [
+      [
+       "작업면 틀",
+       "`ojp-workspace ojp-workspace--lab`, `__header`, `__body`, `__sidebar`, `__main`, `__inspector`, `__toolbar`, `__actions`, `__identity`",
+       "플랫폼 UI 키트 실습실 틀. `data-ui-rebuild=20261204`"
+      ],
+      [
+       "버튼",
+       "`ojp-button`, `--primary`, `--plain`, `--danger`, `ojp-icon-button`",
+       "아이콘 18px 선 SVG"
+      ],
+      [
+       "입력",
+       "`ojp-input`, `ojp-select`, `ojp-tabs`(모드)",
+       "-"
+      ],
+      [
+       "대화상자",
+       "`<dialog class=\"ll-dialog\">`, 배경 `--ojp-color-scrim`",
+       "브라우저 기본 모달(Esc 닫기)"
+      ],
+      [
+       "신호 색",
+       "`ll-high`(1, success), `ll-low`(0, tertiary), `ll-unknown`(X, warning), `ll-z`(Z, primary)",
+       "범례와 핀·배선·카드에 공통"
+      ],
+      [
+       "오류 표시",
+       "`ll-drag-invalid`, `ll-device-error`, `ll-pin-error`",
+       "danger 색 테두리"
+      ],
+      [
+       "드래그 고스트",
+       "`ll-drag-ghost`",
+       "`--ojp-z-overlay`"
+      ]
+     ]
+    }
+   },
+   {
+    "p": "CSS 변수는 루트 `.oj-logic-lab`에서 플랫폼 토큰으로 매핑합니다: `--ll-bg`=`--ojp-color-subtle`, `--ll-surface`=`--ojp-color-surface`, `--ll-border`=`--ojp-color-line`, `--ll-text`=`--ojp-color-ink`, `--ll-muted`=`--ojp-color-muted`, `--ll-accent`=`--ojp-color-primary`, `--ll-accent-soft`=`--ojp-color-accent-bg`, `--ll-green`=`--ojp-color-success`, `--ll-amber`=`--ojp-color-warning`, `--ll-red`=`--ojp-color-danger`, `--ll-low`=`--ojp-color-tertiary`, `--ll-node-shadow`=`--ojp-color-fill-2`. 글꼴은 `--ojp-font-sans`/`--ojp-font-mono`. 모든 선택자는 `.oj-logic-lab` 아래로 한정(UI 린트 D-010)."
+   },
+   {
+    "h3": "넓은 화면·휴대폰"
+   },
+   {
+    "table": {
+     "head": [
+      "폭(컨테이너 `logic-lab`)",
+      "배치",
+      "근거"
+     ],
+     "rows": [
+      [
+       "> 1100px",
+       "3열 `148px | minmax(0,1fr) | minmax(220px,260px)`, 간격 20px",
+       "`oj-logic-lab/resources/css/logic-lab.css`"
+      ],
+      [
+       "≤ 1100px 또는 `ll-expanded`",
+       "2열 `148px | 1fr`, 속성 영역은 아래 전체 폭 2열 그리드",
+       "`oj-logic-lab/resources/css/logic-lab.css`"
+      ],
+      [
+       "≤ 767px (390px 포함)",
+       "그리드 해제(block), 영역 전환 버튼 표시, 팔레트 `repeat(auto-fill,minmax(80px,1fr))`, 속성 1열",
+       "`oj-logic-lab/resources/css/logic-lab.css`"
+      ]
+     ]
+    }
+   },
+   {
+    "ul": [
+     "미디어 쿼리 대신 `container: logic-lab/inline-size` 컨테이너 쿼리를 써서 플랫폼 사이드바 폭과 무관하게 작업면 폭 기준으로 바뀝니다.",
+     "파형·표는 `overflow:auto; overscroll-behavior:contain` 가로 스크롤. 시나리오 폼은 `minmax(min(100%,160px),1fr)` 자동 열.",
+     "`prefers-reduced-motion: reduce`이면 팔레트 버튼 전환 효과 제거.",
+     "작업줄 격리 검증(`tests/workbar-verification.md`)은 1440·768·390·320px와 768px 200% 확대에서 가로 넘침과 작업줄-본문 거리를 측정합니다(실기기 측정 아님)."
+    ]
+   },
+   {
+    "h3": "다크 모드"
+   },
+   {
+    "p": "애드온 CSS에는 `prefers-color-scheme`이나 자체 다크 팔레트가 없고 hex 색도 0개입니다. 모든 면·선·글자·신호 색이 `--ojp-*` 토큰을 거치므로 플랫폼 테마가 다크 토큰을 주면 그대로 따라갑니다. 1인 신호 표시기 위 글자는 `--ll-surface`로 반전해 대비를 확보합니다."
+   },
+   {
+    "note": "예외: `app.js`의 배선 구분 색 배열(`#6879dc`, `#cd8052`, `#4b9d92`, `#aa6bbb`, `#4e98c3`, `#bd9c47`, `#cc6d86`)이 `--ll-net`으로 주입되어 테마와 무관합니다. 중간 명도라 양쪽 배경에서 보이지만 다크 모드 대비는 실제 화면으로 확인한 기록이 없습니다. 독립 미리보기 `index.html`은 배경 `#f3f5f8` 고정입니다."
+   }
+  ],
+  "ux": [
+   {
+    "h3": "UX 원칙"
+   },
+   {
+    "ul": [
+     "작업 중심·점진적 공개(AGENT.md 6-1): 첫 화면은 장치·캔버스·실행·입출력만. 예제·JSON·공유는 **프로젝트·예제** 모달, 분석·과제·부품·시나리오는 도구 줄 → 모달, 편집 명령은 접힌 **편집 도구**.",
+     "모드별 공개: `data-beginner-only`/`data-advanced-only`로 초보에게 타이밍 조작을 숨기고, 고급에게 진리표·과제 대신 부품·시나리오·파형 측정을 보입니다.",
+     "핵심 상태 상시 표시: 저장 상태, 실행 상태·현재 시각, 줌 %, 장치·배선 수, 회로 확인 N건 요약.",
+     "자동 스크롤 금지: 영역 전환 시 `focus({preventScroll:true})`, 캔버스 휠은 확대/축소로만 사용, 파형·표는 내부 스크롤.",
+     "안전한 실패: 잘못된 드롭·경로 편집은 원래 상태로 복원하고 이유를 말함. 새 형식 파일은 현재 회로를 바꾸지 않고 거절. 저장 실패 시 JSON 내보내기 안내.",
+     "키보드: 캔버스 Tab 선택, 방향키 이동, Enter 핀 연결, Delete/Backspace 삭제, Esc 취소, Ctrl/Cmd+Z·Shift+Z·A·C·V, Space 재생/정지. 대화상자는 `<dialog>` 기본 Esc 닫기.",
+     "알림 접근성: 메시지 `role=status aria-live=polite`, 파일 오류 `role=alert`, 캔버스 `aria-label`로 조작법 안내."
+    ]
+   },
+   {
+    "h3": "표준 용어 적용"
+   },
+   {
+    "table": {
+     "head": [
+      "표준 용어",
+      "이 제품에서 쓰는 곳",
+      "현재 코드 문구(다르면)"
+     ],
+     "rows": [
+      [
+       "배포",
+       "수업 자료를 학생 그룹에 보내기(부모 수업·평가 화면)",
+       "README '실제 배정한 실습 자료', 오류 '배정된 실습…'"
+      ],
+      [
+       "그룹",
+       "배포 대상(부모 화면)",
+       "-"
+      ],
+      [
+       "기록",
+       "파형 전이 기록",
+       "'전이 기록은 신호별 최대 3,000개'"
+      ],
+      [
+       "작업본 / 배포본",
+       "자유 실습 회로 / 수업 자료(`oj_lab_design`)",
+       "'수업 자료', '공유 실습 자료', '실습 설계'"
+      ],
+      [
+       "애드온 권한",
+       "`oj_logic_lab_learn` '논리회로 실습 참여'",
+       "-"
+      ],
+      [
+       "평가",
+       "이 제품은 점수를 만들지 않음. 과제는 '정답 검사'",
+       "'정답 검사', '통과'"
+      ],
+      [
+       "새로고침",
+       "모듈 로드 실패 안내",
+       "'페이지를 새로 고침해 주세요.'"
+      ],
+      [
+       "설정 구획",
+       "해당 없음(설정 화면 없음)",
+       "-"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "화면 문구"
+   },
+   {
+    "table": {
+     "head": [
+      "위치",
+      "실제 문자열"
+     ],
+     "rows": [
+      [
+       "페이지 제목·메뉴",
+       "논리회로 실습"
+      ],
+      [
+       "작업줄",
+       "회로 이름 · 저장 · 프로젝트·예제 · 사용 안내 · 초보 모드 · 고급 모드"
+      ],
+      [
+       "모드 설명(초보)",
+       "입력을 바꾸면 출력이 바로 갱신됩니다."
+      ],
+      [
+       "영역 전환",
+       "장치 · 회로·관측 · 선택 속성"
+      ],
+      [
+       "라이브러리",
+       "장치 · 장치 검색 · 선택하거나 회로로 끌기 · 다른 장치도 보기 · 내 부품 · 드래그하여 추가"
+      ],
+      [
+       "실행 줄",
+       "클록 한 번 · 실행 · 10 ns · 다음 이벤트 · 일시 정지"
+      ],
+      [
+       "편집",
+       "편집 도구 · 전체 선택 · 복사 · 붙여넣기 · 왼쪽 정렬 · 위쪽 정렬 · 가로 중심 정렬 · 주석 추가 · 최근 작업 복구 · 다시 실행 · 작업 공간 넓히기"
+      ],
+      [
+       "캔버스 힌트",
+       "빈 공간 드래그 · 휠 확대/축소 · 핀 선택으로 연결"
+      ],
+      [
+       "범례",
+       "1 HIGH · 0 LOW · X 미정 · Z 고임피던스"
+      ],
+      [
+       "도구 줄",
+       "진리표 · 상태표 · 회로 검사 · 실습 과제 · 현재 회로를 부품으로 · 내 부품함 · 입력 시나리오 · 파형 측정 · 회로도 SVG"
+      ],
+      [
+       "하단 패널",
+       "입력과 출력 · 타이밍 다이어그램 · CSV 내보내기 · 파형 확대 · 파형 축소 · 최신 시각 따라가기 · 관찰 신호 선택"
+      ],
+      [
+       "시작 안내",
+       "입력 스위치와 출력 LED를 추가하고 핀을 연결하세요. / ‘클록 한 번’을 눌러 … 값을 확인하세요."
+      ],
+      [
+       "시간 설정",
+       "스텝 간격 · 재생 속도 · ns / 0.1초 · 재생 속도는 실제 클록 주파수와 별개입니다."
+      ],
+      [
+       "저장 상태",
+       "저장됨 · 미저장 · 미저장 · 임시 저장 중 · 미저장 · 임시 사본 저장됨"
+      ],
+      [
+       "복구 배너",
+       "이전 작업의 임시 사본이 있습니다. · 이전 작업 복구 · 사본 보관하고 닫기"
+      ],
+      [
+       "프로젝트 도구",
+       "회로 JSON 내보내기 · 회로 JSON 불러오기 · 예제 회로 · 빈 회로 만들기 · 저장한 회로 복원"
+      ],
+      [
+       "교사",
+       "공유 실습 자료 · 실습 업로드 · 다운로드 · 실습 열기 · 현재 회로를 수업 자료로 저장"
+      ],
+      [
+       "과제",
+       "단계별 실습 과제 · 과제 선택 · 과제용 회로 열기 · 원래 회로로 돌아가기 · 정답 검사 · 통과 ✓ · 진행 중"
+      ],
+      [
+       "도움말",
+       "Logic Lab 사용 안내 · 이 브라우저의 저장 회로 삭제"
+      ],
+      [
+       "로딩",
+       "논리회로 실습을 준비하고 있습니다."
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "오류·빈 상태 문구"
+   },
+   {
+    "table": {
+     "head": [
+      "상황",
+      "문구",
+      "위치"
+     ],
+     "rows": [
+      [
+       "빈 회로",
+       "첫 회로를 만들어 보세요 / 장치를 추가하거나 프로젝트의 예제 회로를 엽니다.",
+       "캔버스"
+      ],
+      [
+       "검색 결과 없음",
+       "검색 결과가 없습니다.",
+       "라이브러리"
+      ],
+      [
+       "모듈 로드 실패",
+       "실습을 불러오지 못했습니다. 페이지를 새로 고침해 주세요.",
+       "`bootstrap.js`"
+      ],
+      [
+       "티켓 실패",
+       "접근 제한 / 수업 화면에서 이 실습을 다시 열어 주세요. (403)",
+       "PHP"
+      ],
+      [
+       "엔진 판 변경",
+       "실습 실행 버전이 바뀌었습니다. 교사가 자료를 다시 확인해 주세요.",
+       "플랫폼 템플릿"
+      ],
+      [
+       "평가 가드",
+       "평가 참여 제한 / 평가에 허용한 화면으로 돌아가세요.",
+       "PHP"
+      ],
+      [
+       "수업 자료 저장 실패",
+       "회로 설계와 교사 권한을 확인하세요.",
+       "AJAX 422"
+      ],
+      [
+       "새 형식 파일",
+       "더 새로운 회로 파일 형식입니다. 이 파일을 지원하는 버전에서 여세요. 현재 회로는 유지합니다.",
+       "불러오기"
+      ],
+      [
+       "한도",
+       "장치는 최대 100개까지 사용할 수 있습니다. / 배선은 최대 240개까지 사용할 수 있습니다. / 주석은 최대 100개입니다.",
+       "메시지"
+      ],
+      [
+       "배선",
+       "배선 통로가 부족합니다. 장치 간격을 넓힌 뒤 연결하세요. / 이미 연결된 입력입니다. 기존 연결을 삭제한 뒤 연결하세요. / 비트 수가 다릅니다. 같은 폭으로 맞추거나 버스 분리·결합 장치를 사용하세요.",
+       "메시지"
+      ],
+      [
+       "드롭 실패",
+       "이 위치에는 장치 또는 배선 통로가 겹칩니다. 원래 위치로 되돌렸습니다.",
+       "메시지"
+      ],
+      [
+       "시뮬레이션 한도",
+       "이벤트 대기열 한도를 초과했습니다. 클록 주기를 늘리거나 지연을 줄이세요. / 같은 시각의 이벤트 한도를 초과했습니다. 지연이 없는 조합 피드백을 확인하세요.",
+       "엔진 fault"
+      ],
+      [
+       "진리표",
+       "조합 피드백을 해소한 뒤 표를 생성하세요. / 자동 표는 입력 비트 + 상태 비트 합계 8개(최대 256행)까지 지원합니다. …",
+       "도구 오류"
+      ],
+      [
+       "저장 공간",
+       "자동 임시 저장에 실패했습니다. JSON으로 내보내세요. / 브라우저 저장 공간을 사용할 수 없습니다. JSON으로 내보내세요.",
+       "저장 상태"
+      ],
+      [
+       "저장 회로 없음",
+       "이 브라우저에 저장한 회로가 없습니다.",
+       "메시지"
+      ],
+      [
+       "부품함 빈 상태",
+       "저장한 부품이 없습니다. 회로를 만든 후 ‘현재 회로를 부품으로’를 누르세요.",
+       "내 부품함"
+      ],
+      [
+       "시나리오",
+       "먼저 입력 스위치 또는 버스 입력을 추가하세요.",
+       "입력 시나리오"
+      ]
+     ]
+    }
+   }
+  ],
+  "lifecycle": [
+   {
+    "h3": "설치"
+   },
+   {
+    "ol": [
+     "WordPress 관리자 화면에서 `_releases/latest/packages/`의 `oj-logic-lab` ZIP을 업로드합니다(oj-platform 먼저 활성화).",
+     "활성화 훅 `Plugin::activate`가 요구 사항만 검사합니다. 테이블·옵션·역할을 만들지 않습니다.",
+     "매 요청 `Plugin::boot` → `Registration::register`: AJAX·필터·`init` 글 유형 등록, `oj_platform_register_addons`에서 매니페스트·권한·자산·페이지·메뉴·작업 공간·챗봇·참여 자원을 등록합니다.",
+     "운영자가 애드온 권한을 역할에 부여하면 메뉴가 보입니다."
+    ]
+   },
+   {
+    "h3": "서버 준비·설치 스크립트"
+   },
+   {
+    "p": "해당 없음: 이 제품은 전용 서버 설치 스크립트나 서버 프로그램이 없습니다. OJ Platform이 동작하는 서버(`_release-kit/guides/_server.md` A. 공통 필수 단계)에 WordPress 관리자 화면에서 ZIP을 업로드해 설치합니다."
+   },
+   {
+    "h3": "업그레이드·마이그레이션"
+   },
+   {
+    "ul": [
+     "서버 측 마이그레이션 없음(버전 옵션 없음). 새 ZIP으로 덮어쓰면 끝납니다.",
+     "회로 데이터 마이그레이션은 브라우저에서 불러올 때 `validateProject`가 수행: `formatVersion` 없으면 1, `mode` 없으면 advanced, `width` 없으면 기본값, 새 필드는 빈 값으로 채움. 0.1.0~0.5.0 13개 + RC 10개 픽스처로 회귀 검사.",
+     "저장 키 `oj-logic-lab:v1:<k>`는 유지하고 `:draft`, `:backups`, `:components`, `:practice-return`만 추가.",
+     "주의: 수업 자료는 엔진 지문(자원 JS 해시)에 묶여 있어 JS가 바뀌는 업데이트 후에는 이전 자료가 열리지 않고 참여 자원 `revision`도 바뀝니다. 교사가 자료를 다시 저장·선택해야 합니다.",
+     "`wordpress-check.ps1`이 0.5.0 → 이전 정식(1.0.2) → 최신 ZIP 업데이트와 재설치를 실제 WordPress에서 검사합니다."
+    ]
+   },
+   {
+    "h3": "비활성화"
+   },
+   {
+    "p": "비활성화 훅이 없습니다. 크론·예약 작업이 없어 해제할 것이 없습니다. 비활성화하면 메뉴·페이지·권한 등록이 사라지고, 수업은 이 애드온 없이도 열리며 다시 활성화하면 기존 연결과 순서를 그대로 씁니다."
+   },
+   {
+    "h3": "삭제"
+   },
+   {
+    "ul": [
+     "`uninstall.php`가 없습니다. 서버에서 지우는 것이 없습니다.",
+     "남는 것: 교사가 저장·업로드한 `oj_lab_design` 비공개 글(`post_excerpt='oj-logic-lab'`), 학생 브라우저의 `localStorage` 회로·임시 사본·백업·부품함·과제 복원 사본, 내보낸 JSON·CSV·SVG 파일.",
+     "브라우저 데이터는 도움말 **이 브라우저의 저장 회로 삭제**(현재 키의 5종 삭제, 열린 회로는 유지) 또는 브라우저 사이트 데이터 삭제로 지웁니다.",
+     "설치 안내서 '삭제 시'는 브라우저 데이터만 다루고 `oj_lab_design` 글이 남는 점은 적지 않았습니다(안내서 보완 후보)."
+    ]
+   }
+  ],
+  "testing": [
+   {
+    "h3": "자동 테스트"
+   },
+   {
+    "p": "한 번에 실행: `powershell -NoProfile -ExecutionPolicy Bypass -File oj-logic-lab/scripts/verify.ps1 -Php D:\\php\\php.exe -Node node` — 모든 파일 BOM·UTF-8, PHP `-l`, JS `node --check` 후 아래 순서로 실행합니다."
+   },
+   {
+    "table": {
+     "head": [
+      "파일",
+      "실행",
+      "범위"
+     ],
+     "rows": [
+      [
+       "`oj-logic-lab/tests/engine.mjs`",
+       "node",
+       "2진 조합, 4값 논리, 지연, FF·래치, setup/hold, 클록, 예제, 카운터, 글리치, 불러오기 검증"
+      ],
+      [
+       "`oj-logic-lab/tests/router.mjs`",
+       "node",
+       "예제 전체 배선, 공통 구간, 점프, 장애물, 피드백, 밀집 배치 8종"
+      ],
+      [
+       "`oj-logic-lab/tests/modes.mjs`",
+       "node",
+       "즉시 입출력, 수동 클록, 동기 샘플링, 모드 저장, 이전 파일, 고급 타이밍 보존"
+      ],
+      [
+       "`oj-logic-lab/tests/features.mjs`",
+       "node",
+       "진리표·상태표, 6과제 채점, 진단, 버스, 레지스터, 중첩 부품, 시나리오, SVG"
+      ],
+      [
+       "`oj-logic-lab/tests/drag.mjs`",
+       "node",
+       "드래그 중 핀 추종 배선"
+      ],
+      [
+       "`oj-logic-lab/tests/workspace.mjs`",
+       "node",
+       "확대, 라이브러리 드롭, 키보드 추가, 긴 배선, 경계, JSON·SVG"
+      ],
+      [
+       "`oj-logic-lab/tests/wire-move.mjs`",
+       "node",
+       "수동 구간 이동·공유 구간·충돌 거절·저장·SVG"
+      ],
+      [
+       "`oj-logic-lab/tests/wire-points.mjs`",
+       "node",
+       "꺾임점·경유점 이동·추가·삭제·보호 규칙"
+      ],
+      [
+       "`oj-logic-lab/tests/integration.php`",
+       "php",
+       "Addon API 정의, 권한, 자산 경로, 페이지 응답, 버전"
+      ],
+      [
+       "`oj-logic-lab/tests/rc.mjs`",
+       "node",
+       "빠른 클록 FF, 로컬 복구·용량·계정 분리, 그룹 편집, 시간 유지 rebind, 형식 왕복, 이스케이프, 파형 이동"
+      ],
+      [
+       "`oj-logic-lab/tests/migrations.mjs`",
+       "node",
+       "0.1~RC 픽스처 23개 불러오기 보존, RC 바이트 동일"
+      ],
+      [
+       "`oj-logic-lab/tests/performance.mjs`",
+       "node",
+       "장치 100·배선 240, 연속 클록 1,000,000ns, 이벤트·파형 한도"
+      ],
+      [
+       "`oj-logic-lab/tests/db-budget.php`",
+       "php",
+       "PageHandler 반복 시 추가 DB 쿼리 0"
+      ],
+      [
+       "`oj-logic-lab/tests/participation-resources.php`",
+       "php(별도)",
+       "실제 템플릿·PageHandler 경계의 참여 자원 해석"
+      ],
+      [
+       "`oj-logic-lab/tests/wordpress.php` 외",
+       "`scripts/wordpress-check.ps1`",
+       "격리 MariaDB에서 WP 6.6.2/7.1 설치·업데이트·권한·라우트, 1,000회 렌더 추가 쿼리"
+      ],
+      [
+       "`oj-logic-lab/tests/workbar-wp.py`",
+       "python + Playwright",
+       "교사·학생·무권한 작업줄과 폭별 배치"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "수동 검증 절차"
+   },
+   {
+    "ol": [
+     "학생 계정으로 메뉴 **논리회로 실습** → 반가산기가 열리고 입력 카드 토글 시 SUM·CARRY가 즉시 바뀐다.",
+     "AND 장치를 드래그 추가하고 배선 → 경로가 장치를 우회하고 저장 상태가 '미저장 · 임시 저장 중' → '임시 사본 저장됨'으로 바뀐다. 새로고침 후 복구 배너가 보인다.",
+     "고급 모드 전환 → 실행 줄이 바뀌고 0ns로 초기화. D 플립플롭 예제에서 실행·스텝·다음 이벤트, 파형 확대·축소·커서 Δt를 확인.",
+     "실습 과제 03 반가산기 → 정답 검사 실패 후 XOR·AND 연결 → 통과 ✓. **원래 회로로 돌아가기**로 복원.",
+     "교사 계정으로 **현재 회로를 수업 자료로 저장** → 티켓 URL로 이동, 같은 회로. 학생 계정으로 그 URL을 직접 열면 403.",
+     "무권한 계정으로 학습 경로 403.",
+     "390px 폭: 영역 전환 버튼 3개, 장치 추가 시 회로 영역으로 이동, 가로 넘침 없음. 1100px 이하 2열, 넓은 화면 3열.",
+     "플랫폼 다크 테마에서 캔버스·배선·범례·대화상자 대비 확인(배선 고정 색 포함).",
+     "도움말 **이 브라우저의 저장 회로 삭제** → 새로고침 시 복구 배너·저장 회로 없음, 열린 회로는 유지."
+    ]
+   },
+   {
+    "h3": "릴리스 검사"
+   },
+   {
+    "ul": [
+     "`_release-kit\\release.cmd check`: 버전 일치(헤더 1.2.1 = `plugin-package.php`), 인코딩, 체크섬, 출력 위치, UI 린트(전역 선택자·플랫폼 셸·wp-admin 메뉴·권한 자동 부여 금지).",
+     "빌더 `generic` + `preScript: scripts/verify.ps1` 품질 게이트, `include` = 메인 파일·`plugin-package.php`·README·CHANGELOG·`src`·`resources`, `forbid` = `tests/`·`scripts/`.",
+     "`_release-kit\\release.cmd package -Plugin oj-logic-lab` → `_releases/oj-logic-lab/1.2.1/`. 같은 버전 재생성 금지."
+    ]
+   }
+  ],
+  "evidence": [
+   {
+    "h3": "근거 파일 목록"
+   },
+   {
+    "table": {
+     "head": [
+      "경로",
+      "내용"
+     ],
+     "rows": [
+      [
+       "oj-logic-lab/oj-logic-lab.php",
+       "헤더 버전·요구 사항, 상수, 활성화 훅"
+      ],
+      [
+       "oj-logic-lab/plugin-package.php",
+       "패키지 메타"
+      ],
+      [
+       "oj-logic-lab/src/Core/Plugin.php",
+       "부트·활성화 검사"
+      ],
+      [
+       "oj-logic-lab/src/Core/Autoloader.php",
+       "오토로더"
+      ],
+      [
+       "oj-logic-lab/src/Addon/Registration.php",
+       "Addon API 등록 전체"
+      ],
+      [
+       "oj-logic-lab/src/Addon/PageHandler.php",
+       "학습 페이지 응답"
+      ],
+      [
+       "oj-logic-lab/src/Addon/PracticeTemplates.php",
+       "실습 템플릿·AJAX·글 유형"
+      ],
+      [
+       "oj-logic-lab/src/Addon/ParticipationResources.php",
+       "평가 참여 자원"
+      ],
+      [
+       "oj-logic-lab/resources/js/app.js",
+       "앱 본체·저장 키·챗봇 문맥"
+      ],
+      [
+       "oj-logic-lab/resources/js/workbench-view.js",
+       "작업면 틀·영역 전환·도움말"
+      ],
+      [
+       "oj-logic-lab/resources/js/tools-ui.js",
+       "도구 대화상자"
+      ],
+      [
+       "oj-logic-lab/resources/js/model.js",
+       "장치·신호·검증"
+      ],
+      [
+       "oj-logic-lab/resources/js/engine.js",
+       "시뮬레이터"
+      ],
+      [
+       "oj-logic-lab/resources/js/modes.js",
+       "초보 엔진"
+      ],
+      [
+       "oj-logic-lab/resources/js/compile.js",
+       "부품"
+      ],
+      [
+       "oj-logic-lab/resources/js/analysis.js",
+       "진단·진리표"
+      ],
+      [
+       "oj-logic-lab/resources/js/exercises.js",
+       "과제·채점"
+      ],
+      [
+       "oj-logic-lab/resources/js/examples.js",
+       "예제"
+      ],
+      [
+       "oj-logic-lab/resources/js/router.js",
+       "자동 배선"
+      ],
+      [
+       "oj-logic-lab/resources/js/wire-move.js",
+       "수동 경로"
+      ],
+      [
+       "oj-logic-lab/resources/js/wire-points.js",
+       "꺾임점·경유점"
+      ],
+      [
+       "oj-logic-lab/resources/js/editing.js",
+       "그룹 편집"
+      ],
+      [
+       "oj-logic-lab/resources/js/drag-planner.js",
+       "드래그 Worker 조정"
+      ],
+      [
+       "oj-logic-lab/resources/js/project-state.js",
+       "저장·임시 사본"
+      ],
+      [
+       "oj-logic-lab/resources/js/waveform.js",
+       "파형 범위"
+      ],
+      [
+       "oj-logic-lab/resources/js/share-design.js",
+       "수업 자료 저장"
+      ],
+      [
+       "oj-logic-lab/resources/js/bootstrap.js",
+       "로더"
+      ],
+      [
+       "oj-logic-lab/resources/css/logic-lab.css",
+       "배치·토큰·컨테이너 쿼리"
+      ],
+      [
+       "oj-logic-lab/README.md",
+       "기능·형식·부하 설명"
+      ],
+      [
+       "oj-logic-lab/CHANGELOG.md",
+       "1.1.0~1.2.0 변경"
+      ],
+      [
+       "oj-logic-lab/index.html",
+       "독립 미리보기"
+      ],
+      [
+       "oj-logic-lab/scripts/verify.ps1",
+       "검증 게이트"
+      ],
+      [
+       "oj-logic-lab/scripts/wordpress-check.ps1",
+       "실제 WordPress 검사"
+      ],
+      [
+       "oj-logic-lab/tests/migrations.mjs",
+       "형식 호환 검사"
+      ],
+      [
+       "oj-logic-lab/tests/fixtures/0.1.0-half.json",
+       "최초 형식 예"
+      ],
+      [
+       "oj-logic-lab/tests/fixtures/1.0.0-rc.1-manual-waypoint.json",
+       "RC 형식 예"
+      ],
+      [
+       "oj-logic-lab/tests/workbar-verification.md",
+       "역할·폭별 작업줄 검증"
+      ],
+      [
+       "oj-logic-lab/tests/db-budget.php",
+       "DB 쿼리 예산"
+      ],
+      [
+       "oj-integration-rebuild/oj-platform/src/Kernel/WordPress/WordPressPracticeTemplate.php",
+       "실습 템플릿 저장·티켓·공유"
+      ],
+      [
+       "oj-integration-rebuild/oj-platform/src/AddonApi/V1/AddonPracticeTemplateV1.php",
+       "템플릿 공개 API"
+      ],
+      [
+       "oj-integration-rebuild/oj-platform/docs/addon-api-1.17.md",
+       "Addon API 1.17 계약"
+      ],
+      [
+       "oj-integration-rebuild/oj-platform/docs/addon-ui-kit.md",
+       "UI 키트"
+      ],
+      [
+       "oj-integration-rebuild/oj-platform/docs/d-014-roles.html",
+       "역할·권한"
+      ],
+      [
+       "oj-integration-rebuild/oj-platform/docs/d-015-unified-design.html",
+       "화면 틀"
+      ],
+      [
+       "_release-kit/guides/oj-logic-lab.md",
+       "설치 안내서"
+      ],
+      [
+       "_release-kit/plugins.json",
+       "빌더·포함 목록·플랫폼 요구"
+      ],
+      [
+       "docs/plugin-lifecycle/00-current-state/oj-logic-lab.md",
+       "현재 기능 진단"
+      ],
+      [
+       "docs/plugin-lifecycle/05-development/oj-logic-lab.md",
+       "화면·데이터 상세 설계"
+      ]
+     ]
+    }
+   }
+  ]
+ }
+}

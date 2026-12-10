@@ -23,6 +23,7 @@ final class RestController
             ['teacher/classes/(?P<classId>\d+)/assignments', 'GET', 'teacherAssignments', true],
             ['teacher/classes/(?P<classId>\d+)/assignments', 'POST', 'saveAssignment', true],
             ['teacher/assignments/(?P<id>\d+)', 'GET', 'teacherAssignment', true], ['teacher/assignments/(?P<id>\d+)', 'DELETE', 'archiveAssignment', true],
+            ['teacher/assignments/(?P<id>\d+)/restore', 'POST', 'restoreAssignment', true],
             ['teacher/assignments/(?P<id>\d+)/results', 'GET', 'lessonResults', true],
             ['teacher/assignments/(?P<id>\d+)/attempts', 'GET', 'teacherLessonAttempts', true],
             ['teacher/assignments/(?P<id>\d+)/attempts/(?P<attemptId>\d+)', 'GET', 'teacherLessonAttempt', true],
@@ -114,6 +115,7 @@ final class RestController
     public static function teacherAssignments(WP_REST_Request $r): mixed { return self::call(fn () => Plugin::lessons()->teacherAssignments((int) $r['classId'], ...self::page($r))); }
     public static function saveAssignment(WP_REST_Request $r): mixed { return self::call(fn () => Plugin::lessons()->saveAssignment((int) $r['classId'], self::input($r))); }
     public static function archiveAssignment(WP_REST_Request $r): mixed { return self::call(fn () => Plugin::lessons()->archiveAssignment((int) $r['id'], self::input($r))); }
+    public static function restoreAssignment(WP_REST_Request $r): mixed { return self::call(fn () => Plugin::lessons()->restoreAssignment((int) $r['id'], self::input($r))); }
     public static function assignment(WP_REST_Request $r): mixed { return self::call(fn () => Plugin::lessons()->assignment((int) $r['id'])); }
     public static function teacherAssignment(WP_REST_Request $r): mixed { return self::call(fn () => Plugin::lessons()->assignment((int) $r['id'], true)); }
     public static function lessonProject(WP_REST_Request $r): mixed { return self::call(fn () => Plugin::lessons()->project((int) $r['id'])); }

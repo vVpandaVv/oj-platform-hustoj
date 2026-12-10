@@ -21,5 +21,12 @@ verify(count($mixed['items'])===20&&!array_filter($mixed['items'],fn($r)=>!in_ar
 $plan=$db->pdo->query("EXPLAIN QUERY PLAN SELECT id FROM wp_oj_physical_computing_pc_records WHERE kind='deployment' AND group_id=5 ORDER BY id DESC LIMIT 21")->fetchAll(PDO::FETCH_ASSOC);verify(str_contains(json_encode($plan),'pc_group'),'SQLite selects the group cursor index; MySQL acceptance is separate');
 $mixedNext=$store->list('deployment',['scope'=>['group_id'=>[5,6],'class_id'=>[7,8]]],$mixed['nextBeforeId'],20);verify(!array_intersect(array_column($mixed['items'],'id'),array_column($mixedNext['items'],'id')),'Merged group/class keysets do not repeat boundary records');
 verify($store->list('deployment',['scope'=>['group_id'=>[],'class_id'=>[]]])['items']===[],'No group or class scope returns no deployments');
+$hiddenIds=array_column($mixed['items'],'id');$db->pdo->exec("UPDATE wp_oj_physical_computing_pc_records SET state='archived' WHERE id IN (".implode(',',$hiddenIds).')');
+$db->queries=[];$hiddenPage=$store->list('deployment',['scope'=>['group_id'=>[5,6],'class_id'=>[7,8]]],0,20);
+verify($hiddenPage['items']===[]&&$hiddenPage['nextBeforeId']===$mixed['nextBeforeId'],'An entirely archived raw page preserves the consumed keyset cursor');
+verify(count($db->queries)===1&&!preg_match('/data_json|COUNT\(\*\)|OFFSET/i',$db->queries[0]),'Archive filtering adds neither JSON hydration nor unbounded scans');
+$visibleNext=$store->list('deployment',['scope'=>['group_id'=>[5,6],'class_id'=>[7,8]]],$hiddenPage['nextBeforeId'],20);
+verify($visibleNext['items']!==[]&&!array_intersect($hiddenIds,array_column($visibleNext['items'],'id')),'Following an empty archived page reaches the later authorized records');
+$teacherArchived=$store->list('deployment',['teacher_id'=>10],0,50);verify(array_filter($teacherArchived['items'],fn($r)=>$r['state']==='archived')!==[],'Teacher summary history retains archived deployments');
 throws(fn()=>$store->list('deployment',['scope'=>['group_id'=>[5]],'teacher_id'=>10]),InvalidArgumentException::class,'Scope filter cannot be combined with other filters');
 echo '[physical-storage-performance] '.$testChecks." checks passed (5000 real SQLite rows; not MySQL load acceptance).\n";

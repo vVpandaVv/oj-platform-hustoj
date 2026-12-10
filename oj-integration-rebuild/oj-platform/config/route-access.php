@@ -9,6 +9,7 @@ return [
     'console.assessments.reports.show'=>['oj_access_console'],
     'console.assessment_workflow.workbench'=>['oj_access_console'],
     'console.dashboard' => ['oj_access_console'],
+    'console.backups' => ['oj_access_console'],
     'console.users.index' => ['oj_manage_users', 'oj_approve_user_registrations'],
     'console.users.new' => ['oj_create_users'],
     'console.users.detail' => ['oj_manage_users'],

@@ -36,7 +36,8 @@ final class SubmissionQueryService
         private readonly SubmissionVisibilityPolicy $visibility,
         private readonly SubmissionSettingsProvider $settings,
         private readonly JudgeResults $results,
-        private readonly ErrorReporter $errors
+        private readonly ErrorReporter $errors,
+        private readonly ?\CodingPanda\OjPlatform\Modules\Auth\Contract\CurrentAccountProvider $accounts = null
     ) {
     }
 
@@ -65,12 +66,26 @@ final class SubmissionQueryService
             (max(1, $page) - 1) * $pageSize
         );
 
-        return $this->page($search, $page, $pageSize);
+        if (!isset($this->accounts)) { return $this->page($search, $page, $pageSize); }
+        $visible = 0; $rows = []; $offset = 0; $wanted = (max(1, $page) - 1) * $pageSize;
+        do {
+            $batch = $this->contextualize($this->submissions->search(new SubmissionSearch(
+                userLogin: $userLogin, problemId: $problemId, valid: true, limit: 100, offset: $offset
+            )));
+            foreach ($batch as $row) {
+                if (!$this->visibleToCurrentActor($row)) { continue; }
+                if ($visible >= $wanted && count($rows) < $pageSize) { $rows[] = $row; }
+                ++$visible;
+            }
+            $offset += count($batch);
+        } while (count($batch) === 100);
+        return ['rows'=>$rows, 'total'=>$visible, 'page'=>max(1, $page), 'page_size'=>$pageSize];
     }
 
     public function latestOwnForProblem(string $userLogin, int $problemId): ?SubmissionSummary
     {
         if (trim($userLogin) === '' || $problemId < 1) { return null; }
+        if (isset($this->accounts)) { return $this->visibleOwnRows($userLogin, $problemId, 1)[0] ?? null; }
         $rows = $this->contextualize($this->submissions->search(new SubmissionSearch(
             userLogin: $userLogin, problemId: $problemId, valid: true, limit: 1
         )));
@@ -96,6 +111,7 @@ final class SubmissionQueryService
     public function recentOwn(string $userLogin, int $limit = 6): array
     {
         $limit = max(1, min(6, $limit));
+        if (isset($this->accounts)) { return $this->visibleOwnRows($userLogin, null, $limit); }
 
         return $this->contextualize($this->submissions->search(
             new SubmissionSearch(
@@ -109,6 +125,32 @@ final class SubmissionQueryService
                 0
             )
         ));
+    }
+
+    private function visibleToCurrentActor(SubmissionSummary $row): bool
+    {
+        $account = $this->accounts?->current();
+        $identity = $account?->identity();
+        return $identity !== null && $account->isActive() && !$account->mustChangePassword()
+            && $this->visibility->decide($identity->userId(), $identity->userLogin(), $row) !== SubmissionAccessLevel::Denied;
+    }
+
+    /** Fill home/recent slots with visible records after native archive filtering. */
+    private function visibleOwnRows(string $login, ?int $problem, int $limit): array
+    {
+        if (trim($login) === '') { return []; }
+        $out = []; $offset = 0;
+        do {
+            $rows = $this->contextualize($this->submissions->search(new SubmissionSearch(
+                userLogin: $login, problemId: $problem, valid: true, limit: 100, offset: $offset
+            )));
+            foreach ($rows as $row) {
+                if ($this->visibleToCurrentActor($row)) { $out[] = $row; }
+                if (count($out) === $limit) { return $out; }
+            }
+            $offset += count($rows);
+        } while (count($rows) === 100);
+        return $out;
     }
 
     /**

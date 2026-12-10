@@ -49,6 +49,7 @@ final class WpdbLessonRepository implements LessonRepository
             // Bound assignment keys before looking at source publication. A
             // course with many withdrawn sources must not scan all its links.
             $sql = 'SELECT id FROM ' . $this->table('assignments') . ' WHERE class_id=%d'; $args = [$classId];
+            if ($publicOnly) { $sql .= ' AND archived=0'; }
             if ($beforeId > 0) { $sql .= ' AND id<%d'; $args[] = $beforeId; } $args[] = $limit;
             $parts[] = 'SELECT id FROM (' . $this->db->prepare($sql . ' ORDER BY id DESC LIMIT %d', ...$args) . ') AS lesson_' . $index;
         }
@@ -105,6 +106,13 @@ final class WpdbLessonRepository implements LessonRepository
         $ok = $this->db->query($this->db->prepare('UPDATE ' . $this->table('assignments') . ' SET archived=1,revision=revision+1,updated_at=%s WHERE id=%d AND revision=%d AND archived=0', gmdate('Y-m-d H:i:s'), $id, $revision));
         if ($ok === false) { throw new RuntimeException('Lesson archive failed.'); }
         if ($ok !== 1) { throw new OperationError('conflict', 409, '수업 적용 상태가 바뀌었습니다. 목록을 새로고침해 주세요.'); }
+    }
+    public function restoreAssignment(int $id,int $revision): array
+    {
+        $ok=$this->db->query($this->db->prepare('UPDATE '.$this->table('assignments').' SET archived=0,revision=revision+1,updated_at=%s WHERE id=%d AND revision=%d AND archived=1',gmdate('Y-m-d H:i:s'),$id,$revision));
+        if($ok===false){throw new RuntimeException('Lesson restore failed.');}
+        if($ok!==1){throw new OperationError('conflict',409,'수업 적용 상태가 바뀌었습니다. 목록을 새로고침해 주세요.');}
+        return $this->assignment($id)??throw new RuntimeException('Lesson assignment not found.');
     }
     public function lessonProject(int $assignmentId, int $userId): ?array
     {

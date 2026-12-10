@@ -69,11 +69,11 @@ $denied = $provider->query(new AddonNativeLearningQueryV1(20, 'problems.teacher'
 verify(!$denied->isAvailable() && $denied->actions() === [], 'Students cannot get teacher problem rows or create actions');
 $db->queries = [];
 $class = $provider->query(new AddonNativeLearningQueryV1(20, 'class.student', 7));
-verify($class->isAvailable() && count($class->items()) === 3 && count($db->queries) === 1, 'Exact native class page reads one bounded metadata query for only that class');
+verify($class->isAvailable() && count($class->items()) === 2 && count($db->queries) === 1, 'Exact native class page reads one bounded metadata query excluding archived assignments for only that class');
 verify($actor->learningCalls === 0 && $actor->classChecks === 1, 'Native class requests use fresh single-class participation authority without all-membership fanout');
-verify(array_map(static fn ($item) => $item->externalId(), $class->items()) === ['oj_physical_computing:assignment:3','oj_physical_computing:assignment:2','oj_physical_computing:assignment:1'], 'Native class rows use namespaced assignment identities separate from public exercise identities');
-$archived = $class->items()[0]; $withdrawn = $class->items()[1]; $active = $class->items()[2];
-verify($archived->primaryLink()->routeKey() === 'addon.oj_physical_computing.lessons' && $archived->primaryLink()->query()['assignmentId'] === '3' && $archived->primaryLink()->query()['mbView'] === 'history', 'Unassigned course records link to scoped history on the lesson page');
+verify(array_map(static fn ($item) => $item->externalId(), $class->items()) === ['oj_physical_computing:assignment:2','oj_physical_computing:assignment:1'], 'Native class rows exclude archived assignment 3 and retain namespaced active assignment identities');
+$withdrawn = $class->items()[0]; $active = $class->items()[1];
+throws(fn () => $lessons->assignment(3), OperationError::class, 'Archived assignment history is denied to the student even through a direct assignment ID');
 verify($withdrawn->primaryLink()->query()['mbView'] === 'history' && str_contains($withdrawn->statusLabel(), '공개 중단'), 'A withdrawn source remains discoverable as read-only scoped history');
 verify($active->primaryLink()->query() === ['assignmentId' => '1', 'exerciseId' => '1', 'mbView' => 'detail'], 'Active native class row retains both the exact assignment and source identity');
 $denied = $provider->query(new AddonNativeLearningQueryV1(20, 'class.student', 8));
@@ -88,7 +88,7 @@ verify($teacher->items()[0]->secondaryLinks()[0]->query()['mbView'] === 'history
 verify($teacher->items()[0]->statusLabel() === '기존 제한 배포' && $teacher->items()[1]->statusLabel() === '초안', 'Native problem status distinguishes old restricted records and drafts from global publication');
 $teacherClass = $provider->query(new AddonNativeLearningQueryV1(10, 'class.teacher', 7));
 verify($teacherClass->isAvailable() && $teacherClass->actions()[0]->routeKey() === 'addon.oj_physical_computing.teacher_lessons' && $teacherClass->actions()[0]->query() === ['classId'=>'7','mbView'=>'lesson'], 'Native teacher class page exposes only scoped application/result management');
-verify($teacherClass->items()[0]->primaryLink()->query()['mbView'] === 'results' && $teacherClass->items()[0]->primaryLink()->routeKey() === 'addon.oj_physical_computing.teacher_lessons', 'Archived assignment teacher results remain on the class navigation area');
+verify(array_map(static fn ($item) => $item->externalId(), $teacherClass->items()) === ['oj_physical_computing:assignment:3','oj_physical_computing:assignment:2','oj_physical_computing:assignment:1'] && $teacherClass->items()[0]->primaryLink()->query()['mbView'] === 'results' && $teacherClass->items()[0]->primaryLink()->routeKey() === 'addon.oj_physical_computing.teacher_lessons', 'Teacher class history retains archived assignment 3 and its result link alongside active assignments');
 $actor->managed = [];
 verify(!$provider->query(new AddonNativeLearningQueryV1(10, 'class.teacher', 7))->isAvailable(), 'Source ownership does not grant native class results or management actions');
 $db->pdo->exec('DROP TABLE wp_oj_physical_computing_assignments'); $actor->managed = [7];

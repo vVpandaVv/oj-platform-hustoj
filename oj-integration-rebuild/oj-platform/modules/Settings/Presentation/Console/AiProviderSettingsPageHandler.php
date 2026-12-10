@@ -27,7 +27,8 @@ final class AiProviderSettingsPageHandler implements RouteHandler
         private readonly AiProviderCandidateService $candidates,
         private readonly CurrentAccountProvider $accounts,
         private readonly ActionUrlProvider $actionUrls,
-        private readonly ActionSecurity $security
+        private readonly ActionSecurity $security,
+        private readonly ?\CodingPanda\OjPlatform\Modules\Settings\Application\AiManagerSettingsService $manager = null
     ) {
     }
 
@@ -120,10 +121,20 @@ final class AiProviderSettingsPageHandler implements RouteHandler
             $profileRows = '<tr><td colspan="6">등록된 AI 연결 프로필이 없습니다.</td></tr>';
         }
 
+        $managerProof = '';
+        foreach ($proof?->safeResult()['manager_diagnostics'] ?? [] as $diagnostic) {
+            if (($diagnostic['signature_verified'] ?? false) && ($diagnostic['generation_verified'] ?? false)) {
+                $roleLabel = ['student' => '학생', 'teacher' => '교사', 'staff' => '운영자'][$diagnostic['role'] ?? ''] ?? '확인 필요';
+                $managerProof .= '<p class="ojp-field-help" data-ojp-manager-diagnostic>서명·한도 확인, 합성 생성 통과 · '
+                    . $roleLabel . ' · ' . OperationsHtml::escape((string) ($diagnostic['capabilities']['model'] ?? '')) . ' · '
+                    . OperationsHtml::escape((string) ($diagnostic['task'] ?? '')) . ' · 출력 한도 '
+                    . (int) ($diagnostic['tested_output_tokens'] ?? 0) . ' 토큰</p>';
+            }
+        }
         $savePanel = $proof === null
             ? ''
             : '<div class="ojp-notice ojp-notice--success"><strong>후보 검사 완료</strong>'
-                . '<p>15분 안에 검사한 동일 후보를 저장할 수 있습니다.</p></div>'
+                . '<p>15분 안에 검사한 동일 후보를 저장할 수 있습니다.</p>' . $managerProof . '</div>'
                 . '<form method="post" action="'
                 . OperationsHtml::escape($this->actionUrls->actionUrl()) . '">'
                 . $this->security->hiddenFields('oj_save_ai_provider_settings')
@@ -159,6 +170,7 @@ final class AiProviderSettingsPageHandler implements RouteHandler
             . '<thead><tr><th>프로필</th><th>Provider</th><th>모델</th><th>허용 작업</th>'
             . '<th>상태</th><th>관리</th></tr></thead><tbody>'
             . $profileRows . '</tbody></table></div></section>'
+            . ($this->manager !== null ? AiManagerSettingsView::render($this->manager, $this->catalog, $this->actionUrls, $this->security) : '')
             . '<div class="ojp-form-stack" data-ojp-provider-layout><section class="ojp-section">'
             . ($copySource !== null
                 ? '<div class="ojp-notice ojp-notice--info"><strong>AI 연결 프로필 복제</strong><p>'

@@ -24,6 +24,7 @@ final class Participation
         $row=Repository::evaluation($id);if(!$row)throw new DomainException('타이핑 평가를 찾을 수 없습니다.',403);
         $config=json_decode($row['config_json'],true,64,JSON_THROW_ON_ERROR);
         $teacher=Capabilities::can_manage()&&((int)$row['owner_id']===$actor||Capabilities::can_admin());
+        if (!$teacher&&$row['status']!=='open') throw new DomainException('현재 볼 수 없는 평가입니다.',403);
         $student=$context['student']??($teacher?0:$actor);
         if(!is_int($student)||$student<0||(!$teacher&&($student!==$actor||!Capabilities::can_play())))throw new DomainException('본인 응시 또는 담당 교사 권한이 필요합니다.',403);
         global $wpdb;

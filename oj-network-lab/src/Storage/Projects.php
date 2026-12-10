@@ -60,5 +60,5 @@ final class Projects
         $deleted = $this->db->query($this->db->prepare('DELETE FROM ' . Installer::table() . ' WHERE id=%d AND user_id=%d AND revision=%d', $id, $owner, $revision));
         if ($deleted !== 1) { throw new \RuntimeException('다른 창에서 변경되었습니다. 목록을 새로 불러오세요.', 409); }
     }
-    public function erase(int $owner): void { if ($this->db->delete(Installer::table(), ['user_id' => $owner], ['%d']) === false) { throw new \RuntimeException('개인 프로젝트를 삭제하지 못했습니다.'); } }
+    public function erase(int $owner): int { $deleted = $this->db->delete(Installer::table(), ['user_id' => $owner], ['%d']); if ($deleted === false) { throw new \RuntimeException('개인 프로젝트를 삭제하지 못했습니다.'); } return (int) $deleted; }
 }

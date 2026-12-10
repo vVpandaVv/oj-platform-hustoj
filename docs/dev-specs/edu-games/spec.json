@@ -1,0 +1,4139 @@
+{
+ "id": "edu-games",
+ "title": "Edu Games (교육 게임)",
+ "version": "1.23.12",
+ "kind": "addon",
+ "source": "edu-games",
+ "mainFile": "edu-games.php",
+ "summary": "OJ Platform용 교육 게임 애드온. 이진수·문자 코드·이미지 데이터·장치 카드·키워드 레인·코드 타이핑·키비트·암호 금고·댄스봇·손글씨 로봇 코치 같은 개인 게임과 이진수·장치 카드·암호 금고 실시간 팀전을 제공하고, 서버 검증 점수로 순위·게임 기록 보고서를 만들며, 교사용 코드 타이핑 평가(7단계 작업대)와 학교별 게임 공개를 지원합니다.",
+ "updated": "2026-12-08",
+ "chapters": {
+  "concept": [
+   {
+    "h3": "목적"
+   },
+   {
+    "p": "교육 게임(Edu Games, 슬러그 `edu-games`)은 OJ Platform 위에서 동작하는 **학습용 게임 모음 애드온**입니다. 정보 교과의 기초 개념(이진수, 문자 코드, 이미지 데이터, 컴퓨팅 장치)과 코딩 기초 기능(키워드 입력, 코드 타이핑, 리듬 타이핑), 간단한 알고리즘 사고(암호 금고, 댄스봇 프로그래밍)를 짧은 게임 한 판으로 연습하게 하고, 그 결과를 **서버가 다시 검증한 기록**으로 남겨 순위·교사 보고서·평가에 쓰도록 하는 것이 목적입니다."
+   },
+   {
+    "p": "이 애드온이 해결하는 문제는 세 가지입니다. (1) 수업 도입·마무리에 쓸 수 있는 5분 안팎의 개념 연습 활동을 교사가 따로 만들지 않아도 바로 공개할 수 있어야 합니다. (2) 학생이 브라우저에서 점수를 조작해도 순위와 보고서가 흔들리지 않도록, 점수는 1회용 플레이 세션 토큰·속도 상한·서버 재채점(퀴즈·리듬·타이핑·금고·댄스봇)으로 검증합니다. (3) 실시간 팀전(이진수·장치 카드·암호 금고)으로 교실 전체가 한 판에 참여하고, 교사는 운영실과 현황판으로 경기를 열고 멈추고 결과를 기록합니다."
+   },
+   {
+    "p": "또한 **코드 타이핑 평가**(수행평가)를 제공합니다. 교사는 7단계 줄(평가 기준 → 활동 설계 → 검토 → 배포 → 제출 현황 → 평가 → 보고서) 작업대에서 평가를 만들고 그룹에 배포하며, 학생의 입력 이벤트 원장을 서버가 재생해 유효 타수(CPM)와 입력 정확도를 계산합니다. 교사는 점수 승인·피드백·특기사항·결과 공개까지 같은 화면에서 마칩니다."
+   },
+   {
+    "p": "데이터 분석·AI 계열 활동 일부(이상치 탐지, 결측값, 데이터 시각화, 필터링과 추출, 자료구조, 분류 경계)는 정보 개념 체험(`oj-concept-lab`)으로 이동했습니다. 교육 게임은 이 활동들의 **기존 기록과 교사 보고서만 보존**하며, 새 점수 제출은 막고 이동 안내를 표시합니다(`Experience_Separation`)."
+   },
+   {
+    "h3": "사용자와 역할"
+   },
+   {
+    "p": "권한은 모두 OJ Platform 콘솔 **역할과 권한 › 애드온 권한**에서 받은 애드온 권한 키로만 판정합니다(D-012). 설치·업데이트가 역할에 권한을 자동으로 붙이지 않으며, 사이트 관리자도 `edu_games_admin`을 받아야 관리 단계 기능을 씁니다."
+   },
+   {
+    "table": {
+     "head": [
+      "역할",
+      "애드온 권한 키",
+      "할 수 있는 일",
+      "근거"
+     ],
+     "rows": [
+      [
+       "학생(참여)",
+       "`edu_games_play`\n(교육 게임 플레이, learner)",
+       "공개된 게임 플레이, 점수·진행 저장, 개인/그룹 순위 보기, 팀전 참가·연습방 만들기(시간당 3개), 배정된 코드 타이핑 평가 응시, 내 결과 보기",
+       "`edu-games/src/Support/Capabilities.php`"
+      ],
+      [
+       "교사(운영)",
+       "`edu_games_manage`\n(교육 게임 운영, educator)",
+       "학교 기본값/내 버전 게임 공개 저장, 닫힌 게임 미리보기, 정식 팀전 개설·운영실·현황판, 게임 기록 보고서, AI 모델 훈련소 성적, 코드 타이핑 평가 작성·배포·평가·결과 공개",
+       "`edu-games/src/Addon/Oj_Platform_Registration.php`"
+      ],
+      [
+       "관리자(관리)",
+       "`edu_games_admin`\n(교육 게임 관리, operator)",
+       "운영 권한 전체 + WebSocket 연결 설정, 순위 기록 삭제, 다른 교사의 타이핑 평가·모든 팀전 기록 조회, 닫힌 게임의 기술 정보 표시",
+       "`edu-games/src/Rest/Controllers/Ranking_Records_Controller.php`"
+      ],
+      [
+       "학교 관리자",
+       "플랫폼 학교 역할 + `edu_games_manage`",
+       "게임 공개를 저장하면 그 학교의 **학교 기본값**(v1, v2 …)이 됨. 다른 교사의 저장은 **내 버전**",
+       "`edu-games/src/Games/Game_Visibility.php`"
+      ],
+      [
+       "비로그인 방문자",
+       "없음",
+       "게임 허브·플레이 페이지는 로그인과 참여 권한이 필요. 공개 페이지는 플랫폼 페이지 응답 규칙에 따름",
+       "`edu-games/src/Addon/Public_Game_Hub_Page_Handler.php`"
+      ]
+     ],
+     "caption": "역할과 권한 키"
+    }
+   },
+   {
+    "p": "호환 권한 `hustoj_edu_games_play`(이전 이름 `oj_addon_hustoj_edu_games_play`)는 `Legacy_Play_Capability`가 필터 `oj_platform_unprivileged_addon_capabilities`에 학습자 권한으로 **분류만** 선언합니다. 게임 접근을 새로 주지 않으며, 일반 학생이 보호 계정으로 오탐되는 것을 막는 용도입니다."
+   },
+   {
+    "h3": "범위(포함·제외)"
+   },
+   {
+    "h4": "포함"
+   },
+   {
+    "ul": [
+     "공개 게임 10종의 플레이 화면: 이진수 아케이드(`binary-conversion`), 문자 코드(`character-code`, 암호 금고의 문장 공급원 겸 블록, 1.23.9부터 금고의 **코드 연습** 탭으로 여는 공개 페이지. 허브·학습 자료 목록에는 표시하지 않음), 이미지 데이터(`image-data`), 손글씨 로봇 코치(`ai-model-lab`), 코드 타이핑(`code-typing`), 키비트 리듬 타이핑(`typing-rhythm`), 장치 카드 매칭(`device-matching`), 키워드 레인(`keyword-rain`), 암호 금고(`cipher-vault`), 댄스봇(`dance-bot`).",
+     "실시간 팀전 3종: 이진수 팀전(`/binary-team`), 장치 카드 팀전(`/device-team`), 암호 금고 팀전·레이스(`/cipher-team`)와 교사 운영실·현황판, 연습봇.",
+     "기록과 순위: 게임별 개인 순위, 그룹 순위, 그룹 구성원 순위, 상황별(난이도·언어·버전) 순위, 개인 통계 블록, 교사 게임 기록 보고서, AI 모델 훈련소 성적 보고서.",
+     "코드 타이핑 평가(교사 작성 수행평가)와 개인 검정, 평가 공유(다운로드·업로드), 플랫폼 평가 워크플로·참여·학습 작업공간 연동.",
+     "학교별 게임 공개(D-013), 블록 23종과 숏코드, 플랫폼 콘솔·공개 페이지 등록, 채팅 도우미 문맥 제공.",
+     "이전 데이터 게임(이상치·결측값·시각화·추출·자료구조·분류 경계) 기록의 보존·보고서 조회."
+    ]
+   },
+   {
+    "h4": "제외"
+   },
+   {
+    "ul": [
+     "이동한 개념 체험의 새 플레이·저장: `oj-concept-lab`이 담당합니다.",
+     "실시간 WebSocket 중계 서버 자체의 운영: 공용 실시간 허브(서버 안내서 18단계)가 담당하고, 이 애드온은 어댑터(`realtime-server/src/adapter.js`)와 설치 코드만 제공합니다.",
+     "학생 명단·그룹·학교의 원본 관리: OJ Platform이 담당하며 애드온은 게이트웨이로 조회만 합니다.",
+     "손으로 입력했다는 증명: 코드 타이핑 평가는 감독 하의 응시를 전제로 하며 붙여넣기·자동 입력을 완전히 증명하지 못합니다.",
+     "WordPress 관리자(wp-admin) 메뉴: 등록하지 않습니다(D-011). 설정은 콘솔 로컬 내비의 마지막 설정 구획에 있습니다."
+    ]
+   },
+   {
+    "h3": "의존성과 요구 사항"
+   },
+   {
+    "table": {
+     "head": [
+      "항목",
+      "요구",
+      "확인 위치"
+     ],
+     "rows": [
+      [
+       "PHP",
+       "8.1 이상, `declare(strict_types=1)`",
+       "`edu-games/edu-games.php` 헤더"
+      ],
+      [
+       "WordPress",
+       "6.6 이상",
+       "`edu-games/edu-games.php` 헤더"
+      ],
+      [
+       "OJ Platform",
+       "`oj-platform:^2.18.4` (manifest `requiresPlatform >=2.18.4 <3.0.0`)",
+       "`edu-games/plugin-package.php`"
+      ],
+      [
+       "Addon API",
+       "`^1.17` (`OJ_PLATFORM_ADDON_API_VERSION`, `AddonCapabilityKeyV1` 존재)",
+       "활성화 훅: 없으면 `wp_die`로 중단"
+      ],
+      [
+       "제공 기능",
+       "`game_module_registry`, `game_stats_provider`, `leaderboard_provider`",
+       "`edu-games/plugin-package.php`"
+      ],
+      [
+       "MySQL",
+       "`GET_LOCK`(팀전 방 잠금), InnoDB(타이핑 원장), MySQL 8 예약어 회피(`RANK` 대신 `place` 별칭)",
+       "`edu-games/src/Multiplayer/Wpdb_Repository.php`, `edu-games/src/Rankings/Run_Leaderboard.php`"
+      ],
+      [
+       "선택: 실시간 허브",
+       "Node.js 공용 허브에 앱 `edu-games` 등록(protocol 1, secretKey `EDU_GAMES_SECRET`). 없으면 REST 폴링으로 동작",
+       "`edu-games/realtime-addon.json`"
+      ],
+      [
+       "외부 번들",
+       "Chart.js, music-tempo(벤더 빌드본, 수정하지 않음)",
+       "`edu-games/assets/vendor/README.md`"
+      ],
+      [
+       "개발 도구",
+       "`@wordpress/scripts` 37.3.0(린트 전용), Node 테스트(`tests/*.cjs`), PHP 테스트",
+       "`edu-games/package.json`"
+      ]
+     ],
+     "caption": "의존성"
+    }
+   },
+   {
+    "p": "버전 기준은 메인 파일 헤더 `Version:`입니다. 작성 시점의 헤더와 `plugin-package.php`, `package.json`은 모두 **1.23.12**입니다(작업 지시의 1.23.4 이후 1.23.5 키비트 화면 개편, 1.23.6 게임 기록 모바일 필터 정리, 1.23.7 삭제 범위 보완, 1.23.8 키비트 집중 화면 도구막대·게임판 확대, 1.23.9 암호 금고 코드 연습 페이지 등록과 장치 카드 단계 자동 진행, 1.23.10 코드 연습의 이전 실전 숨김, 1.23.11 코드 연습 버튼의 플랫폼 스타일 적용, 1.23.12 코드 연습 낮은 화면 집중 배치·상단 수치 배치 수정이 추가됨)."
+   }
+  ],
+  "features": [
+   {
+    "h3": "기능 목록"
+   },
+   {
+    "h4": "개인 게임"
+   },
+   {
+    "table": {
+     "head": [
+      "ID",
+      "기능",
+      "사용자",
+      "설명",
+      "근거"
+     ],
+     "rows": [
+      [
+       "F-01",
+       "이진수 아케이드",
+       "학생",
+       "8줄 콘솔에 10진수/2진수 문제가 떨어지고 비트를 켜거나 값을 입력해 지웁니다. 4~8비트(기본 8), 모드 `dec-to-bin`/`bin-to-dec`. 8단계 레벨(줄 6→13, 생성 6200→2640ms, 2진 출제 비율 .18→.50). 8줄이 가득 차면 종료",
+       "`edu-games/src/Games/Modules/Binary_Conversion/Binary_Conversion_Module.php`"
+      ],
+      [
+       "F-02",
+       "문자 코드",
+       "학생",
+       "문자와 코드값(ASCII·유니코드) 변환 연습. 타이핑 분기(`mode records`, 제한 시간, 초당 15자 상한)를 서버가 검증. 암호 금고의 문장 공급원(쉬움/보통)",
+       "`edu-games/src/Games/Modules/Character_Code/Character_Code_Module.php`"
+      ],
+      [
+       "F-03",
+       "이미지 데이터",
+       "학생",
+       "팔레트·격자·코드 배열로 픽셀 이미지를 만들고 복원. 복원 성공 시 `sampleId`별 진행 기록(도감)",
+       "`edu-games/src/Games/Modules/Image_Data/Image_Data_Module.php`"
+      ],
+      [
+       "F-04",
+       "손글씨 로봇 코치",
+       "학생",
+       "손 조작판(`Hands_Board`) 180초, 공개하지 않는 시험 90장으로 평균 인식률×10 점. 이전 2단계 시도 API(숫자 인식·타이타닉)도 유지",
+       "`edu-games/src/Games/Modules/AI_Model_Lab/Hands_Board.php`"
+      ],
+      [
+       "F-05",
+       "코드 타이핑",
+       "학생",
+       "Python·C, 모드 keyword/short/long/assessment. v5 줄별 공백 비례 정타 CPM, 수정 후 정확도. 개인 검정(초급·중급·고급 자동 선택 또는 직접 선택)",
+       "`edu-games/src/Games/Modules/Code_Typing/Code_Typing_Module.php`"
+      ],
+      [
+       "F-06",
+       "키비트(리듬 타이핑)",
+       "학생",
+       "곡 7종의 채보에 맞춰 키를 누르는 리듬 게임. 판정 5단계 가중치 100/90/70/40/0, 서버 재채점(최대 1,000,000점)",
+       "`edu-games/src/Scoring/Rhythm_Scorer.php`"
+      ],
+      [
+       "F-07",
+       "장치 카드 매칭",
+       "학생",
+       "장치 사진 카드와 설명 카드를 짝짓는 기억 게임. 단계 6/8/10/12쌍, 별 3개",
+       "`edu-games/src/Games/Modules/Device_Matching/Device_Matching_Module.php`"
+      ],
+      [
+       "F-08",
+       "키워드 레인",
+       "학생",
+       "떨어지는 프로그래밍 키워드를 입력해 지움. 언어 6종, 난이도 기초/표준/심화, 목숨 5",
+       "`edu-games/src/Games/Modules/Keyword_Rain/Keyword_Rain_Module.php`"
+      ],
+      [
+       "F-09",
+       "암호 금고",
+       "학생",
+       "24개 금고를 해독/암호화/재구성 모드로 여는 서버 진행형 게임(`vault-v1`). 오늘의 묶음과 시간·오답 기반 점수",
+       "`edu-games/src/Arcade/Vault_Rules.php`"
+      ],
+      [
+       "F-10",
+       "댄스봇",
+       "학생",
+       "왼쪽·오른쪽·점프·조명 명령 블록과 반복으로 춤 레시피를 짧게 프로그래밍(`dance-v2`)",
+       "`edu-games/src/Arcade/Dance_Rules.php`"
+      ],
+      [
+       "F-11",
+       "손 조작판/전략판/개념 문제(이전 데이터 게임)",
+       "학생(기록 보존), 교사(보고서)",
+       "`Play`·`Boards`·`Learning` 카탈로그의 진행형 판. 이동한 6종은 새 플레이 차단, 기록·보고서만 유지",
+       "`edu-games/src/Games/Experience_Separation.php`"
+      ]
+     ],
+     "caption": "개인 게임 기능"
+    }
+   },
+   {
+    "h4": "팀전과 실시간 진행"
+   },
+   {
+    "table": {
+     "head": [
+      "ID",
+      "기능",
+      "사용자",
+      "설명",
+      "근거"
+     ],
+     "rows": [
+      [
+       "F-20",
+       "이진수 팀전",
+       "학생, 교사",
+       "팀별 공유 보드에 문제 생성, 문제 잡기(claim)→비트 입력→답. 레벨 30초마다 상승, 넘침·시간·교사 종료로 끝남",
+       "`edu-games/src/Multiplayer/Binary_Room.php`"
+      ],
+      [
+       "F-21",
+       "장치 카드 팀전",
+       "학생, 교사",
+       "팀별 카드판에서 짝 찾기, 단계 클리어 보너스, 다음 단계 자동 진행",
+       "`edu-games/src/Multiplayer/Device_Room.php`"
+      ],
+      [
+       "F-22",
+       "암호 금고 팀전·레이스",
+       "학생, 교사",
+       "공유 금고(팀전) 또는 1인 1판 레이스, 아이템 모드(상점·공격·보호) 또는 속도 모드",
+       "`edu-games/src/Multiplayer/Vault_Room.php`"
+      ],
+      [
+       "F-23",
+       "방 로비",
+       "학생, 교사",
+       "6자리 방 코드, 참가·준비·팀 배정(자동/수동)·균형 맞추기·내보내기·연습봇·시작(3초 카운트다운)·재경기·일시정지·재개·종료·닫기",
+       "`edu-games/src/Multiplayer/Room_Lobby.php`"
+      ],
+      [
+       "F-24",
+       "교사 운영실·현황판",
+       "교사",
+       "정식 경기 생성, 팀 배정, 진행 제어, 게임판 내용 없이 팀별 점수·최근 이벤트 24개를 보여 주는 현황판",
+       "`edu-games/src/Multiplayer/Room_Overview.php`"
+      ],
+      [
+       "F-25",
+       "연습봇",
+       "학생, 교사",
+       "연습 모드에서만 느림/보통/빠름 봇 추가, 음수 ID와 이름 `연습봇 n`",
+       "`edu-games/src/Multiplayer/Bot_Runner.php`"
+      ],
+      [
+       "F-26",
+       "실시간 전송",
+       "시스템",
+       "기본은 REST 폴링(`binary-relay.php` 경량 중계). 선택 시 서명 입장권으로 WebSocket 허브 연결",
+       "`edu-games/src/Multiplayer/Socket_Relay.php`"
+      ],
+      [
+       "F-27",
+       "경기 기록",
+       "학생, 교사",
+       "끝난 경기를 `binary_results`에 `코드-회차` ID로 저장하고 20개 단위로 조회",
+       "`edu-games/src/Multiplayer/Service.php`"
+      ]
+     ],
+     "caption": "팀전 기능"
+    }
+   },
+   {
+    "h4": "기록·순위·보고서"
+   },
+   {
+    "table": {
+     "head": [
+      "ID",
+      "기능",
+      "사용자",
+      "설명",
+      "근거"
+     ],
+     "rows": [
+      [
+       "F-30",
+       "게임 순위 페이지",
+       "학생, 교사",
+       "게임별 개인 최고 기록 순위, 상황별 변형(난이도·언어·검정 버전), 페이지 크기 20/50/100",
+       "`edu-games/src/Blocks/Ranking_Page_Renderer.php`"
+      ],
+      [
+       "F-31",
+       "그룹 순위·구성원 순위",
+       "학생, 교사",
+       "플랫폼 그룹 단위 평균/최고 순위와 그룹 내 구성원 순위",
+       "`edu-games/src/Groups/Group_Ranking_Service.php`"
+      ],
+      [
+       "F-32",
+       "순위 기록 삭제",
+       "관리자",
+       "부정 기록을 점수/진행/타이핑 종류별로 삭제, 액션 `edu_games_ranking_record_deleted` 발생",
+       "`edu-games/src/Rankings/Record_Moderation.php`"
+      ],
+      [
+       "F-33",
+       "내 기록 통계",
+       "학생",
+       "전체·게임별 플레이 수, 최고·평균, 최근 기록(`player-stats` 블록)",
+       "`edu-games/src/Statistics/Player_Statistics_Service.php`"
+      ],
+      [
+       "F-34",
+       "게임 기록 보고서",
+       "교사",
+       "학급·그룹, 게임, 기록 종류, 기간으로 학생별 시도·완료·클리어·별·최고·첫/마지막 점수 조회",
+       "`edu-games/src/Reports/Report.php`"
+      ],
+      [
+       "F-35",
+       "AI 모델 훈련소 성적",
+       "교사",
+       "학급·그룹별 2단계 시도 점수 표",
+       "`edu-games/src/Rest/Controllers/AI_Model_Lab_Report_Controller.php`"
+      ],
+      [
+       "F-36",
+       "진행 기록 동기화",
+       "학생",
+       "게임별 최고값·도감·별을 계정에 병합 저장(GREATEST/LEAST)",
+       "`edu-games/src/Progress/Store.php`"
+      ]
+     ],
+     "caption": "기록·순위 기능"
+    }
+   },
+   {
+    "h4": "코드 타이핑 평가"
+   },
+   {
+    "table": {
+     "head": [
+      "ID",
+      "기능",
+      "사용자",
+      "설명",
+      "근거"
+     ],
+     "rows": [
+      [
+       "F-40",
+       "평가 목록과 작업본/배포/보관",
+       "교사",
+       "선반(작업본·배포·보관)별 평가 목록, 제출 N명 링크, 새 평가",
+       "`edu-games/src/Addon/Typing_Evaluations_Page_Handler.php`"
+      ],
+      [
+       "F-41",
+       "평가 편집",
+       "교사",
+       "평가명·언어·시간·최소 정확도·최대 응시 횟수·채점 기준·줄 끝 입력·루브릭·배포 대상·지문. 리비전 해시로 동시 편집 충돌 방지",
+       "`edu-games/src/Typing/Evaluation_Editor.php`"
+      ],
+      [
+       "F-42",
+       "배포 시트와 기간",
+       "교사",
+       "그룹 1~12개 선택, 시작·마감 일시(사이트 시간대), 확인 후 배포",
+       "`edu-games/src/Typing/Entry_Window.php`"
+      ],
+      [
+       "F-43",
+       "응시",
+       "학생",
+       "평가 선택→준비 화면→첫 입력으로 시작, 이벤트 묶음 전송, 이어 하기",
+       "`edu-games/src/Typing/Service.php`"
+      ],
+      [
+       "F-44",
+       "제출 현황",
+       "교사",
+       "제출 상태·최근 제출 시각·완료 횟수, 원문 열기",
+       "`edu-games/src/Typing/Receipts.php`"
+      ],
+      [
+       "F-45",
+       "평가·피드백·특기사항",
+       "교사",
+       "점수 승인, 피드백 4항목, 특기사항 500자와 근거, 일괄 승인(최대 100명, 미리 보기)",
+       "`edu-games/src/Typing/Review.php`"
+      ],
+      [
+       "F-46",
+       "결과 공개와 보고서",
+       "교사, 학생",
+       "공개 스냅숏(피드백 포함 기본, 특기사항 기본 제외), 학생별 보고서 출력, CSV 내보내기",
+       "`edu-games/src/Addon/Workflow_Publication.php`"
+      ],
+      [
+       "F-47",
+       "새 기준 비교",
+       "교사",
+       "이전 버전 기록을 v5 규칙으로 재생 비교(24시간 캐시)",
+       "`edu-games/src/Typing/Comparison.php`"
+      ],
+      [
+       "F-48",
+       "평가 공유",
+       "교사",
+       "평가 다운로드/업로드(새 작업본), 수업 공유 시 복원",
+       "`edu-games/src/Typing/Assessment_Share.php`"
+      ]
+     ],
+     "caption": "타이핑 평가 기능"
+    }
+   },
+   {
+    "h4": "운영"
+   },
+   {
+    "table": {
+     "head": [
+      "ID",
+      "기능",
+      "사용자",
+      "설명",
+      "근거"
+     ],
+     "rows": [
+      [
+       "F-50",
+       "학교별 게임 공개",
+       "교사, 학교 관리자",
+       "학교 기본값과 교사 내 버전, 학생은 공개의 합집합",
+       "`edu-games/src/Games/Game_Visibility.php`"
+      ],
+      [
+       "F-51",
+       "WebSocket 연결 설정",
+       "관리자",
+       "사용 여부·공개 주소 저장, 설치 코드 발급, 연결 상태 확인",
+       "`edu-games/src/Multiplayer/Realtime_Settings.php`"
+      ],
+      [
+       "F-52",
+       "블록·숏코드",
+       "편집자",
+       "블록 23종, 게임별 숏코드와 `oj_` 별칭. 닫힌 게임은 안내만 표시",
+       "`edu-games/src/Blocks/Block_Registrar.php`"
+      ],
+      [
+       "F-53",
+       "도움말·채팅 문맥",
+       "학생",
+       "게임별 솔로/팀 도움말(`game-help.json`)과 채팅 도우미 문맥 4묶음",
+       "`edu-games/src/Games/Help_Catalog.php`"
+      ],
+      [
+       "F-54",
+       "학습 작업공간·평가 공유 연동",
+       "교사",
+       "수업 활동 추가에서 공개 게임·설계·타이핑 평가 선택",
+       "`edu-games/src/Addon/Learning_Workspace.php`"
+      ],
+      [
+       "F-55",
+       "정기 정리",
+       "시스템",
+       "크론 `edu_games_binary_team_maintenance`(매시)로 방 정리",
+       "`edu-games/src/Core/Plugin.php`"
+      ]
+     ],
+     "caption": "운영 기능"
+    }
+   },
+   {
+    "h4": "게임별 규칙·문제 데이터·점수·기록"
+   },
+   {
+    "p": "아래는 서버 모듈과 검증기에서 확인한 규칙입니다. 브라우저 화면이 같은 상수를 `build_config`로 받아 쓰며, 서버는 점수 상한·속도 상한·재채점으로 결과를 다시 확인합니다. 공통적으로 점수형 게임은 플레이 페이지에서 받은 1회용 세션 토큰(유효 7200초, 최소 3초 플레이)을 점수와 함께 제출하고, 기록은 `edu_games_scores`에 남아 개인 최고 기록 기준으로 순위가 매겨집니다."
+   },
+   {
+    "table": {
+     "head": [
+      "게임",
+      "규칙",
+      "문제 데이터",
+      "점수 계산",
+      "기록·순위"
+     ],
+     "rows": [
+      [
+       "이진수 아케이드\n`binary-conversion`",
+       "8줄 보드, 줄이 가득 차면 종료. 레벨 8단계(줄 수 6→13, 생성 간격 6200→2640ms, 2진 출제 비율 .18→.50). 비트 4~8(기본 8)",
+       "서버가 정한 레벨 표와 무작위 값. 초반 5→6→7→8비트로 범위를 넓히고 5레벨 이후 켜진 비트 3~6개 혼합값",
+       "문제당 비트×10 + 레벨×10 + 연속 정답 3개마다 5, 최소 40점. 검증 속도 상한: 정답당 2.6초, 보너스 12. 최대 999999점에서 잘리고 `meta.originalScore`, `scoreCapped` 보존",
+       "점수 원장, 진행 저장(레벨 최고)"
+      ],
+      [
+       "문자 코드\n`character-code`",
+       "문자↔코드값 변환과 타이핑 분기(기록 모드, 제한 시간, 초당 15자 이하). 공개 페이지 `/oj-addons/edu-games/games/character-code`(1.23.9부터 등록, 암호 금고가 닫히면 함께 닫힘). 1.23.10부터 화면은 연습 전용(이전 실전 시작 버튼·플레이 방식 탭·실전 순위 패널 없음). 1.23.11부터 확인 버튼 `ojp-button--primary`, 문제 유형 `ojp-segmented`(`aria-pressed`), 난이도 `ojp-select`. 1.23.12부터 높이 620px 이하·폭 701px 이상의 집중 화면에서 코드표를 압축(가로 7칸, 숫자·공백 나란히)해 812×375에서도 스크롤 없이 표시",
+       "모듈의 문장·문자 목록(쉬움/보통). 암호 금고가 같은 문장을 사용",
+       "정답당 0.8초, 보너스 2 상한. 타이핑 분기는 서버 공식으로 재계산",
+       "점수 원장(퀴즈형은 서버 재채점), 진행 저장"
+      ],
+      [
+       "이미지 데이터\n`image-data`",
+       "팔레트·격자로 그림 만들기와 픽셀 복원",
+       "`Simple_Images.php`의 샘플 이미지",
+       "점수 대신 복원 성공(도감). `/scores` 차단",
+       "진행 저장(`sampleId`별 최고값)"
+      ],
+      [
+       "손글씨 로봇 코치\n`ai-model-lab`",
+       "180초 동안 로봇을 가르치고 공개하지 않는 시험 90장으로 평가",
+       "`handwriting-data.php`, `deck-experiments.php`",
+       "평균 인식률×10. 이전 2단계 시도: 1단계 정답률−재시도 감점, 2단계 (정확도−기준)/(최고−기준)−감점, 합계 평균",
+       "학습 진행(`play` 모드), 시도 테이블, 성적 보고서. `/scores` 차단"
+      ],
+      [
+       "코드 타이핑\n`code-typing`",
+       "Python·C. keyword(기본 80, 16개 묶음)/short(130)/long(190)/assessment(320, 300초, 기록). v5 채점",
+       "모듈 내장 예제(약 2000줄), 초급 평가 예제(`Beginner_Assessments.php`), C 포인터 예제 기대 출력(`expected-output.json`)",
+       "연습: 문자×1.2 + 정확도 보너스 2.4 + 속도 보너스 4.0 − 실수×2.2, 최소 20. 검정: 유효 CPM = 유효 입력×60/초, 점수 = CPM×10, 정확도 기준 이상이면 합격",
+       "`typing_runs`(검정), 진행 저장(`lang:assessment:300`은 정확도 97% 이상일 때 CPM), 검정 순위(`tier-언어-난이도` 분리). `/scores`는 409"
+      ],
+      [
+       "키비트\n`typing-rhythm`",
+       "채보에 맞춰 키 입력. 곡 7종(one-more-stop, gym-funk-groove, tap-tap-motif, morning-question-answer, another-way, on-the-next-beat, keep-moving), 레벨 normal, 줄(home/upper/lower/digits), 영문·한글",
+       "채보는 서버 `Rhythm_Scorer`와 화면 자산이 공유. 재생 시간은 채보 `durationMs` ±1초여야 함",
+       "판정 5단계 가중치 100/90/70/40/0, 점수 = round(10000×획득/만점단위), 최대 1,000,000",
+       "점수 원장(공식/연습 분리)"
+      ],
+      [
+       "장치 카드 매칭\n`device-matching`",
+       "단계 6/8/10/12쌍, 실패 시 950ms 공개 후 뒤집기. 별: 실수 2 이하 ★★★, 4 이하 ★★. 단계 완료 시 결과를 1600ms 보여 준 뒤 다음 단계를 자동 시작(1.23.9). 그동안 **바로 다음 단계**가 주 버튼, **다시 시작**은 보조 버튼",
+       "내장 사진 카드 37종 + `team-sources.json`, `modern-sources.json`, `generated-sources.json`(\"AI 생성\" 표시). 출처는 `ATTRIBUTION.md`",
+       "짝 100 + 단계당 15 + 연속 10(최대 60) − 실수 20, 단계 클리어 100 + 별 60, 완주 300. 속도 상한 정답당 0.6초, 보너스 2",
+       "점수 원장, 진행 저장(별 ≤12, 실수 최소)"
+      ],
+      [
+       "키워드 레인\n`keyword-rain`",
+       "목숨 5, 화면 최대 8개, 10개마다 레벨. 난이도 기초(생성 1850→950ms, 낙하 8200→4300ms)/표준(1500→780, 6900→3600)/심화(1250→650, 5600→3000)",
+       "언어별 단어 목록: python, c, javascript, web(HTML/CSS), data, mixed",
+       "단어 = 난이도 점수(90/120/155) + 콤보×7(최대 84) + 레벨 보너스 12 + 5자 초과 글자당 2, 놓치면 −20. 속도 상한 정답당 0.5초, 보너스 8",
+       "점수 원장(난이도·언어별 순위 변형), 진행 저장"
+      ],
+      [
+       "암호 금고\n`cipher-vault`",
+       "24개 금고, 등급 [1,2,1,3,2,1] 반복, 모드 해독/암호화(i%3==1)/재구성(3등급). 오답 +2초. 중단 시 `stopped`, 2시간 만료",
+       "문자 코드 모듈 문장(표준=쉬움, 도전=보통). 묶음 = `VERSION-난이도-오늘`, 시드 = HMAC(묶음, wp_salt)",
+       "금고 보너스 = round(등급×100×기준/(기준+경과+감점)), 기준 20000/35000/50000ms",
+       "`arcade_runs`. 순위는 사용자 최고(점수↓, 시간↑, 오답↑), 정확도 = 24/(24+오답). 분당 10회 시작 제한"
+      ],
+      [
+       "댄스봇\n`dance-bot`",
+       "동작 left/right/jump/light, 레시피 8개, 도전 난도는 반복 수 +1. 블록 ≤12, 각 1~32 명령, 반복 1~8, 64박 이하",
+       "`Dance_Rules`의 레시피",
+       "단계×100 + max(0, 단계−비용)×25 + max(0, 200−5×초). 비용 = 명령 수 + 반복마다 1. 실행 애니메이션 단계당 300ms",
+       "`arcade_runs`와 순위"
+      ],
+      [
+       "손 조작판(이전 데이터 게임)",
+       "120초, 날짜+학급 crc32 시드의 일일 판, 콤보 보너스 min(5, 콤보)×5, 목표 달성 시 `won`",
+       "`Play\\Catalog` VERSION `hands-2026-09-v1`, 버전 = 기본-오늘",
+       "판별 점수 + 콤보 보너스",
+       "`learning_runs`(play), 상황별 순위, 이전 규칙 기록"
+      ],
+      [
+       "전략판(이전 데이터 게임)",
+       "예산 안에서 조작, 순차 잠금 해제",
+       "`Boards\\Catalog` VERSION `strategy-2026-09-v2`(이상치는 별도 시즌 3)",
+       "승리 점수 = max(100, 1000 − 20×(사용−기준비용) − 50×실수 − 감점). 별 3 ≥975, 2 ≥850, 1 >0",
+       "`learning_runs`(strategy), 보고서 별"
+      ],
+      [
+       "개념 문제(이전·공통)",
+       "6문항, 모드 guided/practice/assessment, 수준 all/easy/normal/hard. 평가 모드는 힌트 불가, 문항당 10회 이하",
+       "`Learning\\Catalog` VERSION `concept-2026-09-v1`, 10개 게임 제공자, 입력 형식 number/multi/choice/tokens/text",
+       "100×첫 시도 정답/전체",
+       "`learning_runs`, 보고서"
+      ],
+      [
+       "창고(자료구조 이전)",
+       "12구역, 별 36개",
+       "`Warehouse_Board`, `warehouse-solutions.php`",
+       "구역별 별",
+       "`learning_runs`(board). 보고서는 `player-stats` 블록에서만 사용"
+      ]
+     ],
+     "caption": "게임별 규칙"
+    }
+   },
+   {
+    "h4": "팀전 규칙"
+   },
+   {
+    "table": {
+     "head": [
+      "팀전",
+      "진행",
+      "점수",
+      "종료"
+     ],
+     "rows": [
+      [
+       "이진수 팀전(`binary-team-v1`)",
+       "인원별 생성 간격 2:3000, 3:2000, 4:1550, 5:1250, 6:1100ms × max(.75, 1−.05(레벨−1)) × 도전 .88, 최소 1000ms. 역변환 비율 min(.75, .5+.04(레벨−1)). 30초마다 레벨, 보드 8줄, 노출 7000ms, 잡기 유지 9000ms. 명령 claim/release/bit/answer",
+       "100 + 10(레벨−1) + min(50, 5×⌊콤보/4⌋) + 속도 max(0, 40−경과/400). 오답 −10, 600ms 연타 제한",
+       "넘침, 시간, 교사 종료, 일시정지 600초"
+      ],
+      [
+       "장치 카드 팀전(`device-team-v1`)",
+       "쌍 수 [12,16,20,24,28,32]에서 인원·단계·난도로 선택, 카드는 사진·설명. 공개 1100ms, 잡기 12000ms",
+       "100 + 10(단계−1) + min(60, 10(콤보−1)) + max(0, 30−t/500). 실패 −20. 단계 클리어 150 + 4×쌍, 2200ms 뒤 다음 단계",
+       "시간, 교사 종료"
+      ],
+      [
+       "암호 금고 팀전·레이스",
+       "규칙 `vault-team-v1`, `vault-team-speed-v1`, `vault-race-{items|speed}-v1`. 형식 공유/레이스(1인 1판, `Vault_State`로 압축 저장). 잡기 30초, 오답 2초 대기",
+       "해제 시 등급×100점, 등급+1 코인(열쇠 사용 시 50점·1코인), 아이템 획득. 상점: 섞기 3, 지우기 4, 열쇠 5, 방패 2, 렌치 2. 시작 아이템 섞기·지우기·렌치 1개. 공격 보호 10초",
+       "모두 해제, 시간, 교사 종료. 레이스 순위: 완료→연 금고→시간→오답→점수"
+      ]
+     ],
+     "caption": "팀전 규칙"
+    }
+   },
+   {
+    "p": "방 코드는 `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`에서 6자를 뽑습니다. 학생은 시간당 활성 방 3개, 운영 권한은 12개까지 만들 수 있습니다. 작업 ID는 사용자별 최근 32개로 중복 제거하며 명령은 `GET_LOCK`으로 직렬화합니다. 연습봇은 연습 모드에서만 느림/보통/빠름 프로필로 추가되고 기록 순위에 사람과 구분해 표시됩니다."
+   },
+   {
+    "h4": "실시간 진행 전송"
+   },
+   {
+    "ul": [
+     "**폴링(기본)**: 브라우저가 `binary-relay.php` 경량 중계로 방 스냅숏을 주기적으로 받고 명령을 보냅니다. 서명 입장권이 있어야 하며 WordPress 전체를 불러오지 않아 서버 부하를 줄입니다.",
+     "**WebSocket(선택)**: 공용 실시간 허브의 어댑터(`realtime-server/src/adapter.js`)가 틱 250ms, 메시지 8192바이트, 초당 40개, 방당 80명, 대기열 128, 700ms 재동기화 기준으로 `hello/command/ack/state/error` 메시지를 중계합니다. 허브는 WordPress API(`http://127.0.0.1:3210` 기준 설정)와 서명 헤더 `X-OJ-Realtime-Time`, `X-OJ-Realtime-Signature`로 통신합니다.",
+     "WebSocket 주소는 사이트와 같은 호스트의 `ws://` 또는 `wss://`이고 경로가 있어야 합니다. 설치 코드는 `ojhub1.` + base64(`EDU_GAMES_SECRET`, `WP_API`, `ALLOWED_ORIGINS`, `HOST`, `PORT 3210`, `WS_PATH`)입니다.",
+     "연결이 끊기면 폴링으로 돌아가며 방 상태의 원본은 항상 DB(`binary_rooms`)입니다."
+    ]
+   },
+   {
+    "h3": "기능 상태와 제한"
+   },
+   {
+    "table": {
+     "head": [
+      "대상",
+      "상태",
+      "제한·주의"
+     ],
+     "rows": [
+      [
+       "이상치·결측값·시각화·추출·자료구조·분류 경계",
+       "이동(기록 보존)",
+       "`is_open`이 항상 거짓. 허브·순위에 표시하지 않으며 블록·숏코드는 \"게임에서 제외된 활동입니다. 기존 기록은 보존됩니다.\"만 표시. 보고서는 `all(false)`로 계속 조회"
+      ],
+      [
+       "`character-code`",
+       "금고 보조 연습 페이지(연습 전용)",
+       "허브 카탈로그(`catalog()`)와 학습 자료 목록에서는 계속 제외. 1.23.8까지는 `renderer_map`에 없어 공개 페이지가 등록되지 않아 암호 금고의 **코드 연습** 탭이 404(\"페이지를 찾을 수 없습니다\")였음. 1.23.9부터 `register_game_pages`가 `all(false)`로 정의를 찾아 `/oj-addons/edu-games/games/character-code`를 등록하고, `Game_Play_Page_Handler`는 `character-code`와 `cipher-vault`가 모두 공개일 때만 연다(관리자 미리 보기 제외). `Score_Validator::client_game`이 `catalog()`만 보므로 이 게임의 새 세션·점수는 404 `edu_games_unknown_game`으로 거부된다. 1.23.9까지 화면에 남아 있던 **이전 실전**은 끝까지 해도 저장되지 않았으므로 1.23.10에서 시작 버튼·탭·순위 패널을 렌더러에서 제거했다. 연습 점수는 화면·브라우저 저장소에만 남고 계정 진행 기록은 조회만 한다. 기존 실전 기록과 공개 순위 차단은 그대로"
+      ],
+      [
+       "AI 모델 훈련소 2단계 API",
+       "유지(이전 방식)",
+       "플레이 페이지는 손 조작판을 쓰지만 `/games/ai-model-lab/activities/...` 시도 API와 성적 보고서는 남아 있음"
+      ],
+      [
+       "팀 테이블(`teams`, `team_members`)",
+       "사용 안 함",
+       "`Team_Repository`가 남아 있으나 호출 경로가 없음. 삭제 시 테이블은 지움"
+      ],
+      [
+       "`/scores` 직접 제출",
+       "일부 차단",
+       "`ai-model-lab`, `image-data`, 퀴즈 게임은 403 `edu_games_score_endpoint_not_allowed`, 코드 타이핑은 409 `edu_games_typing_version_retired`"
+      ],
+      [
+       "경량 중계 경로",
+       "제한",
+       "`binary-relay.php`는 `SHORTINIT`라 학교별 공개를 직접 계산하지 못함. 입장권 발급 시점(최대 90초)의 개인 공개 여부를 따름"
+      ],
+      [
+       "타이핑 평가",
+       "감독 전제",
+       "입력 이벤트로 속도·정확도를 재계산하지만 손으로 입력했음을 증명하지 않음. 응시 시작 후 지문·시간·기준·버전·루브릭이 잠기고 응시 횟수는 줄일 수 없음"
+      ],
+      [
+       "삭제",
+       "전용 데이터 삭제",
+       "1.23.7부터 `uninstall.php`가 `edu_games_learning_runs`, `edu_games_progress` 테이블과 옵션 `edu_games_learning_schema`, `edu_games_progress_schema`, `edu_games_legacy_ai_backup`, 이름을 바꿔 둔 옛 AI 백업 테이블도 지움(1.23.6 이하는 남았음). 플랫폼 학교 설정과 실시간 허브 앱 등록은 남음"
+      ],
+      [
+       "닫힘 안내 스타일",
+       "UI 규칙 경고 대상",
+       "`Game_Access_Guard`의 닫힘 안내가 인라인 hex 색을 사용"
+      ],
+      [
+       "WebSocket",
+       "선택",
+       "사이트 정책(학교별 아님). 같은 호스트의 ws/wss 경로만 허용. 허브가 없으면 폴링"
+      ]
+     ],
+     "caption": "상태와 제한"
+    }
+   }
+  ],
+  "data": [
+   {
+    "h3": "데이터베이스 테이블"
+   },
+   {
+    "p": "모든 테이블 이름은 `{$wpdb->prefix}edu_games_` 접두어를 씁니다. 기본 테이블은 `Database\\Installer`가 `dbDelta`로 만들며, `edu_games_db_version`이 `EDU_GAMES_VERSION`과 다르거나 점수 테이블이 없을 때 실행합니다. 학습 진행(`learning_runs`)과 진행 저장(`progress`), 팀전, 타이핑, 아케이드 테이블은 각자 저장소 클래스가 별도 스키마 옵션으로 관리합니다."
+   },
+   {
+    "h4": "edu_games_scores"
+   },
+   {
+    "table": {
+     "head": [
+      "열",
+      "타입",
+      "널",
+      "기본값",
+      "설명"
+     ],
+     "rows": [
+      [
+       "`id`",
+       "bigint unsigned AI",
+       "아니오",
+       "-",
+       "기본 키"
+      ],
+      [
+       "`game_slug`",
+       "varchar(80)",
+       "아니오",
+       "-",
+       "게임 ID"
+      ],
+      [
+       "`user_id`",
+       "bigint unsigned",
+       "아니오",
+       "-",
+       "사용자"
+      ],
+      [
+       "`player_name`",
+       "varchar(191)",
+       "아니오",
+       "-",
+       "표시 이름 스냅숏"
+      ],
+      [
+       "`score`",
+       "int unsigned",
+       "아니오",
+       "0",
+       "검증을 통과한 점수(게임별 상한 적용)"
+      ],
+      [
+       "`rounds_played`",
+       "smallint unsigned",
+       "아니오",
+       "0",
+       "라운드 수(≤65535)"
+      ],
+      [
+       "`correct_count`",
+       "smallint unsigned",
+       "아니오",
+       "0",
+       "정답 수(≤65535)"
+      ],
+      [
+       "`duration_seconds`",
+       "int unsigned",
+       "아니오",
+       "0",
+       "플레이 시간(≤86400, 세션 경과+2초 이하)"
+      ],
+      [
+       "`accuracy`",
+       "decimal(5,2)",
+       "아니오",
+       "0",
+       "정확도 %"
+      ],
+      [
+       "`meta`",
+       "longtext",
+       "예",
+       "NULL",
+       "게임별 JSON(난이도, 언어, `originalScore`, `scoreCapped`, 판정 집계 등, 131072바이트 이하)"
+      ],
+      [
+       "`created_at`",
+       "datetime",
+       "아니오",
+       "-",
+       "기록 시각"
+      ]
+     ],
+     "caption": "점수 원장. 키: `game_score`, `user_game`, `best_attempt`"
+    }
+   },
+   {
+    "h4": "edu_games_sessions"
+   },
+   {
+    "table": {
+     "head": [
+      "열",
+      "타입",
+      "널",
+      "기본값",
+      "설명"
+     ],
+     "rows": [
+      [
+       "`id`",
+       "bigint unsigned AI",
+       "아니오",
+       "-",
+       "기본 키"
+      ],
+      [
+       "`token`",
+       "varchar(64) UNIQUE",
+       "아니오",
+       "-",
+       "1회용 플레이 세션 토큰"
+      ],
+      [
+       "`game_slug`",
+       "varchar(80)",
+       "아니오",
+       "-",
+       "게임 ID"
+      ],
+      [
+       "`user_id`",
+       "bigint unsigned",
+       "아니오",
+       "-",
+       "사용자"
+      ],
+      [
+       "`started_at`",
+       "datetime",
+       "아니오",
+       "-",
+       "발급 시각"
+      ],
+      [
+       "`expires_at`",
+       "datetime",
+       "아니오",
+       "-",
+       "발급+7200초"
+      ],
+      [
+       "`consumed_at`",
+       "datetime",
+       "예",
+       "NULL",
+       "점수 제출로 소비된 시각"
+      ]
+     ],
+     "caption": "재전송 방지 세션. 키 `user_game_open`"
+    }
+   },
+   {
+    "h4": "edu_games_teams / edu_games_team_members (이전)"
+   },
+   {
+    "table": {
+     "head": [
+      "열",
+      "타입",
+      "널",
+      "기본값",
+      "설명"
+     ],
+     "rows": [
+      [
+       "`teams.id`",
+       "bigint unsigned AI",
+       "아니오",
+       "-",
+       "기본 키"
+      ],
+      [
+       "`teams.name`",
+       "varchar",
+       "아니오",
+       "-",
+       "팀 이름"
+      ],
+      [
+       "`teams.invite_code`",
+       "varchar UNIQUE",
+       "아니오",
+       "-",
+       "초대 코드"
+      ],
+      [
+       "`teams.created_by`",
+       "bigint unsigned",
+       "아니오",
+       "-",
+       "만든 사용자"
+      ],
+      [
+       "`teams.created_at`",
+       "datetime",
+       "아니오",
+       "-",
+       "생성 시각"
+      ],
+      [
+       "`team_members.team_id`",
+       "bigint unsigned",
+       "아니오",
+       "-",
+       "팀"
+      ],
+      [
+       "`team_members.user_id`",
+       "bigint unsigned",
+       "아니오",
+       "-",
+       "구성원(`user_team` 고유)"
+      ],
+      [
+       "`team_members.joined_at`",
+       "datetime",
+       "아니오",
+       "-",
+       "가입 시각"
+      ]
+     ],
+     "caption": "현재 코드 경로에서 쓰지 않는 이전 팀 기능 테이블"
+    }
+   },
+   {
+    "h4": "edu_games_ai_model_lab_attempts"
+   },
+   {
+    "table": {
+     "head": [
+      "열",
+      "타입",
+      "널",
+      "기본값",
+      "설명"
+     ],
+     "rows": [
+      [
+       "`id`",
+       "bigint unsigned AI",
+       "아니오",
+       "-",
+       "기본 키"
+      ],
+      [
+       "`user_id`",
+       "bigint unsigned",
+       "아니오",
+       "-",
+       "사용자"
+      ],
+      [
+       "`activity_key`",
+       "varchar(64)",
+       "아니오",
+       "-",
+       "`digit_recognition` 또는 `titanic_survival`"
+      ],
+      [
+       "`status`",
+       "varchar",
+       "아니오",
+       "`phase1_pending`",
+       "단계 상태"
+      ],
+      [
+       "`model_key`",
+       "varchar",
+       "예",
+       "NULL",
+       "선택한 모델"
+      ],
+      [
+       "`submitted_labels_json`",
+       "text",
+       "예",
+       "NULL",
+       "1단계 제출 라벨"
+      ],
+      [
+       "`correct_count` / `total_count`",
+       "int",
+       "아니오",
+       "0",
+       "1단계 정답/전체"
+      ],
+      [
+       "`phase1_score`",
+       "decimal(6,2)",
+       "예",
+       "NULL",
+       "정답률 − 재시도 감점"
+      ],
+      [
+       "`phase1_attempts`",
+       "int",
+       "아니오",
+       "0",
+       "1단계 시도 수"
+      ],
+      [
+       "`phase2_accuracy`",
+       "decimal(6,4)",
+       "예",
+       "NULL",
+       "2단계 모델 정확도"
+      ],
+      [
+       "`phase2_score`",
+       "decimal(6,2)",
+       "예",
+       "NULL",
+       "(정확도−기준)/(최고−기준) 정규화 − 감점"
+      ],
+      [
+       "`phase2_attempts`",
+       "int",
+       "아니오",
+       "0",
+       "2단계 시도 수"
+      ],
+      [
+       "`total_score`",
+       "decimal(6,2)",
+       "예",
+       "NULL",
+       "두 단계 평균"
+      ],
+      [
+       "`started_at` / `phase1_submitted_at` / `phase2_submitted_at`",
+       "datetime",
+       "예",
+       "NULL",
+       "단계 시각"
+      ]
+     ],
+     "caption": "UNIQUE `user_activity`, KEY `activity_key`. 옛 `dial_selections_json` 열이 있으면 `_legacy_`+난수 이름으로 옆에 옮김"
+    }
+   },
+   {
+    "h4": "edu_games_learning_runs"
+   },
+   {
+    "table": {
+     "head": [
+      "열",
+      "타입",
+      "널",
+      "기본값",
+      "설명"
+     ],
+     "rows": [
+      [
+       "`id`",
+       "bigint unsigned AI",
+       "아니오",
+       "-",
+       "기본 키"
+      ],
+      [
+       "`token`",
+       "varchar(64) UNIQUE",
+       "아니오",
+       "-",
+       "진행 토큰"
+      ],
+      [
+       "`user_id`",
+       "bigint unsigned",
+       "아니오",
+       "-",
+       "사용자"
+      ],
+      [
+       "`game_slug`",
+       "varchar",
+       "아니오",
+       "-",
+       "게임 ID"
+      ],
+      [
+       "`content_version`",
+       "varchar(64)",
+       "아니오",
+       "-",
+       "판 버전(`hands-2026-09-v1-YYYYMMDD`, `strategy-2026-09-v2`, `concept-2026-09-v1` 등)"
+      ],
+      [
+       "`mode`",
+       "varchar(20)",
+       "아니오",
+       "-",
+       "`play`, `strategy`, `board`, `guided`, `practice`, `assessment`"
+      ],
+      [
+       "`level`",
+       "varchar(20)",
+       "아니오",
+       "-",
+       "`all`, `easy`, `normal`, `hard` 또는 판 ID"
+      ],
+      [
+       "`revision`",
+       "int unsigned",
+       "아니오",
+       "0",
+       "낙관적 잠금 리비전"
+      ],
+      [
+       "`state_json`",
+       "longtext",
+       "아니오",
+       "-",
+       "서버가 가진 판 상태"
+      ],
+      [
+       "`score`",
+       "decimal(7,2)",
+       "예",
+       "NULL",
+       "완료 점수"
+      ],
+      [
+       "`started_at` / `expires_at` / `completed_at`",
+       "datetime",
+       "예",
+       "NULL",
+       "시작, 만료(7200초), 완료"
+      ]
+     ],
+     "caption": "옵션 `edu_games_learning_schema`='2'. 키 `user_game`, `version_rank`. 시작은 분당 10회 이하"
+    }
+   },
+   {
+    "h4": "edu_games_progress"
+   },
+   {
+    "table": {
+     "head": [
+      "열",
+      "타입",
+      "널",
+      "기본값",
+      "설명"
+     ],
+     "rows": [
+      [
+       "`user_id`",
+       "bigint unsigned",
+       "아니오",
+       "-",
+       "PK 1"
+      ],
+      [
+       "`game_slug`",
+       "varchar",
+       "아니오",
+       "-",
+       "PK 2"
+      ],
+      [
+       "`record_key`",
+       "varchar(120)",
+       "아니오",
+       "-",
+       "PK 3. 예: `lang:assessment:300`, 레벨 키, `sampleId`"
+      ],
+      [
+       "`best_value`",
+       "int",
+       "아니오",
+       "0",
+       "최고값(실수 횟수는 최소값)"
+      ],
+      [
+       "`updated_at`",
+       "datetime",
+       "아니오",
+       "-",
+       "갱신 시각"
+      ]
+     ],
+     "caption": "옵션 `edu_games_progress_schema`='1'"
+    }
+   },
+   {
+    "h4": "edu_games_binary_rooms / edu_games_binary_results"
+   },
+   {
+    "table": {
+     "head": [
+      "열",
+      "타입",
+      "널",
+      "기본값",
+      "설명"
+     ],
+     "rows": [
+      [
+       "`rooms.code`",
+       "varchar(8) PK",
+       "아니오",
+       "-",
+       "방 코드(6자)"
+      ],
+      [
+       "`rooms.game_id`",
+       "varchar",
+       "아니오",
+       "`binary-conversion`",
+       "`binary-conversion`, `device-matching`, `cipher-vault`"
+      ],
+      [
+       "`rooms.match_mode`",
+       "varchar",
+       "아니오",
+       "`practice`",
+       "`official` 또는 `practice`"
+      ],
+      [
+       "`rooms.host_id`",
+       "bigint",
+       "아니오",
+       "-",
+       "방장"
+      ],
+      [
+       "`rooms.member_ids`",
+       "text",
+       "아니오",
+       "-",
+       "참가자 ID 목록"
+      ],
+      [
+       "`rooms.status`",
+       "varchar(16)",
+       "아니오",
+       "-",
+       "`lobby`, `playing`(시작 직후 3초 카운트다운 포함), `paused`, `finished`"
+      ],
+      [
+       "`rooms.state`",
+       "longtext",
+       "아니오",
+       "-",
+       "전체 방 상태 JSON"
+      ],
+      [
+       "`rooms.updated_at`",
+       "bigint",
+       "아니오",
+       "-",
+       "밀리초 시각"
+      ],
+      [
+       "`results.match_id`",
+       "varchar(32) PK",
+       "아니오",
+       "-",
+       "`코드-회차`"
+      ],
+      [
+       "`results.game_id` / `match_mode` / `host_id` / `member_ids`",
+       "varchar/text",
+       "아니오",
+       "-",
+       "경기 메타"
+      ],
+      [
+       "`results.summary`",
+       "longtext",
+       "아니오",
+       "-",
+       "팀·개인 점수, 순위 요약 JSON"
+      ],
+      [
+       "`results.finished_at`",
+       "bigint",
+       "아니오",
+       "-",
+       "종료 밀리초"
+      ]
+     ],
+     "caption": "방 키: `host_status`, `game_status`, `updated_at`. 결과 키: `host_finished`, `game_finished`, `game_mode_finished`, `finished_at`"
+    }
+   },
+   {
+    "h4": "타이핑 테이블"
+   },
+   {
+    "table": {
+     "head": [
+      "열",
+      "타입",
+      "널",
+      "기본값",
+      "설명"
+     ],
+     "rows": [
+      [
+       "`typing_evaluations.id`",
+       "bigint AI",
+       "아니오",
+       "-",
+       "평가 ID"
+      ],
+      [
+       "`typing_evaluations.owner_id`",
+       "bigint",
+       "아니오",
+       "-",
+       "만든 교사(수정은 본인만)"
+      ],
+      [
+       "`typing_evaluations.title`",
+       "varchar(191)",
+       "아니오",
+       "-",
+       "평가명"
+      ],
+      [
+       "`typing_evaluations.status`",
+       "varchar",
+       "아니오",
+       "`draft`",
+       "`draft`, `open`, `closed`"
+      ],
+      [
+       "`typing_evaluations.config_json` / `audit_json`",
+       "longtext",
+       "아니오",
+       "-",
+       "설정, 변경 이력(최근 100건)"
+      ],
+      [
+       "`typing_targets.(evaluation_id, user_id)`",
+       "PK",
+       "아니오",
+       "-",
+       "배정된 학생과 `groups_json`"
+      ],
+      [
+       "`typing_runs.token`",
+       "varchar UNIQUE",
+       "아니오",
+       "-",
+       "응시 토큰"
+      ],
+      [
+       "`typing_runs.evaluation_id`",
+       "bigint",
+       "아니오",
+       "0",
+       "0이면 개인 검정"
+      ],
+      [
+       "`typing_runs.attempt_no`",
+       "int",
+       "아니오",
+       "-",
+       "회차(UNIQUE evaluation_id·user_id·attempt_no)"
+      ],
+      [
+       "`typing_runs.challenge` / `version`",
+       "varchar(191)/(40)",
+       "아니오",
+       "-",
+       "도전 키, 채점 버전"
+      ],
+      [
+       "`typing_runs.status` / `revision` / `last_request`",
+       "varchar/int",
+       "아니오",
+       "-",
+       "상태, 원장 리비전, 마지막 요청"
+      ],
+      [
+       "`typing_runs.state_json` / `metrics_json`",
+       "longtext",
+       "예",
+       "NULL",
+       "진행 상태, 계산 지표"
+      ],
+      [
+       "`typing_runs.deadline_at`",
+       "datetime",
+       "예",
+       "NULL",
+       "제한 시간"
+      ],
+      [
+       "`typing_runs.effective_cpm` / `input_accuracy` / `qualified`",
+       "decimal(10,2)/(5,2)/tinyint",
+       "아니오",
+       "0",
+       "유효 타수, 입력 정확도, 합격"
+      ],
+      [
+       "`typing_runs.participation_reservation`",
+       "varchar",
+       "예",
+       "NULL",
+       "플랫폼 참여 예약"
+      ],
+      [
+       "`typing_seeds.run_id`",
+       "PK",
+       "아니오",
+       "-",
+       "응시별 지문 `samples_json`(InnoDB)"
+      ],
+      [
+       "`typing_batches.(run_id, revision)`",
+       "PK",
+       "아니오",
+       "-",
+       "이벤트 묶음, `request_id` varbinary(64) UNIQUE, `events_json`, `event_count`, `received_at` decimal(20,6), `finished`"
+      ],
+      [
+       "`typing_reviews.(evaluation_id, user_id)`",
+       "PK",
+       "아니오",
+       "-",
+       "점수 스냅숏·승인, 피드백 4항목·승인, 특기사항·근거·재확인, 공개 스냅숏 `published_json`, `revision`"
+      ]
+     ],
+     "caption": "타이핑 평가·응시·원장·평가 테이블(`edu-games/src/Typing/Repository.php`)"
+    }
+   },
+   {
+    "h4": "edu_games_arcade_runs"
+   },
+   {
+    "table": {
+     "head": [
+      "열",
+      "타입",
+      "널",
+      "기본값",
+      "설명"
+     ],
+     "rows": [
+      [
+       "`id`",
+       "bigint AI",
+       "아니오",
+       "-",
+       "기본 키"
+      ],
+      [
+       "`token`",
+       "varchar(48) UNIQUE",
+       "아니오",
+       "-",
+       "진행 토큰"
+      ],
+      [
+       "`user_id`",
+       "bigint",
+       "아니오",
+       "-",
+       "사용자"
+      ],
+      [
+       "`game_slug`",
+       "varchar(64)",
+       "아니오",
+       "-",
+       "`cipher-vault`, `dance-bot`"
+      ],
+      [
+       "`pack`",
+       "varchar(96)",
+       "아니오",
+       "-",
+       "`VERSION-난이도-날짜`"
+      ],
+      [
+       "`status`",
+       "varchar",
+       "아니오",
+       "`playing`",
+       "`playing`, `finished`, `stopped`"
+      ],
+      [
+       "`revision`",
+       "bigint",
+       "아니오",
+       "0",
+       "명령 리비전"
+      ],
+      [
+       "`state_json`",
+       "longtext",
+       "아니오",
+       "-",
+       "서버 상태"
+      ],
+      [
+       "`score` / `elapsed_ms` / `wrong_count`",
+       "bigint/int",
+       "아니오",
+       "0",
+       "점수, 경과, 오답"
+      ],
+      [
+       "`created_at` / `expires_ms` / `completed_at`",
+       "datetime/bigint",
+       "예",
+       "NULL",
+       "생성, 만료(2시간), 완료"
+      ]
+     ],
+     "caption": "키 `ranking`, `owner`"
+    }
+   },
+   {
+    "h3": "옵션·설정"
+   },
+   {
+    "table": {
+     "head": [
+      "옵션",
+      "형식",
+      "설명",
+      "삭제 시"
+     ],
+     "rows": [
+      [
+       "`edu_games_db_version`",
+       "문자열",
+       "기본 스키마 버전(= 플러그인 버전). 모든 테이블이 준비됐을 때만 갱신",
+       "삭제"
+      ],
+      [
+       "`edu_games_closed_games`",
+       "배열",
+       "사이트 단위 닫힌 게임 목록(학교별 공개 이전·대체값)",
+       "삭제"
+      ],
+      [
+       "`edu_games_visibility_per_school`",
+       "불리언",
+       "첫 학교별 저장 이후 켜짐",
+       "삭제"
+      ],
+      [
+       "`edu_games_binary_team_secret`",
+       "64자 hex",
+       "팀전 입장권 HMAC 비밀키(자동 생성)",
+       "삭제"
+      ],
+      [
+       "`edu_games_realtime`",
+       "배열 `{enabled, public_url}`",
+       "WebSocket 사용 여부와 공개 주소(기본 `ws(s)://사이트/edu-games-live`)",
+       "삭제"
+      ],
+      [
+       "`edu_games_ranking_page_id` / `_cleanup_done` / `_removed`",
+       "정수/플래그",
+       "이전 순위 고정 페이지 정리 상태",
+       "삭제(페이지 글 포함)"
+      ],
+      [
+       "`edu_games_learning_schema`",
+       "'2'",
+       "학습 진행 테이블 스키마",
+       "삭제(1.23.7부터)"
+      ],
+      [
+       "`edu_games_progress_schema`",
+       "'1'",
+       "진행 저장 테이블 스키마",
+       "삭제(1.23.7부터)"
+      ],
+      [
+       "`edu_games_legacy_ai_backup`",
+       "문자열",
+       "옆으로 옮긴 옛 AI 테이블 이름",
+       "삭제(1.23.7부터)"
+      ]
+     ],
+     "caption": "옵션"
+    }
+   },
+   {
+    "p": "학교별 게임 공개 값은 애드온 옵션이 아니라 플랫폼 학교 설정의 키 `game_visibility`에 저장됩니다. 학교 기본값과 교사별 내 버전은 버전 번호를 갖고 플랫폼 변경 기록에 남습니다(`Runtime_Bridge::saveSchoolDefault(..., '게임 공개')`, `saveTeacherDefault`)."
+   },
+   {
+    "h3": "메타·임시 데이터"
+   },
+   {
+    "ul": [
+     "임시값 `edutyping_cmp5_*`: 새 기준 비교 결과 캐시(24시간).",
+     "크론 `edu_games_binary_team_maintenance`(매시): 5분 넘게 갱신 없는 `playing`/`paused` 방을 정리하고 2일 지난 `lobby`/`finished` 방을 삭제.",
+     "팀전 방 상태 안의 작업 ID 중복 제거 목록(사용자별 최근 32개), 이벤트 피드(24개), 봇 프로필.",
+     "MySQL 잠금 `GET_LOCK('egbt_'+sha256(코드))`: 방 명령 직렬화.",
+     "사용자 메타·글 메타는 쓰지 않습니다. 이전 순위 페이지 글은 정리 대상입니다."
+    ]
+   },
+   {
+    "h3": "JSON 스키마"
+   },
+   {
+    "h4": "점수 제출 요청(POST /games/{game}/scores)"
+   },
+   {
+    "code": "{\n  \"sessionToken\": \"64자\",\n  \"score\": 1234,\n  \"roundsPlayed\": 12,\n  \"correctCount\": 10,\n  \"durationSeconds\": 95,\n  \"accuracy\": 83.33,\n  \"meta\": { \"difficulty\": \"normal\", \"language\": \"python\", \"history\": [ ... ] }\n}"
+   },
+   {
+    "h4": "타이핑 평가 config_json"
+   },
+   {
+    "code": "{\n  \"title\": \"1학기 파이썬 타자\",\n  \"language\": \"python\",\n  \"durationSeconds\": 300,\n  \"minAccuracy\": 90,\n  \"maxAttempts\": 2,\n  \"contexts\": [{\"type\": \"group\", \"id\": 12}],\n  \"sampleIds\": [\"py-...\"],\n  \"version\": \"typing-verified-v5\",\n  \"lineEnding\": \"enter\",\n  \"opensLocal\": \"2026-12-08T09:00\",\n  \"closesLocal\": \"\",\n  \"rubric\": {\"criteria\": [{\"metric\": \"effectiveCpm\", \"levels\": [{\"min\": 0, \"points\": 0}, {\"min\": 200, \"points\": 5}]}]},\n  \"previewRequired\": false,\n  \"participationPolicyVersion\": 1\n}"
+   },
+   {
+    "h4": "타이핑 이벤트 묶음(POST /typing/runs/update)"
+   },
+   {
+    "code": "{\n  \"token\": \"...\",\n  \"requestId\": \"8~64자\",\n  \"revision\": 3,\n  \"events\": [ {\"kind\": \"type\", \"t\": 1520, \"ch\": \"p\"}, {\"kind\": \"tab\"}, {\"kind\": \"delete\"}, {\"kind\": \"linebreak\"}, {\"kind\": \"advance\"} ],\n  \"finished\": false\n}"
+   },
+   {
+    "p": "묶음 하나는 400개 이벤트 이하, 원장 전체는 30000개 이하입니다. 전송 유예는 2~30초이며 8초 넘게 뒤처진 묶음은 `stale_batch`, 마감 후 도착은 `late_batch` 검증 문제로 표시합니다."
+   },
+   {
+    "h4": "팀전 명령(POST /binary-team/rooms/{code})"
+   },
+   {
+    "code": "{\n  \"op\": \"uuid\",\n  \"action\": \"claim | release | bit | answer | join | ready | team | start | pause | resume | stop | ...\",\n  \"payload\": { \"problemId\": 17, \"bits\": \"01011010\" },\n  \"role\": \"play | control | board\",\n  \"watchTeam\": 2\n}"
+   },
+   {
+    "h4": "도움말 데이터(resources/data/game-help.json)"
+   },
+   {
+    "p": "버전 `game-help-2026-11-v1`. 최상위 `games`(게임 ID별 솔로 도움말)와 `teams`(팀전 도움말)로 나뉘며 각 항목은 목표·조작·점수·팁 문단을 담습니다. `GET /games/{game}/help?mode=solo|team`이 이 파일을 그대로 제공합니다."
+   }
+  ],
+  "code": [
+   {
+    "h3": "파일 구조"
+   },
+   {
+    "code": "edu-games/\n  edu-games.php              메인 파일(헤더·상수·활성화/비활성화 훅·부트)\n  plugin-package.php         패키지 메타(버전, 요구 코어, 제공 기능)\n  realtime-addon.json        실시간 허브 앱 등록 정보\n  binary-relay.php           SHORTINIT 경량 팀전 중계(폴링·서명 동기화)\n  uninstall.php              삭제 정리\n  src/\n    Core/                    Plugin(부트), Autoloader, Legacy_Ranking_Page_Cleanup\n    Database/Installer.php   기본 테이블·이전 테이블 이관\n    Addon/                   플랫폼 등록, 콘솔·공개 페이지 핸들러, 워크플로·참여·작업공간 연동\n    Games/                   모듈 레지스트리, 공개 판정, 분리 활동, 도움말, Modules/<게임>\n    Blocks/ Shortcodes/ Frontend/   블록 렌더러, 숏코드, 게임별 자산 등록, 닫힘 가드\n    Scoring/ Sessions/ Progress/    점수 검증·기록, 1회용 세션, 진행 저장\n    Play/ Boards/ Learning/          손 조작판, 전략판, 개념 문제 진행\n    Arcade/                  암호 금고·댄스봇 규칙과 저장소\n    Multiplayer/             팀전 서비스·방·로비·봇·정책·입장권·전송\n    Typing/                  타이핑 규칙·응시·평가 편집·평가·비교·공유\n    Rankings/ Groups/ Statistics/ Reports/   순위·그룹 순위·통계·보고서\n    Rest/                    Api와 Controllers 17개\n    Support/                 권한, 시계, 이전 권한 호환\n  blocks/<이름>/             block.json, render.php, view.js(직접 작성 원본), style.css\n  assets/                    shell, play, strategy, learning, rankings, typing, arcade,\n                             binary-team, device-team, warehouse, workspace, hub,\n                             device-matching(사진·출처), vendor(Chart.js, music-tempo)\n  resources/js|css|data      콘솔 화면 스크립트·스타일, game-help.json\n  realtime-server/           install.sh, src/adapter.js(허브 어댑터)\n  scripts/                   build-release.ps1, 사진·채보·데이터 생성 도구\n  tests/                     PHP·Node 회귀 검사 약 146개"
+   },
+   {
+    "p": "`blocks/*/view.js`와 `assets/*/*.js`는 빌드 산출물이 아니라 **직접 작성한 원본**입니다. `@wordpress/scripts`는 린트(`lint:js`, `lint:css`)에만 쓰며 번들을 만들지 않습니다. 빌드본은 `assets/vendor/chartjs`, `assets/vendor/music-tempo`뿐이고 수정 대상이 아닙니다."
+   },
+   {
+    "h3": "주요 클래스·함수"
+   },
+   {
+    "table": {
+     "head": [
+      "클래스/함수",
+      "파일",
+      "책임",
+      "주요 메서드"
+     ],
+     "rows": [
+      [
+       "`EduGames\\Core\\Plugin`",
+       "`edu-games/src/Core/Plugin.php`",
+       "부트: 설치기(plugins_loaded 12), 학습 설치기(13), 진행 저장(14), 계약 등록(20), init에서 블록·숏코드·자산, 인라인 블록 4종",
+       "`boot()`, `activate()`, `register_contracts()`, `schedule_binary_team()`"
+      ],
+      [
+       "`Database\\Installer`",
+       "`edu-games/src/Database/Installer.php`",
+       "기본 테이블 생성, `hustoj_edu_games_*` 이관, 옛 AI 테이블 옆으로 옮기기",
+       "`maybe_install()`, `install()`, `scores_table()` 등 테이블별 SQL"
+      ],
+      [
+       "`Addon\\Oj_Platform_Registration`",
+       "`edu-games/src/Addon/Oj_Platform_Registration.php`",
+       "manifest·권한·콘솔/공개 페이지·메뉴·자산 묶음·워크플로·참여·작업공간 등록",
+       "`register()`, `build()`, `manifest()`, `game_material_catalog()`"
+      ],
+      [
+       "`Games\\Game_Module_Registry`",
+       "`edu-games/src/Games/Game_Module_Registry.php`",
+       "모듈 16종 등록, 카탈로그(분리·문자 코드 제외), `edu_games_registry_ready`",
+       "`register()`, `catalog()`, `all()`"
+      ],
+      [
+       "`Games\\Game_Visibility`",
+       "`edu-games/src/Games/Game_Visibility.php`",
+       "학교 기본값·교사 버전·사이트 대체값으로 열림 판정",
+       "`is_open()`, `closed_ids()`, `global_closed_ids()`, `save_open_ids()`, `can_read_records()`"
+      ],
+      [
+       "`Games\\Experience_Separation`",
+       "`edu-games/src/Games/Experience_Separation.php`",
+       "개념 체험으로 이동한 6종 목록과 안내",
+       "`moved()`, `catalog()`, `notice()`"
+      ],
+      [
+       "`Scoring\\Score_Validator`",
+       "`edu-games/src/Scoring/Score_Validator.php`",
+       "정수 범위·속도 상한·시간·메타 크기·난이도·게임별 최대 점수 검증",
+       "`client_game()`, `validate()`, `invalid()`"
+      ],
+      [
+       "`Scoring\\Quiz_Scorer` / `Rhythm_Scorer`",
+       "`edu-games/src/Scoring/`",
+       "퀴즈 기록 재채점, 리듬 판정 재채점",
+       "`Quiz_Scorer::grade()`, `Rhythm_Scorer::grade()`"
+      ],
+      [
+       "`Scoring\\Score_Recorder`",
+       "`edu-games/src/Scoring/Score_Recorder.php`",
+       "세션 소비→점수 저장→순위 응답, 실패 시 세션 해제",
+       "`limit()`, `record()`"
+      ],
+      [
+       "`Sessions\\Game_Session_Service`",
+       "`edu-games/src/Sessions/Game_Session_Service.php`",
+       "토큰 발급(이전 미사용 토큰 만료), 유효 확인, 원자적 소비",
+       "`start()`, `find_valid()`, `mark_consumed()`, `release_failed()`"
+      ],
+      [
+       "`Progress\\Store` / `Validator`",
+       "`edu-games/src/Progress/`",
+       "진행 기록 병합 저장과 키 검증",
+       "`install()`, `read()`, `put()`"
+      ],
+      [
+       "`Play\\Catalog` / `Hands_Board`",
+       "`edu-games/src/Play/`",
+       "손 조작판 목록·일일 판 생성·진행",
+       "`Catalog::version()`, `Hands_Board::levels()`, `view()`"
+      ],
+      [
+       "`Boards\\Catalog` / `Rules`",
+       "`edu-games/src/Boards/`",
+       "전략판(예산·실수·별) 진행",
+       "`begin()`, `charge()`, `finish()`, `score()`, `stars()`"
+      ],
+      [
+       "`Learning\\Catalog` / `Run` / `Question`",
+       "`edu-games/src/Learning/`",
+       "개념 문제 6문항 진행·채점",
+       "`Catalog::questions()`, `grade()`, `Run::create()`, `apply()`, `summary()`"
+      ],
+      [
+       "`Arcade\\Vault_Rules` / `Dance_Rules` / `Repository`",
+       "`edu-games/src/Arcade/`",
+       "금고·댄스봇 서버 진행, 순위",
+       "`Vault_Rules::create()`, `apply()`, `bonus()`, `Repository::create()`, `save()`, `ranking()`, `records()`"
+      ],
+      [
+       "`Multiplayer\\Service`",
+       "`edu-games/src/Multiplayer/Service.php`",
+       "방 생성·조회·명령 처리, 결과 저장, 정리",
+       "`create()`, `access()`, `snapshots()`, `rooms()`, `records()`, `result()`"
+      ],
+      [
+       "`Multiplayer\\Room_Lobby` / `Room_Policy` / `Room_Rules`",
+       "`edu-games/src/Multiplayer/`",
+       "로비 설정·명령, 역할 범위(play/control/board), 공통 규칙",
+       "`Room_Lobby::create()`, `command()`, `phase()`, `Room_Policy::access()`, `controls()`"
+      ],
+      [
+       "`Multiplayer\\Binary_Room` / `Device_Room` / `Vault_Room` / `Vault_State`",
+       "`edu-games/src/Multiplayer/`",
+       "게임별 방 진행 엔진(틱·명령·종료)",
+       "`create()`, `command()`, `tick()`, `view()`"
+      ],
+      [
+       "`Multiplayer\\Bot_Runner` / `Room_Overview`",
+       "`edu-games/src/Multiplayer/`",
+       "연습봇, 교사 현황판 요약",
+       "`Bot_Runner::advance()`, `Room_Overview::view()`, `events()`"
+      ],
+      [
+       "`Multiplayer\\Ticket` / `Relay` / `Socket_Relay` / `Realtime_Settings`",
+       "`edu-games/src/Multiplayer/`",
+       "HMAC 입장권, 경량 중계, WebSocket 연결 설정과 상태 확인",
+       "`Ticket::issue()`, `read()`, `Realtime_Settings::save()`, `install_code()`, `status()`"
+      ],
+      [
+       "`Typing\\Rules`",
+       "`edu-games/src/Typing/Rules.php`",
+       "이벤트 재생, v2~v5 지표 계산",
+       "`create()`, `apply()`, `weighted()`, `transport_grace()`, `journal_count()`"
+      ],
+      [
+       "`Typing\\Service`",
+       "`edu-games/src/Typing/Service.php`",
+       "카탈로그·배정·응시 시작/갱신/재개, 순위",
+       "`catalog()`, `assigned()`, `preview()`, `start()`, `update()`, `results()`, `leaderboard()`"
+      ],
+      [
+       "`Typing\\Evaluation_Config` / `Evaluation_Editor` / `Entry_Window`",
+       "`edu-games/src/Typing/`",
+       "설정 정규화·잠금 규칙, 리비전 편집·감사, 응시 기간",
+       "`Evaluation_Config::build()`, `revision()`, `Evaluation_Editor::form()`, `save()`"
+      ],
+      [
+       "`Typing\\Review` / `Rubric` / `Receipts` / `Comparison`",
+       "`edu-games/src/Typing/`",
+       "평가·피드백·특기사항·공개, 루브릭 점수, 제출 현황, 새 기준 비교",
+       "`Review::save()`, `save_note()`, `bulk()`, `Receipts::roster()`, `original()`, `Comparison::recalculate()`"
+      ],
+      [
+       "`Rankings\\Leaderboard_Service` / `Run_Leaderboard` / `Page` / `Record_Moderation`",
+       "`edu-games/src/Rankings/`",
+       "점수·진행 순위, 페이지 메타, 기록 삭제",
+       "`for_game()`, `rank_for_user()`, `overview()`, `Run_Leaderboard::page()`, `Page::meta()`"
+      ],
+      [
+       "`Groups\\Group_Ranking_Service`",
+       "`edu-games/src/Groups/Group_Ranking_Service.php`",
+       "플랫폼 그룹 순위와 구성원 순위",
+       "`page()`, `members()`"
+      ],
+      [
+       "`Reports\\Report` / `Roster`",
+       "`edu-games/src/Reports/`",
+       "게임별 기록 종류, 학급·그룹 명단(100명×최대 20쪽)",
+       "`Report::modes()`, `read()`, `Roster::contexts()`, `learners()`"
+      ],
+      [
+       "`Addon\\AiModelLab\\Runtime_Bridge`",
+       "`edu-games/src/Addon/AiModelLab/Runtime_Bridge.php`",
+       "플랫폼 게이트웨이 연결(학교·교사·그룹·변경 기록)",
+       "`connect()`, `schools()`, `learnerTeacherIds()`"
+      ],
+      [
+       "`Frontend\\Game_Access_Guard`",
+       "`edu-games/src/Frontend/Game_Access_Guard.php`",
+       "닫힌 게임 블록·숏코드 대체",
+       "`register()`, `pre_render_block()`, `pre_do_shortcode_tag()`"
+      ]
+     ],
+     "caption": "주요 클래스"
+    }
+   },
+   {
+    "h3": "REST 엔드포인트"
+   },
+   {
+    "p": "네임스페이스는 `edu-games/v1`입니다. 쓰기 요청은 `X-WP-Nonce`(`wp_rest`)를 요구하며, `can_play`는 `edu_games_play`, `can_manage`는 `edu_games_manage`, `can_admin`은 `edu_games_admin`입니다. 닫힌 게임은 `can_manage`(닫힌 게임 미리보기)가 아니면 거부합니다."
+   },
+   {
+    "h4": "게임·점수·진행"
+   },
+   {
+    "table": {
+     "head": [
+      "메서드",
+      "경로",
+      "권한 검사",
+      "요청",
+      "응답",
+      "근거"
+     ],
+     "rows": [
+      [
+       "GET",
+       "`/games/{game}/help`",
+       "can_play",
+       "`mode=solo|team`",
+       "도움말 항목, 없으면 404 `edu_games_help_unavailable`",
+       "`edu-games/src/Rest/Controllers/Games_Controller.php`"
+      ],
+      [
+       "POST",
+       "`/games/{game}/session`",
+       "can_play + 공개",
+       "-",
+       "`{sessionToken}`",
+       "`edu-games/src/Rest/Controllers/Games_Controller.php`"
+      ],
+      [
+       "POST",
+       "`/games/{game}/scores`",
+       "can_play + 공개 + 허용 게임",
+       "세션 토큰, 점수 필드, meta",
+       "`{score, rank, leaderboard}` / 403·409·422",
+       "`edu-games/src/Rest/Controllers/Games_Controller.php`"
+      ],
+      [
+       "GET",
+       "`/admin/games`",
+       "can_manage",
+       "`school`",
+       "게임별 id·title·description·category·status·statusLabel·block·shortcode·isOpen",
+       "`edu-games/src/Rest/Controllers/Games_Admin_Controller.php`"
+      ],
+      [
+       "POST",
+       "`/admin/games/visibility`",
+       "can_manage",
+       "`{openIds, school}`",
+       "`{saved, target: site|school|teacher, bannerHtml?}`",
+       "`edu-games/src/Rest/Controllers/Games_Admin_Controller.php`"
+      ],
+      [
+       "GET/POST",
+       "`/progress/{game}`",
+       "can_play",
+       "`accountUserId`, 기록 목록",
+       "`{records, bestScore}`",
+       "`edu-games/src/Rest/Controllers/Progress_Controller.php`"
+      ],
+      [
+       "GET",
+       "`/players/me/stats`",
+       "로그인",
+       "-",
+       "전체 통계",
+       "`edu-games/src/Rest/Controllers/Player_Stats_Controller.php`"
+      ],
+      [
+       "GET",
+       "`/players/me/games/{game}/stats`",
+       "로그인",
+       "-",
+       "게임 통계(점수 + 끝난 아케이드 UNION)",
+       "`edu-games/src/Rest/Controllers/Player_Stats_Controller.php`"
+      ]
+     ],
+     "caption": "게임 API"
+    }
+   },
+   {
+    "h4": "진행형 판(손 조작판·전략판·개념·창고·아케이드)"
+   },
+   {
+    "table": {
+     "head": [
+      "메서드",
+      "경로",
+      "권한 검사",
+      "요청",
+      "응답",
+      "근거"
+     ],
+     "rows": [
+      [
+       "POST",
+       "`/play/{game}/start|update|resume|summary|archive`",
+       "can_play + 공개",
+       "start `{version?}`, update `{token, requestId, revision, action...}`",
+       "판 상태. 버전 불일치 409 \"오늘의 데이터가 바뀌었습니다\"",
+       "`edu-games/src/Rest/Controllers/Play_Controller.php`"
+      ],
+      [
+       "POST",
+       "`/strategy/{game}/start|update|resume|summary|archive`",
+       "can_play + 공개",
+       "판 ID, 조작",
+       "판 상태·별·잠금 해제",
+       "`edu-games/src/Rest/Controllers/Strategy_Controller.php`"
+      ],
+      [
+       "POST",
+       "`/learning/{game}/start|update|resume|summary`",
+       "can_play(summary는 기록 열람 권한)",
+       "start `{mode, level}`, update `{token, requestId 8~64, revision, questionId, action hint|next|answer, answer}`",
+       "문항·피드백·점수",
+       "`edu-games/src/Rest/Controllers/Learning_Controller.php`"
+      ],
+      [
+       "POST",
+       "`/warehouse/start|update|resume|summary`",
+       "can_play",
+       "구역·조작",
+       "창고 판 상태",
+       "`edu-games/src/Rest/Controllers/Warehouse_Controller.php`"
+      ],
+      [
+       "POST",
+       "`/arcade/{game}/start|command|resume|ranking|records`",
+       "can_play + 공개",
+       "본문 ≤16384, `difficulty standard|challenge`, command `{token, requestId, revision, move}`",
+       "상태(Cache-Control no-store)",
+       "`edu-games/src/Rest/Controllers/Arcade_Controller.php`"
+      ],
+      [
+       "DELETE",
+       "`/arcade/{game}/records/{id}`",
+       "can_admin",
+       "-",
+       "삭제 결과",
+       "`edu-games/src/Rest/Controllers/Arcade_Controller.php`"
+      ]
+     ],
+     "caption": "진행형 판 API"
+    }
+   },
+   {
+    "h4": "팀전"
+   },
+   {
+    "table": {
+     "head": [
+      "메서드",
+      "경로",
+      "권한 검사",
+      "요청",
+      "응답",
+      "근거"
+     ],
+     "rows": [
+      [
+       "GET",
+       "`/{binary|device|cipher}-team/ticket`",
+       "can_play + 공개",
+       "-",
+       "HMAC 입장권(90초), WebSocket 주소",
+       "`edu-games/src/Rest/Controllers/Binary_Team_Controller.php`"
+      ],
+      [
+       "GET/POST",
+       "`/{...}-team/rooms`",
+       "can_play(정식은 can_manage)",
+       "로비 설정",
+       "방 목록 / 새 방",
+       "`edu-games/src/Rest/Controllers/Binary_Team_Controller.php`"
+      ],
+      [
+       "GET/POST",
+       "`/{...}-team/rooms/{code}`",
+       "Room_Policy(play/control/board)",
+       "명령, `role`, `watchTeam`, 본문 ≤4096",
+       "방 스냅숏",
+       "`edu-games/src/Multiplayer/Room_Policy.php`"
+      ],
+      [
+       "GET",
+       "`/{...}-team/records`",
+       "can_play(전체는 can_admin)",
+       "`page`, `mode all|official|practice`",
+       "경기 기록 20개",
+       "`edu-games/src/Rest/Controllers/Binary_Team_Controller.php`"
+      ],
+      [
+       "GET",
+       "`/{...}-team/records/{code-n}`",
+       "참가자·방장·관리자",
+       "-",
+       "경기 결과 상세",
+       "`edu-games/src/Rest/Controllers/Binary_Team_Controller.php`"
+      ],
+      [
+       "GET/POST",
+       "`/binary-team/realtime/settings`",
+       "can_admin",
+       "`{enabled, public_url}`",
+       "설정, 설치 코드",
+       "`edu-games/src/Multiplayer/Realtime_Settings.php`"
+      ],
+      [
+       "GET",
+       "`/binary-team/realtime/status`",
+       "can_admin",
+       "-",
+       "허브 `/status` 서명 확인 결과",
+       "`edu-games/src/Multiplayer/Realtime_Settings.php`"
+      ]
+     ],
+     "caption": "팀전 API"
+    }
+   },
+   {
+    "h4": "순위·보고서"
+   },
+   {
+    "table": {
+     "head": [
+      "메서드",
+      "경로",
+      "권한 검사",
+      "요청",
+      "응답",
+      "근거"
+     ],
+     "rows": [
+      [
+       "GET",
+       "`/leaderboards/game/{game}`",
+       "can_play 또는 can_manage",
+       "`limit, page, perPage, overview`",
+       "순위 행과 페이지 메타, 닫힌 게임 404 `edu_games_closed`",
+       "`edu-games/src/Rest/Controllers/Leaderboard_Controller.php`"
+      ],
+      [
+       "GET",
+       "`/leaderboards/groups`",
+       "동일",
+       "`game, variant(기본 arcade), level, page, perPage`",
+       "그룹 순위",
+       "`edu-games/src/Rest/Controllers/Leaderboard_Controller.php`"
+      ],
+      [
+       "GET",
+       "`/leaderboards/group-members`",
+       "동일",
+       "`game, variant, level, group_id, page, perPage`",
+       "구성원 순위",
+       "`edu-games/src/Rest/Controllers/Leaderboard_Controller.php`"
+      ],
+      [
+       "DELETE",
+       "`/leaderboards/game/{game}/records/{score|run|typing}/{id}`",
+       "can_admin + nonce",
+       "-",
+       "`{deleted, recordId}`",
+       "`edu-games/src/Rest/Controllers/Ranking_Records_Controller.php`"
+      ],
+      [
+       "GET",
+       "`/reports/contexts`",
+       "can_manage",
+       "`cursor`(≤512), `type=group`",
+       "학급·그룹 목록",
+       "`edu-games/src/Rest/Controllers/Report_Controller.php`"
+      ],
+      [
+       "GET",
+       "`/reports/students`",
+       "can_manage",
+       "`type class|group, id, revision, game, mode, from, to(+1일), page, perPage`",
+       "`{students[userId,name,attempts,completed,cleared,stars,best,first,final,total,last], pagination, participants, version}`",
+       "`edu-games/src/Rest/Controllers/Report_Controller.php`"
+      ],
+      [
+       "GET",
+       "`/games/ai-model-lab/report/contexts` 및 `/contexts/{class|group}/{id}/scores`",
+       "can_manage",
+       "`revision`",
+       "학생별 단계 점수",
+       "`edu-games/src/Rest/Controllers/AI_Model_Lab_Report_Controller.php`"
+      ],
+      [
+       "POST",
+       "`/games/ai-model-lab/activities/{activity}/start`, `/attempts/{id}/phase1|phase2`",
+       "can_play + 공개",
+       "라벨·모델",
+       "단계 점수",
+       "`edu-games/src/Rest/Controllers/AI_Model_Lab_Controller.php`"
+      ]
+     ],
+     "caption": "순위·보고서 API"
+    }
+   },
+   {
+    "h4": "코드 타이핑"
+   },
+   {
+    "table": {
+     "head": [
+      "메서드",
+      "경로",
+      "권한 검사",
+      "요청",
+      "응답",
+      "근거"
+     ],
+     "rows": [
+      [
+       "GET",
+       "`/typing/catalog`",
+       "player(can_play + code-typing 공개)",
+       "-",
+       "언어·난이도·예제",
+       "`edu-games/src/Rest/Controllers/Typing_Controller.php`"
+      ],
+      [
+       "GET",
+       "`/typing/assigned`",
+       "player",
+       "`shelf all|active|archive`",
+       "배정 평가와 참여 상태",
+       "`edu-games/src/Rest/Controllers/Typing_Controller.php`"
+      ],
+      [
+       "GET",
+       "`/typing/evaluations/{id}/preview`, `/self`",
+       "reader",
+       "-",
+       "지문 미리보기, 내 결과",
+       "`edu-games/src/Rest/Controllers/Typing_Controller.php`"
+      ],
+      [
+       "POST",
+       "`/typing/runs/start|update|resume`",
+       "player",
+       "평가 ID 또는 도전 키, 이벤트 묶음",
+       "응시 상태·지표",
+       "`edu-games/src/Typing/Service.php`"
+      ],
+      [
+       "POST",
+       "`/typing/leaderboard`",
+       "reader",
+       "`level|sampleId, version, lineEnding, page`",
+       "검정 순위",
+       "`edu-games/src/Rest/Controllers/Typing_Controller.php`"
+      ],
+      [
+       "GET/POST",
+       "`/typing/evaluations`",
+       "can_manage",
+       "`shelf all|active|deployed|draft|archive` / 새 평가",
+       "목록 / 생성",
+       "`edu-games/src/Rest/Controllers/Typing_Controller.php`"
+      ],
+      [
+       "GET/POST",
+       "`/typing/evaluations/{id}/edit`",
+       "can_manage(소유자)",
+       "config + revision",
+       "저장 결과, 잠금 위반 409",
+       "`edu-games/src/Typing/Evaluation_Editor.php`"
+      ],
+      [
+       "POST",
+       "`/typing/evaluations/{id}/status`",
+       "can_manage",
+       "`{status: open|closed}`",
+       "상태",
+       "`edu-games/src/Rest/Controllers/Typing_Controller.php`"
+      ],
+      [
+       "GET",
+       "`/typing/evaluations/{id}/overview|receipts|receipts/{student}/original|results|attempts|comparison`",
+       "can_manage",
+       "필터(`status, quality, group, search, sort, direction, export=1`, `userId`)",
+       "개요, 제출 현황, 원문, 결과(CSV), 회차, 비교",
+       "`edu-games/src/Typing/Receipts.php`"
+      ],
+      [
+       "POST",
+       "`/typing/evaluations/{id}/reviews/bulk`, `/reviews/{student}`, `/reviews/{student}/note`",
+       "can_manage",
+       "점수·피드백·특기사항·공개, `dryRun`",
+       "저장/건너뛴 사유",
+       "`edu-games/src/Typing/Review.php`"
+      ],
+      [
+       "POST",
+       "`/typing/workflow/{evaluation}`",
+       "can_manage + nonce",
+       "본문 ≤1MB, `command.action`",
+       "플랫폼 평가 워크플로 응답",
+       "`edu-games/src/Rest/Controllers/Workflow_Controller.php`"
+      ]
+     ],
+     "caption": "타이핑 API"
+    }
+   },
+   {
+    "h3": "AJAX·폼 액션"
+   },
+   {
+    "p": "해당 없음: `admin-ajax.php` 액션과 `admin-post.php` 폼 처리기를 등록하지 않습니다. 모든 화면은 REST(`edu-games/v1`)를 `fetch`로 호출합니다. 예외적으로 `binary-relay.php`는 WordPress를 `SHORTINIT`로 불러 팀전 폴링·서명 동기화를 처리하는 독립 진입점이며, 입장권 HMAC으로만 인증합니다."
+   },
+   {
+    "h3": "훅·필터·플랫폼 계약"
+   },
+   {
+    "table": {
+     "head": [
+      "종류",
+      "이름",
+      "용도"
+     ],
+     "rows": [
+      [
+       "액션(발생)",
+       "`edu_games_registry_ready`",
+       "모듈 레지스트리 준비 완료"
+      ],
+      [
+       "액션(발생)",
+       "`edu_games_typing_evaluation_changed`",
+       "타이핑 평가 저장·상태 변경"
+      ],
+      [
+       "액션(발생)",
+       "`edu_games_realtime_settings_saved`",
+       "WebSocket 설정 저장(플랫폼 변경 기록)"
+      ],
+      [
+       "액션(발생)",
+       "`edu_games_ranking_record_deleted`",
+       "순위 기록 삭제(`error_log`도 기록)"
+      ],
+      [
+       "액션(사용)",
+       "`oj_platform_register_addons`",
+       "애드온 manifest·권한·페이지 등록"
+      ],
+      [
+       "필터(사용)",
+       "`oj_assessment_share_providers_v2`, `oj_assessment_share_upload_button`",
+       "평가 공유 제공자 `edu-games-typing`"
+      ],
+      [
+       "필터(사용)",
+       "`oj_platform_unprivileged_addon_capabilities`",
+       "이전 플레이 권한 학습자 분류"
+      ],
+      [
+       "필터(사용)",
+       "`oj_platform_visible_group_labels`",
+       "그룹 순위에 쓸 그룹 이름"
+      ],
+      [
+       "필터(사용)",
+       "`pre_render_block`, `pre_do_shortcode_tag`",
+       "닫힌·이동 게임 대체 출력"
+      ],
+      [
+       "필터(사용)",
+       "`block_type_metadata`, `block_type_metadata_settings`",
+       "블록 메타 보정"
+      ],
+      [
+       "액션(사용)",
+       "`oj_platform_enqueue_ui`",
+       "플랫폼 공통 UI 자산"
+      ],
+      [
+       "크론",
+       "`edu_games_binary_team_maintenance`",
+       "팀전 방 정리(매시)"
+      ],
+      [
+       "계약",
+       "평가 워크플로 소스·결과 게시(`/assessments/result`)",
+       "`Workflow_Source`, `Workflow_Publication`"
+      ],
+      [
+       "계약",
+       "참여 소스(정책 v1)",
+       "`Participation::authorize`"
+      ],
+      [
+       "계약",
+       "학습 작업공간('교육 게임')",
+       "참조 `game:{id}`, `typing:{id}:{group}`, `design:`"
+      ],
+      [
+       "계약",
+       "실습 템플릿 `AddonPracticeTemplateV1`",
+       "`Game_Assessment_Share`"
+      ],
+      [
+       "계약",
+       "채팅 문맥 `addon.edu_games.chat_0..3`",
+       "게임 ID의 crc32 % 4 묶음"
+      ]
+     ],
+     "caption": "훅과 계약"
+    }
+   },
+   {
+    "h3": "권한 검사"
+   },
+   {
+    "ul": [
+     "모든 권한 키는 `AddonCapabilityKeyV1::wordpress()`로 WordPress 권한 이름에 매핑해 `current_user_can`으로 확인합니다. `manage_options` 등 WordPress 기본 권한으로 기능을 열지 않습니다.",
+     "게임 공개 판정: 이동 활동은 항상 닫힘. 그 외는 학생이면 학교 기본값과 담당 교사 버전들의 닫힌 목록 교집합(=공개 합집합), 교사는 자기 버전, 학교별 저장 전이면 사이트 옵션. 운영 권한은 닫힌 게임을 미리 볼 수 있습니다.",
+     "점수 제출: 공개 + 1회용 세션 토큰(본인·같은 게임·미소비·미만료·최소 3초 경과) + 검증기 통과.",
+     "진행 저장: 요청의 `accountUserId`가 현재 사용자와 다르면 거부해 다른 계정 탭의 오저장을 막습니다.",
+     "팀전: 방 역할 `play`(참가자), `control`(방장·정식 경기 교사), `board`(현황판, 운영 권한). 정식 경기 제어는 교사만, 연습방은 학생 방장도 제어. 입장권은 목적 문자열(`edu-games-binary-team` 등)과 90초 만료를 검증합니다.",
+     "타이핑 평가: 수정은 만든 교사만, 다른 교사 평가 조회는 관리 권한. 학생은 배정 대상·기간·응시 횟수·참여 정책을 모두 통과해야 응시합니다. 보관한 평가는 직접 주소·API·제출물·공개 결과에서도 숨깁니다(1.23.4).",
+     "순위 기록 삭제·WebSocket 설정·실시간 상태 확인·전체 경기 기록은 `edu_games_admin`만 가능합니다."
+    ]
+   }
+  ],
+  "flows": [
+   {
+    "h3": "교사 흐름"
+   },
+   {
+    "h4": "게임 공개"
+   },
+   {
+    "ol": [
+     "콘솔 **학습 활동 › 교육 게임**(`/oj-console/addons/edu-games/manage`)을 엽니다. 여러 학교 소속이면 위의 학교 이름으로 학교를 고릅니다.",
+     "분류별 게임 카드에서 공개/비공개를 바꿉니다. 현재 공개 수가 머리말에 표시됩니다.",
+     "학교 관리자는 **학교 기본값으로 저장**, 다른 교사는 **내 버전으로 저장**을 누릅니다. 저장 결과의 대상(`site|school|teacher`)에 따라 상태 줄에 분기 배너가 표시됩니다.",
+     "내 버전 사용 중이면 배너에서 차이 보기·**학교 기본값으로 돌아가기**·**이전 내 버전 다시 쓰기**를 합니다."
+    ]
+   },
+   {
+    "h4": "실시간 팀전 운영"
+   },
+   {
+    "ol": [
+     "`/oj-console/addons/edu-games/team-games`에서 게임 탭(이진수 아케이드·장치 카드 매칭·암호 금고)을 고릅니다.",
+     "정식 경기를 만듭니다: 제목(≤180자), 팀 수 2~6, 팀당 인원 2~6(개인 레이스는 1), 시간 120/180/300초, 난도 standard/challenge, 배정 자동/수동. 6자리 방 코드가 나옵니다.",
+     "학생이 코드로 들어오면 팀 배정·균형 맞추기·내보내기를 하고 모두 준비되면 시작합니다(모든 참가자 준비 + 15초 안 접속 확인 + 팀 인원 동일·2명 이상 또는 레이스 2명 이상).",
+     "진행 중 일시정지·재개·종료를 합니다. 일시정지가 600초를 넘으면 자동 종료됩니다.",
+     "`/oj-addons/edu-games/team-board` 현황판을 교실 화면에 띄워 팀 점수·최근 이벤트를 보여 줍니다(게임판 내용은 표시하지 않음).",
+     "끝난 경기는 기록 목록에서 다시 보고 **재경기**로 같은 설정을 이어 갑니다."
+    ]
+   },
+   {
+    "h4": "게임 기록 보고서"
+   },
+   {
+    "ol": [
+     "`/oj-console/addons/edu-games/report`에서 학급·그룹, 게임, 기록 종류, 시작일, 종료일을 고릅니다.",
+     "**기록 새로고침**으로 학생별 시도·완료·클리어·별·최고·첫/마지막 점수를 불러옵니다. 명단이 길면 **학급 더 보기**로 다음 쪽을 불러옵니다.",
+     "이동한 데이터 게임도 같은 화면에서 기록 종류(전략·판·개념 모드)로 조회합니다."
+    ]
+   },
+   {
+    "h4": "코드 타이핑 평가"
+   },
+   {
+    "ol": [
+     "`/oj-console/addons/edu-games/typing-evaluations`에서 **새 평가**를 누릅니다(작업본 생성).",
+     "**평가 기준**: 평가명, 언어, 평가 시간(60/180/300/600초), 최소 정확도(70~100), 최대 응시 횟수(1~3), 채점 기준(v5~v2), 줄 끝 입력, 루브릭 점수(선택).",
+     "**활동 설계**: 평가 지문(예제)과 순서를 고릅니다.",
+     "**검토**: 학생 화면 미리보기로 지문과 조건을 확인합니다.",
+     "**배포**: 배포 시트에서 그룹(1~12)을 체크하고 기간(시작·마감)을 정한 뒤 확인하면 `open`이 됩니다.",
+     "**제출 현황**: 제출 상태·최근 제출 시각·완료 횟수를 보고 원문을 펼쳐 봅니다.",
+     "**평가**: 자동 계산 점수를 확인해 승인하고 피드백 4항목·특기사항을 씁니다. 여러 학생은 일괄 승인(미리 보기 후 실행)합니다.",
+     "**보고서**: 결과 공개(피드백 포함·특기사항 포함 여부 선택), 학생별 보고서 출력, CSV 내보내기, 새 기준 비교, 새 평가로 복사. 끝나면 보관합니다."
+    ]
+   },
+   {
+    "h3": "학생 흐름"
+   },
+   {
+    "h4": "개인 게임"
+   },
+   {
+    "ol": [
+     "공개 메뉴 **교육 게임**(`/oj-addons/edu-games/games`)에서 게임 카드를 누릅니다(PC 4열, 좁은 화면 2열).",
+     "플레이 페이지(`/games/{id}`)가 열리면서 서버가 1회용 세션 토큰을 발급합니다. 핵심 옵션(난이도·언어·모드)을 고르고 시작합니다.",
+     "게임이 끝나면 점수를 제출합니다. 서버가 검증한 점수·현재 순위·상위 순위를 돌려받아 결과 화면과 트로피(순위) 모달에 표시합니다.",
+     "진행형 게임(금고·댄스봇·손 조작판)은 조작마다 서버가 상태를 갱신하고, 새로고침 후 **이어 하기**로 복원합니다.",
+     "**게임 순위**(`/ranking`)와 **내 기록**에서 개인·그룹 기록을 봅니다."
+    ]
+   },
+   {
+    "h4": "팀전"
+   },
+   {
+    "ol": [
+     "허브의 **팀전 선택**에서 게임을 고르고 방 코드를 입력하거나 **연습방 만들기**(기본 정보 → 경기 설정 두 단계)를 합니다.",
+     "로비에서 팀을 확인하고 **준비**를 누릅니다. 연습방은 봇을 추가해 인원을 채울 수 있습니다.",
+     "3초 카운트다운 뒤 게임판에서 문제를 잡고 답합니다. 팀 현황은 상단 인원 아이콘으로 엽니다.",
+     "종료 화면에서 팀·개인 순위를 보고 기록 목록에 남은 경기를 확인합니다."
+    ]
+   },
+   {
+    "h4": "코드 타이핑 평가 응시"
+   },
+   {
+    "ol": [
+     "코드 타이핑 작업줄의 **그룹 검정** 버튼(배정 수·미응시·응시 중 표시)을 누릅니다.",
+     "평가를 선택하고 준비 화면에서 조건을 확인합니다. 목록·미리보기만으로는 시간·횟수가 소모되지 않습니다.",
+     "첫 입력에서 응시가 시작되고 이벤트가 묶음으로 서버에 전송됩니다. 끊기면 **이어 하기**로 같은 회차를 계속합니다.",
+     "제한 시간이 끝나면 서버가 자동 채점합니다. 교사가 결과를 공개하면 **내 결과**에서 점수·피드백을 봅니다."
+    ]
+   },
+   {
+    "h3": "운영자 흐름"
+   },
+   {
+    "ol": [
+     "OJ Platform 2.18.4 이상(일반 또는 Judge0 코어 중 하나)을 먼저 업데이트하고 `edu-games` ZIP을 업로드·활성화합니다.",
+     "콘솔 **사용자 › 역할과 권한 › 애드온 권한**에서 학생 역할에 참여, 교사 역할에 운영, 운영자에게 관리 단계를 줍니다.",
+     "WebSocket을 쓰려면 서버 안내서 18-3단계로 공용 허브에 앱을 등록하고 `/settings`에서 사용 여부·공개 주소를 저장한 뒤 **연결 상태 확인**을 누릅니다. 설치 명령은 `sudo bash .../realtime-server/install.sh`, 설정 코드는 `ojhub1.`로 시작합니다.",
+     "부정 기록은 순위 화면에서 관리자 삭제 버튼으로 지웁니다(액션·로그 기록).",
+     "업데이트 뒤에는 학생·교사 탭을 새로 고쳐 새 자산(해시 버전)을 받게 합니다."
+    ]
+   },
+   {
+    "h3": "상태 전이"
+   },
+   {
+    "h4": "팀전 방"
+   },
+   {
+    "table": {
+     "head": [
+      "상태",
+      "뜻",
+      "들어오는 조건",
+      "나가는 전이"
+     ],
+     "rows": [
+      [
+       "`lobby`",
+       "참가·팀 배정 중",
+       "방 생성, 재경기",
+       "start → `playing`, close·24시간 경과 → 삭제"
+      ],
+      [
+       "`playing`",
+       "카운트다운 3초 후 진행",
+       "시작 조건 충족, resume",
+       "pause → `paused`, 넘침·시간·클리어·stop → `finished`"
+      ],
+      [
+       "`paused`",
+       "교사가 멈춤",
+       "pause",
+       "resume → `playing`, 600초 경과 → `finished`"
+      ],
+      [
+       "`finished`",
+       "결과 확정·기록 저장",
+       "종료 조건",
+       "rematch → `lobby`, 2일 경과 정리"
+      ]
+     ],
+     "caption": "방 상태"
+    }
+   },
+   {
+    "h4": "코드 타이핑 평가와 응시"
+   },
+   {
+    "table": {
+     "head": [
+      "상태",
+      "뜻",
+      "들어오는 조건",
+      "나가는 전이"
+     ],
+     "rows": [
+      [
+       "`draft`(작업본)",
+       "편집 중",
+       "새 평가·복사·업로드",
+       "배포 → `open`"
+      ],
+      [
+       "`open`(배포)",
+       "학생 응시 가능(기간 안)",
+       "배포",
+       "보관 → `closed`. 기간에 따라 예정/응시 가능/마감"
+      ],
+      [
+       "`closed`(보관)",
+       "학생에게 숨김",
+       "보관",
+       "보관 해제 → `open`(이전 공개 결과만 복원)"
+      ],
+      [
+       "응시 `running`",
+       "제한 시간 진행",
+       "첫 입력",
+       "마감·완료 묶음 → `finished`"
+      ],
+      [
+       "응시 `finished`",
+       "자동 채점 완료",
+       "제한 시간 종료",
+       "교사 평가·결과 공개"
+      ]
+     ],
+     "caption": "타이핑 상태"
+    }
+   },
+   {
+    "h4": "진행형 판·아케이드·세션"
+   },
+   {
+    "table": {
+     "head": [
+      "상태",
+      "뜻",
+      "들어오는 조건",
+      "나가는 전이"
+     ],
+     "rows": [
+      [
+       "세션 발급",
+       "플레이 토큰 유효",
+       "플레이 페이지 열기",
+       "점수 제출 → 소비, 새 토큰 발급 → 이전 미사용 만료, 7200초 → 만료"
+      ],
+      [
+       "아케이드 `playing`",
+       "금고·댄스봇 진행",
+       "start",
+       "완료 → `finished`, 중단 → `stopped`, 2시간 → 만료"
+      ],
+      [
+       "학습 진행(미완료)",
+       "문항 풀이 중",
+       "start(분당 10회 이하)",
+       "모든 문항 → 완료(점수), 7200초 → 만료"
+      ],
+      [
+       "손 조작판",
+       "120초 제한 진행",
+       "start(오늘 버전)",
+       "마감·목표 달성 → `won` 또는 종료, 다음 날 → 이전 규칙 기록"
+      ]
+     ],
+     "caption": "진행 상태"
+    }
+   }
+  ],
+  "ui": [
+   {
+    "h3": "화면 목록"
+   },
+   {
+    "table": {
+     "head": [
+      "화면",
+      "사용자",
+      "D-015 틀",
+      "경로/진입점",
+      "근거"
+     ],
+     "rows": [
+      [
+       "게임 공개",
+       "교사",
+       "T9 설정",
+       "`/oj-console/addons/edu-games/manage`",
+       "`edu-games/src/Addon/Console_Manage_Page_Handler.php`"
+      ],
+      [
+       "실시간 팀전 운영실",
+       "교사",
+       "T6 실시간 진행",
+       "`/oj-console/addons/edu-games/team-games?game=`",
+       "`edu-games/src/Addon/Team_Operations_Page_Handler.php`"
+      ],
+      [
+       "팀전 현황판",
+       "교사",
+       "T6 실시간 진행",
+       "`/oj-addons/edu-games/team-board`",
+       "`edu-games/src/Addon/Team_Operations_Page_Handler.php`"
+      ],
+      [
+       "게임 기록",
+       "교사",
+       "T5 보고서",
+       "`/oj-console/addons/edu-games/report`",
+       "`edu-games/src/Addon/Console_Game_Report_Page_Handler.php`"
+      ],
+      [
+       "AI 모델 훈련소 성적",
+       "교사",
+       "T5 보고서",
+       "`/oj-console/addons/edu-games/report/ai-model-lab`",
+       "`edu-games/src/Addon/Console_Ai_Model_Lab_Report_Page_Handler.php`"
+      ],
+      [
+       "코드 타이핑 평가 목록",
+       "교사",
+       "T1 목록",
+       "`/oj-console/addons/edu-games/typing-evaluations`",
+       "`edu-games/src/Addon/Typing_Evaluations_Page_Handler.php`"
+      ],
+      [
+       "타이핑 평가 작업대",
+       "교사",
+       "T2 항목 작업대(7단계 줄)",
+       "같은 경로 `?evaluation=`",
+       "`edu-games/resources/js/typing-evaluations.js`"
+      ],
+      [
+       "배포 대상 고르기/바꾸기",
+       "교사",
+       "T3 배포 시트",
+       "작업대 배포 단계",
+       "`edu-games/resources/js/typing-evaluations.js`"
+      ],
+      [
+       "제출 현황·평가",
+       "교사",
+       "T4 제출 현황·평가",
+       "작업대 제출 현황·평가 단계",
+       "`edu-games/src/Typing/Receipts.php`"
+      ],
+      [
+       "설정(WebSocket)",
+       "관리자",
+       "T9 설정",
+       "`/oj-console/addons/edu-games/settings`",
+       "`edu-games/src/Addon/Console_Settings_Page_Handler.php`"
+      ],
+      [
+       "교육 게임 허브",
+       "학생",
+       "S3 둘러보기·보기",
+       "`/oj-addons/edu-games/games`(공개 메뉴 40)",
+       "`edu-games/src/Addon/Public_Game_Hub_Page_Handler.php`"
+      ],
+      [
+       "게임 플레이",
+       "학생",
+       "T7 실습실",
+       "`/oj-addons/edu-games/games/{id}`",
+       "`edu-games/src/Addon/Game_Play_Page_Handler.php`"
+      ],
+      [
+       "게임 순위",
+       "학생, 교사",
+       "S3 둘러보기·보기",
+       "`/oj-addons/edu-games/ranking`(공개 메뉴 45)",
+       "`edu-games/src/Addon/Public_Ranking_Page_Handler.php`"
+      ],
+      [
+       "팀전 참가(이진수·장치·금고)",
+       "학생",
+       "T6 실시간 진행",
+       "`/binary-team`, `/device-team`, `/cipher-team`",
+       "`edu-games/src/Addon/Binary_Team_Page_Handler.php`"
+      ],
+      [
+       "그룹 검정(타이핑 평가 응시)",
+       "학생",
+       "S1 내 활동 / S2 응시·작성",
+       "코드 타이핑 작업줄 **그룹 검정**",
+       "`edu-games/assets/typing/entry.js`"
+      ],
+      [
+       "내 기록(통계 블록)",
+       "학생",
+       "S1 내 활동",
+       "`player-stats` 블록",
+       "`edu-games/blocks/player-stats/render.php`"
+      ]
+     ],
+     "caption": "화면 목록"
+    }
+   },
+   {
+    "h3": "화면별 구조"
+   },
+   {
+    "h4": "게임 공개(T9)"
+   },
+   {
+    "ul": [
+     "머리말: 제목 **게임 공개**, 현재 학교 이름(여러 학교면 링크), 공개 수, 주 행동 **공개 설정 저장**(학교 관리자는 **학교 기본값으로 저장**, 교사는 **내 버전으로 저장**), 보조 **게임 순위 열기**.",
+     "상태 줄: 내 버전 분기 배너(`bannerHtml`), 차이 보기, 학교 기본값으로 돌아가기, 이전 내 버전 다시 쓰기.",
+     "본문: 분류(인공지능, 알고리즘, 데이터 기초, 데이터 분석, 코딩 스킬, 컴퓨팅 장치)별 게임 카드와 공개 토글. 관리자에게만 블록 이름·숏코드 기술 정보.",
+     "로컬 내비: 게임 공개(10) · 실시간 팀전(15) · 게임 기록(20) · 코드 타이핑 평가(25) · AI 모델 훈련소 성적(30) · 설정(90)."
+    ]
+   },
+   {
+    "h4": "교육 게임 허브(S3)와 플레이(T7)"
+   },
+   {
+    "ul": [
+     "허브: 제목 **교육 게임**, 게임 수, **팀전 선택** 팝오버, **게임 순위** 링크, 코드 타이핑 평가 입구(응시 상태·버튼·저장된 속도와 정확도), 게임별 아이콘·한 줄 설명 카드(PC·태블릿 4열, 좁은 화면 2열, 카드 전체 클릭).",
+     "플레이: 게임판 중심. 핵심 옵션과 현재 점수는 본문, 순위는 트로피 버튼, 키보드·세부 기록·도감·출처·도움말은 **추가 기능(점 세 개)** 메뉴의 모달. 집중 화면은 도구막대에서 직접 전환.",
+     "게임판별 구성: 이진수 8줄 콘솔, 키워드 레인 입력 도크가 붙은 낙하판, 장치 카드 테이블, 이미지 작업대(팔레트·격자·코드 배열), 코드 타이핑 편집기(코드 바로 아래 자판), 키비트 세로 레일(일반 화면 376px, 집중 화면은 가용 폭 안에서 376~720px)과 242px 설정 영역."
+    ]
+   },
+   {
+    "h4": "키비트 집중 화면(T7)"
+   },
+   {
+    "ul": [
+     "상단 모니터 버튼은 공통 `EduGamesShell.viewport()`의 `.eg-focus-dialog`를 연다. 게임 루트 전체를 같은 노드 상태로 `.eg-focus-area`에 옮기고 닫으면 원래 위치로 복원한다.",
+     "집중 상태에서 `.code-typing-block.eg-focused`와 내부 패널의 최대 폭을 해제한다. 내부 머리말은 `display: contents`로 높이를 없애고 중복 제목·뒤로·확대 버튼은 숨긴다. 공통 도구막대의 KEYBEAT 제목·닫기와 게임 도구가 한 줄을 사용한다.",
+     "게임 순위·판정 가이드·소리 토글은 원래 `.et-r-actions` 안의 동일 노드를 유지한다. 이 묶음에 `eg-tools`를 추가해 제목 폭 계산에 연결하고, 집중 상태에서만 위 8px·오른쪽 64px 위치에 고정한다. 내부를 스크롤해도 도구는 닫기 버튼 왼쪽에 남는다.",
+     "HUD·연주판·진행 표시·종료 결과의 폭은 `min(100%, var(--keybeat-board-width, 376px))`다. 집중 상태에만 `clamp(376px, 65dvh, 720px)`를 지정하고 일반 화면의 376px과 설정 영역 242px는 유지한다. 높이·레일·모바일 세로 쌓기는 기존 남은 높이 계산을 따른다.",
+     "도구를 패널 밖으로 복제하거나 이동하지 않아 기존 이벤트와 포커스 경계를 유지한다. 연주 중 소리 토글은 음악 상태만 바꾸고 연주판으로 포커스를 돌려주며 곡을 멈추거나 처음부터 시작하지 않는다.",
+     "판정 가이드·연습 본문은 집중 화면 위의 별도 모달이다. 해당 창의 Escape는 보조 창만 닫는다. 연주 중 Escape는 먼저 일시정지하며, 집중 화면 나가기는 원래 화면의 폭·도구 배치와 선택값·점수를 복원한다. 자판·채보·채점·기록·평가 흐름은 바꾸지 않는다.",
+     "집중 상태 규칙은 `rhythm-focus.css` 한 곳에서 관리한다. `rhythm-text.css`에 남아 있던 이전 집중 화면 규칙은 제거해 옛 1440px 폭 제한이 다시 덮어쓰지 않게 한다."
+    ]
+   },
+   {
+    "h4": "팀전 화면(T6)"
+   },
+   {
+    "ul": [
+     "학생: 방 코드 입력과 **연습방 만들기**(기본 정보 → 경기 설정, 마지막 만들기 전에는 방 생성 안 함), 로비(팀·준비), 게임판, 상단 인원 아이콘의 팀 현황, 아이템 상점(금고).",
+     "교사 운영실: 게임 탭, 정식 경기 생성 폼, 방 목록, 팀 배정·균형·내보내기, 진행 제어(시작·일시정지·재개·종료·재경기·닫기), 연습봇 단계.",
+     "현황판: 팀별 점수·순위·남은 시간·최근 이벤트 24개만 크게 표시(게임판 내용 없음)."
+    ]
+   },
+   {
+    "h4": "게임 기록(T5)"
+   },
+   {
+    "ul": [
+     "머리말 **학습 활동 / 게임 기록**, 필터 5개(학급·그룹, 게임, 기록 종류, 시작일, 종료일), **기록 새로고침**, **학급 새로고침**, **학급 더 보기**.",
+     "표: 학생, 시도, 완료, 클리어, 별, 최고, 첫 점수, 마지막 점수, 합계, 마지막 시각.",
+     "게임 기록 필터는 1120px 이하에서 2열로 바뀌고 학급·그룹 필드만 전체 폭을 쓴다. 700px 이하에서는 행/열 간격 12px/8px과 조작부 최소 44px를 적용한다. 학급 선택과 학급 새로고침은 같은 행이며 게임·기록 종류, 시작일·종료일은 각각 나란히 배치한다."
+    ]
+   },
+   {
+    "h4": "코드 타이핑 평가(T1·T2·T3·T4)"
+   },
+   {
+    "ul": [
+     "목록: **작업본 / 배포 / 보관** 링크, **새 평가**, 새로고침, 행마다 제목(활동 개요), **제출 N명**, 배포, 보고서 바로가기, **평가 다운로드/업로드**.",
+     "작업대: 제목 묶음 안에 뒤로 가기·평가 제목·현재 행동 작업줄, 7단계 줄(평가 기준·활동 설계·검토·배포·제출 현황·평가·보고서). 단계 이동만으로 저장·배포하지 않음.",
+     "배포 시트: 그룹 체크 → 기간(시작·마감) → 확인 → 배포.",
+     "제출 현황: 학생별 제출 상태·최근 제출 시각·완료 횟수, **원문 열기**(회차별 타이핑 펼침), 미제출은 시각·버튼 없음.",
+     "평가·보고서: **점수 일괄 승인**, **피드백 일괄 승인**, **특기사항 일괄 승인**, **결과 일괄 공개**, **학생별 보고서 출력**, 결과 도구(⋯)의 평가 수정·배포·공개 상태·참여 링크·새 평가로 복사·새 기준 비교·CSV."
+    ]
+   },
+   {
+    "h4": "설정(T9)"
+   },
+   {
+    "ul": [
+     "WebSocket 사용 여부, 공개 주소, **연결 설정 저장**, **연결 상태 확인**, 설치 명령과 설정 코드 복사.",
+     "관리 단계가 없는 사용자에게는 안내만 표시합니다."
+    ]
+   },
+   {
+    "h3": "공통 컴포넌트와 상태"
+   },
+   {
+    "ul": [
+     "페이지 응답은 `AddonPageResponseV1::page(..., 'standard', true)`로 플랫폼 셸과 테마를 따릅니다.",
+     "공통 셸 자산 `assets/shell`(shell.js, layouts.css, icons.svg), 순위 페이저 `assets/rankings/pager.*`, 진행형 판 `assets/play/core.js`.",
+     "보조 창은 모달이며 닫기·Escape로 원래 작업에 돌아갑니다. 시간제 게임은 모달을 열어도 시간이 흐릅니다. 키비트의 판정 가이드·본문은 연주를 일시정지하고 열며 집중 화면은 유지한다.",
+     "로딩·오류: 검정 자산을 불러오지 못하면 무한 로딩 대신 오류와 **다시 불러오기**. 진행형 판은 **저장 재시도**, **이어 하기**.",
+     "확인 대화상자는 플랫폼 `OJP` 확인 창을 씁니다."
+    ]
+   },
+   {
+    "h3": "넓은 화면·휴대폰"
+   },
+   {
+    "ul": [
+     "허브 카드 PC·태블릿 4열, 좁은 화면 2열.",
+     "게임판은 시작 전후 같은 판·열 수·크기 계산을 사용하고 잘리지 않게 남은 높이에 맞춥니다. 모바일에서는 필수 옵션·결과를 자르지 않고 자연 스크롤을 허용합니다.",
+     "코드 타이핑 **입력 준비**는 스크롤 없이 코드판 입력창에 초점을 둡니다(숨김 입력창을 하단에 두지 않음).",
+     "제출 현황은 데스크톱 표, 좁은 화면 학생별 카드. 작업대 작업줄은 좁은 화면에서 두 줄.",
+     "키비트는 작은 높이에서 표지와 간격을 줄이며, 기기의 동작 줄이기 설정을 따릅니다. 집중 화면의 도구는 휴대폰 세로·가로에서도 상단 닫기 옆에 고정하고, 게임판은 가용 폭 안에서만 커져 가로 넘침을 만들지 않는다."
+    ]
+   },
+   {
+    "h3": "다크 모드"
+   },
+   {
+    "p": "모든 페이지는 플랫폼 라이트·다크·자동 테마를 따르고 `--ojp-*` 토큰을 씁니다. 게임판과 키비트는 브라우저 회귀 검사(`browser-theme.cjs`, `browser-split-theme.cjs`, `browser-keybeat-theme.cjs`)로 두 테마를 확인합니다. 예외로 `Game_Access_Guard` 닫힘 안내는 인라인 hex 색이라 다크 모드 대비를 별도로 확인해야 합니다(**추정**: 실제 화면 캡처 미확인)."
+   }
+  ],
+  "ux": [
+   {
+    "h3": "UX 원칙"
+   },
+   {
+    "ul": [
+     "게임판 중심: 첫 화면에는 게임판·핵심 옵션·현재 점수만 두고 기록·도움말·출처는 메뉴의 모달로 엽니다. 공격·복구·비트·입력 같은 필수 조작은 숨기지 않습니다.",
+     "자동 스크롤·화면 밖 포커스 금지: 시작만으로 집중 화면이나 스크롤 이동을 하지 않습니다.",
+     "점진적 공개: 연습방 만들기 2단계, 평가 작업대 7단계 줄, 배포 시트.",
+     "결과는 서버 기준: 화면 점수는 서버 검증 후 확정하고, 차이가 나면 서버 값으로 표시합니다.",
+     "기록 보존: 규칙이 바뀌면 이전 규칙 기록을 별도 변형으로 남기고 지우지 않습니다.",
+     "키비트 집중 화면은 중복 머리줄을 없애고 게임 도구를 상단 한 줄에 둔다. 소리 토글·도움말·순위의 기존 DOM과 이벤트를 유지하며, 화면을 닫아도 선택·점수·입력 순서가 초기화되지 않는다."
+    ]
+   },
+   {
+    "h3": "표준 용어 적용"
+   },
+   {
+    "table": {
+     "head": [
+      "표준 용어",
+      "이 제품에서 쓰는 곳",
+      "현재 코드 문구"
+     ],
+     "rows": [
+      [
+       "배포",
+       "타이핑 평가 배포 단계, 목록의 배포 링크",
+       "배포, 배포 대상 고르기/바꾸기"
+      ],
+      [
+       "그룹",
+       "배포 대상, 그룹 순위, 보고서 필터",
+       "학급·그룹(보고서 필터에 학급 병기), 그룹 검정"
+      ],
+      [
+       "팀",
+       "실시간 팀전",
+       "팀, 팀 현황"
+      ],
+      [
+       "결과 공개",
+       "타이핑 평가 보고서",
+       "결과 일괄 공개, 공개 상태·참여 링크"
+      ],
+      [
+       "보고서",
+       "타이핑 평가 7단계 마지막, 학생별 보고서",
+       "보고서, 학생별 보고서 출력"
+      ],
+      [
+       "내 결과",
+       "학생 평가 결과",
+       "내 평가 보기(허브)"
+      ],
+      [
+       "제출 현황",
+       "타이핑 평가 단계",
+       "제출 현황, 제출 N명"
+      ],
+      [
+       "평가",
+       "타이핑 평가 점수 승인 단계",
+       "평가, 점수 일괄 승인"
+      ],
+      [
+       "피드백·특기사항",
+       "평가 단계",
+       "피드백 일괄 승인, 특기사항 일괄 승인"
+      ],
+      [
+       "작업본 / 배포본",
+       "평가 목록 선반",
+       "작업본 / 배포 / 보관"
+      ],
+      [
+       "기록",
+       "게임 기록, 경기 기록, 내 기록",
+       "게임 기록, 기록 새로고침, 이전 규칙 기록"
+      ],
+      [
+       "새로고침",
+       "목록·제출 현황·보고서",
+       "새로고침, 기록 새로고침, 학급 새로고침"
+      ],
+      [
+       "설정 구획",
+       "로컬 내비 마지막",
+       "설정"
+      ],
+      [
+       "7단계 줄",
+       "타이핑 평가 작업대",
+       "평가 기준·활동 설계·검토·배포·제출 현황·평가·보고서"
+      ],
+      [
+       "배포 시트",
+       "타이핑 평가 배포",
+       "배포 대상 고르기/바꾸기 시트"
+      ],
+      [
+       "할 일·제출함·결과",
+       "학생 그룹 검정 모달",
+       "평가 목록·보관함·개인 결과(표준 탭 이름과 다름)"
+      ],
+      [
+       "애드온 권한",
+       "권한 안내",
+       "교육 게임 플레이/운영/관리"
+      ]
+     ],
+     "caption": "용어 대응"
+    }
+   },
+   {
+    "p": "차이: 학생 그룹 검정 모달은 표준 탭 \"할 일·제출함·결과\" 대신 평가 목록·보관함·개인 결과를 씁니다. 게임 기록 필터의 \"학급·그룹\"은 그룹 표준과 학급 문맥이 함께 남아 있습니다."
+   },
+   {
+    "h3": "화면 문구"
+   },
+   {
+    "table": {
+     "head": [
+      "위치",
+      "문구"
+     ],
+     "rows": [
+      [
+       "허브 제목·버튼",
+       "교육 게임 / 팀전 선택 / 게임 순위"
+      ],
+      [
+       "게임 공개",
+       "게임 공개 / 공개 설정 저장 / 학교 기본값으로 저장 / 내 버전으로 저장 / 게임 순위 열기"
+      ],
+      [
+       "게임 기록",
+       "학습 활동 / 게임 기록 / 기록 새로고침 / 학급 새로고침 / 학급 더 보기"
+      ],
+      [
+       "설정",
+       "연결 설정 저장 / 연결 상태 확인"
+      ],
+      [
+       "팀전",
+       "실시간 팀전 운영실 / 팀전 현황판 / 연습방 만들기 / 준비 / 재경기"
+      ],
+      [
+       "진행형 판",
+       "도전 설정 / 새 도전 / 이어 하기 / 저장 재시도 / 내 기록과 상황별 순위 / 기록 갱신 / 이전 규칙 기록"
+      ],
+      [
+       "타이핑 평가",
+       "새 평가 / 평가 다운로드 / 평가 업로드 / 평가 수정 / 새 평가로 복사 / 새 기준 비교"
+      ],
+      [
+       "개념 체험 이동",
+       "개념 체험(이동 안내)"
+      ],
+      [
+       "키비트 집중 화면 도구",
+       "게임 순위 / 판정 가이드 / 소리 켜짐·소리 꺼짐 / 집중 화면 나가기"
+      ]
+     ],
+     "caption": "주요 문구"
+    }
+   },
+   {
+    "h3": "오류·빈 상태 문구"
+   },
+   {
+    "table": {
+     "head": [
+      "상황",
+      "문구 또는 코드"
+     ],
+     "rows": [
+      [
+       "허브에 열린 게임 없음",
+       "아직 열린 게임이 없습니다. / 선생님이 게임을 공개하면 여기에 나타납니다."
+      ],
+      [
+       "닫힌 게임 플레이 페이지",
+       "이 게임은 현재 공개되지 않았습니다."
+      ],
+      [
+       "이동한 게임 블록·숏코드",
+       "게임에서 제외된 활동입니다. 기존 기록은 보존됩니다."
+      ],
+      [
+       "교사 전용 화면",
+       "교사 전용 화면입니다."
+      ],
+      [
+       "손 조작판 버전 변경",
+       "오늘의 데이터가 바뀌었습니다(409)"
+      ],
+      [
+       "응시 저장 실패",
+       "검정을 저장하지 못했습니다. 다시 시도하세요.(500)"
+      ],
+      [
+       "응시 시작 후 잠긴 항목 수정",
+       "409, \"평가 복사를 사용하세요\" 안내"
+      ],
+      [
+       "점수 제출 차단",
+       "`edu_games_score_endpoint_not_allowed`(403), `edu_games_typing_version_retired`(409)"
+      ],
+      [
+       "닫힌 게임 순위",
+       "`edu_games_closed`(404)"
+      ],
+      [
+       "도움말 없음",
+       "`edu_games_help_unavailable`(404)"
+      ],
+      [
+       "코어 미충족 활성화",
+       "Edu Games requires OJ Platform 2.0.0-dev.30 or newer.(영문, `wp_die`)"
+      ]
+     ],
+     "caption": "오류·빈 상태"
+    }
+   },
+   {
+    "p": "활성화 실패 문구는 영문이라 한국어 사용자 화면 기준과 맞지 않습니다. 개선 후보로 기록합니다."
+   }
+  ],
+  "lifecycle": [
+   {
+    "h3": "설치"
+   },
+   {
+    "ol": [
+     "서버 준비 1~12단계를 마치고 OJ Platform 2.18.4 이상(일반 또는 Judge0 코어 하나)을 설치합니다.",
+     "WordPress 관리자에서 `_releases/latest/packages/`의 edu-games ZIP을 업로드하고 활성화합니다.",
+     "활성화 훅이 Addon API와 `AddonCapabilityKeyV1` 존재를 확인하고, 없으면 중단합니다. 통과하면 팀전 정리 크론을 예약합니다.",
+     "첫 요청의 `plugins_loaded`에서 기본 테이블(12), 학습 진행 테이블(13), 진행 저장 테이블(14)을 만듭니다. 팀전·타이핑·아케이드 테이블은 각 저장소가 필요할 때 설치합니다.",
+     "콘솔 애드온 권한에서 역할별 단계를 줍니다. WebSocket은 선택입니다(서버 18-3단계)."
+    ]
+   },
+   {
+    "h3": "서버 준비·설치 스크립트"
+   },
+   {
+    "h4": "개요"
+   },
+   {
+    "p": "세 실시간 애드온(코드 아레나·교실 도구·교육 게임)의 서버 설치는 모두 **공통 실시간 서버**(`oj-realtime-hub`, 런타임 1.0.1)에 애드온 모듈을 등록하는 방식이다. 각 애드온의 `install.sh`는 7줄짜리 래퍼이고 실제 작업은 공통 설치기 `_shared/oj-realtime-hub/install.sh`가 한다. 배포 ZIP에는 공통 런타임이 애드온 폴더의 `common-server/`로 동봉되므로(교실 도구는 `_release-kit/plugins.json`의 `sharedBundles`, 코드 아레나는 `tools/release/pack.ps1`, 교육 게임은 `scripts/build-release.ps1`이 복사) 어느 애드온을 먼저 설치해도 되고 하나만 운영해도 된다. 서버 한 대에 허브 하나가 `127.0.0.1:3210`에서 동작하며, 앱마다 경로·비밀키·채널이 분리된다."
+   },
+   {
+    "p": "교육 게임은 이진수·장치 카드·금고 팀전의 실시간 동기화에 이 허브를 쓴다. 저장소의 `edu-games/realtime-server/`에는 래퍼와 어댑터(`src/adapter.js`)만 있고, 배포 ZIP을 만들 때 `scripts/build-release.ps1`이 공통 런타임을 `common-server/`로 넣는다."
+   },
+   {
+    "table": {
+     "head": [
+      "경로",
+      "용도",
+      "실행 위치·권한"
+     ],
+     "rows": [
+      [
+       "`edu-games/realtime-server/install.sh`",
+       "공통 설치기 호출 래퍼(7줄). 플러그인 경로를 첫 인수로 붙여 넘긴다.",
+       "WordPress와 같은 Ubuntu/Debian 서버의 SSH, `sudo bash`(root). 배포 ZIP에 포함."
+      ],
+      [
+       "`edu-games/realtime-addon.json`",
+       "모듈 매니페스트: 앱 ID `edu-games`, 모듈 버전 1.10.2, 비밀키 환경변수 `EDU_GAMES_SECRET`, 어댑터, 복사할 `include` 목록.",
+       "설치기가 읽는다."
+      ],
+      [
+       "`_shared/oj-realtime-hub/install.sh`(ZIP에서는 `common-server/install.sh`)",
+       "공통 실시간 서버 설치·등록·업데이트·되돌리기 본체(163줄).",
+       "래퍼가 `exec`로 실행. root."
+      ],
+      [
+       "`_shared/oj-realtime-hub/src/prepare.js`, `update.js`, `registration.js`, `nginx.js`, `check.js`",
+       "등록 병합·설정 유지 업데이트·설정 검증·nginx 스니펫 생성·서명 인증 확인. 설치기가 `node`로 호출한다.",
+       "root(설치기 안에서)."
+      ],
+      [
+       "`_shared/oj-realtime-hub/deploy/oj-realtime-hub.service`",
+       "설치기가 복사하는 systemd 유닛 원본.",
+       "—"
+      ]
+     ],
+     "caption": "교육 게임 실시간 서버 스크립트",
+     "columnWeights": [
+      4,
+      5.5,
+      3
+     ]
+    }
+   },
+   {
+    "p": "이 애드온의 값(같은 허브를 쓰는 다른 애드온과 다른 점):"
+   },
+   {
+    "table": {
+     "head": [
+      "항목",
+      "값"
+     ],
+     "rows": [
+      [
+       "래퍼",
+       "`edu-games/realtime-server/install.sh` (공통 런타임 누락 시 `... install the complete Edu Games ZIP.`)"
+      ],
+      [
+       "앱 ID / 모듈 버전",
+       "`edu-games` / 1.10.2"
+      ],
+      [
+       "공개 경로(`WS_PATH`)",
+       "설정의 공개 주소 경로. 기본 공개 주소는 `<사이트 ws/wss 주소>/edu-games-live`(`Realtime_Settings::all()`)"
+      ],
+      [
+       "nginx 스니펫",
+       "`/etc/nginx/snippets/oj-realtime-edu-games.conf`"
+      ],
+      [
+       "비밀키 환경변수",
+       "`EDU_GAMES_SECRET`(옵션 `edu_games_binary_team_secret`. 32자 미만이면 `Wpdb_Repository`가 64자 hex로 자동 생성)"
+      ],
+      [
+       "설정 코드 환경값",
+       "`EDU_GAMES_SECRET`, `WP_API`(`plugins_url('binary-relay.php')`), `ALLOWED_ORIGINS`(사이트 origin), `HOST=127.0.0.1`, `PORT=3210`, `WS_PATH`"
+      ],
+      [
+       "모듈에 복사되는 파일",
+       "`realtime-server/src`(어댑터 `realtime-server/src/adapter.js`)"
+      ],
+      [
+       "`dataPath`",
+       "없음"
+      ],
+      [
+       "설정 코드·명령 생성",
+       "`Realtime_Settings::install_code()`(설정 코드), `Console_Settings_Page_Handler`(명령 `sudo bash '<플러그인>/realtime-server/install.sh'`)"
+      ],
+      [
+       "설정 화면",
+       "`/oj-console/addons/edu-games/settings`의 **실시간 팀전 WebSocket**(관리 단계) → **공용 WebSocket 서버 사용**, **WebSocket 주소**, **연결 설정 저장**, **연결 상태 확인**, 접힌 **공용 서버에 에듀게임 등록**(명령·설정 코드)"
+      ],
+      [
+       "설정 저장 검증",
+       "공개 주소가 현재 사이트와 같은 호스트·포트의 `ws://`/`wss://`이고 경로가 단순할 때만 저장(`현재 사이트의 ws/wss 주소와 전용 경로를 입력하세요.`, 422). 옵션 `edu_games_realtime` = `{enabled, public_url}`."
+      ],
+      [
+       "연결 상태 확인",
+       "`Realtime_Settings::status()`가 `http://127.0.0.1:3210<경로>/status`에 서명 요청. 실패 시 `공용 WebSocket 서버에 연결하지 못했습니다.` 또는 `서버 앱 등록과 인증키를 확인하세요.`(503)"
+      ],
+      [
+       "서버 없을 때",
+       "REST 모드(기본). 연결 실패 시 경기 화면이 **REST**로 전환하며 경기·기록은 유지한다."
+      ]
+     ],
+     "caption": "교육 게임 모듈 등록값",
+     "columnWeights": [
+      3,
+      8
+     ]
+    }
+   },
+   {
+    "h4": "필요한 경우·선택 여부"
+   },
+   {
+    "ul": [
+     "**선택**이다. 기본 REST 모드는 추가 서버 작업이 없다. 이진수·장치 카드·금고 팀전에 WebSocket을 쓰려면 안내서 18-3단계로 공용 서버에 등록한다.",
+     "코드 아레나·교실 도구를 먼저 설치할 필요는 없다. 공용 서버가 있으면 다른 앱 등록을 보존하며 `edu-games`를 추가하고, 없으면 같은 공용 서비스를 새로 설치한다.",
+     "금고 팀전 동기화처럼 어댑터가 바뀐 업데이트는 `--update`로 서버 모듈을 갱신해야 한다. 갱신 전에도 REST 대체 경로는 동작한다(안내서). 화면·게임 규칙만 바뀐 업데이트는 서버 작업이 없다."
+    ]
+   },
+   {
+    "h4": "전제 조건"
+   },
+   {
+    "ul": [
+     "Ubuntu 또는 Debian(`/etc/debian_version`)과 systemd, root(`sudo`).",
+     "이미 동작하는 nginx 사이트 파일(기본 `/etc/nginx/sites-enabled/default`)과 그 안에서 사이트 주소의 포트(HTTPS 443 또는 HTTP 80)를 `listen`하는 server 블록. 자동 편집 전에 `nginx -t`가 통과해야 한다.",
+     "`curl`, `ss`(iproute2), `npm`. Node.js 24 이상(없으면 설치기가 NodeSource로 설치하므로 외부 HTTPS 접속 필요).",
+     "`127.0.0.1:3210`이 비어 있거나 이미 `oj-realtime-hub`가 쓰고 있어야 한다.",
+     "WordPress 설정 화면에서 공개 주소를 먼저 저장하고, 그 화면의 **설정 코드**(`ojhub1.`)를 준비한다. 코드의 내부 주소는 반드시 `127.0.0.1:3210`이어야 한다.",
+     "허브 재시작이 다른 앱 연결도 끊으므로 수업·경기가 없는 시간."
+    ]
+   },
+   {
+    "h4": "실행 명령과 옵션"
+   },
+   {
+    "code": "sudo bash /home/judge/src/web/wp-content/plugins/edu-games/realtime-server/install.sh\nsudo bash /home/judge/src/web/wp-content/plugins/edu-games/realtime-server/install.sh /etc/nginx/sites-enabled/oj.school.kr\nsudo bash /home/judge/src/web/wp-content/plugins/edu-games/realtime-server/install.sh --update"
+   },
+   {
+    "p": "설정 화면의 **공용 서버에 에듀게임 등록**에는 일반 명령과 설정 코드만 보인다. 설정 유지 업데이트는 안내서 18-3단계대로 같은 명령 끝에 `--update`를 붙여 실행한다."
+   },
+   {
+    "table": {
+     "head": [
+      "옵션",
+      "기본값",
+      "뜻"
+     ],
+     "rows": [
+      [
+       "(인수 없음)",
+       "—",
+       "최초 설치·재등록. 설정 코드를 입력받고 `/etc/nginx/sites-enabled/default`의 server 블록에 스니펫을 연결한다."
+      ],
+      [
+       "`<nginx 사이트 파일>`",
+       "`/etc/nginx/sites-enabled/default`",
+       "스니펫을 연결할 사이트 파일. 심볼릭 링크면 실제 파일로 해석한다. 일반 모드에서만 쓴다."
+      ],
+      [
+       "`--update`",
+       "꺼짐",
+       "설정 유지 업데이트. 설정 코드를 받지 않고 주소·비밀키·포트·환경값·데이터를 유지한 채 모듈 코드만 바꾼다. nginx·유닛 파일·자동 시작 설정은 바꾸지 않는다. 인수는 하나만 받으므로 사이트 파일과 함께 쓸 수 없다."
+      ],
+      [
+       "표준 입력",
+       "—",
+       "터미널이 아니면 설정 코드 한 줄을 표준 입력에서 읽는다(자동화용). 터미널이면 숨김 입력."
+      ]
+     ],
+     "columnWeights": [
+      2.6,
+      3,
+      6.4
+     ]
+    }
+   },
+   {
+    "h4": "설치되는 것"
+   },
+   {
+    "table": {
+     "head": [
+      "대상",
+      "구분",
+      "내용"
+     ],
+     "rows": [
+      [
+       "Node.js 24 (`nodejs`)",
+       "NodeSource 저장소",
+       "없거나 24 미만일 때만 설치. 이미 24 이상이면 손대지 않는다."
+      ],
+      [
+       "`/opt/oj-realtime-hub/`",
+       "공통 런타임",
+       "`src/`, `deploy/`, `node_modules/`(`ws`), `package.json`, `package-lock.json`, `install.sh`, `LICENSE.txt`. `root:root`, 다른 사용자 읽기 가능."
+      ],
+      [
+       "`/opt/oj-realtime-hub/config.json`",
+       "앱 등록",
+       "`protocol:1`, `host:127.0.0.1`, `port:3210`, `apps[]`(앱마다 `id`·`version`·`adapter`·`secret`·`path`·`origins`·`env`·선택 `dataPath`). 비밀키가 들어 있으므로 `root:www-data` 0640이며 웹에 공개하지 않는다."
+      ],
+      [
+       "`/opt/oj-realtime-hub/modules/<앱 ID>/`",
+       "애드온 모듈",
+       "매니페스트 `include` 목록의 파일만 들어간다."
+      ],
+      [
+       "`/etc/systemd/system/oj-realtime-hub.service`",
+       "서비스",
+       "`User=www-data`, `Restart=always`(3초), `NoNewPrivileges`, `PrivateTmp`, `ProtectHome`, `ProtectSystem=strict`, 쓰기 허용 `ReadWritePaths=/opt/oj-realtime-hub/modules`, `UMask=0027`. 최초 설치 때만 쓴다."
+      ],
+      [
+       "`/etc/nginx/snippets/<스니펫>.conf`",
+       "역방향 프록시",
+       "`location = <경로>`와 `location ^~ <경로>/`를 `http://127.0.0.1:3210`으로 전달. `Upgrade`·`Connection \"upgrade\"`·`Host`·`X-Forwarded-For` 헤더, 읽기·쓰기 제한 120초."
+      ],
+      [
+       "사이트 파일(기본 `/etc/nginx/sites-enabled/default`)",
+       "include 한 줄",
+       "선택된 server 블록 끝에 `include /etc/nginx/snippets/<스니펫>.conf;`"
+      ],
+      [
+       "`/opt/.oj-realtime-backup.XXXXXX/`",
+       "백업",
+       "`site`, `unit`, `snippets/`, `new-snippets/`, 이전 서버 `server/`, 실패 시 `failed-server/`. 자동으로 지우지 않는다."
+      ],
+      [
+       "포트",
+       "`127.0.0.1:3210`",
+       "루프백만. 브라우저는 nginx(80/443)를 거쳐 `ws://`·`wss://`로 접속한다. 방화벽에서 3210을 열 필요가 없다."
+      ],
+      [
+       "로그",
+       "표준 출력(JSON 한 줄)",
+       "`server-started`, `connection-opened`, `connection-closed`, `upgrade-rejected`(origin 불일치·연결 수 초과), `http-error`. systemd 서비스이므로 저널에서 본다."
+      ],
+      [
+       "`/opt/oj-realtime-hub/modules/edu-games/`",
+       "이 애드온 모듈",
+       "`realtime-server/src/`(어댑터)."
+      ],
+      [
+       "`/etc/nginx/snippets/oj-realtime-edu-games.conf`",
+       "이 애드온 스니펫",
+       "`location = /edu-games-live`, `location ^~ /edu-games-live/` → `127.0.0.1:3210`."
+      ]
+     ],
+     "columnWeights": [
+      4,
+      2,
+      6
+     ]
+    }
+   },
+   {
+    "h4": "단계별 동작 순서"
+   },
+   {
+    "p": "공통 실시간 서버 설치 절차(세 실시간 애드온 문서에 같은 표현으로 적는다):"
+   },
+   {
+    "ol": [
+     "래퍼(`edu-games/realtime-server/install.sh`)가 자기 위치에서 플러그인 폴더를 찾고, `<플러그인>/common-server/install.sh`(배포 ZIP 동봉본)를, 없으면 저장소 배치용 `<플러그인>/../_shared/oj-realtime-hub/install.sh`를 고른다. 둘 다 없으면 `Common server runtime is missing; install the complete Edu Games ZIP.`로 끝난다. 찾으면 플러그인 경로를 첫 인수로 덧붙여 `exec bash <공통 설치기> <플러그인 경로> [사용자 인수]`로 넘긴다.",
+     "root가 아니거나 인수(플러그인 경로 포함)가 1~2개가 아니면 `Run with sudo. Optional argument: nginx site file, or --update to preserve installed settings.`로 끝난다. 두 번째 인수가 `--update`이면 설정 유지 업데이트 모드다.",
+     "최초 설치(일반 모드)에서는 설정 코드를 받는다. 터미널이면 `/dev/tty`에 `Paste the setup code from the plugin settings: `를 표시하고 화면에 보이지 않게 한 줄 읽으며, 터미널이 아니면 표준 입력에서 한 줄 읽는다. `ojhub1.`로 시작하지 않으면 `Invalid setup code.` 코드는 명령줄 인수나 셸 기록에 남지 않는다.",
+     "`/etc/debian_version`과 `systemctl`이 없으면 `Ubuntu/Debian with systemd and an existing nginx site is required.` 설치 위치는 `/opt/oj-realtime-hub`, 이전 단독 아레나 위치는 `/opt/oj-code-arena-server`이다. 일반 모드에서는 사이트 파일 인수(없으면 `/etc/nginx/sites-enabled/default`)를 `readlink -f`로 실제 파일로 바꾼다. 사이트 파일이 없거나, 플러그인에 `realtime-addon.json`이 없거나, `/opt/oj-realtime-hub`가 심볼릭 링크이면 `Invalid site/module installation path.`",
+     "`/run/lock/oj-realtime-hub-install.lock`을 비차단 잠금으로 연다(실패 시 `Another realtime installation is running.`). 포트는 3210이다. `--update`에서는 `node`와 기존 유닛 파일이 있어야 하며(없으면 `Run the initial installer first.`) `src/update.js port`로 기존 설정의 포트를 읽는다. 이 애드온이 아직 등록되지 않았으면 `This addon is not installed. Run the initial installer with its setup code first.`",
+     "`node` 주 버전이 24 미만이거나 없으면 `apt-get update` → `ca-certificates curl gnupg` 설치 → NodeSource `https://deb.nodesource.com/setup_24.x` 스크립트를 임시 파일로 내려받아 root로 실행 → `nodejs` 설치를 한다. 이어서 `npm`·`ss`(일반 모드는 `nginx`·`curl`도)가 없으면 `Install nginx, curl, iproute2 and Node.js with npm first.`",
+     "이미 설치된 허브(`/opt/oj-realtime-hub/config.json` 존재)의 `package.json` 버전이 동봉 런타임보다 높으면 설치본 런타임을 그대로 쓴다(공통 런타임을 낮추지 않음).",
+     "일반 모드: 설정 코드를 `src/registration.js`의 `decode()`로 검증하고 `nginx -t`로 현재 nginx 설정이 정상인지 확인한다.",
+     "현재 `oj-realtime-hub` 서비스의 실행·자동 시작 상태를 기록한다(앱이 `oj-code-arena`이면 이전 `oj-code-arena` 서비스 상태도). 허브가 꺼져 있는데 3210 포트를 다른 프로그램이 쓰면 `The realtime port is occupied by another service.`로 중단하며 그 프로그램을 멈추지 않는다.",
+     "작업 폴더 `/opt/.oj-realtime-stage.XXXXXX`와 백업 폴더 `/opt/.oj-realtime-backup.XXXXXX`를 만들고 사이트 파일(일반 모드)·기존 유닛을 백업한 뒤, 실패 시 되돌리는 `rollback` 처리를 건다.",
+     "공통 런타임의 `src`, `deploy`, `package.json`, `package-lock.json`, `install.sh`, `LICENSE.txt`를 작업 폴더로 복사한다.",
+     "앱 등록. 일반 모드는 설정 코드를 표준 입력으로 `src/prepare.js register`에 넘긴다. 기존 `config.json`이 있으면 다른 앱 모듈을 그대로 복사하고, 없고 예전 교실 도구 단독 허브(`.env`의 `REALTIME_SECRET`)가 있으면 그것을 `legacy-relay.js` 어댑터 등록으로 이전한다. 설정 코드의 `HOST`가 `127.0.0.1`·`PORT`가 3210이 아니면 `Common hub uses 127.0.0.1:3210. Update the internal URL before installing.`, 이미 등록된 앱과 사이트 주소(origin)나 `WP_API`가 다르면 `This hub belongs to a different site.` 통과하면 이 앱의 등록만 교체하고, 매니페스트 `include` 목록만 `modules/<앱 ID>/`로 복사한다(`node_modules`·`.git`·`.env`·`.env.bak`·심볼릭 링크 제외). `dataPath`가 있으면 기존 데이터를 보존해 되돌려 놓고, 운영자가 넣은 환경값(`env`)은 새 값과 합친다. `--update`는 `src/update.js prepare`가 설치된 등록의 비밀키·경로·origin으로 내부 설정 코드를 다시 만들어 같은 절차를 거친 뒤, host·port·다른 앱 등록은 그대로 두고 이 앱의 `version`·`adapter`만 바꾼다. 매니페스트의 `dataPath`가 설치본과 다르면 `The addon data layout changed. Use the initial installer to migrate it.`",
+     "작업 폴더에서 `npm ci --omit=dev --ignore-scripts --no-audit --no-fund`로 의존성(`ws` 8.22.0)을 설치하고, `src/host.js`의 `createHost()`로 설정과 모든 어댑터를 실제로 불러온 뒤 닫아 본다.",
+     "일반 모드: `src/prepare.js nginx`가 **등록된 모든 앱**의 스니펫을 다시 만들고, 사이트 파일에서 앱 origin의 포트(443/80)를 `listen`하고 `server_name`이 사이트 호스트와 맞는 server 블록 하나를 찾아 그 블록 끝에 `include /etc/nginx/snippets/<스니펫>.conf;`를 넣는다(이미 있으면 재사용). 기존 스니펫을 백업하고 새 스니펫을 0644로 복사한 뒤 사이트 파일을 바꾸고 `nginx -t`를 실행한다.",
+     "허브(와 이전 아레나 서비스)를 멈추고 `src/prepare.js data`로 설치본의 `dataPath` 데이터를 작업 폴더에 최신화한다(아레나는 설치본이 없을 때 `/opt/oj-code-arena-server/game-server/.env`의 `WP_API`가 같으면 그 환경값과 `game-server/data`를 옮긴다. 다르면 `Legacy arena belongs to a different site`).",
+     "기존 `/opt/oj-realtime-hub`를 백업 폴더의 `server`로 옮기고 작업 폴더를 그 자리로 옮긴다. 전체를 `root:root`·`u=rwX,go=rX`로, `config.json`을 `root:www-data` 0640으로, 각 앱의 `dataPath`를 `www-data` 소유·`u=rwX,g=rX,o=`로 맞춘다.",
+     "일반 모드: `deploy/oj-realtime-hub.service`를 `/etc/systemd/system/oj-realtime-hub.service`로 복사하면서 `/usr/bin/node`를 실제 `node` 실행 경로로 바꾸고 0644, `daemon-reload`, `enable`한다.",
+     "`systemctl restart oj-realtime-hub` 후 `src/check.js`가 등록된 **모든 앱**의 `<경로>/status`에 HMAC 서명 요청을 보내 `service=oj-realtime-hub`·앱 ID·`authenticated`를 확인한다(1초 간격 최대 5회). 실패하면 `One or more addon connections failed authentication.`으로 끝나고 되돌리기가 실행된다.",
+     "일반 모드: `systemctl reload nginx`. 이전 `oj-code-arena` 서비스가 자동 시작이었으면 `disable`한다. 끝으로 `OJ Realtime Hub updated: <앱 ID>. Other registered addons preserved. Backup: <백업 경로>`를 출력한다.",
+     "실패하면(EXIT 트랩): 교체가 끝났으면 서비스를 멈추고 새 서버를 백업 폴더 `failed-server`로 옮긴 뒤 이전 서버를 복구하고, nginx 사이트·스니펫·유닛·자동 시작 상태를 되돌리고, 멈췄던 서비스를 다시 시작하고, `nginx -t` 성공 시 nginx를 다시 불러온다. `Installation failed; previous configuration restored where available. Backup: <경로>`를 출력한다. 작업 폴더는 항상 지운다."
+    ]
+   },
+   {
+    "h4": "다시 실행·업데이트·제거"
+   },
+   {
+    "ul": [
+     "**같은 설정 다시 등록**: 일반 명령을 다시 실행하면 이 앱 등록만 새 설정 코드로 교체하고 다른 앱 등록·비밀키·데이터는 보존한다. 주소나 비밀키를 바꿀 때 쓴다.",
+     "**설정 유지 업데이트**: 새 플러그인 ZIP을 올린 뒤 `--update`를 실행한다. 설정 코드를 다시 입력하지 않고 모듈 코드·모듈 버전만 바꾸며, 백업·재시작·서명 인증 확인에 실패하면 이전 서버를 복구한다.",
+     "**런타임 갱신**: 동봉 공통 런타임이 설치본보다 새것이면 어느 애드온의 설치·업데이트에서든 런타임이 함께 바뀐다. 설치본이 더 새것이면 그대로 둔다.",
+     "WordPress 플러그인 비활성화·삭제는 허브를 멈추거나 등록을 지우지 않는다. 제거 스크립트는 없고, 안내서 18단계 **서버 등록을 제거할 때**의 수동 절차를 따른다.",
+     "순서: `config.json`을 `config.json.before-remove`로 복사 → `sudo vi /opt/oj-realtime-hub/config.json`에서 `apps` 배열의 해당 앱 객체만 삭제 → `node -e 'require(\"/opt/oj-realtime-hub/src/registration\").validateConfig(...)'`로 검사(실패하면 백업 복구) → 사이트 파일에서 이 앱의 include 줄 제거 → `nginx -t` → `systemctl restart oj-realtime-hub` → `systemctl reload nginx`.",
+     "`apps`가 비고 다른 모듈이 없을 때만 `sudo systemctl disable --now oj-realtime-hub`로 서비스를 멈춘다. 모듈 폴더·백업은 자동 삭제하지 않는다."
+    ]
+   },
+   {
+    "note": "설치기가 실제로 넣는 줄은 절대 경로 `include /etc/nginx/snippets/oj-realtime-edu-games.conf;`이다. 안내서 18단계의 제거 예시는 `include snippets/oj-realtime-hub.conf;`(교실 도구 스니펫, 상대 경로)로 적혀 있으므로 사이트 파일에서 `/oj-realtime-edu-games`로 찾아 실제 줄을 지운다."
+   },
+   {
+    "h4": "설치 후 확인"
+   },
+   {
+    "code": "sudo systemctl status oj-realtime-hub --no-pager\ncurl http://127.0.0.1:3210/edu-games-live/healthz\nsudo nginx -t\nsudo journalctl -u oj-realtime-hub -n 50 --no-pager"
+   },
+   {
+    "ul": [
+     "`systemctl status`가 `active (running)`이다.",
+     "`healthz`가 `{\"ok\":true,\"service\":\"oj-realtime-hub\",\"protocol\":1,\"version\":\"1.0.1\",\"app\":\"edu-games\"}`를 돌려준다(서명이 필요 없는 공개 확인 경로).",
+     "서명 없이 `<경로>/status`를 요청하면 401 `{\"ok\":false,\"why\":\"bad-signature\"}`이 정상이다. 서명 검사까지 포함한 확인은 플러그인 설정 화면의 연결 확인 버튼이 한다.",
+     "저널에 `server-started` 기록이 있고 `apps` 수가 등록한 앱 수와 같다.",
+     "설정 화면의 **연결 상태 확인**이 앱·인증키까지 정상인지 확인하고 기존 게임 탭을 새로 고친다. 학생 두 계정으로 같은 팀 게임판을 열어 연결이 **WebSocket**으로 표시되고 한쪽 변경이 다른 쪽에 반영되는지, 다른 팀에는 상대 게임판이 보이지 않는지 확인한다(안내서)."
+    ]
+   },
+   {
+    "h4": "주의·알려진 한계"
+   },
+   {
+    "ul": [
+     "허브 재시작은 등록된 **모든 앱**의 실시간 연결을 끊는다. 설치·업데이트는 수업·경기가 없는 시간에 실행한다(안내서 18단계).",
+     "허브 하나는 한 사이트 전용이다. 등록된 앱들의 origin이 모두 같아야 하며 다른 사이트의 설정 코드는 거부한다.",
+     "nginx 자동 편집은 사이트 파일에서 server 블록을 하나로 특정할 수 있을 때만 한다. 특정하지 못하면 `Cannot identify one nginx server block for this site. Specify its site file or configure the proxy manually.`, 같은 경로의 location을 직접 써 두었으면 `An inline location already uses the arena path. Remove that old location or use manual installation.`로 중단한다. 이 오류 문구와 생성 스니펫 첫 줄 주석(`# OJ Code Arena - managed by game-server/install.sh`)은 아레나 시절 문구가 모든 앱에 그대로 쓰인다.",
+     "nginx 스니펫은 최초 설치(일반 모드)에서만 다시 만든다. 공개 경로를 바꾸려면 `--update`가 아니라 새 설정 코드로 일반 설치를 다시 해야 한다.",
+     "Node가 없거나 24 미만이면 NodeSource 설치 스크립트를 내려받아 root로 실행한다. 외부 저장소를 허용하지 않는 서버는 Node 24를 먼저 준비한다.",
+     "설정 코드(`ojhub1.` + base64url JSON)에는 앱 비밀키가 그대로 들어 있다. 채팅·이슈·화면 공유에 붙이지 않는다.",
+     "백업 폴더 `/opt/.oj-realtime-backup.*`는 쌓이기만 하고 자동 정리하지 않는다.",
+     "허브 기본값: 전체 동시 연결 2000(`maxConnections`), 메시지 최대 크기는 어댑터가 정하지 않으면 8192바이트, 20초마다 ping으로 무응답 연결을 끊는다(`src/host.js`).",
+     "설정 화면에 `--update` 명령이 따로 없으므로 운영자가 안내서의 명령을 직접 쓴다.",
+     "실제 동시 접속 처리량은 운영 서버에서 별도로 확인해야 한다(안내서)."
+    ]
+   },
+   {
+    "h3": "업그레이드·마이그레이션"
+   },
+   {
+    "ul": [
+     "`edu_games_db_version`이 현재 버전과 다르면 `dbDelta`로 스키마를 맞추고, 모든 테이블이 준비됐을 때만 버전을 갱신합니다.",
+     "이전 이름 `hustoj_edu_games_*` 테이블·옵션이 있으면 새 이름으로 이관합니다.",
+     "옛 AI 시도 테이블(`dial_selections_json` 열)은 `_legacy_`+난수 이름으로 옮겨 보존하고 이름을 `edu_games_legacy_ai_backup`에 기록합니다.",
+     "학교별 공개는 업그레이드 직후 사이트 설정을 모든 학교 기본값으로 쓰며, 첫 저장 전에는 아무것도 옮기지 않습니다.",
+     "타이핑 채점 규칙 변경은 버전(`typing-verified-v5` 등)으로 분리해 이전 기록을 유지하고 새 기준 비교로만 재계산합니다.",
+     "이전 순위 고정 페이지는 `Legacy_Ranking_Page_Cleanup`이 init 20에서 한 번 정리합니다.",
+     "릴리스된 ZIP은 덮어쓰지 않고 버전을 올립니다(1.23.4 → 1.23.5 → 1.23.6 → 1.23.7 → 1.23.8 → 1.23.9 → 1.23.10 → 1.23.11 → 1.23.12)."
+    ]
+   },
+   {
+    "h3": "비활성화"
+   },
+   {
+    "p": "비활성화 훅은 팀전 정리 크론 `edu_games_binary_team_maintenance`를 해제합니다. 테이블·옵션·기록은 그대로 두며, 플랫폼 학교 기본값과 외부 실시간 허브 앱 등록도 남습니다. 다시 활성화하면 기존 기록으로 이어집니다."
+   },
+   {
+    "h3": "삭제"
+   },
+   {
+    "p": "`uninstall.php`는 다음을 지웁니다."
+   },
+   {
+    "ul": [
+     "테이블: `scores`, `sessions`, `team_members`, `teams`, `ai_model_lab_attempts`, `binary_rooms`, `binary_results`, `typing_reviews`, `typing_batches`, `typing_seeds`, `typing_runs`, `typing_targets`, `typing_evaluations`, `arcade_runs`, `learning_runs`, `progress`(모두 `edu_games_` 접두어). 옵션 `edu_games_legacy_ai_backup`에 기록된 이름이 `<AI 시도 테이블 40자>_legacy_<16진 12자>` 형식이면 그 옛 AI 백업 테이블도 지웁니다.",
+     "옵션: `edu_games_db_version`, `edu_games_learning_schema`, `edu_games_progress_schema`, `edu_games_legacy_ai_backup`, `edu_games_binary_team_secret`, `edu_games_realtime`, `edu_games_closed_games`, `edu_games_visibility_per_school`, `edu_games_ranking_page_id`, `edu_games_ranking_page_cleanup_done`, `edu_games_ranking_page_removed`와 순위 페이지 글.",
+     "크론 예약."
+    ]
+   },
+   {
+    "note": "1.23.6 이하는 학습 진행·진행 저장 테이블, 두 스키마 옵션, 옛 AI 백업 테이블과 그 이름 옵션이 삭제 경로에 없어 남았습니다. 의도된 보존 근거가 없어 1.23.7에서 삭제 목록에 추가했고 설치 안내서 '삭제 시'도 갱신했습니다. 플랫폼 학교 설정의 `game_visibility`와 실시간 허브 앱 등록(서버 18단계)은 여전히 직접 정리해야 합니다."
+   }
+  ],
+  "testing": [
+   {
+    "h3": "자동 테스트"
+   },
+   {
+    "p": "`edu-games/tests/`의 PHP 회귀 검사와 Node 브라우저 검사는 `package.json`의 `test:*` 스크립트로 묶인다. 검증기·학교 공개·팀전·타이핑·순위와 실제 화면을 구분하며 일부 PHP 검사는 pdo_sqlite와 격리 DB를 사용한다. 테스트 파일 수는 fixture와 보조 스크립트 포함 여부에 따라 달라지므로 실행 범위는 해당 스크립트 목록을 기준으로 확인한다."
+   },
+   {
+    "table": {
+     "head": [
+      "스크립트",
+      "대상",
+      "주요 파일"
+     ],
+     "rows": [
+      [
+       "`test:php`",
+       "전체 회귀(레지스트리·검증기·세션)",
+       "`tests/regression.php`"
+      ],
+      [
+       "`test:school`",
+       "학교별 공개",
+       "`tests/school-visibility.php`"
+      ],
+      [
+       "`test:binary-team` / `test:device-team` / `test:team-operations`",
+       "팀전 규칙·실시간 설정·운영실·봇",
+       "`tests/binary-team.php`, `tests/device-team.php`, `tests/team-operations.php`, `tests/team-bots.php`"
+      ],
+      [
+       "`test:vault-relay` / `test:game-upgrades` / `test:split`",
+       "금고 경량 중계, 레이스, 분리 활동·댄스봇",
+       "`tests/vault-shortinit.php`, `tests/arcade-rules.php`, `tests/vault-race.php`, `tests/cipher-navigation.php`"
+      ],
+      [
+       "`test:typing-verified` / `test:typing-v4` / `test:typing-review` / `test:typing-receipts`",
+       "타이핑 규칙·줄 끝·보관·편집·평가·제출 현황",
+       "`tests/typing-verified.php`, `tests/typing-review.php`, `tests/typing-receipts.php`"
+      ],
+      [
+       "`test:hands` / `test:strategy` / `test:learning` / `test:warehouse`",
+       "손 조작판·전략판·개념·창고",
+       "`tests/hands.php`, `tests/strategy.php`, `tests/learning-state.php`, `tests/warehouse.php`"
+      ],
+      [
+       "`test:rankings` / `test:moderation` / `test:ranking-page`",
+       "순위·그룹 순위·기록 삭제·순위 페이지",
+       "`tests/leaderboard-all.php`, `tests/ranking-moderation.php`"
+      ],
+      [
+       "`test:scoring` / `test:devices` / `test:content`",
+       "클라이언트 점수 계산·장치 카드·내용 시드",
+       "`tests/client-scoring.cjs`, `tests/device-matching.cjs`"
+      ],
+      [
+       "`test:addon`",
+       "자산 등록",
+       "`tests/addon-assets.php`"
+      ],
+      [
+       "`lint:js` / `lint:css`",
+       "wp-scripts 린트",
+       "`edu-games/eslint.config.cjs`"
+      ],
+      [
+       "`node edu-games/tests/browser-keybeat-fullscreen.cjs`",
+       "키비트 집중 화면 도구 좌표·게임판 확대·원복·중첩 모달·연주 중 소리",
+       "`tests/browser-keybeat-fullscreen.cjs` — 원본 자산·공통 셸 미리보기. `RHYTHM_URL` 생략 시 자체 미리보기 서버, `PLAYWRIGHT_PATH`·`CHROME_PATH`로 실행 도구 지정"
+      ]
+     ],
+     "caption": "자동 테스트"
+    }
+   },
+   {
+    "p": "1.23.8 집중 화면 검증은 `browser-keybeat-fullscreen.cjs`로 1920×1080, 1366×768, 390×844, 844×390의 실제 브라우저 배치와 라이트·다크 화면을 확인했다. 상단 도구 좌표·제목/닫기 비겹침·스크롤 시 고정·넓어진 게임판·보조 모달 Escape·연주 중 소리 전환 후 playing 유지·일반 화면 원복·동일 노드·선택값·점수 보존을 검사했다. 이 결과는 해당 미리보기 브라우저 검사 범위이며 전체 PHP·팀전·운영 WordPress·외부 서버 검사를 이번에 모두 실행했다는 뜻이 아니다. 같은 수정에서 기존 `browser-keybeat-focus.cjs`(사이트 상·하단 표시가 있는 6개 화면과 두 테마), `browser-keybeat-screen.cjs`(3개 너비·한글·본문·중첩 모달), `browser-keybeat-design.cjs`(일반 376px/242px·2×2 선택·65px 건반·판정선)도 재실행해 통과했다. 정식 wp-scripts JS/CSS 린트, 관련 JS의 node --check, 메인·패키지 PHP 파일의 문법 검사도 통과했다. 직접 stylelint 호출은 설정 없는 실행 방법으로 실패했으며, 최종 CSS 결과는 정식 wp-scripts lint-style 성공을 기준으로 구분한다."
+   },
+   {
+    "p": "1.23.9 검증: `tests/addon-assets.php`(289개)에 코드 연습 페이지 등록·경로·전용 자산(`blocks/character-code/view.js`, `style.css`), 허브·학습 자료 제외, 암호 금고를 닫으면 403·열면 200 렌더 검사를 추가해 통과했다. `cipher-navigation.php`(15), `arcade-rules.php`(47), `learning-workspace.php`, `leaderboard-all.php`(20), `chat-context.php`, `game-help.php`(103)도 통과했다. `tests/device-matching.cjs`(실제 Chromium)에 단계 완료 시 **바로 다음 단계** 강조·**다시 시작** 약화, 클릭 없이 다음 단계 `playing` 전환과 강조 원복 검사를 넣어 1290개 브라우저 검사가 통과했다. 운영 WordPress 화면 확인은 별도다."
+   },
+   {
+    "p": "1.23.10 검증: `tests/browser-character-code.cjs`의 실전 흐름 검사를 이전 실전 조작·순위 패널·기록 패널 부재, 연습 전용 상태, 연습 정답 후 점수 전송 0건 검사로 바꿨다. 이 파일의 812×375 가로 화면 맞춤 검사는 변경 전 렌더러(1.23.9 ZIP)에서도 같은 수치로 실패하는 기존 문제라 그 크기만 뺀 임시 사본으로 나머지를 통과시켰다. `addon-assets.php`(289), `cipher-navigation.php`(15), `game-help.php`(103), `chat-context.php`, `arcade-rules.php`(47)도 통과했다. `browser-viewport.cjs`는 별도 실행기에서 부르는 모듈이라 단독 실행하지 않았고 코드 연습의 실전 클릭만 제거했다."
+   },
+   {
+    "p": "1.23.11 검증: 플랫폼 `oj-ui-system.css`를 넣은 실제 Chromium 화면에서 확인 버튼(주 색 배경·흰 글자·8px 모서리·44px), 선택된 문제 유형(강조 배경·링크 색)과 선택되지 않은 유형(투명 배경), 분할 선택 틀, 난이도 선택 상자(44px)의 계산 스타일과 라이트·다크 캡처를 확인했다. `browser-character-code.cjs`의 나머지 검사(812×375 기존 실패 크기 제외, 112개), `addon-assets.php`(289), `cipher-navigation.php`(15), `game-help.php`(103)와 JS 린트가 통과했다."
+   },
+   {
+    "p": "1.23.12 검증: `tests/browser-character-code.cjs`가 실제 공개 페이지 묶음과 같이 `assets/shell/layouts.css`를 불러오도록 고쳤다. 812×375 집중 화면의 넘침(영역 319px, 내용 527px)은 코드표 압축 규칙의 선택자 우선순위와 상단 수치의 `display` 누락이 원인이었고, 수정 후 1366×768·1024×768·768×1024·390×844·812×375의 세 문제 유형 모두 통과했다(136개 검사). 집중·일반 화면 캡처를 확인했고 `wp-scripts lint-style`·`lint-js` 오류는 0개다. 1.23.11까지 기록한 812×375 기존 실패는 해소됐다."
+   },
+   {
+    "h3": "수동 검증 절차"
+   },
+   {
+    "ol": [
+     "학생 계정으로 허브를 열어 공개 게임만 보이는지, 닫은 게임 주소가 공개되지 않음 안내를 내는지 확인합니다.",
+     "이진수·키워드 레인·장치 카드를 한 판씩 끝내고 순위에 서버 점수가 반영되는지, 같은 세션 토큰 재제출이 거부되는지 확인합니다.",
+     "금고·댄스봇을 진행 중 새로고침해 **이어 하기**가 되는지 확인합니다.",
+     "교사 계정으로 정식 팀전을 만들고 학생 2명 이상으로 시작·일시정지·종료 후 기록과 현황판을 확인합니다. WebSocket을 켠 경우와 끈 경우를 모두 봅니다.",
+     "타이핑 평가를 만들어 그룹에 배포(기간 포함)하고 학생 응시→제출 현황→점수 승인→결과 공개→보관까지 진행합니다. 보관 후 학생 직접 주소가 숨겨지는지 확인합니다.",
+     "게임 기록 보고서 필터를 휴대폰 폭에서 확인하고, 라이트·다크 테마와 모달의 Escape·포커스 복귀를 확인합니다.",
+     "학교 관리자와 일반 교사 각각으로 게임 공개를 저장해 학교 기본값/내 버전 분기와 학생 공개 합집합을 확인합니다.",
+     "키비트 곡을 선택해 일반 화면의 도구·376px 연주판을 확인한 뒤 집중 화면을 연다. 순위·판정 가이드·소리가 상단 닫기 왼쪽에 한 줄로 있고 내부 스크롤에도 고정되는지 확인한다. 데스크톱 게임판 확대와 휴대폰 세로·가로의 가로 넘침·하단 잘림을 확인한다. 연주 중 소리를 바꿔 곡이 계속되는지, 가이드/본문 Escape 후 집중 화면이 남는지, 닫은 뒤 선택·점수·원래 폭과 포커스가 복원되는지 확인한다."
+    ]
+   },
+   {
+    "h3": "릴리스 검사"
+   },
+   {
+    "ul": [
+     "빌더는 플러그인 자체 스크립트 `edu-games/scripts/build-release.ps1`(powershell 유형)이며 `_release-kit\\release.cmd package -Plugin edu-games`로만 실행합니다.",
+     "버전은 헤더 `Version:`과 `plugin-package.php`가 같아야 하며 출력은 `_releases/edu-games/<버전>/`입니다.",
+     "`release.cmd check`가 인코딩(UTF-8 BOM 없음), 체크섬, UI 규칙(D-010·D-011·D-012)을 검사합니다. 빌드본·게임 그림은 `uiLintExclude`로 제외합니다.",
+     "기능·설정·삭제 동작이 바뀌면 `_release-kit/guides/edu-games.md`를 같은 작업에서 고칩니다."
+    ]
+   }
+  ],
+  "evidence": [
+   {
+    "h3": "근거 파일 목록"
+   },
+   {
+    "table": {
+     "head": [
+      "경로",
+      "내용"
+     ],
+     "rows": [
+      [
+       "`edu-games/edu-games.php`",
+       "헤더, 상수, 활성화·비활성화 훅"
+      ],
+      [
+       "`edu-games/plugin-package.php`",
+       "패키지 버전·요구 코어·제공 기능"
+      ],
+      [
+       "`edu-games/realtime-addon.json`",
+       "실시간 허브 앱 등록"
+      ],
+      [
+       "`edu-games/binary-relay.php`",
+       "경량 팀전 중계"
+      ],
+      [
+       "`edu-games/uninstall.php`",
+       "삭제 정리 범위"
+      ],
+      [
+       "`edu-games/package.json`",
+       "테스트·린트 스크립트"
+      ],
+      [
+       "`edu-games/CHANGELOG.md`",
+       "1.23.x 변경 내역"
+      ],
+      [
+       "`edu-games/README.md`",
+       "플러그인 개요"
+      ],
+      [
+       "`edu-games/src/Core/Plugin.php`",
+       "부트·훅 순서·인라인 블록"
+      ],
+      [
+       "`edu-games/src/Database/Installer.php`",
+       "기본 테이블·이관"
+      ],
+      [
+       "`edu-games/src/Learning/Installer.php`",
+       "학습 진행 테이블"
+      ],
+      [
+       "`edu-games/src/Progress/Store.php`",
+       "진행 저장 테이블·병합"
+      ],
+      [
+       "`edu-games/src/Addon/Oj_Platform_Registration.php`",
+       "manifest·권한·페이지·메뉴·자산"
+      ],
+      [
+       "`edu-games/src/Addon/AiModelLab/Runtime_Bridge.php`",
+       "플랫폼 게이트웨이"
+      ],
+      [
+       "`edu-games/src/Addon/Console_Manage_Page_Handler.php`",
+       "게임 공개 화면"
+      ],
+      [
+       "`edu-games/src/Addon/Console_Game_Report_Page_Handler.php`",
+       "게임 기록 화면"
+      ],
+      [
+       "`edu-games/src/Addon/Console_Settings_Page_Handler.php`",
+       "설정 화면"
+      ],
+      [
+       "`edu-games/src/Addon/Team_Operations_Page_Handler.php`",
+       "운영실·현황판"
+      ],
+      [
+       "`edu-games/src/Addon/Typing_Evaluations_Page_Handler.php`",
+       "타이핑 평가 화면"
+      ],
+      [
+       "`edu-games/src/Addon/Public_Game_Hub_Page_Handler.php`",
+       "허브"
+      ],
+      [
+       "`edu-games/src/Addon/Game_Play_Page_Handler.php`",
+       "플레이 페이지"
+      ],
+      [
+       "`edu-games/src/Addon/Workflow_Publication.php`",
+       "결과 게시 연동"
+      ],
+      [
+       "`edu-games/src/Games/Game_Module_Registry.php`",
+       "모듈 16종"
+      ],
+      [
+       "`edu-games/src/Games/Game_Visibility.php`",
+       "학교별 공개"
+      ],
+      [
+       "`edu-games/src/Games/Experience_Separation.php`",
+       "이동 활동"
+      ],
+      [
+       "`edu-games/src/Games/Modules/Binary_Conversion/Binary_Conversion_Module.php`",
+       "이진수 규칙"
+      ],
+      [
+       "`edu-games/src/Games/Modules/Keyword_Rain/Keyword_Rain_Module.php`",
+       "키워드 레인 규칙·단어"
+      ],
+      [
+       "`edu-games/src/Games/Modules/Device_Matching/Device_Matching_Module.php`",
+       "장치 카드 규칙"
+      ],
+      [
+       "`edu-games/src/Games/Modules/Code_Typing/Code_Typing_Module.php`",
+       "코드 타이핑 예제·점수"
+      ],
+      [
+       "`edu-games/src/Games/Modules/Character_Code/Character_Code_Module.php`",
+       "문자 코드"
+      ],
+      [
+       "`edu-games/src/Games/Modules/Image_Data/Image_Data_Module.php`",
+       "이미지 데이터"
+      ],
+      [
+       "`edu-games/src/Games/Modules/AI_Model_Lab/Hands_Board.php`",
+       "손글씨 로봇 코치"
+      ],
+      [
+       "`edu-games/src/Arcade/Vault_Rules.php`",
+       "암호 금고 규칙"
+      ],
+      [
+       "`edu-games/src/Arcade/Dance_Rules.php`",
+       "댄스봇 규칙"
+      ],
+      [
+       "`edu-games/src/Arcade/Repository.php`",
+       "아케이드 테이블·순위"
+      ],
+      [
+       "`edu-games/src/Play/Catalog.php`",
+       "손 조작판 목록"
+      ],
+      [
+       "`edu-games/src/Boards/Rules.php`",
+       "전략판 점수·별"
+      ],
+      [
+       "`edu-games/src/Learning/Catalog.php`",
+       "개념 문제"
+      ],
+      [
+       "`edu-games/src/Scoring/Score_Validator.php`",
+       "점수 검증"
+      ],
+      [
+       "`edu-games/src/Scoring/Quiz_Scorer.php`",
+       "퀴즈 재채점"
+      ],
+      [
+       "`edu-games/src/Scoring/Rhythm_Scorer.php`",
+       "키비트 재채점"
+      ],
+      [
+       "`edu-games/src/Sessions/Game_Session_Service.php`",
+       "1회용 세션"
+      ],
+      [
+       "`edu-games/src/Multiplayer/Service.php`",
+       "팀전 서비스"
+      ],
+      [
+       "`edu-games/src/Multiplayer/Room_Lobby.php`",
+       "로비 설정·명령"
+      ],
+      [
+       "`edu-games/src/Multiplayer/Binary_Room.php`",
+       "이진수 팀전"
+      ],
+      [
+       "`edu-games/src/Multiplayer/Device_Room.php`",
+       "장치 카드 팀전"
+      ],
+      [
+       "`edu-games/src/Multiplayer/Vault_Room.php`",
+       "금고 팀전"
+      ],
+      [
+       "`edu-games/src/Multiplayer/Bot_Runner.php`",
+       "연습봇"
+      ],
+      [
+       "`edu-games/src/Multiplayer/Wpdb_Repository.php`",
+       "방·결과 테이블"
+      ],
+      [
+       "`edu-games/src/Multiplayer/Realtime_Settings.php`",
+       "WebSocket 설정"
+      ],
+      [
+       "`edu-games/src/Multiplayer/Ticket.php`",
+       "입장권"
+      ],
+      [
+       "`edu-games/realtime-server/src/adapter.js`",
+       "허브 어댑터"
+      ],
+      [
+       "`edu-games/src/Typing/Rules.php`",
+       "타이핑 지표"
+      ],
+      [
+       "`edu-games/src/Typing/Service.php`",
+       "응시"
+      ],
+      [
+       "`edu-games/src/Typing/Repository.php`",
+       "타이핑 테이블"
+      ],
+      [
+       "`edu-games/src/Typing/Evaluation_Config.php`",
+       "평가 설정·잠금"
+      ],
+      [
+       "`edu-games/src/Typing/Review.php`",
+       "평가·공개"
+      ],
+      [
+       "`edu-games/src/Typing/Receipts.php`",
+       "제출 현황"
+      ],
+      [
+       "`edu-games/src/Typing/Comparison.php`",
+       "새 기준 비교"
+      ],
+      [
+       "`edu-games/src/Rankings/Leaderboard_Service.php`",
+       "순위"
+      ],
+      [
+       "`edu-games/src/Rankings/Record_Moderation.php`",
+       "기록 삭제"
+      ],
+      [
+       "`edu-games/src/Groups/Group_Ranking_Service.php`",
+       "그룹 순위"
+      ],
+      [
+       "`edu-games/src/Reports/Report.php`",
+       "보고서 기록 종류"
+      ],
+      [
+       "`edu-games/src/Rest/Controllers/Typing_Controller.php`",
+       "타이핑 API"
+      ],
+      [
+       "`edu-games/src/Rest/Controllers/Binary_Team_Controller.php`",
+       "팀전 API"
+      ],
+      [
+       "`edu-games/src/Rest/Controllers/Report_Controller.php`",
+       "보고서 API"
+      ],
+      [
+       "`edu-games/src/Blocks/Block_Registrar.php`",
+       "블록 등록"
+      ],
+      [
+       "`edu-games/src/Blocks/Ranking_Page_Renderer.php`",
+       "순위 화면"
+      ],
+      [
+       "`edu-games/src/Frontend/Game_Access_Guard.php`",
+       "닫힘 대체 출력"
+      ],
+      [
+       "`edu-games/blocks/game-hub/render.php`",
+       "허브 블록"
+      ],
+      [
+       "`edu-games/blocks/binary-arcade/view.js`",
+       "이진수 블록 원본 스크립트"
+      ],
+      [
+       "`edu-games/blocks/player-stats/render.php`",
+       "통계 블록"
+      ],
+      [
+       "`edu-games/assets/binary-team/view.js`",
+       "팀전 화면 원본"
+      ],
+      [
+       "`edu-games/assets/arcade/vault-team.js`",
+       "금고 팀전 화면"
+      ],
+      [
+       "`edu-games/assets/typing/entry.js`",
+       "그룹 검정 입구"
+      ],
+      [
+       "`edu-games/resources/js/typing-evaluations.js`",
+       "타이핑 평가 작업대"
+      ],
+      [
+       "`edu-games/resources/js/console-game-report.js`",
+       "게임 기록 화면"
+      ],
+      [
+       "`edu-games/resources/data/game-help.json`",
+       "도움말 데이터"
+      ],
+      [
+       "`edu-games/assets/device-matching/ATTRIBUTION.md`",
+       "사진 출처"
+      ],
+      [
+       "`edu-games/assets/vendor/README.md`",
+       "벤더 빌드본"
+      ],
+      [
+       "`edu-games/scripts/build-release.ps1`",
+       "릴리스 빌더"
+      ],
+      [
+       "`edu-games/tests/regression.php`",
+       "회귀 검사"
+      ],
+      [
+       "`_release-kit/guides/edu-games.md`",
+       "설치 안내서"
+      ],
+      [
+       "edu-games/resources/css/console-game-report.css",
+       "게임 기록의 실제 중단점·터치 높이"
+      ],
+      [
+       "edu-games/assets/typing/rhythm-focus.js",
+       "키비트 도구·설정 구성, eg-tools 제목 폭 연결, 남은 높이 계산"
+      ],
+      [
+       "edu-games/assets/typing/rhythm-focus.css",
+       "일반 376px·설정 242px와 집중 화면 도구 고정·폭 확대의 단일 규칙"
+      ],
+      [
+       "edu-games/assets/typing/rhythm-text.css",
+       "글 연습 표시, 이전 집중 화면 중복 규칙 제거"
+      ],
+      [
+       "edu-games/assets/typing/rhythm.js",
+       "기존 도움말·소리·초점 경계·점수·연주 상태"
+      ],
+      [
+       "edu-games/assets/shell/shell.js",
+       "공통 집중 화면 루트 이동·제목 폭·닫기·포커스 복원"
+      ],
+      [
+       "edu-games/assets/shell/shell.css",
+       "공통 집중 화면 도구막대·본문 영역"
+      ],
+      [
+       "edu-games/tests/browser-keybeat-fullscreen.cjs",
+       "4개 화면 크기의 집중 도구 위치·확대·원복·중첩 모달·소리 회귀"
+      ],
+      [
+       "edu-games/realtime-server/install.sh",
+       "공통 실시간 서버 설치 래퍼"
+      ],
+      [
+       "edu-games/realtime-addon.json",
+       "실시간 모듈 매니페스트(앱 ID·비밀키 키·include)"
+      ],
+      [
+       "edu-games/src/Multiplayer/Realtime_Settings.php",
+       "WebSocket 설정 저장 검증·설정 코드·연결 상태 확인"
+      ],
+      [
+       "edu-games/src/Addon/Console_Settings_Page_Handler.php",
+       "공용 서버 등록 명령 표시"
+      ],
+      [
+       "edu-games/scripts/build-release.ps1",
+       "ZIP에 `common-server/` 동봉"
+      ],
+      [
+       "_shared/oj-realtime-hub/install.sh",
+       "공통 실시간 서버 설치·등록·`--update`·되돌리기 본체"
+      ],
+      [
+       "_shared/oj-realtime-hub/README.md",
+       "공통 실시간 서버 설치 경로·서비스·내부 주소 요약"
+      ],
+      [
+       "_shared/oj-realtime-hub/package.json",
+       "공통 런타임 버전 1.0.1, Node 24 이상, `ws` 8.22.0"
+      ],
+      [
+       "_shared/oj-realtime-hub/deploy/oj-realtime-hub.service",
+       "설치기가 복사하는 공통 허브 systemd 유닛"
+      ],
+      [
+       "_shared/oj-realtime-hub/src/prepare.js",
+       "앱 등록 병합·모듈 복사·nginx 계획·데이터 이전"
+      ],
+      [
+       "_shared/oj-realtime-hub/src/update.js",
+       "설정 유지 업데이트(`--update`)"
+      ],
+      [
+       "_shared/oj-realtime-hub/src/registration.js",
+       "설정 코드 해독·허브 설정 검증·사이트 일치 검사"
+      ],
+      [
+       "_shared/oj-realtime-hub/src/nginx.js",
+       "nginx server 블록 탐색·스니펫 생성"
+      ],
+      [
+       "_shared/oj-realtime-hub/src/check.js",
+       "설치 후 앱별 서명 `/status` 인증 확인"
+      ],
+      [
+       "_shared/oj-realtime-hub/src/host.js",
+       "`/healthz`·`/status` 응답, 연결 수·ping 기본값"
+      ],
+      [
+       "_release-kit/guides/_server.md",
+       "서버 준비 안내서(13·15·18·19·21·22단계) — 서버 준비·설치 스크립트 절 대조"
+      ],
+      [
+       "`edu-games/blocks/device-matching/view.js`",
+       "장치 카드 매칭 화면 동작. 단계 완료 후 1600ms 자동 진행(`STAGE_ADVANCE_MS`)과 바로 다음 단계·다시 시작 버튼 강조 전환"
+      ],
+      [
+       "`edu-games/src/Blocks/Character_Code_Renderer.php`",
+       "문자 코드 연습 화면 마크업. 1.23.10부터 이전 실전 버튼·탭·순위 패널 없이 연습 전용"
+      ]
+     ],
+     "caption": "근거 파일"
+    }
+   }
+  ]
+ }
+}

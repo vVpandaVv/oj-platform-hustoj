@@ -88,7 +88,14 @@ final class Activation_Preflight {
 		}
 
 		if ( ! Addon_Integration::version_in_range( $platform_version, Addon_Integration::MIN_PLATFORM, Addon_Integration::MAX_PLATFORM ) ) {
-			return self::problem( 'addon_platform_incompatible', 'OJ Platform 2.18.0 이상 3.0.0 미만이 필요합니다.' );
+			return self::problem(
+				'addon_platform_incompatible',
+				sprintf(
+					'OJ Platform %s 이상 %s 미만이 필요합니다.',
+					Addon_Integration::MIN_PLATFORM,
+					Addon_Integration::MAX_PLATFORM
+				)
+			);
 		}
 
 		if ( '' === $addon_api_version ) {

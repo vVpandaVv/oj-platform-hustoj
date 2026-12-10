@@ -3710,6 +3710,7 @@ const platformContextImplementationPath = path.join(platformRoot, 'src', 'Kernel
 const platformContextFixturePath = path.join(platformRoot, 'tests', 'Contract', 'addon-i05-runtime.php');
 const platformLearningClassPath = path.join(platformRoot, 'modules', 'Classes', 'Domain', 'LearningClass.php');
 const platformAiRequestPath = path.join(platformRoot, 'src', 'AddonApi', 'V1', 'AddonAiTaskRequestV1.php');
+const platformAiImagePayloadPath = path.join(platformRoot, 'src', 'Shared', 'Ai', 'AiImagePayload.php');
 const platformAiResultPath = path.join(platformRoot, 'src', 'AddonApi', 'V1', 'AddonAiTaskResultV1.php');
 const platformAiRuntimePath = path.join(platformRoot, 'src', 'Kernel', 'Addon', 'AddonAiTaskRuntimeGateway.php');
 const platformUnavailableAiRuntimePath = path.join(platformRoot, 'src', 'Kernel', 'Addon', 'UnavailableAddonAiTaskGateway.php');
@@ -3756,6 +3757,8 @@ const platformLearningClass = await readFile(platformLearningClassPath, 'utf8')
   .catch(() => fail('platform LearningClass source: missing'));
 const platformAiRequest = await readFile(platformAiRequestPath, 'utf8')
   .catch(() => fail('platform AddonAiTaskRequestV1 source: missing'));
+const platformAiImagePayload = await readFile(platformAiImagePayloadPath, 'utf8')
+  .catch(() => fail('platform shared AI image validator source: missing'));
 const platformAiResult = await readFile(platformAiResultPath, 'utf8')
   .catch(() => fail('platform AddonAiTaskResultV1 source: missing'));
 const platformAiRuntime = await readFile(platformAiRuntimePath, 'utf8')
@@ -4074,14 +4077,29 @@ for (const marker of [
   'private readonly int $actorUserId',
   'private readonly string $idempotencyKey',
   'private readonly array $images = []',
-  'count($this->images) > 4',
-  "['image/png', 'image/jpeg', 'image/webp']",
-  '$total > 12582912',
+  'AiImagePayload::validate($this->images);',
   "ValueValidator::safeToken($this->idempotencyKey, 'idempotencyKey', 128);",
   "ValueValidator::jsonMap($this->input, 'input', 1048576);",
 ]) {
   if (!platformAiRequest.includes(marker)) {
     fail('platform AI request baseline changed; reconcile A-DS-07 marker ' + marker);
+  }
+}
+checkPhpFragments('mixed-image minimum platform', await readFile(path.join(root, 'src', 'Platform', 'Addon_Integration.php'), 'utf8'), [
+  "PLATFORM_RANGE = '>=2.22.0 <3.0.0'",
+  "MIN_PLATFORM = '2.22.0'",
+]);
+for (const marker of [
+  'count($images) > 4',
+  "['image/png', 'image/jpeg', 'image/webp']",
+  '$total > 12582912',
+  "base64_encode($decoded) !== $image['data']",
+  "hash_equals($image['sha256'], hash('sha256', $decoded))",
+  "$image['position'] !== $index",
+  "$ids[$image['attachment_id']]",
+]) {
+  if (!platformAiImagePayload.includes(marker)) {
+    fail('platform shared AI image validation changed; reconcile mixed-input contract: ' + marker);
   }
 }
 if (platformAiRequest.includes('expectedRoutingRevision')) {
@@ -4091,7 +4109,7 @@ for (const marker of [
   'final class AddonAiTaskRuntimeGateway implements AddonAiTaskGatewayV1',
   "$request->contractVersion() !== $definition->inputContractVersion()",
   "$definition->sourceKind() === 'platform_submission'",
-  'new AiTaskRequest($taskKey, $request->contractVersion(), $request->input(), $request->images());',
+  'new AiTaskRequest($taskKey, $request->contractVersion(), $request->input(), $request->images(), $request->actorUserId());',
   'addon_ai_task_unroutable',
   'addon_ai_task_failed',
 ]) {
@@ -4159,14 +4177,14 @@ if (
   || actorGuardFirst >= aiExecuteSource.indexOf('$this->aiTaskRouter->snapshot(')
   || actorGuardLast <= aiExecuteSource.indexOf('$this->aiTaskRouter->execute(')
   || actorGuardLast >= aiExecuteSource.indexOf('return new AddonAiTaskResultV1(true')
-  || (aiExecuteSource.match(/\$request->actorUserId\(\)/g) ?? []).length !== 3
+  || (aiExecuteSource.match(/\$request->actorUserId\(\)/g) ?? []).length !== 4
   || aiExecuteSource.split(actorAccessGuard).length !== 3
 ) {
   fail('platform AI actor preflight/postflight changed; reconcile R171 and A-DS-07');
 }
 for (const marker of [
   "hash('sha256', $image['data'])",
-  "$image['mime'] . ':'",
+  "array_replace($image, ['data' => hash('sha256', $image['data'])])",
   '$this->requestLedger->execute($this->addonId,$request->actorUserId(),$request->idempotencyKey(),',
   "hash('sha256',json_encode([$taskKey,$request->contractVersion(),$request->input(),$imageHash,$assignment->profileFingerprint(),$assignment->routingRevision()],JSON_THROW_ON_ERROR))",
   "true,'addon_ai_request_pending'",

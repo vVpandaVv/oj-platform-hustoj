@@ -1,0 +1,636 @@
+{
+  "plugin": "oj-code-lab",
+  "version": "1.14.0-rc.7",
+  "channel": "release-candidate",
+  "release_ready": false,
+  "dataset_policy": "reviewed-only",
+  "datasets": [
+    "penguins.csv"
+  ],
+  "vendor_components": [
+    {
+      "name": "markdown-it",
+      "version": "15.0.3",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/markdown-it/-/markdown-it-15.0.3.tgz",
+      "integrity": "sha512-+Az7Ojz3iRGu8KYMvJ6xVhvrxP3eE+vEtJX75Ow88XBpcQNV/0lGX5ZynIIBftREo4DC2jsveAMDaeltmm8QvQ==",
+      "dependencies": {
+        "entities": "8.1.0 (BSD-2-Clause)",
+        "linkify-it": "6.1.0 (MIT)",
+        "mdurl": "2.1.0 (MIT)",
+        "punycode.js": "2.3.1 (MIT)",
+        "uc.micro": "3.0.0 (MIT)"
+      },
+      "files": {
+        "resources/vendor/markdown-it/markdown-it.js": "391f2aa638e75e6c7859d0a5c5650ef0956722a45998f17e05b83bc655778e1e",
+        "resources/vendor/markdown-it/LICENSE.txt": "792c48c5a849a15fdf9e37e8bcf9e6d1dd13b32b46c642a748a0a46a9919d473",
+        "resources/vendor/markdown-it/DEPENDENCY-LICENSES.txt": "ed7515a8afff19d9677dd1b0eba05588fcb7fe696212fee5905b7c14dc662b9d"
+      }
+    }
+  ],
+  "files": [
+    {
+      "path": "oj-code-lab/CHANGELOG.md",
+      "bytes": 56402,
+      "sha256": "9b37cc692bab2017887846782f6bf6b82470c15788f5999f51a4da75fcab6ac2"
+    },
+    {
+      "path": "oj-code-lab/docs/licenses/palmerpenguins-CC0-1.0.md",
+      "bytes": 6966,
+      "sha256": "8e2c443dd9aea6fcd6c293dbf66935bd5ef502fc0ca9b466c773cf9316d5e04c"
+    },
+    {
+      "path": "oj-code-lab/docs/Lucide-Feather-LICENSE.txt",
+      "bytes": 1971,
+      "sha256": "0625588f15dfe196b8c7532083e10e85181e56b44862fa078812ffa20a297257"
+    },
+    {
+      "path": "oj-code-lab/docs/PRIVACY.md",
+      "bytes": 10956,
+      "sha256": "80b5907f69e5908823271b0b73a970793a70af3924d22f496a97c73022f8b501"
+    },
+    {
+      "path": "oj-code-lab/docs/public-datasets.json",
+      "bytes": 4444,
+      "sha256": "986c992ab78977dbdb6283acc5a5512e89a738fbec479aa23a3f618993aac40b"
+    },
+    {
+      "path": "oj-code-lab/docs/PUBLIC_DATASETS.md",
+      "bytes": 6908,
+      "sha256": "71d38519baaa5c5ce2140908abba90b0dfae4accb3e3dbc2487d928f17f4cb09"
+    },
+    {
+      "path": "oj-code-lab/docs/SUPPORT.md",
+      "bytes": 7099,
+      "sha256": "e7652cb8013b4e3cc67de9b2dfca5b7a6d919d1c5ec006c49334f2762d602ada"
+    },
+    {
+      "path": "oj-code-lab/docs/THIRD_PARTY.md",
+      "bytes": 5727,
+      "sha256": "32f80b3c10a305ea1efa0d91475b321dd69eb1e33c2df178fbc5ec3e472c0f8c"
+    },
+    {
+      "path": "oj-code-lab/LICENSE.txt",
+      "bytes": 17984,
+      "sha256": "edaef632cbb643e4e7a221717a6c441a4c1a7c918e6e4d56debc3d8739b233f6"
+    },
+    {
+      "path": "oj-code-lab/oj-code-lab.php",
+      "bytes": 3102,
+      "sha256": "1857425040b3e4a98ac38f60d42ee7e7e206474fe668037aa440815ba3ab6d78"
+    },
+    {
+      "path": "oj-code-lab/PLATFORM-LINKING-EXCEPTION.txt",
+      "bytes": 1316,
+      "sha256": "ac7d17b40c50a405b3571b8a025c86587709dc169a140b536e129c6cf0056943"
+    },
+    {
+      "path": "oj-code-lab/plugin-package.php",
+      "bytes": 442,
+      "sha256": "dd1d8c34330301a3e77ed2af628fe65906b79bf30dc1abe6776a6607ca4ed96c"
+    },
+    {
+      "path": "oj-code-lab/README.md",
+      "bytes": 30979,
+      "sha256": "216c3077f884badc1396a782dd3821ee709806c77bd352f406c56ca95b914865"
+    },
+    {
+      "path": "oj-code-lab/readme.txt",
+      "bytes": 19247,
+      "sha256": "0741f61b6fea5c51f9f6df0325e6f5598271873dafee8ed2fefa8c8dc9adeeed"
+    },
+    {
+      "path": "oj-code-lab/resources/css/console.css",
+      "bytes": 2779,
+      "sha256": "14d1ba43f314570844e675676073009f20b2ad6042f2fa85f3e464a4eec63db4"
+    },
+    {
+      "path": "oj-code-lab/resources/css/lab.css",
+      "bytes": 11821,
+      "sha256": "cfe88a58b7dc312cca02e43928494a75d277bec06023d1065a2d87da68b65f49"
+    },
+    {
+      "path": "oj-code-lab/resources/css/learner-nav.css",
+      "bytes": 2480,
+      "sha256": "3a31c2ad0cb2a4de08e44a2d9f72888348c5b685e1f887644b48e4dcb86bb8e0"
+    },
+    {
+      "path": "oj-code-lab/resources/css/markdown.css",
+      "bytes": 6507,
+      "sha256": "cda04b25f2f6ce115843b2aec8c7c005498dd076ebcd5e2e04f112ef270187b1"
+    },
+    {
+      "path": "oj-code-lab/resources/css/projects.css",
+      "bytes": 14693,
+      "sha256": "41a2b813e94c720f2f153f54f5ef3f6054784476ee3a43336813c7fb662c80bf"
+    },
+    {
+      "path": "oj-code-lab/resources/js/cell-editor.js",
+      "bytes": 12570,
+      "sha256": "2da5d13d47f9a604c950f9a5405e750fb62491e86b2ae527088b2118417557dc"
+    },
+    {
+      "path": "oj-code-lab/resources/js/dashboard.js",
+      "bytes": 11018,
+      "sha256": "de47e5563788ae0f24554ceccc0faf0223eeebdedda3a1a9f0dbddf2ec1e6053"
+    },
+    {
+      "path": "oj-code-lab/resources/js/datasets-admin.js",
+      "bytes": 16209,
+      "sha256": "25fc9fae3f91f0c2ce5b1b8a77b55f360f504e5a6b5493abd8ff1163aca72a81"
+    },
+    {
+      "path": "oj-code-lab/resources/js/design-review.js",
+      "bytes": 2738,
+      "sha256": "c338674b51fab64e94fe6a2cf40947d208f3910ace44ff7bc31d6de05dbe06d7"
+    },
+    {
+      "path": "oj-code-lab/resources/js/lab.js",
+      "bytes": 88593,
+      "sha256": "a53b69394c9e95031f41eb2e6d3fb6307ac4606532de3d2d6cbc3a8c935aa0d2"
+    },
+    {
+      "path": "oj-code-lab/resources/js/markdown.js",
+      "bytes": 3452,
+      "sha256": "ea60c7417658a89ed1141570aa2a1b4e7742946d61bed144b09ce8258f0d8454"
+    },
+    {
+      "path": "oj-code-lab/resources/js/project-common.js",
+      "bytes": 8809,
+      "sha256": "1d1d5c8a666e0836b325cd6156570c13ffdac432fc0b0fc50d5383082f03ba2e"
+    },
+    {
+      "path": "oj-code-lab/resources/js/project-lab.js",
+      "bytes": 26180,
+      "sha256": "2c30f774c8dd4dec1fdfbcf57064a0855f0ba26e1ef77951853f00c6a02b647a"
+    },
+    {
+      "path": "oj-code-lab/resources/js/project-verify.js",
+      "bytes": 14507,
+      "sha256": "64b91ce6973c5c542f0047389053b0c7cd8fd16bdcdadc1b9f9a553accdea2bc"
+    },
+    {
+      "path": "oj-code-lab/resources/js/projects-admin.js",
+      "bytes": 185136,
+      "sha256": "e14f01656d458689577d37e77f53c841fcd177f4318a840724e7822f4e22c13e"
+    },
+    {
+      "path": "oj-code-lab/resources/js/projects-student.js",
+      "bytes": 3022,
+      "sha256": "a4c5a6099a2827cef8b0790177d1a17c1fac1917730ac81f5d96de8572c669cb"
+    },
+    {
+      "path": "oj-code-lab/resources/js/pyodide-worker.js",
+      "bytes": 29203,
+      "sha256": "5040cea8b1ee094088aa7e4b41f998bcc8f172049a16f7141eb4385c9e6e1792"
+    },
+    {
+      "path": "oj-code-lab/resources/js/settings-admin.js",
+      "bytes": 4152,
+      "sha256": "cd6bc0b091adf3f1c9fefea13967f052c9465472e753dd4922f93d87d7931a87"
+    },
+    {
+      "path": "oj-code-lab/resources/js/text-cell.js",
+      "bytes": 14840,
+      "sha256": "f4a63f2d4696e717218eae622b227a87037c29ec8d1aa5cd2683ee4e051ef8be"
+    },
+    {
+      "path": "oj-code-lab/resources/js/worker-runtime.js",
+      "bytes": 9262,
+      "sha256": "56b218ffff00c40c5e2255f4f6c41b66cb66fa9c0a028a21b813e18a1abf336c"
+    },
+    {
+      "path": "oj-code-lab/resources/sample-datasets/penguins.csv",
+      "bytes": 13478,
+      "sha256": "e07636bd8af74260099ea2f8678e2eabbf35def579940cc76f67061ee16c06c1"
+    },
+    {
+      "path": "oj-code-lab/resources/vendor/markdown-it/DEPENDENCY-LICENSES.txt",
+      "bytes": 7243,
+      "sha256": "ed7515a8afff19d9677dd1b0eba05588fcb7fe696212fee5905b7c14dc662b9d"
+    },
+    {
+      "path": "oj-code-lab/resources/vendor/markdown-it/LICENSE.txt",
+      "bytes": 1073,
+      "sha256": "792c48c5a849a15fdf9e37e8bcf9e6d1dd13b32b46c642a748a0a46a9919d473"
+    },
+    {
+      "path": "oj-code-lab/resources/vendor/markdown-it/markdown-it.js",
+      "bytes": 100786,
+      "sha256": "391f2aa638e75e6c7859d0a5c5650ef0956722a45998f17e05b83bc655778e1e"
+    },
+    {
+      "path": "oj-code-lab/src/Addon/Assessment_Workflow_Source.php",
+      "bytes": 13827,
+      "sha256": "88d32188e80e4b4166c6d593edb167c6dfb740183dccd5024d79ac581ac91e2c"
+    },
+    {
+      "path": "oj-code-lab/src/Addon/Console_Dashboard_Page_Handler.php",
+      "bytes": 3956,
+      "sha256": "68d5f9d6011d76c621c04b8404b73f55684ce009e544a5c2b130fa5440e47fd5"
+    },
+    {
+      "path": "oj-code-lab/src/Addon/Console_Datasets_Page_Handler.php",
+      "bytes": 10499,
+      "sha256": "f44770d3a3465f14e2efeecb19905e44033b5a56c90faca52730a08904d50583"
+    },
+    {
+      "path": "oj-code-lab/src/Addon/Console_Settings_Page_Handler.php",
+      "bytes": 4272,
+      "sha256": "3a4ae938236e540a9fddd21efdd178f7ffba5983b18cdddc1ebc1f0c50ab0a80"
+    },
+    {
+      "path": "oj-code-lab/src/Addon/Context_Resolver.php",
+      "bytes": 4485,
+      "sha256": "028304e11d124e814a3873b81042cd21e944e704541626f7fff0129c30574c44"
+    },
+    {
+      "path": "oj-code-lab/src/Addon/Lab_Page_Handler.php",
+      "bytes": 1910,
+      "sha256": "c440a22021b639eae1e66fea7c9712f07f165f64a49cce89e85c4697651ae071"
+    },
+    {
+      "path": "oj-code-lab/src/Addon/Learning_Workspace.php",
+      "bytes": 14488,
+      "sha256": "b160573e5ff6ff0a7060d3e727ba0014aef6e90c5600a7cf478da219c68aed1c"
+    },
+    {
+      "path": "oj-code-lab/src/Addon/Notebook_Shell.php",
+      "bytes": 11631,
+      "sha256": "ed97f1150453c6718ddf29f63dddea3becba5e0b6d53a10001dfbdfbfa3025b7"
+    },
+    {
+      "path": "oj-code-lab/src/Addon/Oj_Platform_Registration.php",
+      "bytes": 17692,
+      "sha256": "47c485d05dbd4a5e088627ffdba4e329279b57866a45b185317f2ecb381794ee"
+    },
+    {
+      "path": "oj-code-lab/src/Addon/Page_Response.php",
+      "bytes": 1334,
+      "sha256": "36168eeb02cbbc0adcfb117885fa6eac8224a213af69b9cd1d2e3252e0ad1f30"
+    },
+    {
+      "path": "oj-code-lab/src/Addon/Participation.php",
+      "bytes": 15294,
+      "sha256": "76e2021987db83f350e4e4b5f82411050215a1d5a1f2a2b41e3f5512de91d2db"
+    },
+    {
+      "path": "oj-code-lab/src/Addon/Project_Pages.php",
+      "bytes": 15863,
+      "sha256": "024d3b68a53170ca97400a763a0290cff9134e4c9456a6ae88e3527f4c349988"
+    },
+    {
+      "path": "oj-code-lab/src/Addon/Runtime_Bridge.php",
+      "bytes": 6631,
+      "sha256": "ce5d133b666053d0ad3d47f7f33bb3cdfde98742345bc3c0b87ca153f9277a90"
+    },
+    {
+      "path": "oj-code-lab/src/Core/Autoloader.php",
+      "bytes": 778,
+      "sha256": "1a8c952bd501e1f52b0323231b1108c94b1da7f06af218b502f6bd34f60b74dd"
+    },
+    {
+      "path": "oj-code-lab/src/Core/Plugin.php",
+      "bytes": 1538,
+      "sha256": "33d49d17d1d11ac116f557ad3cba05ba2520c9ea5d70d81f8b97476840d4a84a"
+    },
+    {
+      "path": "oj-code-lab/src/Database/Dataset_Repository.php",
+      "bytes": 6237,
+      "sha256": "e3578f530a4df883e8141a4ff22d00ead741c3f89c15c64de731ba81110b6aff"
+    },
+    {
+      "path": "oj-code-lab/src/Database/Installer.php",
+      "bytes": 16197,
+      "sha256": "5141339f1160cd12a32b291858696b762249694b3825336486a42e5125f8e252"
+    },
+    {
+      "path": "oj-code-lab/src/Database/Notebook_Repository.php",
+      "bytes": 7153,
+      "sha256": "2049c4eb1e44a43521e94d72bc77b1242f8842a03f519019ccf67fb632c29d22"
+    },
+    {
+      "path": "oj-code-lab/src/Datasets/Dataset_Cache.php",
+      "bytes": 2032,
+      "sha256": "51627799bc1da190b57b9c6273171459fa05a7c2fa150f323a1e6c0a4a900e8a"
+    },
+    {
+      "path": "oj-code-lab/src/Datasets/Kaggle_Client.php",
+      "bytes": 12378,
+      "sha256": "d3afd09a6f539ca1c596389361dd096742abb94a734786b157624c44bc167d34"
+    },
+    {
+      "path": "oj-code-lab/src/Datasets/Kaggle_Settings.php",
+      "bytes": 2912,
+      "sha256": "69de70e4341c1a8cd7ae7da64b31168fada26f4e9e7f08a8f50a61af30ec66e0"
+    },
+    {
+      "path": "oj-code-lab/src/Datasets/Sample_Dataset_Seeder.php",
+      "bytes": 8501,
+      "sha256": "47b33d69b25d13d69910541df63e22d1a2e22effd46d2964fdb0e4998b9acb54"
+    },
+    {
+      "path": "oj-code-lab/src/Datasets/Upload_Store.php",
+      "bytes": 6489,
+      "sha256": "e2095f0c5c2334065b0f452067164cbe4e322f1e9810dd1913d552ccbf49b2de"
+    },
+    {
+      "path": "oj-code-lab/src/Datasets/Url_Source.php",
+      "bytes": 4659,
+      "sha256": "058df97e67d054b35327d83b50a74f01e796daa086b42789d6f28fd11bafd0bb"
+    },
+    {
+      "path": "oj-code-lab/src/Jobs/Dataset_Cache_Cleanup.php",
+      "bytes": 1709,
+      "sha256": "e901d7dce040a26d0cd3b8edfc95936bbac1e54939deaa45617e138984a9b51f"
+    },
+    {
+      "path": "oj-code-lab/src/Projects/Ai_Assessment.php",
+      "bytes": 5135,
+      "sha256": "ea5c743112d4ee0c9f939b6add09047872b642d66c7af05afce8e0ccf4e6f1cc"
+    },
+    {
+      "path": "oj-code-lab/src/Projects/Ai_Assessment_Source.php",
+      "bytes": 1766,
+      "sha256": "8616de115a12e9a8bb10d31e72c8b534e28b5be0d510b04ee0ce65f54a5c3bb6"
+    },
+    {
+      "path": "oj-code-lab/src/Projects/Ai_Evidence.php",
+      "bytes": 20161,
+      "sha256": "89f124916c58a3375616755e192f59ad4346232cfa762c521efe4cf341c7eb12"
+    },
+    {
+      "path": "oj-code-lab/src/Projects/Assessment_Share.php",
+      "bytes": 7367,
+      "sha256": "2283b9c2e0c40ea9051a18837060c9075fd70bf5dfb77ddfbbdaeeaa74471426"
+    },
+    {
+      "path": "oj-code-lab/src/Projects/Deployment_Report.php",
+      "bytes": 9304,
+      "sha256": "0e5c1d2e7f3d970480a2f4e2550d21a6a79dcf4ca3f5802a562bccf9f30bf602"
+    },
+    {
+      "path": "oj-code-lab/src/Projects/DesignReview.php",
+      "bytes": 5128,
+      "sha256": "ea83d4aff9729389537aad1aecc1676caf5d3eba297255b4eb8530aad8a45717"
+    },
+    {
+      "path": "oj-code-lab/src/Projects/Draft_Grade.php",
+      "bytes": 2514,
+      "sha256": "45661450d1e53b24f268e8b098a1cd660d11856bc11e4ac3615b250ccd4027da"
+    },
+    {
+      "path": "oj-code-lab/src/Projects/Project_Access.php",
+      "bytes": 7948,
+      "sha256": "2b53c9a8f9abbfddc451e9b89cda69dfeddd28d64f111edbd783a13c7f4599da"
+    },
+    {
+      "path": "oj-code-lab/src/Projects/Project_Cells.php",
+      "bytes": 9889,
+      "sha256": "91a0d98f61f65d04490e69141f6256ef851200f6bb1d034d91294a59e32ef7b3"
+    },
+    {
+      "path": "oj-code-lab/src/Projects/Project_Repository.php",
+      "bytes": 15894,
+      "sha256": "e776e08802e6b2d085ea2a680df7667dfaae4326a0e140d81d163a089c5f3802"
+    },
+    {
+      "path": "oj-code-lab/src/Projects/Project_Schema.php",
+      "bytes": 21191,
+      "sha256": "00a039ce92ca1d100a8f2a1d923a43a911901f871a50140388022e83cec87c0a"
+    },
+    {
+      "path": "oj-code-lab/src/Projects/Sample_Projects.php",
+      "bytes": 30745,
+      "sha256": "a9d8acd1e43d183634d97c6652890ce0554a0c65a8529ea0ddc008f5544b8d1e"
+    },
+    {
+      "path": "oj-code-lab/src/Projects/Special_Notes.php",
+      "bytes": 16287,
+      "sha256": "63d60fa2b075ac6ab21bfe0bba0606d0b0d39d4151d9ef8b6817faead7ede31b"
+    },
+    {
+      "path": "oj-code-lab/src/Projects/Submission_Repository.php",
+      "bytes": 28735,
+      "sha256": "f8322942dbb73659d424de156dacfc88c1e923554ba1d8b6e31ed21d8d30dd58"
+    },
+    {
+      "path": "oj-code-lab/src/Projects/Verification.php",
+      "bytes": 10133,
+      "sha256": "d6e50befed427a2ac4e5893cf604036aa7bf14a8ac7cfebaf4a543249d4ae922"
+    },
+    {
+      "path": "oj-code-lab/src/Projects/Work_Repository.php",
+      "bytes": 11632,
+      "sha256": "588108e28e787e715d33a8b64efe5d199035780c55bdc05f150c20e8d983d2e4"
+    },
+    {
+      "path": "oj-code-lab/src/Rest/Api.php",
+      "bytes": 1480,
+      "sha256": "f94f8adfc2302e737dd107f2cbb52c2f0bd57e33d70bb8dc3f332a378b8f4691"
+    },
+    {
+      "path": "oj-code-lab/src/Rest/Controllers/Contexts_Controller.php",
+      "bytes": 1306,
+      "sha256": "f8f9e9f7741925ff758194fade2efae4df9a81f6a344fe9110887dafbbdea874"
+    },
+    {
+      "path": "oj-code-lab/src/Rest/Controllers/Dataset_Controller.php",
+      "bytes": 21624,
+      "sha256": "969016b3060ed07a0d948532d6c5ca9cde3a12890d6b54bc4126f72d9cd762aa"
+    },
+    {
+      "path": "oj-code-lab/src/Rest/Controllers/Notebook_Controller.php",
+      "bytes": 6449,
+      "sha256": "df71b963c675024f7c906825c22459bb40daf42c32904728601433641f034858"
+    },
+    {
+      "path": "oj-code-lab/src/Rest/Controllers/Project_Student_Controller.php",
+      "bytes": 20921,
+      "sha256": "635bc68e9ea2df4eb26d43dc2371cdfab2b24d7be1d8dcf6c5337e9631c30aba"
+    },
+    {
+      "path": "oj-code-lab/src/Rest/Controllers/Project_Teacher_Controller.php",
+      "bytes": 89313,
+      "sha256": "0a36f6c6d91184b2c295301745f4556c775b08ab25673cd7e8174448a5a4ceb3"
+    },
+    {
+      "path": "oj-code-lab/src/Rest/Controllers/Roster_Controller.php",
+      "bytes": 7059,
+      "sha256": "ffc1058f9c2416e94c7b7573fc19790049c9d9aa42dc65fbd0da9fe715e77b74"
+    },
+    {
+      "path": "oj-code-lab/src/Rest/Controllers/Settings_Controller.php",
+      "bytes": 3152,
+      "sha256": "82f86ed95d16392333aaf672b7640a9fec61ccd9b59cbf24bfb01fd434e2a27d"
+    },
+    {
+      "path": "oj-code-lab/src/Support/Capabilities.php",
+      "bytes": 2225,
+      "sha256": "217cf81d27db85fe2a44acad6666cd140686db79be4515548e2a0c9956769657"
+    },
+    {
+      "path": "oj-code-lab/src/Support/Cross_Origin_Isolation.php",
+      "bytes": 2434,
+      "sha256": "832ac3712b680fd6bd9647ae7a1489ba522665f22a76bb13c4d4d290781669bf"
+    },
+    {
+      "path": "oj-code-lab/src/Support/Csv_Encoding.php",
+      "bytes": 1785,
+      "sha256": "b785688e46ac9dda266784f912dbe31ebaaea83d255d4d323248061104f34a36"
+    },
+    {
+      "path": "oj-code-lab/src/Support/Database_Lock.php",
+      "bytes": 812,
+      "sha256": "02322fcb5d1c22c8ba2728e5e56e8e6e7b7b430e430a25f3b0ee44784b265856"
+    },
+    {
+      "path": "oj-code-lab/src/Support/Database_Packet.php",
+      "bytes": 1106,
+      "sha256": "1d0799569685acd7c8696cf1723aa4c1bfb469f4ac96cfbe3250ccbc87b8a241"
+    },
+    {
+      "path": "oj-code-lab/src/Support/Dataset_Archive.php",
+      "bytes": 13284,
+      "sha256": "d0cc42d8ec65c9b6a273843d87bf21818d4898429093f485a8269d912889bbe1"
+    },
+    {
+      "path": "oj-code-lab/src/Support/Dataset_File.php",
+      "bytes": 3993,
+      "sha256": "acd61b1f92599efca9c2152f9c2babdfd6731991757edddfb374fbce5f8f18f6"
+    },
+    {
+      "path": "oj-code-lab/src/Support/Dataset_Limits.php",
+      "bytes": 3288,
+      "sha256": "0346f2a7c1805654984cd2c6b15be79de6c9d61be41a268d241978e603731518"
+    },
+    {
+      "path": "oj-code-lab/src/Support/Operations.php",
+      "bytes": 3326,
+      "sha256": "75b08dd5e1de702e3a9bfa7f195927f371a755e724a3511b9b68f965ad12ef5e"
+    },
+    {
+      "path": "oj-code-lab/src/Support/Privacy.php",
+      "bytes": 4163,
+      "sha256": "6971e8672504c0bf0f7b71ce759ba0d4b9a476acdb60d09f1057beaa3ae0ae86"
+    },
+    {
+      "path": "oj-code-lab/src/Support/Request_Limits.php",
+      "bytes": 1517,
+      "sha256": "939890d176283913a4a6e7917d8cbe6f034dc2b225e4cdaa0cd8aa7b2aa878c0"
+    },
+    {
+      "path": "oj-code-lab/src/Support/Secret_Cipher.php",
+      "bytes": 2091,
+      "sha256": "d93ef1d7c8151d9786f3ce0b63fee260b58425e5b4dd10a8fa8388b7ba991ebf"
+    },
+    {
+      "path": "oj-code-lab/src/Support/Shared_Content.php",
+      "bytes": 5519,
+      "sha256": "613b3580b80dd766a987409e49f3a0c6854dfa8369db105a261b1d47d5a2f69f"
+    },
+    {
+      "path": "oj-code-lab/src/Support/Worker_Script_Route.php",
+      "bytes": 4660,
+      "sha256": "38ede00205291c3ab602168b8f652f9e55472ed1a4cfdf0c958b025cfcc7d821"
+    },
+    {
+      "path": "oj-code-lab/uninstall.php",
+      "bytes": 2006,
+      "sha256": "e65e82009625d371ac5723066a80d27657722b78e15f1f60cea918c58c24204b"
+    }
+  ],
+  "additional_permission": {
+    "id": "OJ-Code-Lab-Platform-Linking-Permission-1.0",
+    "file": "PLATFORM-LINKING-EXCEPTION.txt",
+    "sha256": "ac7d17b40c50a405b3571b8a025c86587709dc169a140b536e129c6cf0056943",
+    "covered_files": [
+      "oj-code-lab.php",
+      "plugin-package.php",
+      "resources/css/console.css",
+      "resources/css/lab.css",
+      "resources/css/learner-nav.css",
+      "resources/css/markdown.css",
+      "resources/css/projects.css",
+      "resources/js/cell-editor.js",
+      "resources/js/dashboard.js",
+      "resources/js/datasets-admin.js",
+      "resources/js/design-review.js",
+      "resources/js/lab.js",
+      "resources/js/markdown.js",
+      "resources/js/project-common.js",
+      "resources/js/project-lab.js",
+      "resources/js/project-verify.js",
+      "resources/js/projects-admin.js",
+      "resources/js/projects-student.js",
+      "resources/js/pyodide-worker.js",
+      "resources/js/settings-admin.js",
+      "resources/js/text-cell.js",
+      "resources/js/worker-runtime.js",
+      "src/Addon/Assessment_Workflow_Source.php",
+      "src/Addon/Console_Dashboard_Page_Handler.php",
+      "src/Addon/Console_Datasets_Page_Handler.php",
+      "src/Addon/Console_Settings_Page_Handler.php",
+      "src/Addon/Context_Resolver.php",
+      "src/Addon/Lab_Page_Handler.php",
+      "src/Addon/Learning_Workspace.php",
+      "src/Addon/Notebook_Shell.php",
+      "src/Addon/Oj_Platform_Registration.php",
+      "src/Addon/Page_Response.php",
+      "src/Addon/Participation.php",
+      "src/Addon/Project_Pages.php",
+      "src/Addon/Runtime_Bridge.php",
+      "src/Core/Autoloader.php",
+      "src/Core/Plugin.php",
+      "src/Database/Dataset_Repository.php",
+      "src/Database/Installer.php",
+      "src/Database/Notebook_Repository.php",
+      "src/Datasets/Dataset_Cache.php",
+      "src/Datasets/Kaggle_Client.php",
+      "src/Datasets/Kaggle_Settings.php",
+      "src/Datasets/Sample_Dataset_Seeder.php",
+      "src/Datasets/Upload_Store.php",
+      "src/Datasets/Url_Source.php",
+      "src/Jobs/Dataset_Cache_Cleanup.php",
+      "src/Projects/Ai_Assessment.php",
+      "src/Projects/Ai_Assessment_Source.php",
+      "src/Projects/Ai_Evidence.php",
+      "src/Projects/Assessment_Share.php",
+      "src/Projects/Deployment_Report.php",
+      "src/Projects/DesignReview.php",
+      "src/Projects/Draft_Grade.php",
+      "src/Projects/Project_Access.php",
+      "src/Projects/Project_Cells.php",
+      "src/Projects/Project_Repository.php",
+      "src/Projects/Project_Schema.php",
+      "src/Projects/Sample_Projects.php",
+      "src/Projects/Special_Notes.php",
+      "src/Projects/Submission_Repository.php",
+      "src/Projects/Verification.php",
+      "src/Projects/Work_Repository.php",
+      "src/Rest/Api.php",
+      "src/Rest/Controllers/Contexts_Controller.php",
+      "src/Rest/Controllers/Dataset_Controller.php",
+      "src/Rest/Controllers/Notebook_Controller.php",
+      "src/Rest/Controllers/Project_Student_Controller.php",
+      "src/Rest/Controllers/Project_Teacher_Controller.php",
+      "src/Rest/Controllers/Roster_Controller.php",
+      "src/Rest/Controllers/Settings_Controller.php",
+      "src/Support/Capabilities.php",
+      "src/Support/Cross_Origin_Isolation.php",
+      "src/Support/Csv_Encoding.php",
+      "src/Support/Database_Lock.php",
+      "src/Support/Database_Packet.php",
+      "src/Support/Dataset_Archive.php",
+      "src/Support/Dataset_File.php",
+      "src/Support/Dataset_Limits.php",
+      "src/Support/Operations.php",
+      "src/Support/Privacy.php",
+      "src/Support/Request_Limits.php",
+      "src/Support/Secret_Cipher.php",
+      "src/Support/Shared_Content.php",
+      "src/Support/Worker_Script_Route.php",
+      "uninstall.php"
+    ]
+  }
+}

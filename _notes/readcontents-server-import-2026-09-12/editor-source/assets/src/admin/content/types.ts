@@ -2,6 +2,17 @@ export type ContentNodeType = "topic" | "chapter" | "section" | "lesson";
 
 export type ContentStatus = "draft" | "review" | "approved" | "published" | "archived";
 
+export type ContentPermissions = {
+  canEdit: boolean;
+  canManageEditors: boolean;
+  owner: { id: number; name: string } | null;
+};
+
+export type TopicPermissions = ContentPermissions & {
+  available: boolean;
+  sharingHtml: string;
+};
+
 export type ContentNode = {
   id: string;
   slug: string;
@@ -13,6 +24,7 @@ export type ContentNode = {
   contentType: string;
   schemaVersion: string;
   metadata: Record<string, unknown>;
+  permissions?: ContentPermissions;
 };
 
 export type LessonAssetKind = "image" | "video" | "audio" | "file" | "embed";

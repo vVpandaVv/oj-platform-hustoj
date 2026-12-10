@@ -28,10 +28,10 @@ use Throwable;
  * - Read: published content within the topic's scope (나만/학교 내부/사이트 공개).
  *   Drafts are visible only to people who may edit the topic.
  * - Legacy topics (never registered): creator = post_author. Published →
- *   사이트 공개, unpublished → 나만 (author only). post_author 0 (unknown,
- *   e.g. migrated by a background job): the pre-1.14 rule stays — every
- *   edit-capability holder edits, published content is public.
- * - Platform before Addon API 1.14: every method keeps the old behaviour.
+ *   사이트 공개, unpublished → 나만 (author only). Unknown authors and
+ *   orphan/cyclic hierarchies never grant editing to another person.
+ * - Without the school gateway, the recorded post_author is the only
+ *   editor. Missing platform integration does not grant site-wide editing.
  */
 final class TopicSharing
 {
@@ -120,16 +120,42 @@ final class TopicSharing
     /** May the user change this node (and its topic)? The capability is checked by the caller. */
     public function canEdit(int $user_id, ?ContentNode $node): bool
     {
-        if (null === $this->schools) {
-            return true;
-        }
+        if ($user_id <= 0) return false;
         $topic = $this->topicOf($node);
         if (! $topic) {
-            // An orphan node has no topic to own it: keep the old rule.
-            return true;
+            return false;
         }
 
         return $this->decisions['edit|' . $user_id . '|' . $topic->id] ??= $this->decideEdit($user_id, $topic);
+    }
+
+    /** A transferred shared creator takes precedence over the historical post author. */
+    public function creatorId(?ContentNode $node): int
+    {
+        $topic = $this->topicOf($node);
+        if (! $topic) return 0;
+        try {
+            $item = $this->schools?->sharedItem(self::ITEM_TYPE, $this->itemId($topic));
+            return $item ? $item->creatorUserId() : max(0, ($this->authorOf)($this->itemId($topic)));
+        } catch (Throwable) {
+            return 0;
+        }
+    }
+
+    /** Only the creator manages co-editors; editors cannot delegate their access. */
+    public function canManageEditors(int $user_id, ?ContentNode $node): bool
+    {
+        return null !== $this->schools && $user_id > 0 && $this->creatorId($node) === $user_id;
+    }
+
+    /** @return array{id: int, name: string}|null */
+    public function owner(?ContentNode $node): ?array
+    {
+        $id = $this->creatorId($node);
+        if ($id <= 0) return null;
+        $user = function_exists('get_userdata') ? get_userdata($id) : null;
+        $name = $user && is_string($user->display_name ?? null) ? $user->display_name : ('#' . $id);
+        return ['id' => $id, 'name' => $name];
     }
 
     /** Does the topic's scope reach this reader? Publication status is checked separately. */
@@ -172,7 +198,7 @@ final class TopicSharing
         }
     }
 
-    /** "공개 범위 · 편집 권한" panel; '' for legacy topics or older platforms. */
+    /** The existing platform is the single authority for scope and co-editors. */
     public function panelHtml(int $viewer_user_id, ?ContentNode $topic, string $return_path): string
     {
         $id = $this->itemId($topic);
@@ -180,6 +206,15 @@ final class TopicSharing
             return '';
         }
         try {
+            // An old topic has no sharing row. Only its recorded author may
+            // initialise one, and its current publication scope stays intact.
+            if (null === $this->schools->sharedItem(self::ITEM_TYPE, $id)) {
+                $author = ($this->authorOf)($id);
+                if ($author <= 0 || $author !== $viewer_user_id) return '';
+                $scope = ContentStatus::PUBLISHED === $topic->status ? 'site' : 'private';
+                $this->schools->registerShared($author, self::ITEM_TYPE, $id, $scope);
+                $this->decisions = [];
+            }
             return $this->schools->sharingPanelHtml($viewer_user_id, self::ITEM_TYPE, $id, $return_path);
         } catch (Throwable) {
             return '';
@@ -201,7 +236,7 @@ final class TopicSharing
         }
         $author = ($this->authorOf)($this->itemId($topic));
 
-        return $author > 0 ? $author === $user_id : true;
+        return $author > 0 && $author === $user_id;
     }
 
     private function decideRead(int $user_id, ContentNode $topic): bool

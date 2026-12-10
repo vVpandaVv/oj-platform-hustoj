@@ -48,7 +48,7 @@ for (const marker of [
 }
 
 for (const marker of [
-  '평가 정책', '평가 기준', '검토·승인', 'AI 연결', '시스템 상태',
+  'AI 활동지 점검', '평가 기준', '검토·승인', 'AI 연결', '시스템 상태',
   'oj-ai-assessment-configuration-app', 'oj-ai-external-consent-app',
   'aria-controls="oj-ai-settings-panel-policy"', 'aria-labelledby="oj-ai-settings-tab-policy"',
   'data-worksheet-prompt-contract', 'data-worksheet-input-schema', 'data-worksheet-output-schema',

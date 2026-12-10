@@ -134,22 +134,37 @@ function runtime(options = {}) {
 }
 const response = data => Promise.resolve({ ok: true, json: async () => data });
 
-test('persistent activity status distinguishes no schedule, waiting, recording, ended and connection failure without focus operations', async () => {
+test('only an active server lease displays observation; other states remain hidden without changing authorization', async () => {
     const none = runtime({ dom: true, windows: [] }); await none.settle();
     const emptyStatus = none.document.body.querySelector('[data-ftk-activity-status]');
     assert.equal(emptyStatus.getAttribute('role'), 'status');
     assert.equal(emptyStatus.getAttribute('aria-live'), 'polite');
     assert.match(emptyStatus.textContent, /활동 없음/);
+    assert.equal(emptyStatus.hidden, true);
     const app = runtime({ dom: true, windows: [{ activityId: 1, startMs: 1002000, endMs: 1008000 }] }); await app.settle();
     const status = app.document.body.querySelector('[data-ftk-activity-status]');
     assert.match(status.textContent, /시작 대기/); assert.match(status.textContent, /다음 시작/);
+    assert.equal(status.hidden, true);
     await app.advance(2000); assert.match(status.textContent, /기록 중/); assert.match(status.textContent, /예정 종료/);
+    assert.equal(status.hidden, false);
+    assert(status.querySelector('[data-ftk-gate-information]'), 'Recording rights remain available in a native disclosure');
     await app.advance(6000); assert.match(status.textContent, /활동 종료/); assert.doesNotMatch(status.textContent, /연결 오류/);
+    assert.equal(status.hidden, true);
     assert.equal(app.document.body.children.length, 1, 'gate state survives independent of any dismissible privacy notice');
     const offline = runtime({ dom: true }); await offline.settle();
     offline.respondWith(() => Promise.reject(new Error('offline'))); await offline.advance(5000);
     assert.match(offline.document.body.querySelector('[data-ftk-activity-status]').textContent, /학습 활동 기록 일시 중지/);
     assert.match(offline.document.body.querySelector('[data-ftk-gate-cause]').textContent, /통신 실패/);
+    assert.equal(offline.document.body.querySelector('[data-ftk-activity-status]').hidden, true);
+});
+
+test('scheduled tracking privacy information belongs only to the authorized compact status', async () => {
+    const app = runtime({ dom: true, tracker: true, config: { noticeText: '권리 안내: 문항 기능 사용 시 초안을 일시 분석합니다.' } });
+    await app.settle();
+    const status = app.document.body.querySelector('[data-ftk-activity-status]');
+    assert.equal(status.hidden, false);
+    assert.match(status.textContent, /문항 기능 사용 시 초안을 일시 분석/);
+    assert.equal(app.document.body.children.length, 1, 'No unconditional second privacy banner is installed');
 });
 
 test('initial state fails closed, waits for DOM context and sends only matching problem/scope identity', async () => {

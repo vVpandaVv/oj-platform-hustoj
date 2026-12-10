@@ -30,17 +30,16 @@ const css = readFileSync(path.join(root,'resources/ui/css/oj-ui-system.css'),'ut
             const matrix = page.getByRole('table',{name:'학생별 평가 상태와 점수'});
             assert.equal(await matrix.getByRole('columnheader').count(),6);
             assert.equal(await matrix.getByRole('rowheader').count(),20);
-            const columns = page.locator('.ojp-matrix-tools details');
-            await columns.locator('summary').click();
-            const choices = columns.getByRole('link');
-            assert.equal(await choices.count(),5);
-            const target = await choices.last().getAttribute('href');
-            await choices.last().click();
-            assert.equal(await page.locator(target).evaluate(el=>el.tagName), 'TH');
-            assert.equal(await columns.evaluate(el=>el.open),false);
+            assert.equal(await page.getByText('평가 열로 이동',{exact:true}).count(),0);
+            assert.equal(await page.locator('a[href^="#assessment-column-"]').count(),0);
             assert.ok(await matrix.getByText('평가 대상 기록 없음',{exact:true}).count()>0);
             assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-            if (width===390) assert.ok(await matrix.evaluate(el=>el.parentElement.scrollWidth>el.parentElement.clientWidth));
+            if (width===390) {
+                const dimensions = await matrix.evaluate(el=>({scroll:el.parentElement.scrollWidth,client:el.parentElement.clientWidth,
+                    table:el.getBoundingClientRect().width,parent:el.parentElement.getBoundingClientRect().width,
+                    headers:Array.from(el.rows[0].cells).map(cell=>({width:cell.getBoundingClientRect().width,min:getComputedStyle(cell).minWidth}))}));
+                assert.ok(dimensions.scroll>dimensions.client,JSON.stringify(dimensions));
+            }
             await matrix.getByRole('link',{name:'평가 상세'}).first().click();
             assert.match(await page.locator(':target').innerText(),/구현: 0\/5/);
             assert.equal(await page.getByRole('link',{name:'다음 평가 열'}).count(),0);
@@ -55,6 +54,6 @@ const css = readFileSync(path.join(root,'resources/ui/css/oj-ui-system.css'),'ut
             assert.equal(await page.getByRole('list',{name:'내 평가 기록'}).count(),1);
             await page.close();
         }
-        console.log('Group matrix: five column destinations, teacher navigation, detail, width and student isolation passed (320/390/768/1440px).');
+        console.log('Group matrix: old column jump removed, teacher navigation, detail, width and student isolation passed (320/390/768/1440px).');
     } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode=1; });

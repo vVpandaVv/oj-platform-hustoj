@@ -99,8 +99,17 @@ verify(RestController::authorize($request, false)->get_error_data()['status'] ==
 $testUserId = 20; $testCapabilities = [];
 throws(fn () => (new PlatformAccess())->requireLearner(), DomainException::class, 'Signed-in user without capability denied');
 RestController::registerRoutes();
-verify(count($testRoutes) === 41, 'All expected REST routes including bounded-history detail, publication review, guarded sample catalog, the D-013 sharing panel and the read-only shared exercise view registered');
+verify(count($testRoutes) === 42, 'All expected REST routes including bounded-history detail, publication review, guarded sample catalog, the D-013 sharing panel, the read-only shared exercise view and same-ID lesson restore registered');
 foreach ($testRoutes as [$namespace, $route, $definition]) { verify($namespace === 'oj-physical-computing/v1' && is_callable($definition['permission_callback']), 'Every REST route has an authorization callback'); }
+$restoreRoutes = array_values(array_filter($testRoutes, static fn (array $entry): bool => $entry[1] === '/teacher/assignments/(?P<id>\d+)/restore'));
+verify(count($restoreRoutes) === 1 && $restoreRoutes[0][2]['methods'] === 'POST' && $restoreRoutes[0][2]['callback'] === [RestController::class, 'restoreAssignment'], 'Same-ID lesson restore has one explicit teacher POST route and its actual restore callback');
+$restorePermission = $restoreRoutes[0][2]['permission_callback'];
+$testCapabilities = [AddonCapabilityKeyV1::wordpress('oj_physical_computing_learn') => true];
+verify($restorePermission($request) instanceof WP_Error, 'Learner permission cannot restore a teacher-owned lesson assignment');
+$testCapabilities = [AddonCapabilityKeyV1::wordpress('oj_physical_computing_teach') => true];
+verify($restorePermission($request) === true, 'Accepted teacher runtime and valid REST nonce permit the restore route');
+verify($restorePermission(new WP_REST_Request([], ['X-WP-Nonce' => 'invalid']))->get_error_data()['status'] === 403, 'Lesson restore rejects an invalid REST nonce even for a teacher');
+$testCapabilities = [];
 $pageParameters = new ReflectionMethod(RestController::class, 'page');
 verify($pageParameters->invoke(null, new WP_REST_Request()) === [0, 20], 'REST listing defaults to twenty rows and newest cursor');
 verify($pageParameters->invoke(null, new WP_REST_Request(['beforeId' => '42', 'limit' => '50'])) === [42, 50], 'REST query strings accept bounded integer cursors and limits');

@@ -72,8 +72,8 @@ module.exports = async ( browser ) => {
 			'detected ' + detected + ' for ' + bpm
 		);
 	}
-	await r( 'layout' ).selectOption( 'digits' );
-	await r( 'rate' ).selectOption( '0.85' );
+	await r( 'layout' ).selectOption( 'digits', { force: true } );
+	await r( 'rate' ).selectOption( '0.85', { force: true } );
 	await r( 'scroll' ).focus();
 	await page.keyboard.press( 'ArrowRight' );
 	assert.equal( await r( 'speedLabel' ).textContent(), '1.1×' );

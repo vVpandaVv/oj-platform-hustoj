@@ -2011,7 +2011,7 @@
 })(window);
 (function(g) {
   "use strict";
-  var states = { draft: "작성 중", validated: "검토 완료", open: "제출 중", closed: "제출 마감", submitted: "평가 대기", confirmed: "평가 확정 · 비공개", released: "학생 공개" }, pageSequence = 0;
+  var states = { draft: "작성 중", validated: "검토 완료", open: "제출 중", closed: "제출 마감", archived: "보관", submitted: "평가 대기", confirmed: "평가 확정 · 비공개", released: "학생 공개" }, pageSequence = 0;
   var workflow = [["criteria", "평가 기준"], ["author", "활동 설계"], ["review", "검토"], ["assignment", "배포"], ["submissions", "제출 현황"], ["assessment", "평가"], ["report", "보고서"]];
   var listViews = [["sheets", "작업본"], ["deployments", "배포본"], ["archive", "보관"]];
   var stateBadges = { draft: "", validated: "info", open: "success", closed: "", submitted: "warning", confirmed: "info", released: "success", archived: "" };
@@ -2627,6 +2627,9 @@
       if (!deployments) manage.append(self.button(row.state === "archived" ? "복원" : "보관", function() {
         return self.archiveSheet(row);
       }));
+      if (deployments) manage.append(self.button(row.state === "archived" ? "보관 해제" : "평가 보관", function() {
+        return self.archiveDeployment(row);
+      }));
       if (deployments && row.state === "open") manage.append(self.stopControl(row, function() {
         return self.home();
       }));
@@ -2649,7 +2652,7 @@
     this.content.append(panel);
     var page = await this.api("assessments/deployments?beforeId=" + this.before);
     if (!page.items.length) {
-      panel.append(el("p", "배포된 평가가 없습니다. 그룹 참여 상태를 확인하세요.", "ojpc-empty-state"));
+      panel.append(el("p", page.nextBeforeId ? "이 페이지에 표시할 평가가 없습니다. 다음 페이지를 확인하세요." : "배포된 평가가 없습니다. 그룹 참여 상태를 확인하세요.", "ojpc-empty-state"));
       panel.append(this.pager(page, function() {
         return self.home();
       }));
@@ -2704,8 +2707,18 @@
     }, true));
     var d = this.modal("작업본 " + verb, body);
   };
+  Page.prototype.archiveDeployment = function(row, refresh) {
+    var self = this, archive = row.state !== "archived", verb = archive ? "보관" : "보관 해제", body = el("div"), actions = el("div", void 0, "ojpc-actions");
+    body.append(el("p", row.title + " · 배포 #" + row.id + (archive ? "를 학생 목록·원문·공개 결과에서 숨깁니다. 교사 제출·채점 기록은 유지합니다." : "의 원래 제출 상태와 학생 공개 설정을 복원합니다. 미공개 결과는 계속 숨겨집니다.")), actions);
+    actions.append(this.button(verb + " 확인", async function() {
+      await self.api("teacher/assessments/deployments/" + row.id + "/archive", { revision: row.revision, archived: archive });
+      d.close();
+      await (refresh ? refresh() : self.home());
+    }, true));
+    var d = this.modal("배포 평가 " + verb, body);
+  };
   Page.prototype.schedule = function(row) {
-    return (row.created_at ? "시작 " + row.created_at + " UTC · " : "") + (row.state === "closed" ? "제출 마감" : "즉시 시작 · 교사 마감");
+    return (row.created_at ? "시작 " + row.created_at + " UTC · " : "") + (row.state === "archived" ? "학생에게 숨김" : row.state === "closed" ? "제출 마감" : "즉시 시작 · 교사 마감");
   };
   Page.prototype.stopControl = function(row, refresh) {
     var self = this;
@@ -3186,6 +3199,11 @@
       this.remember(id, grading ? "assessment" : "receipts");
       headerActions.push(this.button("새로고침", function() {
         return self.deployment(id, 0, stage);
+      }));
+      headerActions.push(this.button(row.state === "archived" ? "보관 해제" : "평가 보관", function() {
+        return self.archiveDeployment(row, function() {
+          return self.deployment(id, before, stage);
+        });
       }));
     }
     if (this.teacher && Number(row.group_id) > 0) await this.loadGroupTitles(Number(row.group_id));

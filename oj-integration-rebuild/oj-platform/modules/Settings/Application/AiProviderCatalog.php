@@ -22,6 +22,8 @@ final class AiProviderCatalog
         'assessment_note',
         'assessment_report',
         'learning_chat',
+        \CodingPanda\OjPlatform\Shared\Ai\WebzineTasks::DRAFT,
+        \CodingPanda\OjPlatform\Shared\Ai\WebzineTasks::CHECK,
     ];
 
     /**
@@ -143,6 +145,7 @@ final class AiProviderCatalog
 
     public function taskLabel(string $taskType): string
     {
+        if (\CodingPanda\OjPlatform\Shared\Ai\WebzineTasks::supports($taskType)) { return \CodingPanda\OjPlatform\Shared\Ai\WebzineTasks::label($taskType); }
         if (\CodingPanda\OjPlatform\Shared\Ai\AssessmentAiTasks::supports($taskType)) {
             return \CodingPanda\OjPlatform\Shared\Ai\AssessmentAiTasks::LABELS[$taskType];
         }
@@ -177,8 +180,16 @@ final class AiProviderCatalog
         return $this->addonTasks->has($taskType);
     }
 
+    public function taskSourceKind(string $taskType): string
+    {
+        if ($this->addonTasks->has($taskType)) { return $this->addonTasks->sourceKind($taskType); }
+        if (!$this->supportsTask($taskType)) { throw new DomainException('등록되지 않은 AI 작업입니다.'); }
+        return $this->requiresSubmissionSource($taskType) ? 'platform_submission' : 'none';
+    }
+
     public function taskContractFingerprint(string $taskType): string
     {
+        if (\CodingPanda\OjPlatform\Shared\Ai\WebzineTasks::supports($taskType)) { return hash("sha256", \CodingPanda\OjPlatform\Shared\Ai\WebzineTasks::VERSION . "|" . $taskType); }
         if ($this->addonTasks->has($taskType)) {
             return $this->addonTasks->contractFingerprint($taskType);
         }

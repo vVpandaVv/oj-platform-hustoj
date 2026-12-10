@@ -28,7 +28,7 @@ if ($path === '/__test/reset') {
         $wpdb->query('DELETE FROM wp_focus_tracker_' . $table);
     }
     // Reset only this fixture's application state, not WordPress bootstrap.
-    $wpdb->query("DELETE FROM wp_options WHERE option_name LIKE 'focus_tracker_limit_%' OR option_name LIKE 'focus_tracker_diagnostic_%' OR option_name IN ('focus_tracker_settings','focus_tracker_cleanup_status','focus_tracker_cleanup_progress','focus_tracker_cleanup_lock','focus_tracker_audit_log')");
+    $wpdb->query("DELETE FROM wp_options WHERE option_name LIKE 'focus_tracker_activity_archive_%' OR option_name LIKE 'focus_tracker_limit_%' OR option_name LIKE 'focus_tracker_diagnostic_%' OR option_name IN ('focus_tracker_settings','focus_tracker_cleanup_status','focus_tracker_cleanup_progress','focus_tracker_cleanup_lock','focus_tracker_audit_log')");
     platform_fixture_reset_check_config();
     statistics_fixture_reset();
     $result = array('ok' => true);
@@ -105,6 +105,9 @@ if ($path === '/__test/reset') {
     $result = $_SERVER['REQUEST_METHOD'] === 'POST'
         ? \FocusTracker\Rest\Controllers\Activities_Controller::create($request)
         : \FocusTracker\Rest\Controllers\Activities_Controller::index($request);
+} elseif (preg_match('#^/wp-json/focus-tracker/v1/activities/(\d+)/archive$#', $path, $match) && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    $request->params['id'] = (int)$match[1];
+    $result = \FocusTracker\Rest\Controllers\Activities_Controller::archive($request);
 } elseif (preg_match('#^/wp-json/focus-tracker/v1/activities/(\d+)$#', $path, $match) && in_array($_SERVER['REQUEST_METHOD'], array('PATCH', 'DELETE'), true)) {
     $request->params['id'] = (int) $match[1];
     $permission = \FocusTracker\Rest\Controllers\Activities_Controller::can_manage();

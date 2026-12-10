@@ -13,12 +13,12 @@ $routeAccess = require $pluginRoot . '/config/route-access.php';
 $errors = [];
 
 $expectedCounts = [
-    'Route' => [count($routes), 186],
-    'Action' => [count($actions), 171],
+    'Route' => [count($routes), 187],
+    'Action' => [count($actions), 174],
     'capability' => [count($permissionConfig['capabilities'] ?? []), 63],
     'role' => [count($permissionConfig['roles'] ?? []), 17],
     'preset' => [count($permissionConfig['presets'] ?? []), 11],
-    'menu' => [count($menus), 73], // Quiz XML is reached through the single quiz file-tools entry.
+    'menu' => [count($menus), 74], // Quiz XML is reached through the single quiz file-tools entry.
 ];
 foreach ($expectedCounts as $label => [$actual, $expected]) {
     if ($actual !== $expected) {

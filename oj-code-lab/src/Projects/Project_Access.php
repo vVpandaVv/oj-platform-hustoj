@@ -80,7 +80,8 @@ final class Project_Access {
      * @param array<string, mixed> $project
      */
     public static function authorize(array $project, int $user_id, string $operation, ?int $learner_id = null): string|WP_Error {
-        if ('assignment' !== $project['kind'] || null === $project['context']) {
+        if ('assignment' !== $project['kind'] || null === $project['context']
+            || ($operation === self::PARTICIPATE && ($project['status'] ?? null) !== 'published')) {
             return self::denied();
         }
         $revision = Context_Resolver::authorize($user_id, $project['context']['type'], $project['context']['id'], $operation, $learner_id);

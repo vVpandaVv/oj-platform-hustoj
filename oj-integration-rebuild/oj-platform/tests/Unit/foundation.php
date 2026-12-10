@@ -209,14 +209,14 @@ $registryCounts = [
     FoundationServiceIds::ROLES => 17,
     FoundationServiceIds::PERMISSION_PRESETS => 11,
     FoundationServiceIds::FEATURES => 33,
-    FoundationServiceIds::SETTINGS => 34,
+    FoundationServiceIds::SETTINGS => 36,
     FoundationServiceIds::TARGET_TABLES => 78,
     FoundationServiceIds::TABLE_SCHEMAS => 78,
     FoundationServiceIds::JUDGE_PROFILES => 1,
     FoundationServiceIds::JOBS => 15,
-    FoundationServiceIds::ROUTES => 186,
-    FoundationServiceIds::ACTIONS => 171,
-    FoundationServiceIds::MENUS => 73, // Quiz XML remains a compatible tool inside the unified file entry.
+    FoundationServiceIds::ROUTES => 187,
+    FoundationServiceIds::ACTIONS => 174,
+    FoundationServiceIds::MENUS => 74, // Quiz XML remains a compatible tool inside the unified file entry.
 ];
 
 foreach ($registryCounts as $serviceId => $expectedCount) {
@@ -488,7 +488,7 @@ foreach ($routes->all() as $route) {
 ksort($routeAreaCounts);
 sort($anonymousRoutes);
 foundationSame(
-    ['console' => 123, 'public' => 61, 'response' => 2],
+    ['console' => 124, 'public' => 61, 'response' => 2],
     $routeAreaCounts,
     'Route 영역 분포가 동결 계약과 다릅니다.'
 );

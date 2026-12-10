@@ -11,6 +11,7 @@ const {execFileSync} = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 const platform = process.env.OJ_PLATFORM_PATH || path.resolve(root, '../oj-integration-rebuild/oj-platform');
 const php = process.env.PHP_BINARY || 'D:/php/php.exe';
+const assetVersion = fs.readFileSync(path.join(root, 'oj-code-lab.php'), 'utf8').match(/^ \* Version: (\S+)/m)[1];
 const port = Number(process.env.OCL_PROJECTS_PORT || 33431);
 const rendered = JSON.parse(execFileSync(php, [path.join(__dirname, 'project-pages-render.php')], {encoding: 'utf8'}));
 
@@ -94,12 +95,15 @@ function send(res, status, body, type = 'application/json') {
   res.writeHead(status, {'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-store', 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Resource-Policy': 'same-origin'});
   res.end(type === 'application/json' ? JSON.stringify(body) : body);
 }
-function page(title, body, bundles, real = false) {
-  const css = ['/platform.css', ...bundles.css].map(href => `<link rel="stylesheet" href="${href}">`).join('');
-  const js = bundles.js.map(src => `<script src="${src}"></script>`).join('');
+function page(title, body, bundles, real = false, publicHost = false) {
+  const css = ['/platform.css', ...bundles.css].map(href => `<link rel="stylesheet" href="${href}${href.startsWith('/assets/') ? '?ver=' + assetVersion : ''}">`).join('');
+  const js = bundles.js.map(src => `<script src="${src}${src.startsWith('/assets/') ? '?ver=' + assetVersion : ''}"></script>`).join('');
   const scheme = '<script>document.documentElement.dataset.ojpScheme=new URLSearchParams(location.search).get("scheme")==="dark"?"dark":"auto";</script>';
   const stub = real ? '<script src="/assets/worker-runtime.js"></script>' : "<script>window.OclWorkerRuntime=function(){this.stop=function(){};this.isBusy=function(){return false;};this.run=function(id,code,output,begin){begin();output('로컬 UI 실행 확인\\n');return Promise.resolve({});};};</script>";
-  return `<!doctype html><html lang="ko" data-ojp-scheme="auto"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title>${css}${scheme}<style>@media screen{.ojp-app{padding:16px;max-width:1200px;margin:0 auto}}</style></head><body class="ojp-app">${body}${stub}${js}</body></html>`;
+  // Match PublicShell.php's real parent boundary for width tests, without an artificial body cap.
+  const shell = publicHost ? `<main class="ojp-public-main" id="ojp-main"><div class="ojp-shell">${body}</div></main>` : body;
+  const fixtureSizing = publicHost ? '' : '<style>@media screen{.ojp-app{padding:16px;max-width:1200px;margin:0 auto}}</style>';
+  return `<!doctype html><html lang="ko" data-ojp-scheme="auto"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title>${css}${scheme}${fixtureSizing}</head><body class="ojp-app">${shell}${stub}${js}</body></html>`;
 }
 const libs = ['/vendor/markdown-it.js', '/assets/markdown.js'];
 
@@ -112,6 +116,7 @@ const server = http.createServer(async (req, res) => {
   const p = url.pathname;
   if (p === '/favicon.ico') return send(res, 204, '', 'image/x-icon');
   if (p === '/platform.css') return send(res, 200, fs.readFileSync(path.join(platform, 'resources/ui/css/oj-ui-system.css')), 'text/css');
+  if (/^\/fonts\/pretendard\/PretendardVariable\.subset\.\d+\.woff2$/.test(p)) return send(res, 200, fs.readFileSync(path.join(platform, 'resources/ui/fonts/pretendard', path.basename(p))), 'font/woff2');
   if (p === '/vendor/markdown-it.js') return send(res, 200, fs.readFileSync(path.join(root, 'resources/vendor/markdown-it/markdown-it.js')), 'application/javascript');
   if (p.startsWith('/assets/')) {
     const name = path.basename(p);
@@ -121,8 +126,8 @@ const server = http.createServer(async (req, res) => {
   if (p === '/student') return send(res, 200, page('프로젝트', rendered.pages.list, {css: ['/assets/learner-nav.css', '/assets/projects.css'], js: ['/assets/project-common.js', '/assets/projects-student.js']}), 'text/html');
   // The rendered workerUrl is '?oj_code_lab_worker=1&v=…' (Worker_Script_Route); serve the shipped worker there.
   if (url.searchParams.get('oj_code_lab_worker') === '1') return send(res, 200, fs.readFileSync(path.join(root, 'resources/js/pyodide-worker.js')), 'application/javascript');
-  if (p === '/project') return send(res, 200, page('프로젝트', rendered.pages.workspace, {css: ['/assets/lab.css', '/assets/markdown.css', '/assets/learner-nav.css', '/assets/projects.css'], js: [...libs, '/assets/text-cell.js', '/assets/cell-editor.js', '/assets/lab.js', '/assets/project-common.js', '/assets/project-lab.js']}, url.searchParams.get('real') === '1'), 'text/html');
-  if (p === '/lab') return send(res, 200, page('코드 실습실', rendered.pages.lab, {css: ['/assets/lab.css', '/assets/markdown.css', '/assets/learner-nav.css'], js: [...libs, '/assets/text-cell.js', '/assets/cell-editor.js', '/assets/lab.js']}, url.searchParams.get('real') === '1'), 'text/html');
+  if (p === '/project') return send(res, 200, page('프로젝트', rendered.pages.workspace, {css: ['/assets/lab.css', '/assets/markdown.css', '/assets/learner-nav.css', '/assets/projects.css'], js: [...libs, '/assets/text-cell.js', '/assets/cell-editor.js', '/assets/lab.js', '/assets/project-common.js', '/assets/project-lab.js']}, url.searchParams.get('real') === '1', url.searchParams.get('host') === 'public'), 'text/html');
+  if (p === '/lab') return send(res, 200, page('코드 실습실', rendered.pages.lab, {css: ['/assets/lab.css', '/assets/markdown.css', '/assets/learner-nav.css'], js: [...libs, '/assets/text-cell.js', '/assets/cell-editor.js', '/assets/lab.js']}, url.searchParams.get('real') === '1', url.searchParams.get('host') === 'public'), 'text/html');
   if (p === '/api/notebook' && req.method === 'GET') return send(res, 200, {formatVersion: 2, revision: 1, cells: [{id: 'a', type: 'code', code: 'x=input()  # 2,4,6,8,10 => 30\nx=int(x)\nsum=0\n', outputs: []}]});
   if (p === '/verify') return send(res, 200, page('제출물 확인 실행', rendered.pages.verify, {css: ['/assets/projects.css'], js: ['/assets/worker-runtime.js', '/assets/project-common.js', '/assets/project-verify.js']}, false).replace(/<script>window\.OclWorkerRuntime=.*?<\/script>/, ''), 'text/html');
   if (p === '/api/projects/datasets') return send(res, 200, [{id: 1, label: '팔머펭귄', fileName: 'penguins.csv'}]);

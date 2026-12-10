@@ -258,7 +258,7 @@ final class Manage_Submission_External_Ai_Consent {
 	): void {
 		$actual_state = null === $record
 			? 'missing'
-			: ( $routing instanceof Submission_Evaluation_Routing_Snapshot && $record->matches_routing( $routing )
+			: ( $routing instanceof Submission_Evaluation_Routing_Snapshot && $record->matches_routing( $routing ) && $record->allows_images()
 				? 'approved'
 				: 'stale' );
 		$actual_hash  = null === $record ? null : $record->consent_hash();
@@ -286,7 +286,7 @@ final class Manage_Submission_External_Ai_Consent {
 		$effective = $record instanceof Submission_External_Ai_Consent_Record
 			&& $routing instanceof Submission_Evaluation_Routing_Snapshot
 			&& $record->matches_routing( $routing );
-		$state     = null === $record ? 'missing' : ( $effective ? 'approved' : 'stale' );
+		$state     = null === $record ? 'missing' : ( $effective && $record->allows_images() ? 'approved' : 'stale' );
 		$consent   = array(
 			'state'     => $state,
 			'effective' => $effective,

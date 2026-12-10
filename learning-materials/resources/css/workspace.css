@@ -14,6 +14,7 @@
 .lmt-workspace .lmt-search-field { display: grid; gap: 8px; max-width: 760px; }
 .lmt-workspace .lmt-search-controls { display: flex; gap: 8px; align-items: center; }
 .lmt-workspace .lmt-search-controls input { flex: 1; min-width: 0; }
+.lmt-workspace .lmt-search-controls .ojp-button { flex: 0 0 auto; }
 .lmt-workspace .lmt-query-meta,
 .lmt-workspace .lmt-query-chips,
 .lmt-workspace .lmt-filter-actions,
@@ -82,8 +83,6 @@
     .lmt-workspace .lmt-resource-shelf { grid-template-columns: minmax(0, 1fr); }
     .lmt-workspace .lmt-card { grid-template-columns: 48px minmax(0, 1fr); gap: 12px; padding-block: 20px; }
     .lmt-workspace .lmt-card__open { grid-column: 2; justify-self: start; }
-    .lmt-workspace .lmt-search-controls { flex-wrap: wrap; }
-    .lmt-workspace .lmt-search-controls input { flex-basis: 100%; }
     .lmt-workspace .lmt-form { margin-top: 24px; gap: 24px; }
     .lmt-workspace .lmt-filter-panel { padding: 20px; }
 }

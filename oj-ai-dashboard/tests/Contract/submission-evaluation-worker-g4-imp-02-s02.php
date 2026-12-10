@@ -398,24 +398,25 @@ final class G4_S02_Work_Repository implements Submission_Evaluation_Work_Reposit
 	/**
 	 * Complete failure.
 	 *
-	 * @param Submission_Evaluation_Work_Item             $item Item.
-	 * @param string                                      $attempt_state Attempt state.
-	 * @param string                                      $error_code Error code.
-	 * @param string|null                                 $gateway_correlation_id Gateway correlation id.
-	 * @param string|null                                 $provider_output_digest Provider output digest.
-	 * @param int|null                                    $duration_ms Duration ms.
-	 * @param Submission_Evaluation_Routing_Snapshot|null $actual_routing Actual routing.
-	 * @param bool                                        $retry Retry.
-	 * @param string                                      $available_at_utc Available at utc.
-	 * @param string                                      $audit_public_id Audit public id.
-	 * @param string                                      $outbox_public_id Outbox public id.
-	 * @param string                                      $finished_at_utc Finished at utc.
-	 * @param string|null                                 $error_message Error message.
+	 * @param Submission_Evaluation_Work_Item                       $item Item.
+	 * @param string                                                $attempt_state Attempt state.
+	 * @param string                                                $error_code Error code.
+	 * @param string|null                                           $gateway_correlation_id Gateway correlation id.
+	 * @param string|null                                           $provider_output_digest Provider output digest.
+	 * @param int|null                                              $duration_ms Duration ms.
+	 * @param Submission_Evaluation_Routing_Snapshot|null           $actual_routing Actual routing.
+	 * @param bool                                                  $retry Retry.
+	 * @param string                                                $available_at_utc Available at utc.
+	 * @param string                                                $audit_public_id Audit public id.
+	 * @param string                                                $outbox_public_id Outbox public id.
+	 * @param string                                                $finished_at_utc Finished at utc.
+	 * @param string|null                                           $error_message Error message.
+	 * @param \OJAI\Dashboard\Platform\Evaluation_Image_Review|null $image_review Private validated observations.
 	 * @return bool
 	 */
-	public function complete_failure( Submission_Evaluation_Work_Item $item, string $attempt_state, string $error_code, ?string $gateway_correlation_id, ?string $provider_output_digest, ?int $duration_ms, ?Submission_Evaluation_Routing_Snapshot $actual_routing, bool $retry, string $available_at_utc, string $audit_public_id, string $outbox_public_id, string $finished_at_utc, ?string $error_message = null ): bool {
+	public function complete_failure( Submission_Evaluation_Work_Item $item, string $attempt_state, string $error_code, ?string $gateway_correlation_id, ?string $provider_output_digest, ?int $duration_ms, ?Submission_Evaluation_Routing_Snapshot $actual_routing, bool $retry, string $available_at_utc, string $audit_public_id, string $outbox_public_id, string $finished_at_utc, ?string $error_message = null, ?OJAI\Dashboard\Platform\Evaluation_Image_Review $image_review = null ): bool {
 		unset( $audit_public_id, $outbox_public_id );
-		$this->failure = compact( 'item', 'attempt_state', 'error_code', 'gateway_correlation_id', 'provider_output_digest', 'duration_ms', 'actual_routing', 'retry', 'available_at_utc', 'finished_at_utc', 'error_message' );
+		$this->failure = compact( 'item', 'attempt_state', 'error_code', 'gateway_correlation_id', 'provider_output_digest', 'duration_ms', 'actual_routing', 'retry', 'available_at_utc', 'finished_at_utc', 'error_message', 'image_review' );
 		return ! $this->stale_commit;
 	}
 }
@@ -472,6 +473,21 @@ final class G4_S02_Execution implements Submission_Evaluation_Execution_Port_Int
  * G4-IMP-02-S02 student submission evaluation worker contract.
  */
 final class G4_S02_Consent implements Submission_Evaluation_Execution_Consent_Port_Interface {
+	/**
+	 * Explicit original-image fixture approval.
+	 *
+	 * @var bool
+	 */
+	public bool $images_allowed = true;
+	/**
+	 * Read explicit image approval in the fixture.
+	 *
+	 * @param Submission_Evaluation_Work_Item $item Fixture.
+	 * @return bool
+	 */
+	public function allows_images( Submission_Evaluation_Work_Item $item ): bool {
+		return $this->images_allowed;
+	}
 	/**
 	 * Calls.
 	 *

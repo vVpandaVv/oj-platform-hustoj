@@ -9,7 +9,7 @@ use DomainException;
 use RuntimeException;
 use Throwable;
 
-final class WordPressResearchRepository implements ResearchRepository
+final class WordPressResearchRepository implements ResearchRepository, \CodingPanda\OjResearch\Contract\ResearchSubmissionIndex
 {
     public function __construct(private readonly ApplicationDatabase $db) {}
 
@@ -65,6 +65,24 @@ final class WordPressResearchRepository implements ResearchRepository
     public function updateParticipant(int $id, array $changes): void
     {
         $this->db->update('research_participants', $this->encode($changes), ['id' => $id]);
+    }
+
+    public function boundStudiesForSubmission(int $actor,int $submission): array
+    {
+        $from=' FROM research_records r INNER JOIN research_participants p ON p.id=r.participant_id AND p.study_id=r.study_id INNER JOIN research_studies s ON s.id=r.study_id WHERE r.event_key=%s AND r.kind=%s';
+        $values=[hash('sha256','binding:'.$submission),'pilot.submission'];
+        $count=$this->db->value('SELECT COUNT(*)'.$from,$values);
+        if(!is_numeric($count))throw new RuntimeException('Research submission index unavailable.');
+        if((int)$count===0)return [];
+        $rows=$this->db->rows('SELECT r.study_id,r.data,s.status,p.group_id,p.user_id,p.consent,p.active_user_id'.$from.' ORDER BY r.id',$values);
+        if(count($rows)!==(int)$count)throw new RuntimeException('Research submission index incomplete.');
+        $out=[];
+        foreach($rows as$row){
+            $data=json_decode($row['data'],true,32,JSON_THROW_ON_ERROR);
+            if(($data['submission_id']??null)!==$submission)throw new RuntimeException('Research submission binding invalid.');
+            $out[]=['studyId'=>(int)$row['study_id'],'groupId'=>(int)$row['group_id'],'status'=>$row['status'],'consent'=>$row['consent'],'originalUserId'=>(int)$row['user_id'],'activeUserId'=>$row['active_user_id']===null?null:(int)$row['active_user_id']];
+        }
+        return $out;
     }
 
     public function activeForUser(int $userId): ?array

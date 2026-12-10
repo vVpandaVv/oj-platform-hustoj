@@ -60,7 +60,7 @@ final class Workflow_Publication {
             $ids[]=(int)$item['evaluation'];
         }
         $ids=array_values(array_unique($ids));$marks=implode(',',array_fill(0,count($ids),'%d'));
-        $rows=$wpdb->get_results($wpdb->prepare('SELECT e.* FROM '.Repository::table('evaluations').' e INNER JOIN '.Repository::table('targets')." t ON t.evaluation_id=e.id WHERE t.user_id=%d AND e.status<>'draft' AND e.id IN ($marks)",$actor,...$ids),ARRAY_A);
+        $rows=$wpdb->get_results($wpdb->prepare('SELECT e.* FROM '.Repository::table('evaluations').' e INNER JOIN '.Repository::table('targets')." t ON t.evaluation_id=e.id WHERE t.user_id=%d AND e.status='open' AND e.id IN ($marks)",$actor,...$ids),ARRAY_A);
         if(!is_array($rows)||count($rows)!==count($ids))throw new \DomainException('현재 배정된 평가를 확인하세요.',403);
         $groups=[];$gateway=Runtime_Bridge::contexts();
         foreach($rows as $row){$allowed=false;$config=json_decode((string)$row['config_json'],true,64,JSON_THROW_ON_ERROR);

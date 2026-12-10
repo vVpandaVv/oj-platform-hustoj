@@ -68,9 +68,9 @@ module.exports = async ( browser ) => {
 		await r( 'deck' ).waitFor();
 		assert.equal( await r( 'title' ).textContent(), '우린 멈추지 않아' );
 		for ( const level of [ 'normal', 'expert', 'easy' ] ) {
-			await r( 'level' ).selectOption( level );
+			await r( 'level' ).selectOption( level, { force: true } );
 		}
-		await r( 'rate' ).selectOption( '0.85' );
+		await r( 'rate' ).selectOption( '0.85', { force: true } );
 		await r( 'play' ).click();
 		await page.waitForFunction(
 			() => Math.abs( window.issued?.rate - 0.85 ) < 1e-5

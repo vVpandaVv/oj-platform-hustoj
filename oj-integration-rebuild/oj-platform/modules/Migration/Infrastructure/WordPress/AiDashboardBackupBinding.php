@@ -15,19 +15,34 @@ final class AiDashboardBackupBinding
     private const UNVERIFIED = 'AI 대시보드 설치 원장과 최초 설정 기록을 확인할 수 없습니다. 개별 백업·복구를 중단합니다.';
 
     /** Recheck inside each AI snapshot transaction. The approved digest can also bind the archive and restore plan. */
-    public static function assertBound(mysqli $db, string $installationId, string $sitePrefix, bool $lock = false): string
+    public static function assertBound(mysqli $db, string $installationId, string $sitePrefix, bool $lock = false, ?array $approval = null): string
     {
         $pin = defined(self::PIN) ? constant(self::PIN) : null;
-        if (!is_string($pin) || !preg_match('/^v1:[a-f0-9]{64}$/D', $pin)) {
-            throw new DomainException('AI 대시보드 백업 승인이 없습니다. 설치 안내에 따라 소유권을 별도로 확인한 뒤 wp-config.php에 OJ_AI_DASHBOARD_BACKUP_PIN을 지정하세요.');
+        // A configured server pin remains an additional immutable constraint. Normal approval is
+        // recorded by an authenticated operator in the platform, never in an addon-owned table.
+        if ($pin !== null && (!is_string($pin) || !preg_match('/^v1:[a-f0-9]{64}$/D', $pin))) {
+            throw new DomainException('서버에 지정된 AI 대시보드 소유권 고정값의 형식을 확인하세요.');
         }
-        if (!hash_equals($pin, self::fingerprint($db, $installationId, $sitePrefix, $lock))) {
+        $approved = $pin ?? self::approvedBinding($approval, $installationId, $sitePrefix);
+        if ($approved === null) {
+            throw new DomainException('AI 대시보드 백업 소유권 확인이 필요합니다. 사이트 운영자가 콘솔의 백업·복구에서 설치 원장을 확인하고 승인해 주세요. 서버 설정 파일을 수정할 필요는 없습니다.');
+        }
+        if (!hash_equals($approved, self::fingerprint($db, $installationId, $sitePrefix, $lock))) {
             throw new DomainException('AI 대시보드 백업 승인값이 현재 설치와 다릅니다. 자료의 출처를 다시 확인하기 전에는 승인값을 교체하지 마세요.');
         }
-        return $pin;
+        return $approved;
     }
 
-    /** Read-only operator tool. Never register the returned candidate as a default or write it to an option. */
+    private static function approvedBinding(?array $approval, string $installationId, string $sitePrefix): ?string
+    {
+        if (($approval['installation'] ?? null) !== $installationId || ($approval['sitePrefix'] ?? null) !== $sitePrefix
+            || !is_int($approval['actor'] ?? null) || $approval['actor'] < 1
+            || !is_string($approval['approvedAt'] ?? null) || !preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/D', $approval['approvedAt'])
+            || !is_string($approval['binding'] ?? null) || !preg_match('/^v1:[a-f0-9]{64}$/D', $approval['binding'])) { return null; }
+        return $approval['binding'];
+    }
+
+    /** Read-only review candidate. Only a separate, authenticated explicit approval may persist it. */
     public static function pinForReview(mysqli $db, string $installationId, string $sitePrefix): string
     {
         return self::fingerprint($db, $installationId, $sitePrefix, false);

@@ -13,6 +13,7 @@ final class Workflow_Source {
         $id=self::id($context['evaluation']??null,'typing:');if(self::id($context['assignment']??null,'typing:')!==$id)throw new \DomainException('평가와 과제가 다릅니다.',403);
         $evaluation=Repository::evaluation($id);if(!$evaluation)throw new \DomainException('타이핑 평가를 찾을 수 없습니다.',403);
         $student=(int)$context['student'];$teacher=Capabilities::can_manage()&&((int)$evaluation['owner_id']===$actor||Capabilities::can_admin());
+        if (!$teacher&&$evaluation['status']!=='open') throw new \DomainException('현재 볼 수 없는 평가입니다.',403);
         if(!$teacher&&($operation!=='read'||$student!==$actor||!Capabilities::can_play()))throw new \DomainException('타이핑 평가 권한을 확인하세요.',403);
         $config=json_decode($evaluation['config_json'],true,64,JSON_THROW_ON_ERROR);$gateway=Runtime_Bridge::contexts();$groups=[];
         foreach($config['contexts']??[] as $target){if(($target['type']??'')!=='group'||!preg_match('/^group:([1-9][0-9]*)$/D',$target['id']??'',$m))continue;

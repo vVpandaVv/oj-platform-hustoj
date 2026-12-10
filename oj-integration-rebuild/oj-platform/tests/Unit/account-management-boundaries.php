@@ -520,6 +520,18 @@ authSame('private, no-store', $detailResponse->headers()['Cache-Control'] ?? nul
 authSame($passwordWritesBefore, $GLOBALS['account_boundary_password_writes'], '상세 진단은 암호를 변경하지 않아야 합니다.');
 authSame($profileBefore, $boundaryProfiles->find(70), '상세 진단은 계정 상태를 변경하지 않아야 합니다.');
 authSame($capsBefore, $GLOBALS['account_boundary_users'][70]->allcaps, '상세 진단은 권한을 변경하지 않아야 합니다.');
+authAssert(str_contains($detailResponse->body(), '<dt>비밀번호 변경 요구</dt><dd>' . ($profileBefore->mustChangePassword() ? '필요' : '없음')), '상세 GET은 실제 비밀번호 변경 요구 상태를 표시해야 합니다.');
+$requiredProfile = $profileBefore->withPasswordChangeRequired(true);
+$boundaryProfiles->save($requiredProfile);
+$requiredDetail = $detailHandler->handle($detailRoute, new HttpRequest('GET', '/oj-console/users/70'));
+authAssert(str_contains($requiredDetail->body(), '<dt>비밀번호 변경 요구</dt><dd>필요')
+    && str_contains($requiredDetail->body(), '계정 설정에서 비밀번호를 변경'), '상세 GET은 켜진 계정 플래그와 학생의 조치를 구분해 표시해야 합니다.');
+authSame($requiredProfile, $boundaryProfiles->find(70), '플래그 확인은 비밀번호 변경 요구를 해제하지 않아야 합니다.');
+authSame($passwordWritesBefore, $GLOBALS['account_boundary_password_writes'], '플래그 확인은 비밀번호를 초기화하지 않아야 합니다.');
+$boundaryProfiles->save($profileBefore->withPasswordChangeRequired(false));
+$clearedDetail = $detailHandler->handle($detailRoute, new HttpRequest('GET', '/oj-console/users/70'));
+authAssert(str_contains($clearedDetail->body(), '<dt>비밀번호 변경 요구</dt><dd>없음</dd>'), '실제 변경 요구가 해제되면 상세 GET은 없음으로 표시해야 합니다.');
+$boundaryProfiles->save($profileBefore);
 $GLOBALS['account_boundary_addon_filter'] = static function (mixed $keys): never { throw new TypeError('SECRET token /home/private/key'); };
 $failedDetail = $detailHandler->handle($detailRoute, new HttpRequest('GET', '/oj-console/users/70'));
 authAssert(str_contains($failedDetail->body(), 'auth.account_protection.addon_filter_failed') && ! str_contains($failedDetail->body(), 'SECRET'), '상세 GET에서도 필터 오류를 안전하게 확인할 수 있어야 합니다.');

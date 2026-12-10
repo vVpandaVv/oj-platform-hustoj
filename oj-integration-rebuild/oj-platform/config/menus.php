@@ -83,6 +83,7 @@ $menus = [
     ['operations.status', '시스템 상태', 'operations', 'console.system_status', 'settings', ['oj_view_system_status', 'oj_manage_settings', 'oj_manage_system'], 60, null, [], '시스템'],
     ['operations.system', '시스템 설정', 'operations', 'console.settings.system', 'settings', ['oj_manage_system'], 62, null, [], '시스템'],
     ['operations.migration', '데이터 백업·복구', 'operations', 'console.settings.migration', 'migration', ['oj_manage_migration'], 64, null, [], '시스템'],
+    ['classes.backups', '자료 백업', 'classes', 'console.backups', 'migration', ['oj_access_console'], 98],
     ['operations.changes', '변경 기록', 'operations', 'console.users.changes', 'auth', ['oj_manage_schools', 'oj_manage_settings'], 66, null, [], '시스템'],
 ];
 

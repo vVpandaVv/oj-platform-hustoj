@@ -4,16 +4,20 @@
  */
 /* Notebook workbench: source cells and live execution evidence are separate working regions. */
 .ocl-lab{container:notebook/inline-size;min-width:0;width:100%;max-width:1440px;margin-inline:auto;color:var(--ojp-color-ink);font-family:var(--ojp-font-sans);padding-bottom:32px}
+.ocl-lab[data-ojp-content-layout][data-ojp-layout="wide"]{max-width:none}
 .ocl-lab [hidden][hidden]{display:none}
-.ocl-lab .ocl-toolbar{position:relative;display:flex;align-items:center;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;padding-block:8px 20px;margin-bottom:24px;border-bottom:1px solid var(--ojp-color-line);background:var(--ojp-color-surface);z-index:2}
-.ocl-lab .ocl-notebook-identity{min-width:0;display:grid;gap:8px}
+.ocl-lab .ocl-toolbar{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;padding:16px;margin-bottom:16px;border-bottom:1px solid var(--ojp-color-line);background:var(--ojp-color-surface);z-index:2}
+.ocl-lab .ocl-notebook-identity{min-width:0;flex:1 1 240px}
 .ocl-lab .ocl-toolbar h1{font-size:28px;line-height:36px;font-weight:600;margin:0;overflow-wrap:anywhere}
-.ocl-lab .ocl-notebook-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.ocl-lab .ocl-execution-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex-basis:100%;padding-top:12px;border-top:1px solid var(--ojp-color-line)}
+.ocl-lab .ocl-notebook-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;margin-inline-start:auto}
+.ocl-lab .ocl-project-link{flex:none;white-space:nowrap}
+.ocl-lab .ocl-execution-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex-basis:100%;margin:0;padding:12px 0 0;border-top:1px solid var(--ojp-color-line)}
 .ocl-lab .ocl-status{font-size:12px;color:var(--ojp-color-muted);overflow-wrap:anywhere;margin-inline-start:8px;min-width:0}
 .ocl-lab .ocl-workbar-menu{position:relative}
-.ocl-lab .ocl-workbar-menu>summary{display:flex;align-items:center;min-height:40px;gap:8px;cursor:pointer;color:var(--ojp-color-muted);font-size:14px}
+.ocl-lab .ocl-workbar-menu>summary{list-style:none}
+.ocl-lab .ocl-workbar-menu>summary::-webkit-details-marker{display:none}
 .ocl-lab .ocl-workbar-menu>summary::after{content:'⌄'}
+.ocl-lab .ocl-tool-label--compact{display:none}
 .ocl-lab .ocl-workbar-menu>div{position:absolute;inset-inline-end:0;top:calc(100% + 8px);width:280px;max-width:calc(100vw - 32px);padding:8px;display:grid;gap:4px;z-index:30;background:var(--ojp-color-elevated);border:1px solid var(--ojp-color-line);border-radius:12px;box-shadow:var(--ojp-shadow)}
 .ocl-lab .ocl-workbar-menu>div :is(button,a){justify-content:start;text-align:left;width:100%}
 .ocl-lab .ocl-datasets{margin-block:24px;padding-block:24px;border-block:1px solid var(--ojp-color-line);display:grid;grid-template-columns:1fr 1fr;gap:24px}
@@ -27,7 +31,7 @@
 .ocl-lab .ocl-dataset-row-main{min-width:0;flex:1}
 .ocl-lab .ocl-dataset-row-main strong{display:block;font-size:14px;overflow-wrap:anywhere}
 .ocl-lab .ocl-dataset-row-main span{display:block;font-size:12px;color:var(--ojp-color-muted);overflow-wrap:anywhere}
-.ocl-lab .ocl-cells{display:grid;gap:24px;min-width:0}
+.ocl-lab .ocl-cells{display:grid;gap:8px;min-width:0}
 .ocl-lab .ocl-cell{min-width:0;background:var(--ojp-color-surface);border:1px solid var(--ojp-color-line);border-radius:12px;overflow:clip}
 .ocl-lab .ocl-cell:focus-within{border-color:var(--ojp-color-primary)}
 .ocl-lab .ocl-cell-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;padding:12px 16px;border-bottom:1px solid var(--ojp-color-line)}
@@ -48,7 +52,8 @@
 .ocl-lab .ocl-output .ocl-stderr{color:var(--ojp-color-danger)}
 .ocl-lab .ocl-output-tools{display:flex;justify-content:end;padding:8px 16px;border-top:1px solid var(--ojp-color-line)}
 .ocl-lab .ocl-output-tools:has(+.ocl-output:empty){display:none}
-.ocl-lab .ocl-cell-insert{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;min-height:48px;margin-block:8px}
+.ocl-lab .ocl-cell-insert{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;min-height:32px;margin:0}
+.ocl-lab footer.ocl-cell-insert{margin-block-start:8px}
 .ocl-lab .ocl-cell-insert:has(button:focus-visible){outline:2px solid var(--ojp-color-primary);outline-offset:2px}
 .ocl-lab .ocl-stdin{display:grid;gap:8px;margin:12px 0;padding:16px;border-inline-start:3px solid var(--ojp-color-primary);background:var(--ojp-color-accent-bg)}
 .ocl-lab .ocl-stdin input{min-width:0;max-width:100%}
@@ -71,7 +76,7 @@
 .ocl-lab .ocl-ace-host{width:100%;min-width:0;min-height:160px;border:0;font:14px/24px var(--ojp-font-mono)}
 .ocl-lab.ocl-lab--wide{max-width:none}
 @container notebook (max-width:1023px){.ocl-lab .ocl-cell:has(.ocl-debug-panel){display:block}.ocl-lab .ocl-cell:has(.ocl-debug-panel)>.ocl-debug-panel{border-inline-start:0;border-top:1px solid var(--ojp-color-line)}.ocl-lab .ocl-datasets{grid-template-columns:1fr}}
-@container notebook (max-width:767px){.ocl-lab .ocl-toolbar h1{font-size:24px;line-height:32px}.ocl-lab .ocl-notebook-identity{flex-basis:100%}.ocl-lab .ocl-debug-panel{padding:12px}.ocl-lab .ocl-cell-toolbar{padding:8px}.ocl-lab .ocl-cell-label{flex-basis:100%}.ocl-lab .ocl-status{margin-inline:0;flex-basis:100%}.ocl-lab .ocl-execution-line{gap:8px}}
+@container notebook (max-width:767px){.ocl-lab .ocl-toolbar h1{font-size:20px;line-height:28px;word-break:keep-all}.ocl-lab .ocl-notebook-identity{flex-basis:100%}.ocl-lab .ocl-notebook-actions{margin-inline-start:0;gap:6px}.ocl-lab .ocl-notebook-actions>.ojp-button,.ocl-lab .ocl-workbar-menu>summary{padding-inline:6px}.ocl-lab .ocl-tool-label--full{display:none}.ocl-lab .ocl-tool-label--compact{display:inline}.ocl-lab :is(button.ojp-button,a.ojp-button,.ocl-workbar-menu>summary){min-height:44px;min-width:44px}.ocl-lab .ocl-debug-panel{padding:12px}.ocl-lab .ocl-cell-toolbar{padding:8px}.ocl-lab .ocl-cell-label{flex-basis:100%}.ocl-lab .ocl-status{margin-inline:0;flex-basis:100%}.ocl-lab .ocl-execution-line{gap:8px}}
 
 /* Memory picture: frames (left) and objects (right) joined by arrows. */
 .ocl-mem {

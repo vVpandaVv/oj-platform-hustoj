@@ -1,0 +1,1715 @@
+{
+ "id": "learning-materials",
+ "title": "학습자료 (Learning Materials)",
+ "version": "1.4.2",
+ "kind": "addon",
+ "source": "learning-materials",
+ "mainFile": "learning-materials.php",
+ "summary": "교사가 수업 파일과 Google 공유 링크를 보호 저장소에 올려 전체 또는 그룹에 공개 기간과 함께 공유하고, 학생이 권한 확인 스트림·Google 뷰어로 미리 보거나 내려받는 OJ Platform 애드온.",
+ "updated": "2026-12-07",
+ "chapters": {
+  "concept": [
+   {
+    "h3": "목적"
+   },
+   {
+    "p": "학습자료(`learning-materials`)는 교사가 수업 파일(PDF·PPT·Word·Excel·TXT·CSV·이미지, 파일당 50MB)과 Google 문서·시트·슬라이드·Drive 공유 링크를 올려 전체 또는 특정 그룹에 공유하고, 학생이 사이트 안에서 미리 보거나 내려받게 하는 OJ Platform 애드온이다. 파일은 웹에서 직접 열 수 없는 보호 저장소(`wp-content/learning-materials-private`)에 무작위 이름으로 저장하고, 모든 열람·다운로드는 권한을 다시 확인하는 PHP 스트림을 거친다."
+   },
+   {
+    "p": "해결하는 문제: ① 수업 자료를 WordPress 미디어 라이브러리(공개 URL)에 올리면 그룹 밖 사용자도 주소만 알면 열 수 있다는 문제, ② 오피스 문서를 학생 브라우저에서 바로 보기 어렵다는 문제(서명된 10분 임시 링크 + Google 뷰어), ③ 공개 기간·초안·보관과 같은 게시 관리와 학교별(D-013) 편집 권한 분리, ④ 다른 애드온(수업 도구 등)과 평가에서 자료를 고를 수 있게 하는 플랫폼 활동·작업공간·참여 자원 계약."
+   },
+   {
+    "h3": "사용자와 역할"
+   },
+   {
+    "table": {
+     "head": [
+      "사용자",
+      "애드온 권한(키)",
+      "기본 단계",
+      "하는 일"
+     ],
+     "rows": [
+      [
+       "교사",
+       "학습자료 관리 (`learning_materials_manage`)",
+       "educator",
+       "자료 올리기·편집·삭제, 그룹·공개 기간 지정, 평가 공유 내려받기/올리기, 미리보기 진단, 초안·만료 자료 미리보기"
+      ],
+      [
+       "학생",
+       "학습자료 열람 (`learning_materials_view`)",
+       "learner",
+       "볼 수 있는 자료 목록·검색·상세 미리보기·다운로드·챗봇 질문"
+      ],
+      [
+       "공동 편집자",
+       "관리 권한 + 플랫폼 공유 패널에서 지정",
+       "-",
+       "다른 교사의 자료 편집·삭제(D-013 `canEditShared`)"
+      ],
+      [
+       "게스트",
+       "없음",
+       "-",
+       "페이지 접근 불가. 예외: Google 뷰어가 가져가는 서명 임시 링크(`admin_post_nopriv_learning_materials_preview_file`)"
+      ]
+     ],
+     "caption": "권한은 `Support\\Capabilities`가 `AddonCapabilityKeyV1::wordpress()`로 확인한다. 자동 부여 없음(D-012)."
+    }
+   },
+   {
+    "h3": "범위(포함·제외)"
+   },
+   {
+    "h4": "포함"
+   },
+   {
+    "ul": [
+     "자료 등록·편집·삭제(파일 또는 Google 링크 중 하나), 제목(200자)·설명(4000자)·분류(120자)·태그(최대 10개, 각 40자)·상단 고정",
+     "공개 상태 초안/공개/보관과 공개 시작·종료 일시(사이트 시간대 입력, UTC 저장) → 파생 상태 공개 예정·공개 종료",
+     "볼 수 있는 그룹 지정(없으면 전체 공개), 교사가 담당하는 그룹만 선택 가능",
+     "교사 목록(20개/쪽)·학생 목록(12개/쪽), 검색·형식·분류·태그·그룹·상태 필터, 권한 반영 건수",
+     "상세 화면: PDF·TXT·CSV iframe, 이미지, 오피스·Google은 Google 뷰어, 새 창 보기·다운로드(HTTP Range 지원)",
+     "관리자 미리보기 진단(원본·임시 링크·외부 뷰어 응답), 평가 공유 파일, 활동 제공자·학습 작업공간·참여 자원·챗봇 문맥, 개인정보 데이터 선언"
+    ]
+   },
+   {
+    "h4": "제외"
+   },
+   {
+    "ul": [
+     "파일 버전 기록·이전 판 복원(교체 시 이전 파일 즉시 삭제)",
+     "열람·다운로드 기록, 진도·과제 제출",
+     "PDF·이미지·오피스 본문 텍스트 추출(챗봇은 12KB 이하 UTF-8 TXT/CSV만)",
+     "Google 문서 권한 관리(원본 서비스 권한은 사용자 책임)",
+     "REST API(모든 쓰기는 admin-post 폼)"
+    ]
+   },
+   {
+    "h3": "의존성과 요구 사항"
+   },
+   {
+    "table": {
+     "head": [
+      "항목",
+      "값",
+      "근거"
+     ],
+     "rows": [
+      [
+       "OJ Platform",
+       "매니페스트 `>=2.18.0 <3.0.0`, Addon API `^1.17`, `plugin-package.php` `oj-platform:^2.18.0`",
+       "learning-materials/src/Addon/Oj_Platform_Registration.php"
+      ],
+      [
+       "활성화 검사",
+       "`OJ_PLATFORM_VERSION` ≥ 2.18.0(1.4.2부터 패키지 요구와 같음, 이전 2.16.0), Addon API ≥ 1.17.0, `AddonActivityProviderV1` 존재. 실패 시 `wp_die`로 같은 요구 버전을 안내(1.4.1 이하는 옛 '2.3.0 / 1.4' 문구)",
+       "learning-materials/learning-materials.php"
+      ],
+      [
+       "WordPress / PHP",
+       "WP 6.6+, PHP 8.3+",
+       "learning-materials/learning-materials.php"
+      ],
+      [
+       "PHP 확장",
+       "`fileinfo`(`finfo`) 필수: 없으면 업로드·진단 실패",
+       "learning-materials/src/Materials/Material_Storage.php"
+      ],
+      [
+       "HTTPS",
+       "오피스 파일의 Google 뷰어 미리보기는 사이트가 외부에서 접근 가능한 HTTPS여야 함",
+       "learning-materials/src/Materials/Preview_Link.php"
+      ],
+      [
+       "업로드 한도",
+       "PHP `upload_max_filesize`/`post_max_size` ≥ 50MB(서버 준비 7·8단계에서 128MB)",
+       "_release-kit/guides/learning-materials.md"
+      ],
+      [
+       "선택: 그룹 게이트웨이",
+       "`contexts()`(그룹 선택·멤버 확인). 없으면 그룹 지정 자료는 관리자만 볼 수 있고 그룹 선택 목록이 빈다",
+       "learning-materials/src/Addon/Runtime_Bridge.php"
+      ],
+      [
+       "선택: 학교 게이트웨이",
+       "Addon API 1.14 `schools()`. 없으면 관리 권한 보유자 모두 편집",
+       "learning-materials/src/Materials/Material_Sharing.php"
+      ],
+      [
+       "선택: 평가 공유",
+       "`oj_assessment_share_providers_v2` 필터와 버튼 액션",
+       "learning-materials/src/Materials/Assessment_Share.php"
+      ]
+     ]
+    }
+   }
+  ],
+  "features": [
+   {
+    "h3": "기능 목록"
+   },
+   {
+    "table": {
+     "head": [
+      "ID",
+      "기능",
+      "사용자",
+      "설명",
+      "근거"
+     ],
+     "rows": [
+      [
+       "F-01",
+       "자료 올리기",
+       "교사",
+       "파일(확장자·실제 MIME·이중 확장자·50MB 검사) 또는 Google 링크 하나. 새 자료 기본 상태 초안",
+       "learning-materials/src/Http/Materials_Action_Controller.php"
+      ],
+      [
+       "F-02",
+       "자료 편집",
+       "교사(편집 자격)",
+       "메타·설정 변경, 파일↔링크 전환, 새 파일 저장 성공 후 옛 파일 삭제",
+       "learning-materials/src/Http/Materials_Action_Controller.php"
+      ],
+      [
+       "F-03",
+       "자료 삭제",
+       "교사(편집 자격)",
+       "DB 행·그룹 행 삭제, 공유 등록 해제, 파일 삭제(링크는 원본 유지)",
+       "learning-materials/src/Http/Materials_Action_Controller.php"
+      ],
+      [
+       "F-04",
+       "공개 상태·기간",
+       "교사",
+       "초안/공개/보관 + 시작·종료. 파생 상태 공개 예정·공개 종료",
+       "learning-materials/src/Materials/Material.php"
+      ],
+      [
+       "F-05",
+       "그룹 범위",
+       "교사",
+       "담당 그룹만 선택, 기존 그룹은 유지 허용. 없으면 전체 공개",
+       "learning-materials/src/Http/Materials_Action_Controller.php"
+      ],
+      [
+       "F-06",
+       "분류·태그·고정",
+       "교사",
+       "목록 정렬: 고정 → 생성일 내림차순 → ID",
+       "learning-materials/src/Materials/Material_Settings.php"
+      ],
+      [
+       "F-07",
+       "검색·필터·페이지",
+       "교사·학생",
+       "제목·설명·파일명·분류·태그 검색, 형식·분류·태그·그룹(+교사 상태) 필터, 권한 반영 건수·필터 값",
+       "learning-materials/src/Materials/Material_Catalog.php"
+      ],
+      [
+       "F-08",
+       "상세 미리보기",
+       "학생·교사",
+       "인라인 뷰어(PDF·TXT·CSV·이미지), Google 뷰어(오피스·링크), 미지원 안내",
+       "learning-materials/src/Addon/Public_Detail_Page_Handler.php"
+      ],
+      [
+       "F-09",
+       "보호 스트림",
+       "학생·교사",
+       "`learning_materials_view`/`download`, Range 206, `nosniff`, CSP `default-src 'none'`",
+       "learning-materials/src/Http/Materials_Action_Controller.php"
+      ],
+      [
+       "F-10",
+       "서명 임시 링크",
+       "Google 뷰어",
+       "HMAC-SHA256(`wp_salt('auth')`), 10분, 자료 상태·그룹 바뀌면 무효",
+       "learning-materials/src/Materials/Preview_Link.php"
+      ],
+      [
+       "F-11",
+       "미리보기 진단",
+       "교사",
+       "공개 상태·임시 링크 만료·원본 파일·로그인 없는 접근·Google 뷰어 응답 점검",
+       "learning-materials/src/Materials/Preview_Diagnostics.php"
+      ],
+      [
+       "F-12",
+       "D-013 공유",
+       "교사",
+       "새 자료를 공유 자료 `material`로 등록, 편집 화면 공유 패널, 다른 교사 자료는 '보기'만",
+       "learning-materials/src/Materials/Material_Sharing.php"
+      ],
+      [
+       "F-13",
+       "평가 공유",
+       "교사",
+       "원본 파일(32MB 이하)과 메타를 공유 파일로, 복원 시 가져온 교사의 초안",
+       "learning-materials/src/Materials/Assessment_Share.php"
+      ],
+      [
+       "F-14",
+       "활동 제공자",
+       "다른 애드온",
+       "`AddonActivityProviderV1::search`로 볼 수 있는 공개 자료 검색",
+       "learning-materials/src/Addon/Material_Activity_Provider.php"
+      ],
+      [
+       "F-15",
+       "학습 작업공간",
+       "교사",
+       "수업 활동 추가에서 `material:<id>[:g:<그룹>]` 선택",
+       "learning-materials/src/Addon/Workspace_Provider.php"
+      ],
+      [
+       "F-16",
+       "참여 자원",
+       "교사·학생",
+       "평가 허용 자료 `choices`/`resolve`/`open`/`request`",
+       "learning-materials/src/Addon/Participation_Resources.php"
+      ],
+      [
+       "F-17",
+       "챗봇 문맥",
+       "학생",
+       "목록: 전체 공개 자료 제목 최대 12개 / 상세: 설명 + 12KB 이하 UTF-8 TXT·CSV 본문",
+       "learning-materials/src/Addon/ChatContextProvider.php"
+      ],
+      [
+       "F-18",
+       "개인정보 선언",
+       "운영자",
+       "업로더 ID·제목·설명·그룹, 보관 '관리자가 자료를 삭제할 때까지'",
+       "learning-materials/src/Addon/Oj_Platform_Registration.php"
+      ],
+      [
+       "F-19",
+       "작성 이탈 경고",
+       "교사",
+       "폼 변경 후 페이지를 떠나면 `beforeunload` 경고",
+       "learning-materials/resources/js/edit-form.js"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "기능 상태와 제한"
+   },
+   {
+    "ul": [
+     "1.4.2부터 활성화 검사·실패 문구·패키지 요구가 모두 OJ Platform 2.18.0 / Addon API 1.17이다(이전 판은 검사 2.16.0, 문구 '2.3.0 / Addon API 1.4').",
+     "`resources/css/public.css`, `catalog.css`, `console.css`는 자산 묶음에 등록되지 않았다(테스트 미리보기 서버의 '이전 디자인' 비교용). 실제 화면은 `workspace.css`만 쓴다.",
+     "그룹 게이트웨이가 없으면 그룹 지정 자료를 학생이 볼 수 없다(관리자만). 그룹 이름 대신 ID가 표시될 수 있다.",
+     "Google 뷰어는 외부 서비스라 빈 응답(204)·iframe 차단이 있을 수 있다. 화면은 15초 요청 제한·재시도·새 창 링크로 대체한다.",
+     "파일 교체 시 이전 파일은 바로 지워지며 복구할 수 없다.",
+     "평가 공유 파일은 원본 32MB(33,554,432바이트) 초과 자료를 거부한다(업로드 한도 50MB보다 작음).",
+     "목록은 64행씩 키셋으로 읽으며 권한 판단을 PHP에서 하므로 자료가 매우 많으면 응답이 느려질 수 있다.",
+     "작성자·공동 편집자 제한은 플랫폼 공유 등록 자료에 적용된다. 미등록 기존 자료는 알려진 업로더만 편집하지만 업로더가 0(불명)인 자료 또는 학교 게이트웨이가 없는 환경은 기존 manage 권한 대체 동작을 유지한다. 모든 자료가 작성자만 수정 가능한 상태라고 단정하지 않는다."
+    ]
+   }
+  ],
+  "data": [
+   {
+    "h3": "데이터베이스 테이블"
+   },
+   {
+    "h4": "`{prefix}learning_materials`"
+   },
+   {
+    "table": {
+     "head": [
+      "열",
+      "타입",
+      "널",
+      "기본값",
+      "설명"
+     ],
+     "rows": [
+      [
+       "`id`",
+       "bigint(20) unsigned",
+       "아니오",
+       "AUTO_INCREMENT",
+       "자료 ID"
+      ],
+      [
+       "`title`",
+       "varchar(200)",
+       "아니오",
+       "-",
+       "제목(200자 이내)"
+      ],
+      [
+       "`description`",
+       "longtext",
+       "예",
+       "NULL",
+       "설명(4000자 이내)"
+      ],
+      [
+       "`source_url`",
+       "text",
+       "예",
+       "NULL",
+       "Google 링크의 정규화된 원본 주소. 비어 있으면 파일 자료"
+      ],
+      [
+       "`category`",
+       "varchar(120)",
+       "아니오",
+       "''",
+       "분류"
+      ],
+      [
+       "`tags_json`",
+       "text",
+       "예",
+       "NULL",
+       "태그 JSON 배열(`JSON_UNESCAPED_UNICODE`)"
+      ],
+      [
+       "`is_pinned`",
+       "tinyint(1)",
+       "아니오",
+       "0",
+       "상단 고정"
+      ],
+      [
+       "`publication_status`",
+       "varchar(16)",
+       "아니오",
+       "'published'",
+       "`draft`·`published`·`archived`(DB 기본값은 옛 자료 호환용, 새 자료는 폼 기본 초안)"
+      ],
+      [
+       "`publish_from`",
+       "datetime",
+       "예",
+       "NULL",
+       "공개 시작(UTC)"
+      ],
+      [
+       "`publish_until`",
+       "datetime",
+       "예",
+       "NULL",
+       "공개 종료(UTC), 시작보다 늦어야 함"
+      ],
+      [
+       "`storage_filename`",
+       "varchar(255)",
+       "아니오",
+       "-",
+       "보호 저장소 파일 이름(48 hex + 확장자). 링크는 ''"
+      ],
+      [
+       "`original_filename`",
+       "varchar(255)",
+       "아니오",
+       "-",
+       "올린 파일 이름(링크는 'Google 공유 링크')"
+      ],
+      [
+       "`extension`",
+       "varchar(10)",
+       "아니오",
+       "-",
+       "소문자 확장자, 링크는 `google`"
+      ],
+      [
+       "`mime_type`",
+       "varchar(150)",
+       "아니오",
+       "-",
+       "`finfo`로 확인한 실제 MIME(링크는 `text/html`)"
+      ],
+      [
+       "`file_size`",
+       "bigint(20) unsigned",
+       "아니오",
+       "-",
+       "바이트(링크 0). 스트림 시 실제 크기와 비교"
+      ],
+      [
+       "`uploaded_by_user_id`",
+       "bigint(20) unsigned",
+       "아니오",
+       "-",
+       "올린 교사(D-013 이전 자료의 작성자)"
+      ],
+      [
+       "`created_at`, `updated_at`",
+       "datetime",
+       "아니오",
+       "-",
+       "UTC(`current_time('mysql', true)`). `updated_at`은 임시 링크 서명에 포함"
+      ]
+     ],
+     "caption": "키: PRIMARY(`id`), `catalog_order`(`is_pinned`,`created_at`,`id`), `uploaded_by`(`uploaded_by_user_id`)."
+    }
+   },
+   {
+    "h4": "`{prefix}learning_material_groups`"
+   },
+   {
+    "table": {
+     "head": [
+      "열",
+      "타입",
+      "널",
+      "기본값",
+      "설명"
+     ],
+     "rows": [
+      [
+       "`id`",
+       "bigint(20) unsigned",
+       "아니오",
+       "AUTO_INCREMENT",
+       "행 ID(그룹 표시 순서)"
+      ],
+      [
+       "`material_id`",
+       "bigint(20) unsigned",
+       "아니오",
+       "-",
+       "자료 ID(FK 제약 없음)"
+      ],
+      [
+       "`group_id`",
+       "varchar(160)",
+       "아니오",
+       "-",
+       "플랫폼 그룹 문맥 ID"
+      ]
+     ],
+     "caption": "키: PRIMARY(`id`), UNIQUE `material_group`(`material_id`,`group_id`), `material_id`. 행이 없으면 전체 공개."
+    }
+   },
+   {
+    "p": "소유·정리: 두 테이블과 파일은 이 플러그인이 소유한다. 자료 삭제 때 행과 파일을 지우고, 플러그인 삭제 때 테이블 DROP과 보호 폴더 전체 삭제. 생성·수정은 트랜잭션 안에서 자료 행과 그룹 행을 함께 바꾸고, 실패하면 새로 저장한 파일을 지운다(테스트 `file-formats.php`, `group-labels.php` 등에서 확인)."
+   },
+   {
+    "h3": "옵션·설정"
+   },
+   {
+    "table": {
+     "head": [
+      "이름",
+      "타입",
+      "기본값",
+      "뜻"
+     ],
+     "rows": [
+      [
+       "`learning_materials_db_version`",
+       "string",
+       "현재 버전",
+       "`plugins_loaded`(12)에서 값이 버전과 다르거나 테이블이 없으면 `dbDelta` 재실행"
+      ]
+     ]
+    }
+   },
+   {
+    "p": "설정 화면은 없다. 메뉴 표시·권한 단계는 플랫폼 콘솔에서, 업로드 한도는 서버 PHP 설정으로 정한다."
+   },
+   {
+    "h3": "메타·임시 데이터"
+   },
+   {
+    "table": {
+     "head": [
+      "종류",
+      "위치",
+      "수명",
+      "설명"
+     ],
+     "rows": [
+      [
+       "보호 저장소",
+       "`wp-content/learning-materials-private/`",
+       "자료 삭제·플러그인 삭제",
+       "디렉터리 0750, 파일 0640. 최초 사용 시 `index.php`(404), `.htaccess`(`Require all denied`), `web.config`(Deny) 생성"
+      ],
+      [
+       "평가 공유 임시 파일",
+       "`learning-materials-private/.import-<40hex>`",
+       "요청 안",
+       "0600으로 쓰고 검사 후 최종 이름으로 `rename`, 실패 시 삭제. 플랫폼 롤백 훅에 삭제 등록"
+      ],
+      [
+       "서명 임시 링크",
+       "URL `expires`, `signature`, `manager_preview`",
+       "10분",
+       "DB 저장 없음"
+      ],
+      [
+       "post meta / transient",
+       "없음",
+       "-",
+       "-"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "JSON 스키마"
+   },
+   {
+    "h4": "`tags_json`"
+   },
+   {
+    "code": "[\"알고리즘\", \"정렬\"]   // 문자열만, 공백 제거·중복 제거, 최대 10개, 각 40자"
+   },
+   {
+    "h4": "저장 폼 요청 (POST `admin-post.php`, action `learning_materials_save`)"
+   },
+   {
+    "code": "_wpnonce (learning_materials_save), material_id?, title, description,\nfile? (multipart) | source_url?,      // 둘 중 하나만\ncategory, tags (\"a, b\"), publication_status (draft|published|archived),\npublish_from / publish_until (\"YYYY-MM-DDTHH:MM\", 사이트 시간대, 빈 값 = 제한 없음),\nis_pinned (\"1\"), group_ids[] , lmt_list[q|type|category|tag|group|status|lmt_page] (목록 복귀용)\n→ 성공: 302 /oj-console/addons/learning-materials?lmt_notice=created|saved\n→ 실패: 302 …/new 또는 …/{id}/edit?lmt_error=<문구>"
+   },
+   {
+    "h4": "미리보기 링크 응답 (`learning_materials_preview_link`)"
+   },
+   {
+    "code": "요청: POST nonce(learning_materials_preview), material_id\n성공: {\"success\":true,\"data\":{\"viewer_url\":\"https://docs.google.com/gview?embedded=true&url=<서명 URL>\",\"expires_at\":1765000000}}\n      Google 링크 자료: {\"viewer_url\":\"https://docs.google.com/document/d/<id>/preview\"}\n실패: 403 요청 확인 불가 / 404 미리보기 불가 / 400 HTTPS 필요"
+   },
+   {
+    "h4": "진단 응답 (`learning_materials_diagnose`)"
+   },
+   {
+    "code": "{\"success\":true,\"data\":{\"checked_at\":\"ISO8601\",\"checks\":[\n  {\"label\":\"공개 상태\",\"status\":\"ok|warning|error\",\"message\":\"...\"},\n  {\"label\":\"기존 임시 링크\"…}, {\"label\":\"원본 파일\"…}, {\"label\":\"뷰어\"|\"미리보기 주소\"…},\n  {\"label\":\"로그인 없는 파일 접근\"…}, {\"label\":\"Google 뷰어\"…} ]}}"
+   },
+   {
+    "h4": "Google 링크 정규화"
+   },
+   {
+    "table": {
+     "head": [
+      "입력",
+      "저장 `source_url`",
+      "뷰어 URL"
+     ],
+     "rows": [
+      [
+       "`docs.google.com/{document|spreadsheets|presentation}/d/<id>/…`",
+       "`…/d/<id>/edit`",
+       "문서·시트 `/preview`, 슬라이드 `/embed`"
+      ],
+      [
+       "`docs.google.com/…/d/e/<id>/…`(웹 게시)",
+       "문서·슬라이드 `/pub`, 시트 `/pubhtml`",
+       "문서 `/pub?embedded=true`, 시트 `/pubhtml`, 슬라이드 `/embed`"
+      ],
+      [
+       "`drive.google.com/file/d/<id>/…`, `/open?id=<id>`",
+       "`/file/d/<id>/view`",
+       "`/file/d/<id>/preview`"
+      ],
+      [
+       "시트 `gid`, 공통 `resourcekey`",
+       "쿼리로 보존",
+       "쿼리로 보존"
+      ]
+     ],
+     "caption": "https만, 사용자·비밀번호·포트 금지, 2048자 이하. 그 외 주소는 거부."
+    }
+   },
+   {
+    "h4": "평가 공유 정의"
+   },
+   {
+    "code": "definition = {\"title\",\"description\",\"category\",\"tags\":[…],\"original_filename\",\"source_url\"}\nfiles = {\"original\": <바이트>}   // 파일 자료만, 링크 자료는 빈 배열\n작업공간 참조: material:<id> 또는 material:<id>:g:<그룹>"
+   },
+   {
+    "h4": "참여 자원 descriptor"
+   },
+   {
+    "code": "파일 자원:\n{\"source\":\"learning-materials\",\"kind\":\"material\",\"id\":\"<양의 정수>\",\"revision\":\"<SHA-256>\",\"operations\":[\"view\",\"download\"],\"title\":\"<제목>\",\"url\":\"/oj-addons/learning-materials/<id>\"}\nGoogle 링크는 operations=[\"view\"]만 제공한다. 평가에서 허용할 operations는 원래 목록의 비어 있지 않은 부분집합이다.\nresolve/open/request의 resource 응답은 source·kind·id·revision·operations이며 title·url은 응답의 별도 필드이다."
+   },
+   {
+    "ul": [
+     "자원 판은 자료 모델 전체와 정렬한 그룹 목록의 JSON을 SHA-256으로 계산한다. 공개 상태·기간·공유 범위 또는 자료 변경 후에도 예전 판으로 계속 열 수 있는 계약이 아니다. `open`·`request`는 판 일치를 요구하고, `resolve`도 판을 전달했으면 검사한다. 불일치 시 409 '학습자료의 공개 판이나 공유 범위가 바뀌었습니다. 평가에서 자료를 다시 확인하세요.'를 반환한다.",
+     "모든 조회는 현재 로그인 사용자 일치·view 권한과 자료 공개 가능 상태·열람 범위를 다시 검사한다. choices는 추가로 콘솔 접근 권한을 요구하며 limit 1~100(기본20), 18자리 이하 양의 정수 cursor를 사용한다. 내부 64행 조회와 최대4096행 탐색 한도로 다음 위치를 반환할 수 있으므로 한 응답을 전체 자료라고 간주하지 않는다.",
+     "`request`는 GET/HEAD만 확인한다. 같은 자료 번호의 상세 경로(addon.learning_materials.show)와 learning_materials_view/download만 허용 후보이며, Google 링크 다운로드 및 평가가 선택하지 않은 작업은 거부한다. 허용 자료 등록이 원본 자료의 열람·편집 권한을 추가로 부여하지 않는다."
+    ]
+   }
+  ],
+  "code": [
+   {
+    "h3": "파일 구조"
+   },
+   {
+    "code": "learning-materials/\n├─ learning-materials.php        상수, 오토로더, Plugin::boot, 평가 공유 필터, 활성화 검사\n├─ plugin-package.php            id·version·requires\n├─ uninstall.php                 테이블 DROP, 옵션·보호 폴더 삭제\n├─ resources/css/workspace.css   등록된 유일한 CSS (public/catalog/console.css는 미등록)\n├─ resources/js/preview.js       Google 뷰어 요청·재시도·진단 UI\n├─ resources/js/edit-form.js     이탈 경고\n├─ src/Core/        Autoloader, Plugin\n├─ src/Database/    Installer (dbDelta)\n├─ src/Support/     Capabilities\n├─ src/Http/        Materials_Action_Controller, Preview_Diagnostics_Controller\n├─ src/Materials/   Material, Repository, Storage, Settings, Catalog, Access, Sharing,\n│                   Google_Link, Preview_Link, Preview_Diagnostics, Assessment_Share\n├─ src/Addon/       Oj_Platform_Registration, 페이지 핸들러 4종, Material_List_Ui, Page_Response,\n│                   Runtime_Bridge, Material_Activity_Provider, Workspace_Provider,\n│                   Participation_Resources, ChatContextProvider\n└─ tests/           PHP·Node·PowerShell 검사 (설치 ZIP 제외)"
+   },
+   {
+    "h3": "주요 클래스·함수"
+   },
+   {
+    "table": {
+     "head": [
+      "클래스/함수",
+      "파일",
+      "책임",
+      "주요 메서드"
+     ],
+     "rows": [
+      [
+       "`Plugin`",
+       "learning-materials/src/Core/Plugin.php",
+       "부트스트랩",
+       "`boot`"
+      ],
+      [
+       "`Installer`",
+       "learning-materials/src/Database/Installer.php",
+       "테이블 생성·버전 확인",
+       "`maybe_install`, `install`"
+      ],
+      [
+       "`Oj_Platform_Registration`",
+       "learning-materials/src/Addon/Oj_Platform_Registration.php",
+       "매니페스트 등록",
+       "`register`, `manifest`"
+      ],
+      [
+       "`Material`",
+       "learning-materials/src/Materials/Material.php",
+       "행 모델, 파생 상태·형식 판정",
+       "`publication_state`, `is_available`, `type`, `is_viewable_inline`, `uses_google_viewer`, `content_type`"
+      ],
+      [
+       "`Material_Repository`",
+       "learning-materials/src/Materials/Material_Repository.php",
+       "SQL 조회·저장",
+       "`find`, `catalog_rows`, `selected_rows`, `workspace_page`, `group_ids_for`, `create`, `update`, `delete`"
+      ],
+      [
+       "`Material_Storage`",
+       "learning-materials/src/Materials/Material_Storage.php",
+       "보호 저장소 입출력·형식 검사",
+       "`store`, `store_archive`, `open`, `read`, `info`, `delete`"
+      ],
+      [
+       "`Material_Settings`",
+       "learning-materials/src/Materials/Material_Settings.php",
+       "분류·태그·상태·기간 입력 검증",
+       "`from_input`, `row`, `local_date`"
+      ],
+      [
+       "`Material_Catalog`",
+       "learning-materials/src/Materials/Material_Catalog.php",
+       "권한 반영 페이지·필터 값 계산",
+       "`listing`, `page`, `matches_search`"
+      ],
+      [
+       "`Material_Access`",
+       "learning-materials/src/Materials/Material_Access.php",
+       "열람 판단·그룹 선택지·범위 이름",
+       "`can_view`, `group_choices`, `scope_label`"
+      ],
+      [
+       "`Material_Sharing`",
+       "learning-materials/src/Materials/Material_Sharing.php",
+       "D-013 편집·범위·등록·패널",
+       "`can_edit`, `in_scope`, `register`, `forget`, `panel_html`"
+      ],
+      [
+       "`Google_Link`, `Preview_Link`, `Preview_Diagnostics`",
+       "learning-materials/src/Materials/",
+       "링크 정규화, 서명, 진단",
+       "`parse`, `signature`, `valid`, `data`, `run`"
+      ],
+      [
+       "`Materials_Action_Controller`",
+       "learning-materials/src/Http/Materials_Action_Controller.php",
+       "저장·삭제·스트림·미리보기 링크",
+       "`save`, `delete`, `view`, `download`, `preview_link`, `preview_file`, `stream`"
+      ],
+      [
+       "`Console_List_Page_Handler`, `Console_Form_Page_Handler`",
+       "learning-materials/src/Addon/",
+       "교사 목록·폼",
+       "`handle`"
+      ],
+      [
+       "`Public_List_Page_Handler`, `Public_Detail_Page_Handler`",
+       "learning-materials/src/Addon/",
+       "학생 목록·상세",
+       "`handle`"
+      ],
+      [
+       "`Material_List_Ui`",
+       "learning-materials/src/Addon/Material_List_Ui.php",
+       "머리말·필터 팝오버·페이지·배지",
+       "`filters`, `pagination`, `badges`, `list_args`, `url`"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "REST 엔드포인트"
+   },
+   {
+    "p": "해당 없음: 이 애드온은 REST 경로를 등록하지 않는다. Addon API 페이지는 GET/HTML만 지원하므로 쓰기·업로드·파일 전송은 `admin-post.php` 액션으로 처리한다. 다른 애드온은 내부 테이블이 아니라 플랫폼 통합 게이트웨이(활동 제공자)로 자료를 찾는다."
+   },
+   {
+    "h3": "AJAX·폼 액션"
+   },
+   {
+    "table": {
+     "head": [
+      "액션",
+      "메서드",
+      "nonce",
+      "권한",
+      "동작",
+      "근거"
+     ],
+     "rows": [
+      [
+       "`learning_materials_save`",
+       "POST multipart",
+       "`learning_materials_save`",
+       "관리 + (편집 시) 편집 자격 + 담당 그룹",
+       "생성/수정 후 목록으로 302",
+       "learning-materials/src/Http/Materials_Action_Controller.php"
+      ],
+      [
+       "`learning_materials_delete`",
+       "POST",
+       "`learning_materials_delete`",
+       "관리 + 편집 자격",
+       "삭제 후 `lmt_notice=deleted`",
+       "learning-materials/src/Http/Materials_Action_Controller.php"
+      ],
+      [
+       "`learning_materials_view`",
+       "GET/HEAD",
+       "없음(로그인 세션)",
+       "열람 또는 관리 + 범위 + 공개(편집자는 비공개도) + 인라인 가능 형식",
+       "inline 스트림",
+       "learning-materials/src/Http/Materials_Action_Controller.php"
+      ],
+      [
+       "`learning_materials_download`",
+       "GET/HEAD",
+       "없음",
+       "위와 같음(형식 제한 없음)",
+       "attachment 스트림, 원래 MIME",
+       "learning-materials/src/Http/Materials_Action_Controller.php"
+      ],
+      [
+       "`learning_materials_preview_link`",
+       "POST",
+       "`learning_materials_preview`(`nonce` 필드)",
+       "로그인 + 열람/관리 + 범위 + Google 뷰어 대상",
+       "JSON 뷰어 URL",
+       "learning-materials/src/Http/Materials_Action_Controller.php"
+      ],
+      [
+       "`learning_materials_preview_file`(+`nopriv`)",
+       "GET/HEAD",
+       "HMAC 서명",
+       "서명·만료(≤10분)·공개 상태(관리자 미리보기 예외)",
+       "inline 스트림(Google 뷰어용)",
+       "learning-materials/src/Http/Materials_Action_Controller.php"
+      ],
+      [
+       "`learning_materials_diagnose`",
+       "POST",
+       "`learning_materials_diagnostics`",
+       "관리",
+       "JSON 진단 결과",
+       "learning-materials/src/Http/Preview_Diagnostics_Controller.php"
+      ]
+     ]
+    }
+   },
+   {
+    "p": "권한이 없거나 자료가 없으면 스트림은 존재 여부를 숨기기 위해 항상 404 '학습자료를 찾을 수 없습니다.'를 돌려준다. 저장소 파일 크기가 DB와 다르면 404. Range가 잘못되면 416."
+   },
+   {
+    "h3": "훅·필터·플랫폼 계약"
+   },
+   {
+    "table": {
+     "head": [
+      "종류",
+      "이름",
+      "설명"
+     ],
+     "rows": [
+      [
+       "액션",
+       "`oj_platform_register_addons`",
+       "`$gateway->register('learning-materials', manifest)`"
+      ],
+      [
+       "Addon API",
+       "`manifest(namespace: 'learning_materials', …, '>=2.18.0 <3.0.0', '^1.17', '학습자료 공유 애드온', 'learning-materials/addon-api-v1')`",
+       ""
+      ],
+      [
+       "권한",
+       "`learning_materials_manage`('학습자료 관리', educator), `learning_materials_view`('학습자료 열람', learner)",
+       ""
+      ],
+      [
+       "콘솔 페이지",
+       "`/oj-console/addons/learning-materials`, `/new`, `/{material_id}/edit`",
+       "관리 권한, 자산 `console_assets`(workspace.css + edit-form.js)"
+      ],
+      [
+       "공개 페이지",
+       "`/oj-addons/learning-materials`, `/{material_id}`",
+       "열람 권한, 자산 `public_assets`(workspace.css + preview.js)"
+      ],
+      [
+       "메뉴",
+       "콘솔 '학습자료'(classes, 75), 학생 '학습자료'(classes, 60, learner)",
+       ""
+      ],
+      [
+       "통합",
+       "`activityProvider('addon.learning_materials.activity_provider')`, `privacyData(...)`",
+       "`AddonIntegrationManifestBuilderV1`일 때"
+      ],
+      [
+       "작업공간·참여",
+       "`registerLearningWorkspace('학습자료', …)`, `registerParticipationResources(…)`",
+       "있을 때만"
+      ],
+      [
+       "챗봇",
+       "`chatContextProvider('addon.learning_materials.chat', [show, index])`",
+       ""
+      ],
+      [
+       "onReady",
+       "`Runtime_Bridge::connect`, `Participation_Resources::connect`",
+       "상태 `accepted`"
+      ],
+      [
+       "필터",
+       "`oj_assessment_share_providers_v2`",
+       "공급자 `learning-materials`"
+      ],
+      [
+       "플랫폼 액션 호출",
+       "`oj_assessment_share_upload_button`, `oj_assessment_share_download_button`, `oj_assessment_share_plan_file`, `oj_assessment_share_on_rollback`",
+       "공유 버튼·파일 계획·롤백"
+      ],
+      [
+       "WordPress",
+       "`init`(텍스트 도메인), `plugins_loaded`(12, `maybe_install`), `register_activation_hook`",
+       ""
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "권한 검사"
+   },
+   {
+    "table": {
+     "head": [
+      "권한·자격",
+      "허용 행동",
+      "검사 위치"
+     ],
+     "rows": [
+      [
+       "관리(`_manage`)",
+       "콘솔 3화면, 저장·삭제, 진단, 평가 공유, 초안·만료 자료 열람(편집 자격 있을 때)",
+       "`Capabilities::can_manage`, `require_manage`, 콘솔 페이지 정의"
+      ],
+      [
+       "열람(`_view`)",
+       "학생 목록·상세, 스트림, 미리보기 링크, 활동·작업공간·참여 자원",
+       "페이지 정의, `stream`, `Workspace_Provider`"
+      ],
+      [
+       "편집 자격(D-013)",
+       "등록된 자료는 플랫폼 canEditShared의 작성자·공동 편집 자격. 미등록 자료는 업로더가 알려져 있으면 본인만, 업로더 0이면 manage 권한 대체. 학교 게이트웨이가 없을 때도 기존 manage 권한 대체. 호출자는 manage 권한을 별도 검사",
+       "`Material_Sharing::can_edit` 및 저장·삭제·평가 공유 호출부. 게이트웨이 예외는 거부"
+      ],
+      [
+       "열람 범위",
+       "그룹 멤버(`participate`), 관리자는 범위 안이면 그룹 무관, 그룹 없으면 학교 범위",
+       "`Material_Access::can_view`"
+      ],
+      [
+       "담당 그룹",
+       "저장 시 고를 수 있는 그룹",
+       "`assert_managed_groups` ← `listTeachingContexts`"
+      ],
+      [
+       "콘솔 접근(`oj_access_console`)",
+       "작업공간·참여 자원 `choices`",
+       "`Workspace_Provider`, `Participation_Resources`"
+      ]
+     ]
+    }
+   }
+  ],
+  "flows": [
+   {
+    "h3": "교사 흐름"
+   },
+   {
+    "ol": [
+     "콘솔 **수업 › 학습자료**(`/oj-console/addons/learning-materials`): 표(제목·형식 배지·상태 배지, 공개 범위, 크기, 올린 날, 작업).",
+     "**자료 올리기** → `/new` 폼: 자료 내용(제목·설명·파일 또는 Google 공유 링크) → 분류와 태그 → 공개와 접근 범위(상태·공개 시작·종료·상단 고정, 볼 수 있는 그룹) → **올리기**.",
+     "`admin-post.php?action=learning_materials_save` 처리: 검증 → 파일 저장 → 트랜잭션으로 행·그룹 저장 → 공유 등록 → 목록에 '학습자료를 등록했습니다'.",
+     "행의 **편집** → `/{id}/edit`(공유 패널 함께 표시) → **저장**. 파일을 바꾸면 새 파일 저장 후 옛 파일 삭제.",
+     "행의 **삭제** → 확인창('…을(를) 삭제할까요? 파일까지 지워지며 되돌릴 수 없습니다.' / 링크는 'Google 원본은 유지됩니다.') → 삭제.",
+     "제목을 눌러 상세 화면에서 미리보기를 확인하고, 안 보이면 **관리자 미리보기 진단 › 진단 실행**.",
+     "평가 공유: 머리말의 업로드 버튼, 행의 다운로드 버튼. 수업에 연결: 수업 편집의 활동 추가 → 학습자료."
+    ]
+   },
+   {
+    "h3": "학생 흐름"
+   },
+   {
+    "ol": [
+     "메뉴 **학습자료**(`/oj-addons/learning-materials`): 카드 목록(형식, 제목, 배지, 설명, 크기, '열기 →'), 총 개수.",
+     "검색어 입력 또는 **필터** 팝오버(형식·분류·태그·그룹)로 좁힌다. 적용 중인 필터는 칩으로 보이고 눌러 해제.",
+     "카드 → 상세(`/{id}`): 본문 영역에 미리보기, 오른쪽 '자료 정보'(형식·공개 범위·크기·배지·설명).",
+     "오피스·Google 자료는 `preview.js`가 미리보기 링크를 요청해 iframe을 띄운다. 실패·지연 시 **다시 시도**, **새 창에서 보기**.",
+     "**다운로드 (크기)** 또는 **Google에서 열기**. 돌아가기 링크는 검색 조건을 유지한다."
+    ]
+   },
+   {
+    "h3": "운영자 흐름"
+   },
+   {
+    "ol": [
+     "서버 준비 1~12단계(업로드 한도 128MB 포함) 후 ZIP 업로드·활성화. 활성화가 테이블을 만든다.",
+     "`/oj-console/roles`에서 교사에게 자료 관리, 학생에게 자료 열람 권한.",
+     "웹 서버가 `wp-content/learning-materials-private`에 쓸 수 있는지, `.htaccess`가 듣지 않는 nginx라면 해당 경로 직접 접근을 막는지 확인(파일 이름은 무작위 48자라 추측 불가하지만 차단 권장 — 추정).",
+     "오피스 미리보기가 필요하면 사이트를 외부에서 접근 가능한 HTTPS로 운영."
+    ]
+   },
+   {
+    "h3": "상태 전이"
+   },
+   {
+    "table": {
+     "head": [
+      "상태",
+      "뜻",
+      "들어오는 조건",
+      "나가는 전이"
+     ],
+     "rows": [
+      [
+       "`draft` 초안",
+       "학생 비공개, 편집자만 미리보기",
+       "새 자료 폼 기본, 평가 공유 복원",
+       "→ published, → archived"
+      ],
+      [
+       "`published` 공개(저장값)",
+       "기간 조건에 따라 아래 세 상태 중 하나",
+       "교사 선택",
+       "→ draft, → archived"
+      ],
+      [
+       "`scheduled` 공개 예정(파생)",
+       "`publish_from` > 현재",
+       "공개 + 시작 일시 미래",
+       "시간 경과 → published"
+      ],
+      [
+       "`published` 공개 중(파생)",
+       "학생 열람 가능",
+       "시작 ≤ 현재 < 종료",
+       "종료 일시 도달 → expired"
+      ],
+      [
+       "`expired` 공개 종료(파생)",
+       "학생 비공개",
+       "`publish_until` ≤ 현재",
+       "기간 수정 → published/scheduled"
+      ],
+      [
+       "`archived` 보관",
+       "학생 비공개, 목록(교사)에 남음",
+       "교사 선택",
+       "→ draft, → published"
+      ]
+     ]
+    }
+   },
+   {
+    "code": "draft ⇄ published ⇄ archived\n          │\n          ├─ now < from      → scheduled (공개 예정)\n          ├─ from ≤ now < until → 공개 중 (학생에게 보임)\n          └─ until ≤ now     → expired (공개 종료)\n※ 삭제는 어느 상태에서나 가능(영구)"
+   }
+  ],
+  "ui": [
+   {
+    "h3": "화면 목록"
+   },
+   {
+    "table": {
+     "head": [
+      "화면",
+      "사용자",
+      "D-015 틀(T1~T9,S1~S3)",
+      "경로/진입점",
+      "근거"
+     ],
+     "rows": [
+      [
+       "학습자료 관리 목록",
+       "교사",
+       "T1",
+       "`/oj-console/addons/learning-materials`",
+       "learning-materials/src/Addon/Console_List_Page_Handler.php"
+      ],
+      [
+       "자료 올리기",
+       "교사",
+       "T8",
+       "`/oj-console/addons/learning-materials/new`",
+       "learning-materials/src/Addon/Console_Form_Page_Handler.php"
+      ],
+      [
+       "자료 편집",
+       "교사",
+       "T8",
+       "`/oj-console/addons/learning-materials/{id}/edit`",
+       "learning-materials/src/Addon/Console_Form_Page_Handler.php"
+      ],
+      [
+       "학습자료 목록",
+       "학생",
+       "S3",
+       "`/oj-addons/learning-materials`",
+       "learning-materials/src/Addon/Public_List_Page_Handler.php"
+      ],
+      [
+       "자료 상세",
+       "학생·교사",
+       "S3",
+       "`/oj-addons/learning-materials/{id}`",
+       "learning-materials/src/Addon/Public_Detail_Page_Handler.php"
+      ],
+      [
+       "필터 팝오버",
+       "교사·학생",
+       "T1 보조",
+       "작업줄 '필터'",
+       "learning-materials/src/Addon/Material_List_Ui.php"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "화면별 구조"
+   },
+   {
+    "h4": "학습자료 관리 목록 (T1)"
+   },
+   {
+    "code": "┌ 학습자료 · 수업에 사용할 파일과 공유 링크를 관리합니다.  [평가 업로드] [자료 올리기] ┐\n├ 자료 검색 [제목·설명·태그 검색   ] [검색] [필터]   총 12개 / 칩: 형식: PDF ×       ┤\n│ 제목              │ 공개 범위        │ 크기   │ 올린 날  │ 작업                  │\n│ 1주차 PDF [PDF][고정][공개][#정렬] │ 전체 공개 │ 1.2 MB │ … │ [평가 다운로드][편집][삭제] │\n│ 남의 자료 [PPTX]  │ 1-2반            │ …      │ …        │ [보기] 다른 교사 자료   │\n└ 이전  2 / 3  다음 ──────────────────────────────────────────────────────────┘"
+   },
+   {
+    "p": "빈 상태: '표시할 학습자료가 없습니다 / 자료를 등록하거나 검색 조건을 변경해 주세요.' + '자료 올리기'. 오류는 `ojp-notice--danger`(role=alert). 성공 알림은 개수 자리(role=status)에 표시."
+   },
+   {
+    "h4": "자료 올리기·편집 (T8)"
+   },
+   {
+    "code": "┌ ‹ 학습자료 │ 자료 올리기 (편집 시: 자료 편집 + 현재 제목) ┐\n│ (저장하지 못했습니다: 오류 문구)                         │\n│ ■ 자료 내용   제목* / 설명 / 파일(형식·50MB 안내) / Google 공유 링크 │\n│ ■ 분류와 태그 분류(예: 정보 / 인공지능) / 태그(쉼표로 구분 · 최대 10개) │\n│ ■ 공개와 접근 범위                                        │\n│   공개 설정: 상태[초안▼] 공개 시작[ ] 공개 종료[ ] (사이트 시간대: Asia/Seoul) ☐ 목록 상단에 고정 │\n│   볼 수 있는 그룹: ☐1-1 ☐1-2 … (아무것도 고르지 않으면 모든 사용자에게 보입니다.) │\n├ [취소]                                      [올리기/저장] ┤\n└ (편집 시) 자료 공동 편집: 플랫폼 공유 패널 ──────────────┘"
+   },
+   {
+    "p": "권한 없음: '고칠 수 없는 학습자료입니다'(403), 없음: '학습자료를 찾을 수 없습니다 / 이미 삭제됐거나 주소가 바뀌었습니다.'(404)."
+   },
+   {
+    "h4": "학생 목록 (S3)"
+   },
+   {
+    "code": "┌ 학습자료 · 열람할 수 있는 수업 자료를 찾아보세요. ┐\n├ 자료 검색 [        ] [검색] [필터]   총 8개        ┤\n│ ┌PDF┐ 제목                         열기 → │  .lmt-card\n│ └───┘ [분류][#태그] 설명…  1.2 MB          │\n└ 이전 1 / 2 다음 ─────────────────────────────┘"
+   },
+   {
+    "h4": "자료 상세 (S3)"
+   },
+   {
+    "code": "┌ ‹ 학습자료 │ 제목 / 공개 범위            [새 창에서 보기] [다운로드 (1.2 MB)] ┐\n├──────────────────────────────────────┬──────────────────┤\n│ 미리보기 (iframe / 이미지 / Google 뷰어) │ 자료 정보          │\n│ 상태 문구(aria-live)                  │ 형식·공개 범위·크기 │\n│ [다시 시도] [새 창에서 보기] [다운로드] │ 배지, 설명          │\n│                                       │ ▶ 관리자 미리보기 진단 │\n└──────────────────────────────────────┴──────────────────┘"
+   },
+   {
+    "h3": "공통 컴포넌트와 상태"
+   },
+   {
+    "table": {
+     "head": [
+      "컴포넌트",
+      "클래스",
+      "쓰는 곳"
+     ],
+     "rows": [
+      [
+       "작업면",
+       "`ojp-workspace` `--list`/`--editor`/`--document`, `__header`, `__toolbar`, `__body`, `__main`, `__inspector`, `__footer`",
+       "모든 화면"
+      ],
+      [
+       "표",
+       "`ojp-table-wrap`(role=region, tabindex 0), `ojp-table`, 숨긴 caption",
+       "교사 목록"
+      ],
+      [
+       "배지",
+       "`ojp-status-badge` `--neutral`/`--success`",
+       "형식·상태·분류·태그·전체 공개"
+      ],
+      [
+       "폼",
+       "`ojp-field`, `ojp-input`, `ojp-textarea`, `ojp-select`, `ojp-fieldset`, `ojp-toggle-row`, `ojp-field-help`, `data-ojp-native-form`",
+       "올리기·편집"
+      ],
+      [
+       "확인",
+       "`data-ojp-confirm`, `data-ojp-confirm-label`(플랫폼 확인창)",
+       "삭제"
+      ],
+      [
+       "팝오버",
+       "`<div popover id=\"lmt-filter-panel\">`",
+       "필터"
+      ],
+      [
+       "빈 상태",
+       "`ojp-empty-state`",
+       "목록·404"
+      ],
+      [
+       "카드",
+       "`lmt-card`, `__format`, `__body`, `__open`",
+       "학생 목록"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "넓은 화면·휴대폰"
+   },
+   {
+    "p": "`workspace.css`의 중단점은 1023px과 767px이다. 넓은 화면에서 상세는 본문 + 오른쪽 정보 열, 교사 목록은 표. 1023px 이하에서 상세 정보 열이 본문 아래로 내려간다. 767px 이하(390px 기준)에서 검색 입력·검색·필터 버튼을 한 줄에 두고(1.4.1), 표는 가로 스크롤 영역(`ojp-table-wrap`) 안에서 움직이며, 폼 날짜 입력은 읽을 수 있는 너비를 유지한다. 테스트 서버의 `test_width=342`로 좁은 컨테이너를 점검한다. 세부 배치 수치는 실제 배포 자산 `workspace.css`를 기준으로 한다."
+   },
+   {
+    "h3": "다크 모드"
+   },
+   {
+    "p": "`Page_Response::make()`가 `page($title, $body, 'standard', true)`로 플랫폼 화면 모드를 허용한다. 자체 색은 `--ojp-*` 토큰만 쓰도록 UI 검사가 강제한다. iframe 안의 PDF·Google 문서와 이미지는 원본 색을 유지하므로 다크 모드에서도 밝게 보일 수 있다. 이전 플랫폼(`page()` 없음)은 `html()`로 대체해 라이트로 표시된다."
+   }
+  ],
+  "ux": [
+   {
+    "h3": "UX 원칙"
+   },
+   {
+    "ul": [
+     "작업 중심(AGENT.md 6-1): 교사 첫 화면은 목록 + 주 행동 '자료 올리기'. 필터는 팝오버로 숨기고 적용 중인 값은 칩으로 보인다.",
+     "폼은 '자료 내용 → 분류와 태그 → 공개와 접근 범위' 순서, 마지막에 저장. 이탈 경고로 작성 내용 보호.",
+     "실패 시 입력 화면으로 돌아가 오류를 위에 표시하고 목록 검색 조건(`lmt_list`)을 유지한다. 자동 스크롤 없음.",
+     "존재 여부를 숨기는 404: 권한 없는 사용자에게 자료가 있다는 사실을 알리지 않는다.",
+     "미리보기 실패에 대한 대안(다시 시도·새 창·다운로드)을 항상 함께 둔다."
+    ]
+   },
+   {
+    "h3": "표준 용어 적용"
+   },
+   {
+    "table": {
+     "head": [
+      "표준 용어",
+      "이 제품에서 쓰는 곳",
+      "현재 코드 문구(다르면)"
+     ],
+     "rows": [
+      [
+       "그룹",
+       "볼 수 있는 그룹, 필터 '그룹'",
+       "-"
+      ],
+      [
+       "배포",
+       "공개 상태·그룹 지정으로 학생에게 보이게 함",
+       "\"공개\", \"전체 공개\", \"제한된 그룹 공개\""
+      ],
+      [
+       "작업본 / 배포본",
+       "초안 / 공개",
+       "\"초안\", \"공개\", \"공개 예정\", \"공개 종료\", \"보관\""
+      ],
+      [
+       "새로고침",
+       "없음(미리보기는 '다시 시도')",
+       "\"다시 시도\""
+      ],
+      [
+       "애드온 권한",
+       "학습자료 관리·열람",
+       "-"
+      ],
+      [
+       "설정 구획",
+       "설정 화면 없음",
+       "-"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "화면 문구"
+   },
+   {
+    "table": {
+     "head": [
+      "위치",
+      "문구"
+     ],
+     "rows": [
+      [
+       "목록 머리말",
+       "\"학습자료\", 교사 \"수업에 사용할 파일과 공유 링크를 관리합니다.\", 학생 \"열람할 수 있는 수업 자료를 찾아보세요.\""
+      ],
+      [
+       "검색·필터",
+       "\"자료 검색\", placeholder \"제목·설명·태그 검색\", \"자료 필터\", \"형식\", \"분류\", \"태그\", \"그룹\", \"상태\", \"전체\", \"닫기\", \"총 n개\""
+      ],
+      [
+       "형식 이름",
+       "\"PDF\", \"발표 자료\", \"문서\", \"스프레드시트\", \"텍스트\", \"이미지\", \"Google 링크\""
+      ],
+      [
+       "교사 표",
+       "\"제목\", \"공개 범위\", \"크기\", \"올린 날\", \"전체 공개\", \"보기\", \"다른 교사 자료\", \"편집\", \"삭제\""
+      ],
+      [
+       "알림",
+       "\"학습자료를 등록했습니다\", \"변경 내용을 저장했습니다\", \"학습자료를 삭제했습니다\""
+      ],
+      [
+       "폼",
+       "\"자료 올리기\"/\"자료 편집\", \"자료 내용\", \"제목\", \"설명\", \"파일\", \"PDF·PPT·Word·Excel·TXT·CSV·이미지 · 최대 50MB\", \"Google 공유 링크\", \"파일 또는 링크 중 하나를 입력하세요. 링크의 Google 공유 권한도 확인해 주세요.\", \"분류와 태그\", \"공개와 접근 범위\", \"공개 설정\", \"공개 시작\", \"공개 종료\", \"사이트 시간대: … · 기간을 비우면 제한 없음\", \"목록 상단에 고정\", \"볼 수 있는 그룹\", \"취소\", \"올리기\"/\"저장\""
+      ],
+      [
+       "상세",
+       "\"새 창에서 보기\", \"다운로드 (크기)\", \"Google에서 열기\", \"다시 시도\", \"자료 정보\", \"관리자 미리보기 진단\", \"원본·임시 링크·외부 뷰어 응답을 확인합니다.\", \"진단 실행\""
+      ],
+      [
+       "학생 카드",
+       "\"열기 →\""
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "오류·빈 상태 문구"
+   },
+   {
+    "table": {
+     "head": [
+      "상황",
+      "문구"
+     ],
+     "rows": [
+      [
+       "목록 비어 있음",
+       "교사 \"표시할 학습자료가 없습니다 / 자료를 등록하거나 검색 조건을 변경해 주세요.\", 학생 \"… / 검색 조건을 바꾸거나 나중에 다시 확인해 주세요.\" + \"필터 초기화\""
+      ],
+      [
+       "상세 없음·권한 없음",
+       "\"학습자료를 찾을 수 없습니다 / 자료가 없거나 현재 계정으로 열람할 수 없습니다. 이 경우 챗봇에도 자료가 전달되지 않습니다.\""
+      ],
+      [
+       "입력 검증",
+       "\"학습자료 제목을 입력해 주세요.\", \"제목은 200자, 설명은 4000자 이내로 입력해 주세요.\", \"파일과 Google 링크 중 하나만 입력해 주세요.\", \"파일 또는 Google 공유 링크를 입력해 주세요.\""
+      ],
+      [
+       "설정 검증",
+       "\"분류는 120자 이내로 입력해 주세요.\", \"태그는 최대 10개까지 입력할 수 있습니다.\", \"공개 기간의 날짜와 시간을 확인해 주세요.\", \"공개 종료는 시작보다 늦어야 합니다.\""
+      ],
+      [
+       "파일 검증",
+       "\"학습자료 파일 크기 제한(50MB)을 초과했습니다.\", \"이중 확장자 실행 파일은 등록할 수 없습니다.\", \"PDF·PPT·Word·Excel·TXT·CSV·이미지 파일만 등록할 수 있습니다.\", \"파일 확장자와 실제 형식이 일치하지 않습니다.\""
+      ],
+      [
+       "저장소",
+       "\"보호 학습자료 저장소를 준비하지 못했습니다.\", \"학습자료 파일을 보호 저장소로 이동하지 못했습니다.\""
+      ],
+      [
+       "Google 링크",
+       "\"Google 문서·시트·슬라이드 또는 Drive 파일 공유 링크를 입력해 주세요.\", \"지원하는 Google 문서 공유 링크가 아닙니다.\""
+      ],
+      [
+       "권한",
+       "\"이 학습자료를 고칠 권한이 없습니다. 만든 교사와 공동 편집자만 고치거나 삭제할 수 있습니다.\", \"담당하지 않는 그룹은 고를 수 없습니다. …\", \"이 작업을 수행할 권한이 없습니다.\""
+      ],
+      [
+       "미리보기",
+       "\"미리보기를 불러오지 못했습니다. Google에서 열어 주세요.\", \"자료가 보이지 않으면 Google에서 열어 주세요.\", \"Google 미리보기에는 외부에서 접근 가능한 HTTPS 주소가 필요합니다.\", \"이 형식은 미리보기를 지원하지 않습니다. …\""
+      ],
+      [
+       "스트림",
+       "\"학습자료를 찾을 수 없습니다.\"(404 텍스트)"
+      ]
+     ]
+    }
+   }
+  ],
+  "lifecycle": [
+   {
+    "h3": "설치"
+   },
+   {
+    "ol": [
+     "관리자 화면에서 `learning-materials-<버전>.zip` 업로드 → 활성화.",
+     "`learning_materials_activate()`: 플랫폼 버전·Addon API·활동 제공자 인터페이스 확인 후 `Installer::install()` — 두 테이블 `dbDelta`, `learning_materials_db_version` 기록.",
+     "보호 폴더는 첫 업로드 때 만든다. 기본 옵션·샘플 자료 없음.",
+     "플랫폼 등록은 매 요청 `oj_platform_register_addons`. 권한은 운영자가 부여."
+    ]
+   },
+   {
+    "h3": "서버 준비·설치 스크립트"
+   },
+   {
+    "p": "해당 없음: 이 제품은 전용 서버 설치 스크립트나 서버 프로그램이 없습니다. OJ Platform이 동작하는 서버(`_release-kit/guides/_server.md` A. 공통 필수 단계)에 WordPress 관리자 화면에서 ZIP을 업로드해 설치합니다."
+   },
+   {
+    "h3": "업그레이드·마이그레이션"
+   },
+   {
+    "ul": [
+     "`plugins_loaded`(우선순위 12)의 `maybe_install`이 버전 옵션 불일치 또는 테이블 없음일 때 `dbDelta`로 열을 추가한다(분류·태그·고정·공개 상태·기간·`source_url` 등이 이 방식으로 추가됨).",
+     "옛 자료는 DB 기본값 `publication_status='published'`로 공개 상태를 유지한다. 새 자료만 초안으로 시작.",
+     "데이터 변환 단계는 없다. `tests/schema-upgrade.php`가 SQLite로 열 추가·기존 자료·그룹 보존·재실행 안전성을 검사.",
+     "업데이트는 ZIP 교체로 하고 삭제하지 않는다."
+    ]
+   },
+   {
+    "h3": "비활성화"
+   },
+   {
+    "p": "비활성화 훅이 없다. 테이블·파일·옵션을 그대로 두며 크론도 없다. 비활성 중에는 플랫폼 메뉴·페이지·스트림이 모두 사라진다."
+   },
+   {
+    "h3": "삭제"
+   },
+   {
+    "table": {
+     "head": [
+      "대상",
+      "처리"
+     ],
+     "rows": [
+      [
+       "`{prefix}learning_material_groups`, `{prefix}learning_materials`",
+       "`DROP TABLE IF EXISTS`(그룹 먼저)"
+      ],
+      [
+       "옵션 `learning_materials_db_version`",
+       "삭제"
+      ],
+      [
+       "`wp-content/learning-materials-private/`",
+       "재귀 삭제(파일·보호 파일·폴더)"
+      ],
+      [
+       "남기는 것",
+       "플랫폼 공유 등록 행(플랫폼 소유), 수업·평가에 남은 참조(열면 없음 처리), Google 원본 문서"
+      ],
+      [
+       "멀티사이트",
+       "현재 사이트 접두사만 처리(사이트별 반복 없음 — 코드 확인 결과)"
+      ]
+     ]
+    }
+   },
+   {
+    "note": "`_release-kit/guides/learning-materials.md`는 삭제 시 자료·파일이 모두 지워진다는 점을 안내해야 한다. 멀티사이트 전체 정리는 구현되어 있지 않으므로 재개발 시 사이트 순회를 추가할지 결정한다."
+   }
+  ],
+  "testing": [
+   {
+    "h3": "자동 테스트"
+   },
+   {
+    "table": {
+     "head": [
+      "파일",
+      "실행",
+      "범위"
+     ],
+     "rows": [
+      [
+       "`tests/verify.ps1`",
+       "`powershell -File learning-materials/tests/verify.ps1` (`-Php`, `-Node`)",
+       "아래 PHP 검사 일괄, fileinfo·sqlite3를 검사 프로세스에만 활성화"
+      ],
+      [
+       "`tests/file-formats.php`",
+       "PHP",
+       "확장자·MIME·이중 확장자·크기, 저장 실패 시 원본·DB 유지"
+      ],
+      [
+       "`tests/google-links.php`",
+       "PHP",
+       "링크 정규화·유해 URL 차단"
+      ],
+      [
+       "`tests/catalog-settings.php`, `group-labels.php`",
+       "PHP",
+       "검색·필터·페이지·고정, 비공개 자료의 건수·필터 값 노출 방지, 시간대 변환·기간 경계"
+      ],
+      [
+       "`tests/preview-link.php`, `preview-controller.php`, `preview-diagnostics.php`",
+       "PHP",
+       "서명 위조·만료·관리자 미리보기, 컨트롤러 권한, 진단 분기(파일 누락·불일치·로그인 리디렉션·204·iframe 제한)"
+      ],
+      [
+       "`tests/activity-provider.php`, `participation-resources.php`, `chat-materials.php`, `assessment-sharing.php`",
+       "PHP",
+       "활동 목록과 스트림 권한 일치, 참여 자원, 챗봇, 평가 공유"
+      ],
+      [
+       "`tests/school-sharing.php`",
+       "PHP",
+       "D-013 편집·범위·기존 자료·이전 플랫폼"
+      ],
+      [
+       "`tests/schema-upgrade.php`",
+       "PHP + SQLite",
+       "신규 설치·업데이트·재실행"
+      ],
+      [
+       "`tests/stream-memory.php`",
+       "`php -d memory_limit=12M`",
+       "16MiB 파일 손상 없는 전송"
+      ],
+      [
+       "`tests/preview-site.php` + `http-smoke.ps1`",
+       "`D:\\php\\php.exe -d extension=php_fileinfo.dll -S 127.0.0.1:8898 learning-materials/tests/preview-site.php`",
+       "HTTP 스모크, 화면 확인(`?test_role=learner|admin`, `test_width=342`)"
+      ],
+      [
+       "`tests/preview-ui.cjs`, `diagnostics-ui.cjs`",
+       "Node + Playwright",
+       "자동 미리보기·빈 프레임 재시도·새 창 링크·진단 UI"
+      ]
+     ]
+    }
+   },
+   {
+    "h3": "수동 검증 절차"
+   },
+   {
+    "ol": [
+     "교사로 PDF·PPTX·CSV·PNG와 Google 슬라이드 링크를 각각 올린다. 기대: 초안, 목록 배지 표시.",
+     "`a.php.pdf` 같은 이중 확장자, 확장자 위조 파일, 51MB 파일 업로드. 기대: 각 오류 문구, 폼 유지.",
+     "공개 + 그룹 1개 지정, 다른 그룹 학생으로 접속. 기대: 목록·건수·필터 값에 나타나지 않고 상세·다운로드 URL 직접 접근 시 404.",
+     "공개 시작을 미래로. 기대: 교사 목록 '공개 예정', 학생 비공개. 시간이 지나면 공개.",
+     "HTTPS 사이트에서 PPTX 상세. 기대: Google 뷰어 표시, 실패 시 다시 시도·새 창. 진단 실행 결과 확인.",
+     "다른 교사 계정으로 첫 교사 자료 편집 URL 직접 접근. 기대: 403 '고칠 수 없는 학습자료입니다'.",
+     "파일 교체 저장 후 보호 폴더에 옛 파일이 없는지 확인.",
+     "1440px·768px·390px, 라이트·다크 모드에서 목록·폼·상세 확인. 필터 팝오버 Escape 닫기·포커스 복귀, 표 가로 스크롤.",
+     "시험 사이트에서 플러그인 삭제 후 테이블·폴더 제거 확인.",
+     "등록된 자료의 작성자·공동 편집자, 미등록 자료의 알려진 업로더, 업로더 0, 학교 게이트웨이 없음의 편집 분기를 나누어 확인한다. manage 권한만 있는 다른 교사가 등록된 자료를 수정할 수 없어야 한다.",
+     "부모 평가의 허용 자료에서 파일 view만 선택하면 다운로드는 거부하고, Google 링크는 다운로드 후보를 제공하지 않아야 한다. 공개 상태·그룹 또는 자료 내용을 변경한 뒤 이전 revision으로 open/request하면 409가 되어야 한다."
+    ]
+   },
+   {
+    "h3": "릴리스 검사"
+   },
+   {
+    "ul": [
+     "빌더 `generic`: `learning-materials.php`, `plugin-package.php`, `uninstall.php`, `CHANGELOG.md`, `src`, `resources`, `languages` 포함(테스트 제외). 인코딩·재검증·`.sha256`·manifest.",
+     "헤더 `Version:`과 `plugin-package.php`·상수 `LEARNING_MATERIALS_VERSION` 일치, `platformRequires` `>=2.18.0 <3.0.0`.",
+     "UI 검사: 전역 선택자·셸 클래스·wp-admin 메뉴·권한 자동 부여·WordPress 권한 검사 금지.",
+     "`_release-kit\\release.cmd check` 통과, 안내서 `guides/learning-materials.md` 동시 갱신."
+    ]
+   }
+  ],
+  "evidence": [
+   {
+    "h3": "근거 파일 목록"
+   },
+   {
+    "table": {
+     "head": [
+      "경로",
+      "내용"
+     ],
+     "rows": [
+      [
+       "learning-materials/learning-materials.php",
+       "메인·활성화 검사"
+      ],
+      [
+       "learning-materials/plugin-package.php",
+       "패키지 정보"
+      ],
+      [
+       "learning-materials/uninstall.php",
+       "삭제"
+      ],
+      [
+       "learning-materials/CHANGELOG.md",
+       "변경 기록"
+      ],
+      [
+       "learning-materials/src/Database/Installer.php",
+       "테이블 정의"
+      ],
+      [
+       "learning-materials/src/Support/Capabilities.php",
+       "권한 키"
+      ],
+      [
+       "learning-materials/src/Core/Plugin.php",
+       "부트스트랩"
+      ],
+      [
+       "learning-materials/src/Addon/Oj_Platform_Registration.php",
+       "매니페스트"
+      ],
+      [
+       "learning-materials/src/Addon/Console_List_Page_Handler.php",
+       "교사 목록"
+      ],
+      [
+       "learning-materials/src/Addon/Console_Form_Page_Handler.php",
+       "폼"
+      ],
+      [
+       "learning-materials/src/Addon/Public_List_Page_Handler.php",
+       "학생 목록"
+      ],
+      [
+       "learning-materials/src/Addon/Public_Detail_Page_Handler.php",
+       "상세"
+      ],
+      [
+       "learning-materials/src/Addon/Material_List_Ui.php",
+       "필터·배지"
+      ],
+      [
+       "learning-materials/src/Addon/Page_Response.php",
+       "배치·다크 모드"
+      ],
+      [
+       "learning-materials/src/Addon/Runtime_Bridge.php",
+       "게이트웨이"
+      ],
+      [
+       "learning-materials/src/Addon/Material_Activity_Provider.php",
+       "활동 제공자"
+      ],
+      [
+       "learning-materials/src/Addon/Workspace_Provider.php",
+       "작업공간"
+      ],
+      [
+       "learning-materials/src/Addon/Participation_Resources.php",
+       "참여 자원"
+      ],
+      [
+       "learning-materials/src/Addon/ChatContextProvider.php",
+       "챗봇"
+      ],
+      [
+       "learning-materials/src/Http/Materials_Action_Controller.php",
+       "폼 액션·스트림"
+      ],
+      [
+       "learning-materials/src/Http/Preview_Diagnostics_Controller.php",
+       "진단 액션"
+      ],
+      [
+       "learning-materials/src/Materials/Material.php",
+       "모델"
+      ],
+      [
+       "learning-materials/src/Materials/Material_Repository.php",
+       "저장소"
+      ],
+      [
+       "learning-materials/src/Materials/Material_Storage.php",
+       "보호 저장소"
+      ],
+      [
+       "learning-materials/src/Materials/Material_Settings.php",
+       "설정 검증"
+      ],
+      [
+       "learning-materials/src/Materials/Material_Catalog.php",
+       "목록 계산"
+      ],
+      [
+       "learning-materials/src/Materials/Material_Access.php",
+       "열람 판단"
+      ],
+      [
+       "learning-materials/src/Materials/Material_Sharing.php",
+       "D-013"
+      ],
+      [
+       "learning-materials/src/Materials/Google_Link.php",
+       "링크 정규화"
+      ],
+      [
+       "learning-materials/src/Materials/Preview_Link.php",
+       "서명 링크"
+      ],
+      [
+       "learning-materials/src/Materials/Preview_Diagnostics.php",
+       "진단"
+      ],
+      [
+       "learning-materials/src/Materials/Assessment_Share.php",
+       "평가 공유"
+      ],
+      [
+       "learning-materials/resources/js/preview.js",
+       "미리보기 스크립트"
+      ],
+      [
+       "learning-materials/resources/js/edit-form.js",
+       "이탈 경고"
+      ],
+      [
+       "learning-materials/resources/css/workspace.css",
+       "화면 CSS"
+      ],
+      [
+       "learning-materials/tests/README.md",
+       "테스트 안내"
+      ],
+      [
+       "learning-materials/tests/verify.ps1",
+       "검증 일괄 실행"
+      ],
+      [
+       "_release-kit/guides/learning-materials.md",
+       "설치 안내서"
+      ],
+      [
+       "_release-kit/plugins.json",
+       "빌더 설정"
+      ],
+      [
+       "docs/plugin-lifecycle/00-current-state/learning-materials.md",
+       "현재 상태 문서"
+      ]
+     ]
+    }
+   }
+  ]
+ }
+}

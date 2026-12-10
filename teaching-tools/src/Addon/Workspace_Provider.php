@@ -14,7 +14,10 @@ final class Workspace_Provider {
         'timeattack'=>'타임어택','classroom'=>'수업 진행'];
 
     public static function query(array $q): array {
-        try { return self::select($q, false); } catch (\Throwable) { return []; }
+        try { return self::select($q, false); } catch (\Throwable) {
+            if (in_array($q['view']??null,['gradebook_candidates','gradebook_selected'],true)) throw new \RuntimeException('수업 평가 목록을 조회하지 못했습니다.');
+            return [];
+        }
     }
 
     /** A bookmark contains only a session/target ref, never a replayable live join code. */
@@ -30,11 +33,15 @@ final class Workspace_Provider {
         global $wpdb;
         $scope = $q['scope'] ?? '';
         $teacher = ($q['teacher'] ?? false) === true;
+        if (!$teacher && in_array($q['view']??null,['gradebook_candidates','gradebook_selected'],true)) return [];
         $actor = $q['actor_id'] ?? 0;
         if (!is_int($actor) || $actor < 1 || $actor !== get_current_user_id() || !in_array($scope, ['choices','resolve','assessments'], true)
             || (!$teacher && $scope === 'choices') || !($teacher ? Capabilities::can_host() : Capabilities::can_join())) return [];
         $gateway = Runtime_Bridge::contexts();
-        if (!$gateway) return [];
+        if (!$gateway) {
+            if (in_array($q['view']??null,['gradebook_candidates','gradebook_selected'],true)) throw new \RuntimeException('Group authorization unavailable.');
+            return [];
+        }
         $ref = $q['ref'] ?? '';
         $id = 0; $target = 0; $design = null;
         if ($scope === 'resolve' || ($scope === 'assessments' && $ref !== '')) {
@@ -54,10 +61,16 @@ final class Workspace_Provider {
             if (!is_int($gid) || $gid < 1 || ($target && $target !== $gid)) continue;
             $key = 'group:' . $gid;
             $decision = $gateway->authorize(new AddonContextAccessRequestV1($actor, 'group', $key, $teacher ? 'report' : 'participate'));
-            if ($decision->isAllowed() && $decision->snapshot()?->lifecycleState() === 'active') $groups[$key] = $gid;
+            if ($decision->code()==='addon_context_unavailable' && in_array($q['view']??null,['gradebook_candidates','gradebook_selected'],true)) throw new \RuntimeException('Group authorization unavailable.');
+            $snapshot=$decision->snapshot();
+            if ($decision->isAllowed() && $snapshot?->type()==='group' && $snapshot->id()===$key && $snapshot->lifecycleState() === 'active') $groups[$key] = $gid;
         }
         if (!$groups) return [];
+        // A stored report revalidates the original assessment, not permission to start a new live session.
+        if(!$teacher&&$scope==='resolve'&&!$destination&&$id)return self::resolveOriginal($actor,$id,$target,$groups);
+        if ($teacher && $scope==='assessments' && ($q['view']??null)==='gradebook_candidates') return $design ? [] : self::candidates($q,$groups,$actor,$id);
         $assessment = $scope === 'assessments';
+        $historical = $teacher && ($scope==='resolve' || $assessment && ($q['view']??null)==='gradebook_selected');
         $sessions = Installer::sessions_table();
         $participants = Installer::participants_table();
         $perStudent = $assessment || !$teacher;
@@ -67,12 +80,13 @@ final class Workspace_Provider {
         $marks = implode(',', array_fill(0, count($groups), '%s'));
         $sql = "SELECT s.id,s.tool_type,s.context_id $cols FROM $sessions s "
             . ($perStudent ? "JOIN $participants p ON p.session_id=s.id " : '')
-            . "WHERE s.status='active' AND s.mode='live' AND s.context_type='group' AND s.expires_at>%s AND s.context_id IN ($marks) "
+            . ($historical ? "WHERE s.status IN ('active','ended') AND s.mode='live' AND s.context_type='group' AND s.context_id IN ($marks) "
+                : "WHERE s.status='active' AND s.mode='live' AND s.context_type='group' AND s.expires_at>%s AND s.context_id IN ($marks) ")
             . ($teacher ? 'AND s.owner_user_id=%d ' : 'AND p.user_id=%d ')
             . ($assessment ? "AND s.tool_type IN ('quiz','quickboard') " : '') . ($id ? 'AND s.id=%d ' : '')
             . ($design ? 'AND s.tool_type=%s AND s.share_design_ref=%s ' : '')
             . 'ORDER BY s.id' . ($design ? ' DESC' : '') . ($perStudent ? ',p.user_id' : '') . ' LIMIT %d OFFSET %d';
-        $args = [current_time('mysql', true), ...array_keys($groups), $actor];
+        $args = $historical ? [...array_keys($groups),$actor] : [current_time('mysql', true), ...array_keys($groups), $actor];
         if ($id) $args[] = $id;
         if ($design) array_push($args,...$design);
         $out = []; $skip = $scope === 'resolve' ? 0 : max(0, (int) ($q['offset'] ?? 0));
@@ -80,9 +94,14 @@ final class Workspace_Provider {
         $batch = $scope === 'resolve' ? 1 : 24;
         for ($offset = 0; ; $offset += $batch) {
             $items = $wpdb->get_results($wpdb->prepare($sql, ...[...$args, $batch, $offset]), ARRAY_A);
-            if (!is_array($items) || $wpdb->last_error !== '') return [];
+            if (!is_array($items) || $wpdb->last_error !== '') {
+                if ($historical) throw new \RuntimeException('Assessment records unavailable.');
+                return [];
+            }
+            $archiveFlags=\TeachingTools\Sessions\Assessment_Archive::many(array_column($items,'id'));
             foreach ($items as $s) {
                 if (!isset(self::LABELS[$s['tool_type']])) continue;
+                if(!$historical&&$archiveFlags[(int)$s['id']]['archived'])continue;
                 $gid = $groups[$s['context_id']];
                 $student = (int) ($s['user_id'] ?? 0);
                 $data = $perStudent ? json_decode((string) $s['data'], true) : [];
@@ -109,6 +128,42 @@ final class Workspace_Provider {
             }
             if (count($items) < $batch) return $out;
         }
+    }
+
+    /** Metadata only: ending or expiry never hides an existing report basis; archive still does. */
+    private static function resolveOriginal(int $actor,int $id,int $target,array $groups):array {
+        global $wpdb;
+        $row=$wpdb->get_row($wpdb->prepare('SELECT s.id,s.tool_type,s.context_id FROM '.Installer::sessions_table().' s JOIN '.Installer::participants_table()." p ON p.session_id=s.id AND p.user_id=%d WHERE s.id=%d AND s.mode='live' AND s.context_type='group' AND s.status IN ('active','ended') AND s.tool_type IN ('quiz','quickboard','timeattack','classroom')",$actor,$id),ARRAY_A);
+        if(!$row||!isset($groups[$row['context_id']])||$groups[$row['context_id']]!==$target||\TeachingTools\Sessions\Assessment_Archive::archived($id))return [];
+        $ref='session:'.$id.':g:'.$target;
+        return [['ref'=>$ref,'group_id'=>$target,'title'=>(self::LABELS[$row['tool_type']]??'수업 평가').' #'.$id,'kind'=>'교실 활동',
+            'url'=>'/assessments/result?'.http_build_query(['source'=>'teaching-tools','evaluation'=>$ref,'assignment'=>$ref,'student'=>$actor])]];
+    }
+
+    /** Ended group evaluations remain reviewable; joining participants is not needed to select one. */
+    private static function candidates(array $q,array $groups,int $actor,int $id): array {
+        global $wpdb;
+        $marks=implode(',',array_fill(0,count($groups),'%s'));
+        $sql='SELECT id,tool_type,context_id,status,expires_at FROM '.Installer::sessions_table()." WHERE status IN ('active','ended')
+            AND mode='live' AND context_type='group' AND context_id IN ($marks) AND owner_user_id=%d
+            AND tool_type IN ('quiz','quickboard')";
+        $args=[...array_keys($groups),$actor];
+        if ($id) { $sql.=' AND id=%d';$args[]=$id; }
+        $sql.=' ORDER BY id LIMIT %d OFFSET %d';
+        array_push($args,max(1,min(100,(int)($q['limit']??20))),max(0,(int)($q['offset']??0)));
+        $items=$wpdb->get_results($wpdb->prepare($sql,...$args),ARRAY_A);
+        if (!is_array($items)||$wpdb->last_error!=='') throw new \RuntimeException('Assessment deployments unavailable.');
+        $out=[];
+        $flags=\TeachingTools\Sessions\Assessment_Archive::many(array_column($items,'id'));
+        foreach ($items as $item) {
+            if (!isset($groups[$item['context_id']],self::LABELS[$item['tool_type']])) throw new \UnexpectedValueException('Invalid assessment group.');
+            $group=$groups[$item['context_id']];$ref='session:'.$item['id'].':g:'.$group;
+            $out[]=['ref'=>$ref,'title'=>self::LABELS[$item['tool_type']].' #'.$item['id'],'group_id'=>$group,
+                'kind'=>'교실 활동','gradebook_default'=>!$flags[(int)$item['id']]['archived']&&$item['status']==='active'&&$item['expires_at']>current_time('mysql',true),
+                'note'=>$flags[(int)$item['id']]['archived']?'보관한 평가입니다. 직접 선택한 교사 성적표 기록은 유지하며 학생에게는 숨깁니다.':'',
+                'url'=>Oj_Platform_Registration::CONSOLE_BASE.'?workspace='.rawurlencode($ref)];
+        }
+        return $out;
     }
 
     private static function quizState(string $json, int $student): string {

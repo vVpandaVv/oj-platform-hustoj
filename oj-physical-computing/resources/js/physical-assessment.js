@@ -1,6 +1,6 @@
 (function(g){
  'use strict';
- var states={draft:'작성 중',validated:'검토 완료',open:'제출 중',closed:'제출 마감',submitted:'평가 대기',confirmed:'평가 확정 · 비공개',released:'학생 공개'},pageSequence=0;
+ var states={draft:'작성 중',validated:'검토 완료',open:'제출 중',closed:'제출 마감',archived:'보관',submitted:'평가 대기',confirmed:'평가 확정 · 비공개',released:'학생 공개'},pageSequence=0;
  // D-015: the standard seven teacher phases. The list is not a phase; 결과 공개 is the 보고서 phase's primary command.
  var workflow=[['criteria','평가 기준'],['author','활동 설계'],['review','검토'],['assignment','배포'],['submissions','제출 현황'],['assessment','평가'],['report','보고서']];
  var listViews=[['sheets','작업본'],['deployments','배포본'],['archive','보관']];
@@ -210,6 +210,7 @@
    manage=el('div',undefined,'ojpc-row-actions');tr.insertCell().append(manage);
    if(!deployments&&window.OJAssessmentShare)manage.append(self.button('평가 다운로드',function(){return window.OJAssessmentShare.download('oj-physical-sheet',String(row.id));}));
    if(!deployments)manage.append(self.button(row.state==='archived'?'복원':'보관',function(){return self.archiveSheet(row);}));
+   if(deployments)manage.append(self.button(row.state==='archived'?'보관 해제':'평가 보관',function(){return self.archiveDeployment(row);}));
    if(deployments&&row.state==='open')manage.append(self.stopControl(row,function(){return self.home();}));
   });
   groups.forEach(function(label,key){var o=el('option',label);o.value=key;group.append(o);});
@@ -220,7 +221,7 @@
  Page.prototype.taskCards=async function(panel){
   var self=this;this.content.append(panel);
   var page=await this.api('assessments/deployments?beforeId='+this.before);
-  if(!page.items.length){panel.append(el('p','배포된 평가가 없습니다. 그룹 참여 상태를 확인하세요.','ojpc-empty-state'));panel.append(this.pager(page,function(){return self.home();}));return;}
+  if(!page.items.length){panel.append(el('p',page.nextBeforeId?'이 페이지에 표시할 평가가 없습니다. 다음 페이지를 확인하세요.':'배포된 평가가 없습니다. 그룹 참여 상태를 확인하세요.','ojpc-empty-state'));panel.append(this.pager(page,function(){return self.home();}));return;}
   var filter=el('div',undefined,'ojp-task-filter'),list=el('ul',undefined,'ojp-task-cards'),empty=el('p','이 구분에 해당하는 활동이 없습니다.','ojp-task-empty');
   filter.setAttribute('role','group');filter.setAttribute('aria-label','활동 구분');filter.hidden=true;filter.dataset.ojpTaskFilters='';
   list.setAttribute('aria-label','내 평가');list.dataset.ojpTaskList='';empty.hidden=true;empty.dataset.ojpTaskEmpty='';
@@ -239,7 +240,13 @@
   actions.append(this.button(verb+' 확인',async function(){await self.api('teacher/assessments/'+row.id+'/archive',{revision:row.revision,archived:archive});d.close();await self.home();},true));
   var d=this.modal('작업본 '+verb,body);
  };
- Page.prototype.schedule=function(row){return (row.created_at?'시작 '+row.created_at+' UTC · ':'')+(row.state==='closed'?'제출 마감':'즉시 시작 · 교사 마감');};
+ Page.prototype.archiveDeployment=function(row,refresh){
+  var self=this,archive=row.state!=='archived',verb=archive?'보관':'보관 해제',body=el('div'),actions=el('div',undefined,'ojpc-actions');
+  body.append(el('p',row.title+' · 배포 #'+row.id+(archive?'를 학생 목록·원문·공개 결과에서 숨깁니다. 교사 제출·채점 기록은 유지합니다.':'의 원래 제출 상태와 학생 공개 설정을 복원합니다. 미공개 결과는 계속 숨겨집니다.')),actions);
+  actions.append(this.button(verb+' 확인',async function(){await self.api('teacher/assessments/deployments/'+row.id+'/archive',{revision:row.revision,archived:archive});d.close();await(refresh?refresh():self.home());},true));
+  var d=this.modal('배포 평가 '+verb,body);
+ };
+ Page.prototype.schedule=function(row){return (row.created_at?'시작 '+row.created_at+' UTC · ':'')+(row.state==='archived'?'학생에게 숨김':row.state==='closed'?'제출 마감':'즉시 시작 · 교사 마감');};
  Page.prototype.stopControl=function(row,refresh){
   var self=this;return this.button('제출 마감',function(){
    var body=el('div'),actions=el('div',undefined,'ojpc-actions');body.append(el('p',(self.targetLabel(row)||row.title)+' · 배포 #'+row.id+'의 제출을 마감합니다. 기존 제출의 평가와 공개는 계속할 수 있습니다.'),actions);
@@ -423,6 +430,7 @@
   if(this.teacher){
    this.tab='deployments';this.selectedDeployment={id:id,sheet:parent,title:row.title};this.remember(id,grading?'assessment':'receipts');
    headerActions.push(this.button('새로고침',function(){return self.deployment(id,0,stage);}));
+   headerActions.push(this.button(row.state==='archived'?'보관 해제':'평가 보관',function(){return self.archiveDeployment(row,function(){return self.deployment(id,before,stage);});}));
   }
   if(this.teacher&&Number(row.group_id)>0)await this.loadGroupTitles(Number(row.group_id));var target=this.targetLabel(row);
   this.workflowHeader({title:row.title,subtitle:(target?target+' · ':'')+board(row)+' · 배포 #'+id,state:this.stateLabel(row.state),stage:stage,backLabel:this.teacher?'평가 목록':'내 과제',onBack:function(){self.tab='deployments';return self.home();},destinations:destinations,actions:headerActions,complete:['criteria','author','review','assignment'],hideStages:!this.teacher});

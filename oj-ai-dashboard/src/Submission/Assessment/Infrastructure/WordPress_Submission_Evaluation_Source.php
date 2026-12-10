@@ -386,18 +386,20 @@ final class WordPress_Submission_Evaluation_Source implements Submission_Evaluat
 			) {
 				$this->invalid( '$.artifacts.' . $attachment_id . '.metadata' );
 			}
-			if ( $manual ) {
+			$native_image = ! $manual && in_array( $row['mime_type'], array( 'image/png', 'image/jpeg', 'image/webp' ), true )
+				&& null === ( $row['ai_representation_json'] ?? null );
+			if ( $manual || $native_image ) {
 				$manifest = array(
 					'schema_id'          => Submission_Score_Input_Builder::REPRESENTATION_SCHEMA,
 					'schema_version'     => '1.0.0',
 					'source_hash'        => $source_hash,
 					'state'              => 'unavailable',
-					'extractor_contract' => 'teacher-original@1',
+					'extractor_contract' => $native_image ? 'image-original@1' : 'teacher-original@1',
 					'redaction_version'  => Submission_Score_Input_Builder::REDACTION_VERSION,
 					'derived_file_id'    => null,
 					'derived_sha256'     => null,
 					'derived_byte_size'  => 0,
-					'reason_code'        => 'teacher_original_review',
+					'reason_code'        => $native_image ? 'image_transmitted_separately' : 'teacher_original_review',
 				);
 				$result[] = array(
 					'anchors'             => array(),

@@ -443,6 +443,7 @@ $response_id                          = $id( 504 );
 $worksheet_id                         = $id( 505 );
 $publication['worksheet_id']          = 505;
 $publication['id']                    = 506;
+$publication['state']                 = 'active';
 $document                             = g3s_profile(
 	$canonical,
 	'oj_ai.student_document',
@@ -484,6 +485,8 @@ $db->insert(
 	array(
 		'id'        => 505,
 		'public_id' => $worksheet_id,
+		// Student reads hide assignments whose worksheet is archived; NULL would never match.
+		'state'     => 'active',
 	)
 );
 $submission_root = $student_database->tables['oj_ai_submissions'][0];

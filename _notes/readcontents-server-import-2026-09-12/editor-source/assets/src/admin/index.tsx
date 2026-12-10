@@ -36,6 +36,9 @@ const canPublish =
 
 window.contentsEditorAdmin = {
   ...settingsFromHtml,
+  canEdit: typeof root.dataset.canEdit === "string"
+    ? root.dataset.canEdit === "1"
+    : settingsFromHtml.canEdit === true,
   canPublish,
   canReimportJson: root.dataset.canReimportJson === "1",
   canImportServer: root.dataset.canImportServer === "1",

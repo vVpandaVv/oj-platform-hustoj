@@ -620,6 +620,9 @@ final class ContestService implements ContestSubmissionAccess
         );
         $participant = $this->isParticipant($contestId, $actorUserId, $settings);
         if (! $staffView) {
+            if ($contest->isArchived()) {
+                throw new DomainException('보관한 대회 결과는 학생에게 표시되지 않습니다.', 404);
+            }
             if (
                 $statistics
                 && ! $this->resultReportVisible($contest, $settings, $participant, $actorUserId)

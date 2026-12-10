@@ -4,10 +4,10 @@ const root = document.getElementById('contents-editor-admin-root');
 const fallback = document.getElementById('rcis-workbar-loading');
 if (root && fallback) {
   const anchor = document.createComment('editor workbar');
-  const shell = fallback.closest('[data-ojp-item-nav]') || fallback;
+  const shell = fallback.closest('[data-ojp-workbench-nav], [data-ojp-item-nav]') || fallback;
   shell.before(anchor);
   const command = fallback.querySelector('button');
-  const back = shell.querySelector(':scope > [data-ojp-return]');
+  const back = shell.querySelector('[data-ojp-return]');
   const views = shell.querySelector(':scope > .ojp-addon-views');
   let slot;
   let identity;

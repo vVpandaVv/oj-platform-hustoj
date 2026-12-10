@@ -3,10 +3,13 @@ declare(strict_types=1);
 namespace OjOsLab\Storage;
 final class Installer
 {
+    /** Value `install()` records in the schema option once the projects table is ready. */
+    public const SCHEMA = '2';
+    public static function ready(): bool { return get_option('oj_os_lab_schema', '') === self::SCHEMA; }
     public static function table(): string { global $wpdb; return $wpdb->prefix . 'oj_os_lab_projects'; }
     public static function maybeInstall(): void
     {
-        if (get_option('oj_os_lab_schema', '') === '2' || (int) get_option('oj_os_lab_install_retry', 0) > time()) { return; }
+        if (self::ready() || (int) get_option('oj_os_lab_install_retry', 0) > time()) { return; }
         update_option('oj_os_lab_install_retry', time() + 60, false);
         if (self::install()) { delete_option('oj_os_lab_install_retry'); }
     }
@@ -35,6 +38,6 @@ final class Installer
         if ($exists !== $table) { return false; }
         $columns = $wpdb->get_col('SHOW COLUMNS FROM ' . $table);
         foreach (['id', 'user_id', 'client_id', 'title', 'project_json', 'project_hash','participation_parent', 'revision', 'published', 'updated_at'] as $name) { if (!in_array($name, $columns, true)) { return false; } }
-        update_option('oj_os_lab_schema', '2', false); return get_option('oj_os_lab_schema') === '2';
+        update_option('oj_os_lab_schema', self::SCHEMA, false); return self::ready();
     }
 }

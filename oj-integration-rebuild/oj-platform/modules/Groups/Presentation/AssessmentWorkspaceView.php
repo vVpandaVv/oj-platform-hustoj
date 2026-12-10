@@ -85,7 +85,11 @@ final class AssessmentWorkspaceView
         $a=$roster['activity'];$group=$a['group_id'];$selected=null;$list='<nav aria-label="수기 채점할 학생" class="ojp-ga__roster">';
         foreach($roster['rows'] as $row){if($row['studentId']===$student){$selected=$row;}$list.='<a href="?student='.$row['studentId'].'"'.($row['studentId']===$student?' aria-current="true"':'').'><strong>'.self::e($row['name']).'</strong><span>'.($row['stale']?'이전 기준 확정':($row['confirmed']?'확정':($row['draft']?'초안':'미채점'))).'</span></a>';}
         if(!$selected&&$roster['rows']){$selected=$roster['rows'][0];}$list.='</nav>';
-        $body='<header><h2>'.self::e($a['title']).'</h2><p>기준 '.$a['revision'].'판 · 수행일 '.self::e($a['definition']['date']).' · 반영 '.$a['definition']['maximum'].'점</p><a class="ojp-action-link" href="?download=template">입력 템플릿 CSV</a> · <a class="ojp-action-link" href="?download=marks">확정 점수 CSV</a></header><div class="ojp-ga__manual">'.$list.'<section>';
+        $archived = !empty($a['archived']);
+        $archive = self::form($env, $archived ? 'manual.restore' : 'manual.archive', ['id'=>$a['id'], 'revision'=>$a['archiveRevision'] ?? 0], 'data-ga-archive')
+            .'<p data-ga-archive-note>'.($archived ? '보관한 평가입니다. 교사의 제출·점수 조회는 유지되며 학생에게는 숨겨집니다.' : '보관하면 학생에게 이 평가와 관련 공개 보고서를 숨깁니다. 기존 점수와 공개 설정은 보존됩니다.').'</p>'
+            .self::end($archived ? '보관 해제' : '평가 보관');
+        $body='<header><h2>'.self::e($a['title']).'</h2><p>기준 '.$a['revision'].'판 · 수행일 '.self::e($a['definition']['date']).' · 반영 '.$a['definition']['maximum'].'점</p><a class="ojp-action-link" href="?download=template">입력 템플릿 CSV</a> · <a class="ojp-action-link" href="?download=marks">확정 점수 CSV</a></header>'.$archive.'<div class="ojp-ga__manual">'.$list.'<section>';
         if($selected){$row=$selected;$student=$row['studentId'];$d=$a['definition'];$draft=$row['draft'];$input=$draft['input']??[];
             $base=['id'=>$a['id'],'student'=>$student,'definitionRevision'=>$a['revision'],'revision'=>$row['revision']];
             $body.='<h3>'.self::e($row['name']).' · '.($a['mode']==='total'?'외부 총점':'항목별 루브릭').'</h3>';

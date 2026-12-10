@@ -193,9 +193,20 @@ if (process.argv.includes('--serve')) {
       const contentBox = await content.boundingBox();
       const toolbarBox = await toolbar.boundingBox();
       await page.screenshot({ path: path.join(output, `scrolled-${width}.png`) });
-      const contentPadding = await content.evaluate(el => parseFloat(getComputedStyle(el).paddingTop));
-      assert.ok(Math.abs(toolbarBox.y - contentBox.y - contentPadding) < 2,
-        `toolbar sticks to the content pane: ${JSON.stringify({ toolbarBox, contentBox, contentPadding })}`);
+      assert.ok(Math.abs(toolbarBox.y - contentBox.y) < 2,
+        `toolbar covers the scrollport's upper edge without a content gap: ${JSON.stringify({ toolbarBox, contentBox })}`);
+      for (const scrollPosition of [500, 2000]) {
+        await content.evaluate((el, top) => { el.scrollTop = top; }, scrollPosition);
+        const edge = await toolbar.evaluate(el => {
+          const pane = el.closest('[data-contents-content-scroll]');
+          const box = el.getBoundingClientRect();
+          const paneBox = pane.getBoundingClientRect();
+          const hit = document.elementFromPoint(box.x + box.width / 2, paneBox.y + 4);
+          return { gap: box.y - paneBox.y, covered: !!hit && el.contains(hit), scrollTop: pane.scrollTop };
+        });
+        assert.ok(edge.scrollTop > 0 && Math.abs(edge.gap) < 2 && edge.covered,
+          `Scrolled content cannot paint above the editing toolbar: ${JSON.stringify(edge)}`);
+      }
       await expect(content).toHaveCSS('overscroll-behavior-y', 'contain');
       await content.evaluate(el => { el.scrollTop = el.scrollHeight; });
       await content.hover();

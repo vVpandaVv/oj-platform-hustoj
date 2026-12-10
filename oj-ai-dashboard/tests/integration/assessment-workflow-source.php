@@ -486,15 +486,17 @@ $snapshot   = new Api\AddonRuntimeSnapshotV1(
 	'oj-ai-dashboard',
 	OJ_AI_DASHBOARD_VERSION,
 	Addon_Integration::PLATFORM_RANGE,
-	'2.17.4',
+	'2.22.0',
 	Addon_Integration::ADDON_API_RANGE,
-	'1.16.0',
+	'1.17.0',
 	'accepted',
 	'',
 	'catalog-1',
 	Addon_Manifest::contribution_counts() + array(
 		'console_local_nav'          => Addon_Manifest::local_nav_count(),
 		'assessment_workflow_source' => 1,
+		// The platform counts the registered participation source; the bridge must accept it.
+		'participation_source'       => 1,
 	),
 	'workflow-test'
 );
@@ -985,6 +987,42 @@ $student_snapshot          = $service->reportSnapshot( 1, $context, 'published' 
 verify_workflow( $student_snapshot['report']['submissionSnapshot'] === $report['submissionSnapshot'], 'Student report view contains only their published attachment.' );
 reject_workflow( fn()=> $service->reportSnapshot( 1, $context, 'draft' ), 'Student cannot request teacher draft PDF.' );
 reject_workflow( fn()=> $service->reportSnapshot( 1, array_replace( $context, array( 'student' => 2 ) ), 'published' ), 'Another student report is forbidden.' );
+$GLOBALS['workflow_actor'] = 42;
+// Source authorization also protects the immutable report/PDF after native archive.
+$archive_native_before = $loader( 42, $context, 'read' );
+unset( $archive_native_before['authorizeAi'] );
+$archive_store_before = serialize( $store->states );
+foreach ( array( 'oj_ai_worksheets', 'oj_ai_assessment_projects' ) as $archive_table ) {
+	if ( 'oj_ai_assessment_projects' === $archive_table ) {
+		$db->insert(
+			'oj_ai_assessment_projects',
+			array(
+				'id'    => 1,
+				'state' => 'draft',
+			)
+		);
+		$db->insert(
+			'oj_ai_assessment_project_worksheets',
+			array(
+				'project_id'   => 1,
+				'worksheet_id' => 1,
+			)
+		);
+	}
+	$db->pdo->exec( "UPDATE $archive_table SET state='archived' WHERE id=1" );
+	$GLOBALS['workflow_actor'] = 1;
+	reject_workflow( fn() => $service->read( 1, $context ), 'Archived source hides student public results.' );
+	reject_workflow( fn() => $service->reportSnapshot( 1, $context, 'published' ), 'Archived source hides report/PDF and its attached original.' );
+	reject_workflow( fn() => $loader( 1, $context + array( 'publicationContexts' => array( $context ) ), 'publication.read.batch' ), 'Archived source cannot authorize batch publication.' );
+	$GLOBALS['workflow_actor'] = 42;
+	$archived_teacher          = $loader( 42, $context, 'read' );
+	unset( $archived_teacher['authorizeAi'] );
+	verify_workflow( $archived_teacher === $archive_native_before, 'Teacher native grades, evidence and source revision are unchanged by archive.' );
+	verify_workflow( serialize( $store->states ) === $archive_store_before, 'Archive does not write grades, approvals or public snapshots.' );
+	$db->pdo->exec( "UPDATE $archive_table SET state='active' WHERE id=1" );
+	$GLOBALS['workflow_actor'] = 1;
+	verify_workflow( $service->reportSnapshot( 1, $context, 'published' ) === $student_snapshot, 'Restore reads the exact original published report and attached submission.' );
+}
 $GLOBALS['workflow_actor'] = 42;
 $new_off                   = $send(
 	'output.save',

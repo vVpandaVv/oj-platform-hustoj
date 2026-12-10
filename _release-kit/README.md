@@ -2,7 +2,7 @@
 
 이 폴더는 아래 플러그인의 **설치 패키지 생성**과 **설치 안내서 생성**을 한 곳에서 처리하는 기준점입니다. 어떤 편집기, 어떤 PC, 어떤 AI 에이전트로 작업하든 패키징과 설치 문서는 이 킷으로만 만듭니다.
 
-패키징 대상은 [제품 등록 목록](plugins.json)의 16종입니다: `oj-platform`, `edu-games`, `oj-concept-lab`, `learning-materials`, `oj-ai-dashboard`, `oj-code-lab`, `readcontents-library`, `teaching-tools`, `focus-tracker`, `oj-primm`, `oj-physical-computing`, `oj-research`, `oj-network-lab`, `oj-logic-lab`, `oj-essay-interview`, `oj-os-lab`. 플랫폼을 먼저 설치한 뒤 필요한 애드온을 설치합니다.
+패키징 대상은 [제품 등록 목록](plugins.json)의 17종입니다: `oj-platform`, `edu-games`, `oj-concept-lab`, `learning-materials`, `oj-ai-dashboard`, `oj-code-lab`, `readcontents-library`, `teaching-tools`, `focus-tracker`, `oj-primm`, `oj-physical-computing`, `oj-research`, `oj-network-lab`, `oj-logic-lab`, `oj-essay-interview`, `oj-science-webzine`, `oj-os-lab`. 플랫폼을 먼저 설치한 뒤 필요한 애드온을 설치합니다.
 
 ## 사용법
 
@@ -59,13 +59,13 @@ _releases/
 
 1. **패키지 출력은 `_releases/<플러그인>/<버전>/` 한 곳뿐입니다.** 플러그인 내부 `dist/`나 `_releases/` 바로 아래에 ZIP을 두지 않습니다. 플러그인 자체 빌드 스크립트를 직접 실행했다면 `release.cmd migrate -Apply`로 옮깁니다.
 2. **릴리스된 버전은 불변입니다.** 같은 버전을 다시 만들지 않습니다. 고쳐야 하면 버전을 올립니다.
-3. **버전은 플러그인 메인 파일 헤더(`Version:`)가 유일한 기준입니다.** `plugin-package.php`의 version은 헤더와 같아야 하며, 다르면 패키징이 거부됩니다. 설치 문서의 버전·요구사항·파일명·체크섬은 자동으로 채워지므로 손으로 적지 않습니다.
+3. **WordPress 제품의 버전은 메인 파일 헤더(`Version:`)가 유일한 기준입니다.** `plugin-package.php`의 version은 헤더와 같아야 하며, 다르면 패키징이 거부됩니다. 설치 문서의 버전·파일명·체크섬은 자동으로 채워지므로 손으로 적지 않습니다.
 4. **설치 안내서는 `_release-kit/guides/`에서만 편집합니다.** `_releases/latest/install-guides/`는 생성물이라 수정해도 다음 실행 때 지워집니다.
    - `_overview.md`: 전체 개요와 공통 설치 방법
    - `_plugin-header.md`, `_plugin-footer.md`: 모든 플러그인 문서에 공통으로 붙는 머리말(버전표)과 점검표
    - `<플러그인>.md`: 플러그인별 본문. 버전 숫자 대신 `{{version}}`, `{{package}}`, `{{requires_php}}`, `{{platform_requires}}` 같은 자리표시자를 씁니다.
 5. **플러그인 기능, 설정, 삭제 동작이 바뀌면 같은 작업에서 해당 `guides/<플러그인>.md`도 고칩니다.**
-   - 설치의 기본 전제는 **WordPress 관리자 화면에서 ZIP 업로드**입니다. 플러그인 안내서는 짧게 씁니다: 서버 준비(단계 번호만) → 업로드 → 관리자 화면 설정 → 삭제 시.
+   - WordPress 제품 설치의 기본 전제는 **WordPress 관리자 화면에서 ZIP 업로드**입니다. 플러그인 안내서는 짧게 씁니다: 서버 준비(단계 번호만) → 업로드 → 관리자 화면 설정 → 삭제 시.
    - 서버 작업은 모두 `guides/_server.md`의 **번호 매긴 순서 단계**로 씁니다. 각 단계는 필요한 플러그인, 바꾸는 파일, 명령, 다시 불러오기(재시작할 프로그램), 확인 항목을 갖춥니다. 숨은 도우미 스크립트나 `sed` 자동 편집을 쓰지 않고, 파일 수정은 `sudo vi 파일경로`로 열어 **어디를 찾아(`/검색어`) 무엇을 추가·수정하는지** 적습니다. 경로는 HUSTOJ 기준 실제 경로(웹 루트 `/home/judge/src/web`, PHP 8.3)를 쓰고 `$DOMAIN` 같은 변수를 쓰지 않습니다. "관리자에게 요청" 대신 실제 해결 명령을 씁니다. 단계를 추가하거나 번호를 바꾸면 `_overview.md`의 단계 표도 같이 고칩니다.
 6. **새 플러그인 추가**는 `plugins.json`에 항목을 넣고 `guides/<id>.md`를 만듭니다. 전용 빌드 스크립트가 없으면 `"type": "generic"`과 `include` 목록을 씁니다.
 7. **인코딩**: 모든 텍스트는 UTF-8(BOM 없음)입니다(루트 `AGENT.md` 1항). 킷의 `.ps1`/`.cmd`는 ASCII만 씁니다. Windows PowerShell 5.1이 BOM 없는 스크립트를 ANSI로 읽기 때문입니다. 한글 문자열은 `templates/strings.json`이나 `.md` 파일에 둡니다.

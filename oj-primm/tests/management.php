@@ -57,11 +57,23 @@ $reject(fn () => $service->activity($original['id'], 'make'), 'Future stages can
 $platform->actor = 10;
 $withdrawn = $manager->withdraw($original['id'], ['expected_revision' => 1]);
 $platform->actor = 20;
-$assert($service->activity($original['id'])['review_only'] && $records->findAttempt($original['id'], 20)['first_prediction'] === '3', 'Withdrawal preserves existing learner evidence for read-only access.');
+$reject(fn () => $service->activity($original['id']), 'Withdrawal blocks original material even for learners with saved evidence.');
+$assert($records->findAttempt($original['id'], 20)['first_prediction'] === '3', 'Withdrawal preserves the original learner evidence without exposing it.');
+$reject(fn () => $service->activity($original['id'],'predict'), 'Completed-stage direct links cannot bypass withdrawal.');
 $reject(fn () => $service->progress($original['id'], ['stage' => 'run', 'expected_version' => 1, 'responses' => ['run' => '비교'], 'advance' => true]), 'Withdrawn activities cannot accept new progress.');
 $platform->actor = 21;
 $reject(fn () => $service->activity($original['id']), 'New learners cannot enter a withdrawn activity.');
 $platform->actor = 10;
+$savedAttempt=$records->findAttempt($original['id'],20);
+$savedActivity=$records->findActivity($original['id']);
+$restored=$manager->restore($original['id'],['expected_revision'=>$withdrawn['revision']]);
+$assert($restored['activity']['id']===$original['id'] && $restored['state']==='active' && $records->findAttempt($original['id'],20)===$savedAttempt,'Restore keeps the deployment ID and exact learner attempt.');
+$assert(array_diff_key($records->findActivity($original['id']),array_flip(['status','revision','updated_at']))===array_diff_key($savedActivity,array_flip(['status','revision','updated_at'])),'Restore changes only lifecycle and CAS metadata, preserving frozen content, rubric and publication settings.');
+$reject(fn () => $manager->restore($original['id'],['expected_revision'=>$withdrawn['revision']]),'Stale restore cannot overwrite a newer activity.');
+$platform->actor=20;
+$assert($service->activity($original['id'])['attempt']['first_prediction']==='3','The same original work reopens after authorized restoration.');
+$reject(fn () => $manager->restore($original['id'],['expected_revision'=>$restored['revision']]),'A learner cannot restore an activity.');
+$platform->actor=10;
 $privateSubmissionHash = hash('sha256', 'private-submitted-source');
 $chosen = $service->creationGroups()[0];
 $manual = $service->saveActivity(['title'=>'Manual review fixture','draft'=>true,'request_key'=>'manual-draft-0001',

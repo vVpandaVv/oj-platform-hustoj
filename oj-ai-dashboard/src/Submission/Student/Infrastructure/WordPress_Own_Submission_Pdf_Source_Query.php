@@ -60,7 +60,7 @@ final class WordPress_Own_Submission_Pdf_Source_Query implements Own_Submission_
 			. 't.public_id AS target_id, t.state AS target_state FROM ' . self::TABLE_SUBMISSIONS . ' s '
 			. 'INNER JOIN ' . self::TABLE_ASSIGNMENTS . ' a ON a.id = s.assignment_id '
 			. 'INNER JOIN ' . self::TABLE_TARGETS . ' t ON t.assignment_id = a.id AND t.learner_user_id = s.learner_user_id '
-			. 'WHERE s.public_id = %s AND s.learner_user_id = %d LIMIT 1';
+			. 'WHERE s.public_id = %s AND s.learner_user_id = %d AND ' . Student_Assessment_Visibility::sql() . ' LIMIT 1';
 		$row = $this->row( $this->prepare( $sql, array( $submission_id, $actor_user_id ) ) );
 		if ( null === $row ) {
 			return null;

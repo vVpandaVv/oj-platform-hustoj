@@ -98,7 +98,8 @@ final class WordPress_Student_Attachment_Repository implements Student_Attachmen
 		$this->assert_actor( $actor_user_id );
 		$sql = 'SELECT at.public_id, at.lock_version, at.file_public_id, at.response_key, at.state, at.original_name, at.mime_type, at.byte_size, at.sha256, at.bound_at_utc FROM ' . self::TABLE_ATTACHMENTS . ' at '
 			. 'INNER JOIN ' . self::TABLE_SUBMISSIONS . ' s ON s.id = at.submission_id '
-			. 'WHERE s.public_id = %s AND s.learner_user_id = %d AND at.file_public_id = %s LIMIT 1';
+			. 'INNER JOIN ' . self::TABLE_ASSIGNMENTS . ' a ON a.id = s.assignment_id '
+			. 'WHERE s.public_id = %s AND s.learner_user_id = %d AND at.file_public_id = %s AND ' . Student_Assessment_Visibility::sql() . ' LIMIT 1';
 		return $this->get_row( $this->prepare( $sql, array( $submission_id, $actor_user_id, $file_id ) ) );
 	}
 
@@ -367,7 +368,7 @@ final class WordPress_Student_Attachment_Repository implements Student_Attachmen
 			. 'INNER JOIN ' . self::TABLE_TARGETS . ' t ON t.assignment_id = a.id '
 			. 'INNER JOIN ' . self::TABLE_PUBLICATIONS . ' p ON p.public_id = a.worksheet_publication_public_id '
 			. 'INNER JOIN ' . self::TABLE_WORKSHEET_REVISIONS . ' wr ON wr.id = p.worksheet_revision_id '
-			. 'WHERE s.public_id = %s AND s.learner_user_id = %d AND t.learner_user_id = %d LIMIT 1';
+			. 'WHERE s.public_id = %s AND s.learner_user_id = %d AND t.learner_user_id = %d AND ' . Student_Assessment_Visibility::sql() . ' LIMIT 1';
 		if ( $for_update ) {
 			$sql .= ' FOR UPDATE';
 		}

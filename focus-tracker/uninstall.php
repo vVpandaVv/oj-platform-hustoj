@@ -67,3 +67,4 @@ wp_clear_scheduled_hook('focus_tracker_cleanup');
 $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name LIKE %s ESCAPE '!' OR option_name LIKE %s ESCAPE '!'", 'focus!_tracker!_limit!_%', 'focus!_tracker!_diagnostic!_%'));
 $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name LIKE %s ESCAPE '!'", 'focus!_tracker!_privacy!_%'));
 $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name LIKE %s ESCAPE '!'", 'focus!_tracker!_assessment!_%'));
+$wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name LIKE %s ESCAPE '!'", 'focus!_tracker!_activity!_archive!_%'));

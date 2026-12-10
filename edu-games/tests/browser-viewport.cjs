@@ -44,7 +44,7 @@ module.exports = async ( { page, url, out, ready, state } ) => {
 			if ( game === 'binary-arcade' ) {
 				await page.locator( '[data-action=practice]' ).first().click();
 			}
-			if ( [ 'character-code', 'keyword-rain' ].includes( game ) ) {
+			if ( game === 'keyword-rain' ) {
 				await page.locator( '[data-action=start-ranked]' ).click();
 			}
 			await page

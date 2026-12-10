@@ -73,7 +73,12 @@ foreach(EduGames\Learning\Catalog::PROVIDERS as $game=>$provider) {
 $ranking=$builder->assets['addon.edu_games.ranking_assets']->scripts();
 asset_check($ranking[0]==='assets/rankings/pager.js','Ranking pager dependency');
 asset_check($ranking===array('assets/rankings/pager.js','assets/rankings/page.js'),'Dedicated ranking page loads no game engines or duplicate report runtimes');
-asset_check(count($builder->pages)===15,'Personal game/hub/rank routes retained with independent team routes and projector');
+asset_check(count($builder->pages)===16,'Personal game/hub/rank routes retained with independent team routes and projector');
+$practice=$builder->pages['addon.edu_games.games.character-code']??null;
+asset_check($practice&&$practice->path()==='/oj-addons/edu-games/games/character-code','Cipher vault code practice link has a registered page');
+asset_check(!isset(edu_games_registry()->catalog(false)['character-code'])&&!isset(EduGames\Addon\Oj_Platform_Registration::game_material_catalog()['character-code']),'Code practice stays out of the hub and learning materials');
+$practiceFiles=array();foreach($practice->assetBundles() as $id){$practiceFiles=array_merge($practiceFiles,$builder->assets[$id]->scripts(),$builder->assets[$id]->styles());}
+asset_check(in_array('blocks/character-code/view.js',$practiceFiles,true)&&in_array('blocks/character-code/style.css',$practiceFiles,true),'Code practice page loads its own runtime');
 foreach($builder->pages as $key=>$page){
     $game=substr($key,strlen('addon.edu_games.games.'));
     $needsPlay=isset(EduGames\Play\Catalog::GAMES[$game])&&!EduGames\Games\Experience_Separation::moved($game);
@@ -126,7 +131,7 @@ foreach([['2.15.99',$apiVersion[1]],['2.17.0',$apiVersion[1]],['2.17.1',$apiVers
 }
 $entries=(new Kernel\AddonManifestValidator($platformVersion[1],$apiVersion[1],$core,$ledger))->validate($candidates);
 asset_check(count($entries)===1&&$entries[0]->isAccepted(),'Manifest accepted: '.($entries[0]->code()??'no entry'));
-asset_check(count($entries[0]->manifest()->publicPages())===15,'Validator preserves all public pages');
+asset_check(count($entries[0]->manifest()->publicPages())===16,'Validator preserves all public pages');
 if (interface_exists(Api\AddonLearningWorkspaceManifestBuilderV1::class)) {
     $workspace=$entries[0]->manifest()->learningWorkspace();
     asset_check($workspace['label']==='교육 게임' && $workspace['assessments']===true && is_callable($workspace['query']), 'One assessment-capable education games provider');
@@ -233,5 +238,14 @@ foreach(array('binary-conversion','device-matching') as $game){
     asset_check(!str_contains($html,'교사 운영실')&&!str_contains($html,'/oj-console/addons/edu-games/team-games'),'Public team page never advertises teacher operations, including teachers');
     asset_check(str_contains(EduGames\Blocks\Binary_Team_Renderer::render_game($game,false,'teacher'),'교사 운영실'),'Console renderer retains teacher operations');
 }
+
+$practiceRequest=new Api\AddonPageRequestV1('addon.edu_games.games.character-code',1,array(),array(),'ko','practice-gate');
+$previousOptions=$GLOBALS['options']??array();$previousCaps=$GLOBALS['caps']??null;$GLOBALS['caps']=array('edu_games_play');
+$GLOBALS['options']['edu_games_closed_games']=array('cipher-vault');
+asset_check($practice->handler()->handle($practiceRequest)->status()===403,'Code practice closes with the cipher vault');
+$GLOBALS['options']['edu_games_closed_games']=array();
+$opened=$practice->handler()->handle($practiceRequest);
+asset_check($opened->status()===200&&str_contains($opened->body(),'data-character-code'),'Code practice page renders when the vault is open');
+$GLOBALS['options']=$previousOptions;if($previousCaps===null)unset($GLOBALS['caps']);else $GLOBALS['caps']=$previousCaps;
 
 echo "PASS: $checks addon checks, including registration and 30 game page/shortcode/block renders; no live WordPress site.\n";

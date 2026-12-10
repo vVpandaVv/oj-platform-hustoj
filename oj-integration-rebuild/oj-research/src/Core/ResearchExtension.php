@@ -18,7 +18,8 @@ final class ResearchExtension implements ResearchExtensionV1
     {
         $repository = new WordPressResearchRepository($host->database);
         $learning = new PlatformLearningGateway($host->learning);
-        $service = new ResearchService($repository, $host->groups, $learning, $host->users, $host->permissions, $host->features, $host->ai, $host->clock);
+        $service = new ResearchService($repository, $host->groups, $learning, $host->users, $host->permissions, $host->features, $host->ai, $host->clock,
+            new \CodingPanda\OjResearch\Infrastructure\WordPressStudyArchiveStore($GLOBALS['wpdb']));
         $pilot = new PilotService($service, $repository, $learning, $learning, $host->features, $host->ai, $host->clock);
         $service->attachPilot($pilot);
         if($host->participation!==null){

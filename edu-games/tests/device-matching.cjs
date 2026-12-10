@@ -490,7 +490,53 @@ async function main() {
 				checks++;
 			}
 			if ( stage < 3 ) {
-				await page.locator( '[data-action="next-stage"]' ).click();
+				// The cleared stage shows its result, emphasises the skip
+				// button over restarting, then advances without a click.
+				await page.waitForFunction(
+					() =>
+						document.querySelector( '[data-device-matching]' )
+							.__DeviceMatching.state.status === 'stage-clear'
+				);
+				check(
+					await page.evaluate( () => {
+						const next = document.querySelector(
+							'[data-action="next-stage"]'
+						);
+						const restart = document.querySelector(
+							'[data-action="start"]'
+						);
+						return (
+							! next.hidden &&
+							next.classList.contains( 'ojp-button--primary' ) &&
+							! restart.classList.contains(
+								'ojp-button--primary'
+							)
+						);
+					} ),
+					'stage clear emphasises next stage over restart'
+				);
+				await page.waitForFunction(
+					( index ) => {
+						const s = document.querySelector(
+							'[data-device-matching]'
+						).__DeviceMatching.state;
+						return s.status === 'playing' && s.stageIndex === index;
+					},
+					stage + 1,
+					{ timeout: 5000 }
+				);
+				check(
+					await page.evaluate(
+						() =>
+							document.querySelector(
+								'[data-action="next-stage"]'
+							).hidden &&
+							document
+								.querySelector( '[data-action="start"]' )
+								.classList.contains( 'ojp-button--primary' )
+					),
+					'next stage starts automatically and restores restart emphasis'
+				);
 			}
 		}
 		check(

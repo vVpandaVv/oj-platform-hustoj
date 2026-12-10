@@ -91,8 +91,14 @@ recoveredCheck($continued['turn']===2&&count(array_filter($continued['messages']
 recoveredCheck(count($runtime->providerCalls)-$before===4,'Observe, independent verify, candidate and safety are each dispatched once across worker yields');
 recoveredCheck([$after['started_at'],$after['deadline_at']]===$timer&&$after['grade']===null&&$after['published_grade']===null,'Worker slices do not reset native clocks, fabricate grades or publish');
 
-$bad=recoveryAssignment();$runtime->badReview=true;$error=Store::advance($bad,6,0,null,1);$error=Store::advance($bad,6,0,null,1);
-recoveredCheck(is_wp_error($error)&&$error->code==='essay_provider','Known unsafe candidate remains a business-validation failure');
+$bad=recoveryAssignment();$runtime->badReview=true;$callsBefore=count($runtime->providerCalls);$error=null;
+for($i=0;$i<12&&!is_wp_error($error);$i++){$error=Store::advance($bad,6,0,null,1);}
+$candidates=count(array_filter(array_slice($runtime->providerCalls,$callsBefore),fn($c)=>$c['mode']==='socratic_question'));
+recoveredCheck(is_wp_error($error)&&$error->code==='essay_provider'&&$candidates===\OJ\EssayInterview\InterviewAI::AUTO_RETRIES+1,
+    'A rejected candidate is regenerated automatically a bounded number of times, then remains a business-validation failure');
+$issueDetail=(new ReflectionMethod(\OJ\EssayInterview\Grading::class,'detail'))->invoke(null,$bad,6,null);
+recoveredCheck(($issueDetail['engineIssue']['state']??'')==='recoverable'&&$issueDetail['engineIssue']['operation']==='socratic.question_review'&&$issueDetail['engineIssue']['stage']==='scope.unsupported',
+    'The teacher record shows which AI step stopped the turn');
 $oldKeys=array_column($runtime->providerCalls,'id');$runtime->badReview=false;$repaired=continueRecovery($bad);
 recoveredCheck($repaired['status']==='active'&&count(array_diff(array_column($runtime->providerCalls,'id'),$oldKeys))===2,'Explicit retry advances server stage generation and never replays the rejected SDK candidate forever');
 
@@ -102,7 +108,8 @@ $repeat=Store::advance($uncertain,6,0,null,1);
 recoveredCheck(is_wp_error($repeat)&&$repeat->code==='essay_ai_uncertain'&&count($runtime->providerCalls)===$calls,'An uncertain provider request keeps its exact SDK key and cannot create a fresh automatic execution');
 $runtime->uncertainMode=null;
 
-$malformed=recoveryAssignment();$runtime->malformedOutput=true;$error=Store::advance($malformed,6,0,null,1);$oldKeys=array_column($runtime->providerCalls,'id');
+$malformed=recoveryAssignment();$runtime->malformedOutput=true;$error=null;
+for($i=0;$i<12&&!is_wp_error($error);$i++){$error=Store::advance($malformed,6,0,null,1);}$oldKeys=array_column($runtime->providerCalls,'id');
 recoveredCheck(is_wp_error($error)&&$error->code==='essay_provider'&&Store::session($malformed,6)['messages']===[], 'Successful provider envelope with invalid domain output is rejected without publishing a question');
 $runtime->malformedOutput=false;$valid=continueRecovery($malformed);
 recoveredCheck($valid['status']==='active'&&count(array_diff(array_column($runtime->providerCalls,'id'),$oldKeys))===2, 'Explicit retry after completed malformed output receives a new candidate key and independent review');
@@ -127,6 +134,16 @@ recoveredCheck($continued['status']==='graded'&&($modes['find_grade_evidence']??
     'Compound fixed evidence review yields between provider requests and revalidates prior SDK receipts without duplicate execution');
 recoveredCheck(json_decode(Store::row($complex,6)['grade'],true)['total']===0&&count(array_filter($continued['messages'],fn($m)=>$m['role']==='student'))===2,
     'Compound review continuation preserves the original rubric result and both accepted answers');
+
+// AI 채점 요청: an unfinished attempt is graded only after the teacher explicitly ends it.
+$open=recoveryAssignment();$runtime->badReview=false;continueRecovery($open);Store::advance($open,6,1,'두 선택의 영향을 살펴볼래요.',1);continueRecovery($open);
+$plain=\OJ\EssayInterview\Grading::finalize($open,1,[6]);
+recoveredCheck(!is_wp_error($plain)&&$plain['results'][0]['result']==='skipped'&&Store::row($open,6)['status']!=='graded','AI grading request without ending leaves an open attempt untouched');
+$outcome=null;for($i=0;$i<12&&$outcome!=='graded';$i++){$done=\OJ\EssayInterview\Grading::finalize($open,1,[6],true);$outcome=is_wp_error($done)?'error':$done['results'][0]['result'];}
+$ended=Store::row($open,6);
+recoveredCheck($outcome==='graded'&&$ended['status']==='graded'&&$ended['closed_reason']==='teacher_stop'&&$ended['grade']!==null&&$ended['published_grade']===null,'Teacher-ended attempt is graded by AI with the dialogue so far and is not published');
+$late=Store::advance($open,6,2,'새 답변',1);
+recoveredCheck(is_wp_error($late)&&Store::row($open,6)['status']==='graded','A student cannot add answers after the teacher ended the attempt');
 
 echo json_encode(['passed'=>true,'checks'=>count($checks),'assertions'=>$checks,'boundary'=>'Actual Store/InterviewAI/SocraticAI/SDK request DTO and SQLite; synthetic provider receipt ledger, original WP/group/publication fixtures and controlled worker-only clock. No external AI or operating attempt.'],JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT)."\n";
 }

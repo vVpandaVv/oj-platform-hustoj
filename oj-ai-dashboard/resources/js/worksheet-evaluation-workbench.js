@@ -41,6 +41,11 @@
     cancelled: '취소',
   });
   const ERROR_LABELS = Object.freeze({
+    image_input_invalid: '문제 이미지의 형식·무결성·접근 상태를 확인해 주세요. 이미지를 제외한 점검은 하지 않았습니다.',
+    image_input_too_large: 'AI 이미지는 최대 4개, 원본 개별 4MiB·합계 8MiB, 개별 2천만·합계 3천2백만 픽셀까지입니다. 첨부 이미지를 조정해 다시 점검해 주세요. 원본 업로드 제한과는 별도입니다.',
+    image_input_unavailable: '비공개 이미지 저장소 또는 이미지 디코더를 확인할 수 없어 점검을 중단했습니다.',
+    image_unreadable: 'AI가 문제 이미지를 판독하지 못해 점검을 중단했습니다. 원본을 확인한 뒤 다시 점검해 주세요.',
+    image_output_invalid: 'AI의 이미지 판독 결과가 실제 첨부 목록과 일치하지 않아 점검 결과를 저장하지 않았습니다.',
     worker_lost: '이전 처리 시도가 응답하지 않아 중단되었습니다.',
     queue_deadline_exceeded: '대기 시간이 너무 길어 처리가 취소되었습니다.',
     context_denied: '현재 권한으로는 이 활동지를 처리할 수 없습니다.',

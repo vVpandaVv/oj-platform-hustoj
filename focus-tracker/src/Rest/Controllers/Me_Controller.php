@@ -50,6 +50,11 @@ final class Me_Controller {
             return rest_ensure_response(array('hasActivity' => false, 'learningChecks' => $check_summary));
         }
 
+        $teacher=Capabilities::can_manage()&&Capabilities::can_view()&&(int)$activity['owner_user_id']===$user_id;
+        if ((!$teacher && \FocusTracker\Database\Assessment_Archive::hidden((int)$activity['id'])) || !\FocusTracker\Addon\Context_Resolver::authorize($user_id,$activity['context_type'],$activity['context_id'],$teacher?'report':'participate',$user_id)) {
+            return rest_ensure_response(array('hasActivity'=>false,'learningChecks'=>$check_summary));
+        }
+
         $metrics = Activity_Score_Service::score_for_learner($activity, $user_id);
 
         return rest_ensure_response(array(

@@ -634,7 +634,7 @@ final class CompositionRoot
             'nonce'=>static fn():string=>function_exists('wp_create_nonce')?wp_create_nonce('wp_rest'):'',
         ]);
         $aiTaskRouter->attachExecutionGuard(static function(\CodingPanda\OjPlatform\Shared\Ai\AiTaskRequest $request)use($assessmentParticipation,$accountShell):void{
-            $actor=$accountShell->currentAccounts()->current()->identity()?->userId()??0;if($actor>0){$mode=$request->input()['mode']??null;$assessmentParticipation['service']->assertAiTask($actor,$request->taskType(),is_string($mode)?$mode:null);}
+            $actor=$request->actorUserId()??$accountShell->currentAccounts()->current()->identity()?->userId()??0;if($actor>0){$mode=$request->input()['mode']??null;$assessmentParticipation['service']->assertAiTask($actor,$request->taskType(),is_string($mode)?$mode:null);}
         });
         $addonAiTasks = new AddonAiTaskContributions();
         $operations = (new OperationsComposition())->assemble(
@@ -810,9 +810,59 @@ final class CompositionRoot
             $learningWorkspace,
             $classes->assessments()->groupRows(...),
             $assessmentWorkflow['service'],
-            ['css'=>static fn():string=>$featureAssets->featureUrl('group-assessment','workspace.css'),'js'=>static fn():string=>$featureAssets->featureUrl('group-assessment','workspace.js'),'pdf'=>static fn():string=>$featureAssets->featureUrl('assessment-workflow','report-pdf.js')]
+            ['css'=>static fn():string=>$featureAssets->featureUrl('group-assessment','workspace.css'),'js'=>static fn():string=>$featureAssets->featureUrl('group-assessment','workspace.js'),'pdf'=>static fn():string=>$featureAssets->featureUrl('assessment-workflow','report-pdf.js')],
+            $contests->service(),
+            static function (int $actor, int $group, array $record) use ($classes, $applicationDatabase): bool {
+                return ($record['provider'] ?? null) === 'core-classes'
+                    && preg_match('/^class-assessment:([1-9][0-9]*)$/D', $record['ref'] ?? '', $match) === 1
+                    && $classes->service()->isActiveLearner((int)$match[1], $actor)
+                    && $applicationDatabase->row('SELECT class_id FROM class_group_links WHERE class_id = %d AND group_id = %d', [(int)$match[1], $group]) !== null;
+            }
         );
         $groupChoices->attach($groups->service());
+        $operations->service(\CodingPanda\OjPlatform\Modules\Settings\Application\AiManagerRequestScope::class)->configure(
+            new \CodingPanda\OjPlatform\Kernel\Integration\Operations\AiManagerActorResolver(
+                $accountShell->users(), $accountShell->profiles(), $accountShell->currentAccounts(),
+                $classes->service(), $groups->service(), $permissionService,
+                new \CodingPanda\OjPlatform\Kernel\Addon\AcceptedAddonPermissionCatalog($addonCatalog)
+            )
+        );
+        $scopedBackups=(new ScopedBackupComposition())->assemble($accountShell,$permissionService,$settingsService,$featureService,$addonCatalog,
+            static fn():array=>$loader->load('backup-addons'),
+            static function(int $actor,string $kind,int $id)use($classes,$groups,$contests):bool{
+                try{
+                    if($kind==='class'){$item=$classes->service()->findById($id);return $item!==null&&!$item->isDeleted()&&$classes->service()->canManage($actor,$item);}
+                    if($kind==='group'){$item=$groups->service()->findById($id);return $item!==null&&!$item->isDeleted()&&$groups->service()->canManage($actor,$item);}
+                    if($kind==='contest'){$contests->service()->findManaged($id,$actor);return true;}
+                }catch(\DomainException){}
+                return false;
+            },static function(int $actor)use($judgeConnectionSettings,$judgeConnector,$accountShell):?array{
+                $config=$judgeConnectionSettings->current();if($config===null)return null;
+                $names=[];foreach(\CodingPanda\OjPlatform\Modules\Migration\Infrastructure\WordPress\ScopedJudgeBackupCatalog::logicalTables() as $name){
+                    $names[$name]=method_exists($judgeConnector,'physicalTable')?$judgeConnector->physicalTable($name):$name;
+                }
+                return ['db'=>$judgeConnector->read($config),'names'=>$names,'actorLogin'=>$accountShell->currentAccounts()->current()->identity()?->userLogin()??''];
+            },static fn():string=>$featureAssets->featureUrl('scoped-backup','restore-upload.js'));
+        $submissions->staffScopes()->attachLearnerVisibility(static function (
+            int $actor, \CodingPanda\OjPlatform\Modules\Submissions\Domain\SubmissionSummary $submission
+        ) use ($classes, $contests, $groups, $problems): bool {
+            $classId = $submission->classId();
+            $contestId = $submission->contestId();
+            $groupId = $submission->groupId();
+            if ($classId !== null && $classId < 1) { $classId = null; }
+            if ($groupId !== null && $groupId < 1) { $groupId = null; }
+            if ($classId !== null && !$classes->service()->isActiveLearner($classId, $actor)) { return false; }
+            if ($contestId > 0) { $contests->service()->findVisible($contestId, $actor); }
+            if ($groupId !== null) {
+                $group = $groups->service()->findById($groupId);
+                if (!$group || !$group->isEnabled() || $group->isDeleted() || !$groups->service()->isActiveMember($groupId, $actor)) { return false; }
+            }
+            $context = $classId !== null
+                ? \CodingPanda\OjPlatform\Modules\Problems\Contract\ProblemAccessContext::class($classId)
+                : ($contestId > 0 ? \CodingPanda\OjPlatform\Modules\Problems\Contract\ProblemAccessContext::contest($contestId, $submission->contestProblemNumber()) : null);
+            return $problems->catalog()->findVisible($actor,
+                new \CodingPanda\OjPlatform\Modules\Problems\Domain\ProblemId($submission->problemId()), $context) !== null;
+        });
         $submissionManagedScope->attach(
             $classes->service(),
             $contests->service(),
@@ -957,6 +1007,11 @@ final class CompositionRoot
             static fn(callable $callback)=>$assessmentParticipation['sources']->registerResources('oj-research',$callback)
         ));
         $missingResearch = new \CodingPanda\OjPlatform\Kernel\Integration\Learning\UnavailableResearchPolicy($applicationDatabase);
+        $researchSubmissionVisibility = $research?->feedback;
+        $submissions->staffScopes()->registerArchiveVisibility(
+            $researchSubmissionVisibility instanceof \CodingPanda\OjPlatform\Modules\Submissions\Contract\SubmissionArchiveVisibility
+                ? $researchSubmissionVisibility : $missingResearch
+        );
         $assessmentWorkflow['executor']->setActorAccessGuard(static function () use ($research,$missingResearch,$accountShell): void {
             ($research?->actorAiAccess ?? $missingResearch)->assertAiAccess($accountShell->currentAccounts()->current()->identity()?->userId() ?? 0);
         });
@@ -1178,7 +1233,14 @@ final class CompositionRoot
         );
         $addonRuntimeReadiness = new AddonRuntimeReadiness();
         $addonLifecycle = new AddonLifecycleManager(
-            new WordPressAddonHookPublisher(),
+            new WordPressAddonHookPublisher(function ($gateway) use ($aiTaskRouter, $routeUrlGenerator, $routeTransport, $runtimeErrorReporter, $accountShell, $permissionService): void {
+                $urls = new \CodingPanda\OjPlatform\Modules\AccessRouter\Infrastructure\WordPress\WordPressBrowserRouteUrlProvider($routeUrlGenerator,$routeTransport);
+                (new \CodingPanda\OjPlatform\Kernel\Addon\WordPressWebzineAdapter())->registerHost(
+                    $gateway, $this->environment->pluginDirectory(), $aiTaskRouter, $urls->path(...),
+                    static fn():int=>$accountShell->currentAccounts()->current()->identity()?->userId()??0,
+                    $permissionService->can(...), $runtimeErrorReporter->report(...)
+                );
+            }),
             new AddonManifestValidator(
                 $this->environment->version(),
                 $addonApiVersion,
@@ -1269,6 +1331,7 @@ final class CompositionRoot
         $container->bind(RecordingErrorReporter::class, $runtimeErrorReporter);
         $container->bind(AddonLifecycle::class, $addonLifecycle);
         $container->bind(AcceptedAddonCatalog::class, $addonCatalog);
+        $container->bind(\CodingPanda\OjPlatform\Modules\Migration\Contract\ScopedBackups::class,$scopedBackups);
         $container->bind(\CodingPanda\OjPlatform\Kernel\Addon\AddonCapabilityLifecycle::class, $addonCapabilityLifecycle);
         $container->bind(AddonRuntimeServiceFactory::class, $addonRuntimeServices);
         $container->bind(Clock::class, $clock);

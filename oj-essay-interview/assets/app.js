@@ -132,6 +132,10 @@
         let pendingAnswer = null;
         let recovery = null;
         let continuationCount = 0;
+        // Each continuation does real AI work on the server (a bounded ~15 s slice), so it is sent right away.
+        const CONTINUATION_LIMIT = 10, CONTINUATION_DELAY = 400;
+        function continuing() { return session?.status === 'pending' && session.aiProgress?.state === 'queued' && continuationCount < CONTINUATION_LIMIT; }
+        function awaitingAi() { return requestBusy || session?.status === 'processing' || continuing(); }
         let stopPending = null;
         let chat = null;
         let locked = false;
@@ -165,15 +169,34 @@
         const actions = group('ojei-actions');
         const notice = el('p', 'ojei-notice');
         notice.setAttribute('role', 'status');
+        const noticeActions = group('ojei-actions ojei-notice-actions');
+        noticeActions.hidden = true;
         const panel = el('section', 'ojei-content ojp-workspace__main');
         const bar = el('header','ojp-workspace__header ojei-header ojei-workbar');
         bar.append(group('ojp-workspace__identity ojei-workbar-identity',title),actions);
-        const wrap = group('ojei-wrap', returns, bar, notice, panel);
+        const wrap = group('ojei-wrap', returns, bar, notice, noticeActions, panel);
         root.replaceChildren(wrap);
 
         function say(text, problem = false) {
+            noticeActions.replaceChildren(); noticeActions.hidden = true;
             notice.textContent = text || '';
             notice.classList.toggle('ojei-problem', problem);
+        }
+        function showAccessError(error, retry) {
+            say(error.message, true);
+            const action = error.action;
+            if (action && typeof action.label === 'string' && typeof action.href === 'string') {
+                try {
+                    const url = new URL(action.href, location.href);
+                    if (url.origin === location.origin && !url.username && !url.password && /\/(user-settings|login)$/.test(url.pathname)) {
+                        const link = el('a', 'ojp-button ojp-button--primary', action.label);
+                        link.href = url.href; link.dataset.ojeiAccountAction = '';
+                        noticeActions.append(link);
+                    }
+                } catch { /* Invalid navigation data cannot create an account action. */ }
+            }
+            if (retry) noticeActions.append(button('다시 불러오기', retry));
+            noticeActions.hidden = !noticeActions.children.length;
         }
         function enter(name, caption) {
             stopPresence();
@@ -202,21 +225,28 @@
             for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
             const options = {method: body === undefined ? 'GET' : 'POST', credentials: 'same-origin',
                 cache: 'no-store', headers: {'X-WP-Nonce': cfg.nonce}, keepalive};
+            const controller = new AbortController();
+            const aborted = () => controller.abort();
+            if (signal?.aborted) controller.abort(); else signal?.addEventListener('abort', aborted, {once:true});
+            const timeout = setTimeout(() => controller.abort(), 45000);
+            options.signal = controller.signal;
             if (cfg.participationAvailable) {
                 options.headers['X-OJP-Fullscreen-Supported'] = String(typeof (root.requestFullscreen || root.webkitRequestFullscreen) === 'function');
                 options.headers['X-OJP-Fullscreen-Ready'] = String(full());
             }
-            if (signal) options.signal = signal;
             if (body !== undefined) {
                 options.headers['Content-Type'] = 'application/json';
                 options.body = JSON.stringify(body);
             }
-            const response = await fetch(url, options);
-            const data = await response.json().catch(() => null);
+            let response, data;
+            try { response = await fetch(url, options); data = await response.json().catch(() => null); }
+            catch (error) { if (controller.signal.aborted) throw new Error('서버 응답을 확인하지 못했습니다. 저장 상태를 다시 확인해 주세요.'); throw error; }
+            finally { clearTimeout(timeout); signal?.removeEventListener('abort', aborted); }
             if (!response.ok || data === null) {
                 const error = new Error(data?.message || '서버에 연결할 수 없습니다. 잠시 후 다시 시도하세요.');
                 error.http = response.status;error.status=response.status;
                 if (typeof data?.code === 'string') error.code = data.code;
+                if (data?.data?.action && typeof data.data.action === 'object') error.action = data.data.action;
                 throw error;
             }
             return data;
@@ -242,6 +272,7 @@
         }
         // D-015 S1: shared learner task card. State decides the tab (할 일 · 제출함 · 결과); the data is unchanged.
         function taskState(item) {
+            if (item.status === 'graded' && item.publicationStatus === 'unavailable') return ['submitted', '결과 확인 지연', 'warning', '열기'];
             if (item.status === 'graded' && item.published) return ['result', '결과 공개', 'success', '내 결과 보기'];
             if (item.status === 'graded') return ['submitted', '채점 확인 중', 'info', '열기'];
             if (item.window === 'closed') return ['submitted', '마감', 'danger', '열기'];
@@ -281,6 +312,7 @@
                     if (linked) { assignment = linked; return studentHome(); }
                 }
                 if (!list.length) { panel.append(el('p', 'ojei-empty', '현재 배포된 평가가 없습니다.')); return; }
+                if (list.some(item => item.publicationStatus === 'unavailable')) panel.append(publicationWarning(loadList));
                 const bar = group('ojp-task-filter');
                 bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', '활동 구분'); bar.hidden = true;
                 bar.dataset.ojpTaskFilters = '';
@@ -313,9 +345,29 @@
                 taskFilter(bar, cards, empty);
             } catch (err) {
                 if (ticket === generation) {
-                    say(err.message, true); panel.append(button('다시 불러오기', loadList));
+                    showAccessError(err, loadList);
                 }
             }
+        }
+
+        function publicationWarning(retry) {
+            const action = button('다시 확인', retry);
+            action.dataset.ojeiPublicationRetry = '';
+            const warning = group('ojei-publication-warning', el('p', '', '일부 결과를 확인하지 못했습니다. 평가 참여와 제출 기록 확인은 계속할 수 있습니다.'), action);
+            warning.dataset.ojeiPublicationWarning = '';
+            warning.setAttribute('role', 'status');
+            return warning;
+        }
+        async function retryPublication(event) {
+            const generation = ticket, action = event.currentTarget;
+            action.disabled = true;
+            try {
+                const data = await api(endpoint('session'));
+                if (ticket !== generation) return;
+                setSession(data); say(''); renderStudent();
+                if (session.completion?.state === 'submitted') scheduleRefresh();
+            } catch (err) { if (ticket === generation) say(err.message, true); }
+            finally { action.disabled = false; }
         }
 
         function gradePanel(grade, teacherRubric) {
@@ -438,7 +490,7 @@
                 if (ticket !== generation) return;
                 setSession(data); say(''); renderStudent();
             } catch (err) {
-                if (ticket === generation) { say(err.message, true); panel.append(button('다시 불러오기', studentHome)); }
+                if (ticket === generation) showAccessError(err, studentHome);
             }
         }
         function requestStop() {
@@ -530,7 +582,8 @@
             if (page !== 'student' || !session) return;
             const needsRubric = session.needsRubric ?? assignment.needsRubric;
             const needsCore = session.needsCoreQuestions ?? assignment.needsCoreQuestions;
-            const live = session.status !== 'graded' && !needsRubric && !needsCore && mayAnswer();
+            const submitted = session.completion?.state === 'submitted';
+            const live = session.status !== 'graded' && !submitted && !needsRubric && !needsCore && mayAnswer();
             returns.replaceChildren();
             showingDeadline = false;
             showingGrace = inGrace();
@@ -543,16 +596,21 @@
             }
             chat = null;
             actions.replaceChildren(); panel.replaceChildren();
-            if (assignment.topic) panel.append(group('ojei-student-guide', el('h2', '', '평가 안내'), readingText(assignment.topic)));
+            if (session.publicationStatus === 'unavailable') panel.append(publicationWarning(retryPublication));
+            if (submitted) {
+                panel.append(completionPanel());
+                const history = group('ojei-chat-history'); updateBubbles(history, conversationEntries());
+                panel.append(details('저장된 전체 문답', history));
+                if (assignment.topic) panel.append(details('평가 안내', readingText(assignment.topic)));
+                return;
+            }
             if (session.status === 'graded') {
                 tracking = false; stopPresence(); clearTimeout(timer); listBack();
+                panel.append(completionPanel());
                 const history = group('ojei-chat-history');
                 updateBubbles(history, conversationEntries());
                 if (session.grade) panel.append(gradePanel(session.grade));
-                else panel.append(el('p', 'ojei-intro', (session.closedReason === 'time_limit' ? '응시 시간이 끝났습니다. '
-                    : session.closedReason === 'deadline' ? '마감 시각에 응시가 끝났습니다. ' : '응시를 마쳤습니다. ')
-                    + '선생님이 확인한 뒤 결과가 공개돼요.'));
-                if(window.OJEssayDocuments){const documents=el('section','ojei-public-documents');panel.append(documents);window.OJEssayDocuments.studentReport(documents,{api,assignment:assignment.id});}
+                if(window.OJEssayDocuments && session.publicationStatus !== 'unavailable'){const documents=el('section','ojei-public-documents');panel.append(documents);window.OJEssayDocuments.studentReport(documents,{api,assignment:assignment.id});}
                 if (session.reveal?.length) {
                     const list = el('ul', 'ojei-criteria');
                     for (const unit of session.reveal) list.append(el('li', '', unit.title + ' · ' + unit.statement));
@@ -570,6 +628,7 @@
                 }
                 return;
             }
+            if (assignment.topic) panel.append(group('ojei-student-guide', el('h2', '', '평가 안내'), readingText(assignment.topic)));
             if (session.window === 'upcoming' || pastDeadline()) {
                 showingDeadline = pastDeadline();
                 tracking = false; stopPresence(); clearTimeout(timer); listBack();
@@ -625,6 +684,38 @@
                 : '현재 답변 입력이 일시 중지되었습니다. 평가 창으로 돌아와 전체화면에서 이어가세요.'),
                 group('ojei-actions', button(windowedTest ? '교사 테스트 이어하기' : '전체화면으로 복귀', () => start(windowedTest), true)));
             if (deadlineLocal !== null) actions.append(clock);
+        }
+
+        function completionPanel() {
+            const complete = session.status === 'graded';
+            const reason = ({question_limit:'예정된 마지막 질문의 답변까지 서버에 저장했습니다.',time_limit:'응시 시간이 끝나 문답을 마쳤습니다.',
+                deadline:'평가 마감 시각이 되어 문답을 마쳤습니다.',student_stop:'평가 마치기를 선택해 문답을 마쳤습니다.',teacher_stop:'선생님이 응시를 종료해 지금까지의 문답으로 채점했습니다.',
+                evidence_sufficient:'필요한 문답을 확인해 응시를 마쳤습니다.',review_required:'확인한 문답을 바탕으로 응시를 마쳤습니다.'})[session.completion?.reason] || '응시를 마쳤습니다.';
+            const failed = ['error','recoverable'].includes(session.aiProgress?.state);
+            const card = group('ojei-card ojei-stack ojei-completion'); card.dataset.ojeiCompletion = complete ? 'completed' : 'submitted';
+            card.setAttribute('role','status');
+            card.append(el('h2','',complete ? '평가 응시 완료' : '답변 제출 완료'),el('p','',reason),
+                el('p','',complete ? (session.grade ? '교사가 공개한 결과를 아래에서 확인하세요.' : session.publicationStatus === 'unavailable'
+                    ? '제출은 끝났습니다. 공개 결과는 연결이 복구되면 다시 확인할 수 있습니다.' : '제출은 끝났습니다. 선생님이 점수와 피드백을 확인한 뒤 결과를 공개합니다.')
+                    : failed ? '답변은 저장됐지만 AI 채점을 완료하지 못했습니다. 제출 실패와는 다릅니다. 같은 답변을 다시 보내지 말고 선생님께 알려 주세요.'
+                        : '추가로 답할 질문은 없습니다. AI 채점 결과를 확인하고 있습니다. 선생님이 확인한 뒤 결과를 공개합니다.'));
+            if (!complete) {
+                const refresh = button('채점 상태 확인', async () => {
+                    if (requestBusy) return;
+                    const generation=ticket; refresh.disabled=true;
+                    try { await refreshSession(generation); say(''); scheduleRefresh(); }
+                    catch (error) { if(ticket===generation)showAccessError(error); }
+                    finally { refresh.disabled=false; }
+                });
+                card.append(group('ojei-actions',refresh));
+                if (session.aiProgress?.state === 'recoverable' || session.aiProgress?.state === 'queued') {
+                    const resume = button('채점 처리 이어가기', () => advance(null));
+                    resume.disabled = requestBusy || helpBusy || Boolean(recovery);
+                    card.lastElementChild.append(resume);
+                }
+                if (failed) card.append(el('p','ojei-meta','저장된 문답은 아래에서 확인할 수 있습니다. 이 화면을 다시 열어도 같은 회차의 저장 상태를 확인합니다.'));
+            }
+            return card;
         }
 
         function practice(anchor) {
@@ -697,7 +788,7 @@
                 session.messages.at(-1)?.role === 'assistant') {
                 entries.push({kind:'answer', label:'나 · 전송 중', text:pendingAnswer.text, at:pendingAnswer.at});
             }
-            if (live && (helpBusy || requestBusy || session.status === 'processing')) {
+            if (live && (helpBusy || awaitingAi())) {
                 let text = 'AI가 답변을 살펴보고 있어요…';
                 if (helpBusy) text = '도움 답변을 준비하고 있어요…';
                 else if (!turn) text = 'AI가 첫 질문을 준비하고 있어요…';
@@ -851,7 +942,8 @@
             if (!helpAllowed || (used >= 3 && !helpBusy)) writingHelp = false;
             count.textContent = questionCount(assignment, session.turn);
             chat.pacingNote.textContent = topicStatus(session.currentPacing); chat.pacingNote.hidden = !chat.pacingNote.textContent;
-            form.hidden = !active;
+            // Keep the composer in place (locked) while the AI is still answering, so it does not vanish and return.
+            form.hidden = !active && !(session.messages?.length && awaitingAi());
             answerMode.hidden = !helpAllowed; helpMode.hidden = !helpAllowed;
             againButton.disabled = busy || !active || grace || Boolean(session.rephrases?.[session.turn]);
             unsureButton.disabled = busy || !active || writingHelp;
@@ -872,7 +964,7 @@
             if (input.value !== value) input.value = value;
             send.disabled = input.readOnly || !value.trim();
             retry.textContent = recovery ? '저장 상태 다시 확인' : 'AI 응답 다시 요청';
-            retry.hidden = requestBusy || helpBusy || Boolean(stopPending) || (!recovery && !['assigned','pending'].includes(session.status));
+            retry.hidden = requestBusy || helpBusy || Boolean(stopPending) || (!recovery && (!['assigned','pending'].includes(session.status) || continuing()));
             updateBubbles(log, conversationEntries(true));
             if (follow) log.scrollTop = log.scrollHeight;
             if (active && !busy && (document.activeElement === document.body || document.activeElement === root)) {
@@ -928,10 +1020,10 @@
                 timer = setTimeout(() => verifyRecovery(false), immediate ? 0 : Math.min(12000, 1500 * 2 ** recovery.checks));
                 return;
             }
-            if (!tracking && !closingForDeadline) return;
+            if (!tracking && !closingForDeadline && session.completion?.state !== 'submitted') return;
             if (session.aiProgress?.state === 'queued' && (session.status === 'pending' || (closingForDeadline && pastDeadline()))) {
-                if (continuationCount >= 6) { say('답변은 저장되어 있습니다. AI 응답을 더 확인하려면 다시 요청하세요.'); return; }
-                timer = setTimeout(() => advance(null, pastDeadline(), true), Math.min(12000, 1000 * 2 ** continuationCount));
+                if (continuationCount >= CONTINUATION_LIMIT) { say('답변은 저장되어 있습니다. AI 응답을 더 확인하려면 다시 요청하세요.'); renderStudent(); return; }
+                timer = setTimeout(() => advance(null, pastDeadline(), true), CONTINUATION_DELAY);
                 return;
             }
             if (session.status !== 'processing') return;
@@ -992,7 +1084,7 @@
             if (finalizeDeadline) {
                 if (!pastDeadline() || answer !== null || session.status === 'assigned') return;
                 closingForDeadline = true;
-            } else if (!mayAnswer()) return;
+            } else if (!mayAnswer() && !(answer === null && session.completion?.state === 'submitted')) return;
             const generation = ticket;
             if (automatic) continuationCount++; else continuationCount = 0;
             const sent = recoveryRequest(answer, 'AI 응답을 확인하지 못했습니다. 다시 요청하기 전에 저장 상태를 확인하세요.');

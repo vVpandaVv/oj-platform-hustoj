@@ -279,6 +279,10 @@ final class Sessions_Controller {
         }
 
         $session = Tool_Session_Repository::find_active_by_code((string) $request['code']);
+        if($session===null&&Capabilities::can_host()){
+            $stored=Tool_Session_Repository::find_by_code((string)$request['code']);
+            if($stored!==null&&Tool_Session_Repository::host_role((int)$stored['id'],$user_id)!==null&&\TeachingTools\Sessions\Assessment_Archive::archived((int)$stored['id']))$session=$stored;
+        }
         $host_role = null !== $session ? Tool_Session_Repository::host_role((int) $session['id'], $user_id) : null;
         $is_host = null !== $host_role;
         $is_participant = null !== $session && ! $is_host

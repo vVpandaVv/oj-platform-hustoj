@@ -155,6 +155,16 @@ final class ActivityManagement
         $this->audit('withdrawn', $saved);
         return $this->view($saved);
     }
+    /** Restore the same deployment without repinning content, rubric, attempts or publication. */
+    public function restore(int $id, array $input): array
+    {
+        $activity = $this->authorized($id); $this->revision($activity, $input);
+        if (($activity['status'] ?? '') !== 'withdrawn') { throw new DomainException('회수된 활동만 복원할 수 있습니다.',409); }
+        $this->platform->authorize($activity['context_type'], $activity['context_id'], 'assign');
+        $saved = $this->store->update($id, (int) ($activity['revision'] ?? 1), ['status' => 'active']);
+        $this->audit('restored', $saved);
+        return $this->view($saved);
+    }
     public function cloneActivity(int $id, array $input): array
     {
         $base = $this->authorized($id);

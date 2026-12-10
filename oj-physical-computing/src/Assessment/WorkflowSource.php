@@ -28,7 +28,7 @@ final class WorkflowSource
                 $teacher=false;
             }
         }
-        if (!$teacher) {$access->requireLearner();$deployment=$service->deployment((int)$id,false);}
+        if (!$teacher) {$access->requireLearner();$deployment=$service->learnerSource((int)$id);}
         $type=$deployment['group_id']>0?'group':'class'; $target=(int)$deployment[$type.'_id'];
         if ($target<1) { throw new DomainException('배포 대상이 없는 평가는 연결할 수 없습니다.'); }
         $gateway=Plugin::runtime()?->contexts();
@@ -77,7 +77,7 @@ final class WorkflowSource
         }
         $studentOriginal=$teacher && $submission!==null ? ['id'=>$submission['id'],'submittedAt'=>$submission['created_at'],
             'board'=>$deployment['board'],'project'=>self::reportProject($submission['data']['project']),'explanation'=>$submission['data']['explanation']] : null;
-        $trusted=['teacher'=>$teacher,'gradingMode'=>'native','confirmedGrade'=>$confirmed,'submission'=>$studentOriginal,'sourceRevision'=>Schema::hash([$deployment['revision'],$deployment['data']['sheetRevision'],
+        $trusted=['teacher'=>$teacher,'gradingMode'=>'native','confirmedGrade'=>$confirmed,'submission'=>$studentOriginal,'sourceRevision'=>Schema::hash([Service::contentRevision($deployment),$deployment['data']['sheetRevision'],
                 $submission['id']??null,$submission['revision']??null,$submission['data']['submissionHash']??null]),
             'rubricRevision'=>$rubricRevision,'rubric'=>['version'=>$rubricRevision,'criteria'=>$criteria],
             'fixedScores'=>$fixed,'evidence'=>$evidence,'metadata'=>['title'=>$deployment['title'],'studentName'=>$student>0?(get_userdata($student)?->display_name??('#'.$student)):'',

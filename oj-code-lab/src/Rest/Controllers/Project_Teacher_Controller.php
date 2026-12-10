@@ -851,7 +851,14 @@ final class Project_Teacher_Controller {
             }
             $status = $archive ? 'archived' : 'active';
         }
-        $updated = Project_Repository::update($project['id'], $project['revision'], array('status' => $status));
+        if ($project['status'] === $status) { return rest_ensure_response(self::present($project, $user, true)); }
+        $fields = ['status'=>$status];
+        if ('assignment' === $project['kind']) {
+            $contentRevision = Project_Schema::content_revision($project);
+            if (is_wp_error($contentRevision)) { return $contentRevision; }
+            $fields['settings'] = array_replace($project['settings'], ['_lifecycleRevisionOffset'=>$project['revision']-$contentRevision+1]);
+        }
+        $updated = Project_Repository::update($project['id'], $project['revision'], $fields);
         return is_wp_error($updated) ? $updated : rest_ensure_response(self::present($updated, $user, true));
     }
 

@@ -1,0 +1,2528 @@
+{
+ "id": "oj-research",
+ "title": "OJ Research",
+ "version": "1.5.1",
+ "kind": "addon",
+ "source": "oj-integration-rebuild/oj-research",
+ "mainFile": "oj-research.php",
+ "summary": "OJ Platform에서 그룹 단위 두 집단 비교 수업 연구(간편 수업·상세 시범·독립 채점)를 운영하고, 조건 고정·AI 피드백 통제·설문·관찰·성취 분석과 보고서·첨부자료 내보내기를 제공하는 애드온.",
+ "updated": "2026-12-07",
+ "chapters": {
+  "concept": [
+   {
+    "h3": "목적"
+   },
+   {
+    "p": "OJ Research는 OJ Platform 위에서 **두 집단 비교 수업 연구**를 운영하는 애드온이다. 교사가 담당 그룹의 학생을 연구 대상으로 등록하고, A·B 두 비교 조건(예: 수준별 AI 피드백 대 공통 AI 피드백, 또는 AI 없는 수업)을 배정한 뒤, 기존 OJ 문제 풀이 화면에서 일어난 제출·판정·AI 피드백 생성과 전달을 연구 기록으로 남긴다. 마지막에는 설문·수행·관찰·선택 성취 평가를 구분해 정리한 **현장적용 결과 보고서, 전문가 자문 요청서, 첨부자료**를 HTML·Markdown·CSV·JSON으로 내보낸다."
+   },
+   {
+    "p": "해결하려는 문제는 세 가지다. 첫째, 교사가 연구 조건(집단별 AI 제공 방식, 풀이 시간, 피드백 요청 한도)을 수업 중에 바꾸어 처치의 의미가 흐려지는 문제를 막기 위해 **등록 시점에 조건·문제 해시·AI 연결·수준별 지침을 고정**한다. 둘째, 학생 수준을 연구용으로 다시 계산하지 않고 **플랫폼의 기존 학생 수준평가 결과를 그대로 스냅숏**으로 보관한다. 셋째, 결과를 해석할 때 시스템 작동 기록(AI 전달)·학생 경험(설문)·학습 수행(정답률·오류 감소·풀이 시간)·독립 성취(사전·사후 점수)를 섞지 않도록 보고서 구조를 나눈다."
+   },
+   {
+    "p": "제품 안에는 같은 저장소를 공유하는 세 가지 연구 형식이 있다. 데이터의 `protocol` 모양으로 구분한다."
+   },
+   {
+    "table": {
+     "head": [
+      "형식",
+      "판별 값",
+      "용도",
+      "근거"
+     ],
+     "rows": [
+      [
+       "간편 그룹 수업",
+       "`protocol.type = classroom_pilot.v2` 이고 `protocol.workflow = group_classroom.v1`",
+       "현재 기본 화면. 그룹 설정·시작 설문 → 수업(차시) → 종료 설문·결과. 배정은 수업 시작 때 자동",
+       "`oj-integration-rebuild/oj-research/src/Domain/ClassroomProtocol.php`"
+      ],
+      [
+       "상세 시범 연구",
+       "`protocol.type = classroom_pilot.v2` (workflow 없음)",
+       "사전 평가 → 집단 배정(수동 가능) → 수업 → 사후 평가 → 결과. 공변량 보정 분석과 수준별 탐색 분석 포함",
+       "`oj-integration-rebuild/oj-research/src/Domain/PilotProtocol.php`"
+      ],
+      [
+       "독립 채점 연구",
+       "`protocol.type` 없음 (`rubric`·`lessons` 보유)",
+       "사전·사후·지연 검사를 코드+설명으로 제출, 두 평가자가 가림 채점. 이전 연구 유지용",
+       "`oj-integration-rebuild/oj-research/src/Domain/ResearchProtocol.php`"
+      ]
+     ],
+     "caption": "연구 형식 세 가지"
+    }
+   },
+   {
+    "h3": "사용자와 역할"
+   },
+   {
+    "p": "이 애드온은 자체 애드온 권한을 선언하지 않는다. 연구는 플랫폼의 연구 확장 슬롯(`registerResearch`)에 등록되며, 권한은 플랫폼 권한과 그룹 관리 관계로 판정한다. D-012·D-014의 애드온 권한 체계와 다른 점은 UX 장과 기능 제한 절에 적는다."
+   },
+   {
+    "table": {
+     "head": [
+      "역할",
+      "판정 조건",
+      "할 수 있는 일",
+      "근거"
+     ],
+     "rows": [
+      [
+       "연구 운영자(교사)",
+       "`oj_access_console` 권한 + 연구에 연결된 모든 그룹을 `canManage` + 해당 연구의 평가자가 아님",
+       "연구 생성·조건 저장·문제 자료 검수·학생 등록·배정·단계 전환·관찰 기록·결측·철회·보관·보고서 열람과 내보내기",
+       "`oj-integration-rebuild/oj-research/src/Application/ResearchService.php` `assertManager`"
+      ],
+      [
+       "독립 평가자",
+       "독립 채점 연구의 `protocol.raters` 2명 중 하나 + `oj_access_console`",
+       "가림 채점함에서 가명 답안을 0.5점 단위로 채점. 학생 신원·집단·다른 평가자 점수는 볼 수 없음",
+       "`ResearchService::ratingTasks`, `rate`"
+      ],
+      [
+       "연구 참여 학생",
+       "`research_participants.active_user_id = 본인`, `consent = granted`, 연결 그룹의 활성 구성원, 보관 상태 아님",
+       "`/research`에서 설문 응답, 풀이 시작·일시 중단, 평가 완료 확인, 독립 검사 답안 제출",
+       "`ResearchService::learner`, `PilotService::learner`"
+      ],
+      [
+       "공유 설계 사용자",
+       "`canShare`: 기능 켜짐 + `oj_access_console` + (`oj_manage_groups` 또는 관리 그룹 1개 이상)",
+       "연구 설계 내보내기·가져오기(비공개 `ojr_share_design` 글), 가져온 설계로 그룹 작업본 만들기",
+       "`oj-integration-rebuild/oj-research/src/Application/ResearchAssessmentShare.php`"
+      ],
+      [
+       "사이트 운영자",
+       "플랫폼 기능 관리 권한",
+       "**운영 → 기능 관리 → 그룹 수업 연구** 켜기·끄기. 활성 연구가 있으면 끌 수 없음",
+       "`ResearchFeatureDisableGuard`"
+      ]
+     ],
+     "caption": "역할과 권한 판정"
+    }
+   },
+   {
+    "p": "게스트(비로그인)는 모든 경로에서 제외된다. 경로는 모두 `authentication: authenticated`이다."
+   },
+   {
+    "h3": "범위(포함·제외)"
+   },
+   {
+    "h4": "포함"
+   },
+   {
+    "ul": [
+     "그룹 단위 연구 목록, 간편 수업 만들기, 상세 시범 연구 설계, 독립 채점 연구 만들기",
+     "시작·종료 설문(기본 문항 제공, 문항별 해당 없음·무응답 구분), 교사 관찰 기록(수준 일치·교사 도움·피드백 활용·운영 문제)",
+     "학생 수준 스냅숏 보관, 문제 내용 해시 고정, AI 작업 연결(`submission_feedback`) 스냅숏, 수준별 지침 스냅숏",
+     "A·B 자동 배정(수준별 층화·학생 무작위·그룹 단위), 상세 연구의 수동 배정, 배정 가중치(1~10)",
+     "제출 연결(`pilot.submission`)과 최종 판정 수집, 문제별 풀이 타이머(시작·일시 중단)",
+     "연구 조건에 따른 AI 피드백 허용·차단·한도, 문제 추천 순서 제어, 연구 활동 중 별도 AI 작업 차단",
+     "보고서·자문 요청서·첨부자료 6종, HTML(인쇄)·Markdown·CSV·JSON 내보내기, 공변량 보정(HC3·CR1) 분석",
+     "평가 보관·보관 해제(학생 접근 숨김), 참여 철회, 계정 삭제 시 익명화, 연구 설계 공유(내보내기·가져오기)",
+     "공통 평가 참여 정책(Addon API 1.17) 연결: 연구 검사 단계 고정, 시작·종료 경계"
+    ]
+   },
+   {
+    "h4": "제외"
+   },
+   {
+    "ul": [
+     "학생 수준의 재계산이나 연구용 척도 검증. 설문은 현장용 초안이며 총점을 만들지 않는다.",
+     "코드 변경분(diff), 전체 AI 실패 요청 비율, AI 응답 지연 계측의 자동 수집",
+     "보관 기간 만료 시 자동 삭제, 해설 공개·외부 AI 차단의 자동 집행(계획을 기록만 함)",
+     "전문가 의견의 자동 판정(자문 요청서의 의견란은 검토자가 직접 작성)",
+     "REST API. 모든 쓰기는 admin-post 폼 액션 한 개(`oj_research_command`)로 처리한다.",
+     "WordPress 관리자 화면(wp-admin 메뉴). 플러그인 목록의 **연구 관리** 링크만 둔다."
+    ]
+   },
+   {
+    "h3": "의존성과 요구 사항"
+   },
+   {
+    "table": {
+     "head": [
+      "항목",
+      "요구",
+      "근거"
+     ],
+     "rows": [
+      [
+       "WordPress",
+       "6.6 이상 (`Requires at least: 6.6`)",
+       "`oj-integration-rebuild/oj-research/oj-research.php`"
+      ],
+      [
+       "PHP",
+       "8.1 이상 (헤더). 실제로는 함께 쓰는 플랫폼의 요구 버전을 따른다",
+       "`oj-integration-rebuild/oj-research/oj-research.php`"
+      ],
+      [
+       "OJ Platform",
+       "2.18.4 이상 3.0 미만 (`plugins.json` `platformRequires: >=2.18.4 <3.0.0`)",
+       "`oj-integration-rebuild/oj-research/src/Core/Plugin.php` `compatible`"
+      ],
+      [
+       "Addon API",
+       "1.16.0 이상 2.0 미만. 공통 참여 연결은 1.17 기능이 있을 때만 사용",
+       "`oj-integration-rebuild/oj-research/plugin-package.php`"
+      ],
+      [
+       "플랫폼 기능",
+       "`research` 기능(기본 꺼짐), 의존 기능 `groups`, `ai_feedback`, 모듈 `platform_db`",
+       "`oj-integration-rebuild/oj-research/config/platform.php`"
+      ],
+      [
+       "AI",
+       "플랫폼 AI 작업 `submission_feedback`의 연결. **대체 모델(fallback)이 없는 고정 연결**이어야 등록 가능",
+       "`PilotService::enroll`"
+      ],
+      [
+       "데이터베이스",
+       "MySQL/MariaDB InnoDB, utf8mb4. 트랜잭션과 `SELECT ... FOR UPDATE` 사용",
+       "`oj-integration-rebuild/oj-research/src/Infrastructure/WordPressResearchRepository.php`"
+      ]
+     ],
+     "caption": "의존성"
+    }
+   },
+   {
+    "p": "선택 기능의 대체 동작: 공통 참여 게이트웨이(`$host->participation`)가 없으면 참여 규칙 없이 기존 연구 흐름만 동작한다(`Participation::current()`가 null). 보관 저장소가 없으면 보관 버튼을 숨긴다(`archiveSupported`). 평가 공유 액션(`oj_assessment_share_upload_button`)이 없으면 공유 설계 영역과 **평가 다운로드** 버튼을 표시하지 않는다. AI를 어떤 집단·평가에서도 쓰지 않는 상세·간편 연구는 AI 연결 스냅숏 없이 등록된다(`routing = null`)."
+   }
+  ],
+  "features": [
+   {
+    "h3": "기능 목록"
+   },
+   {
+    "table": {
+     "head": [
+      "ID",
+      "기능",
+      "사용자",
+      "설명",
+      "근거"
+     ],
+     "rows": [
+      [
+       "F-01",
+       "그룹별 연구 목록",
+       "교사",
+       "관리 그룹을 왼쪽 목록으로, 선택 그룹에 연결한 수업을 표로 표시. 다른 연구 방식(상세 시범·독립 채점) 진입",
+       "`oj-integration-rebuild/oj-research/src/Presentation/ClassroomPages.php` `index`"
+      ],
+      [
+       "F-02",
+       "간편 수업 만들기·조건 저장",
+       "교사",
+       "대상 그룹(복수), 수업 이름, 문제 번호, 차시 수, 풀이 제한, 비교 설계, 배정 방식, AI 한도, 설문, 수업 맥락 선택형 설정을 한 폼에서 저장(`pilot.classroom.save`)",
+       "`ClassroomPages::edit`, `ClassroomInput::read`"
+      ],
+      [
+       "F-03",
+       "수업 맥락·보관 계획 선택형 입력",
+       "교사",
+       "학년·경험·언어·기기·기간·참여 대상·교사 도움·해설 공개·외부 AI·동의 방식·보관 장소·열람 담당·보관 기간·폐기·철회 접수(15개 드롭다운), 학습 주제·중점 지표 체크. 보고서 문장으로 합성",
+       "`oj-integration-rebuild/oj-research/src/Domain/ClassroomSettings.php`"
+      ],
+      [
+       "F-04",
+       "상세 시범 연구 설계",
+       "교사",
+       "비교 설계(adaptation/feedback/custom), 집단별 AI·문제 제공·가중치·시간·추가 조건, 사전·사후 평가 AI 지원, 수준 참조 시점, 채점 기준, 오류 기준, 일시 중단 시간 처리, 공분산 방식, 연구 메모 13항목(`pilot.save`)",
+       "`PilotPages::edit`, `PilotConfigurationInput`"
+      ],
+      [
+       "F-05",
+       "설계 점검 경고",
+       "교사",
+       "선택한 비교 설계와 실제 조건이 어긋나면 저장 거부(`PilotDesign::issues`), 직접 설계에는 해석 주의 문구 표시(`cautions`)",
+       "`oj-integration-rebuild/oj-research/src/Domain/PilotDesign.php`"
+      ],
+      [
+       "F-06",
+       "문제 자료 검수",
+       "교사",
+       "연구 문제마다 주제·난이도·정답 코드·해설·오류 유형·출처·자료 버전 입력과 검수 완료 표시. 검수 자료만 AI 근거로 전달(`pilot.material`)",
+       "`PilotService::material`"
+      ],
+      [
+       "F-07",
+       "학생 등록·초기 수준 저장",
+       "교사",
+       "동의 확인 체크 후 학생 2~500명(독립 연구 2~1000명) 등록. 수준 스냅숏·문제 해시·AI 연결·지침 고정, 가명 `R-xxxxxxxxxxxxxxxx` 발급(`pilot.enroll`/`enroll`)",
+       "`PilotService::enroll`, `ResearchService::enroll`"
+      ],
+      [
+       "F-08",
+       "두 집단 배정",
+       "교사",
+       "상세 연구: 사전 평가 종료 후 수동·층화·무작위·학급 배정(`pilot.allocate`). 간편 수업: 수업 시작 전환 때 자동 배정. 독립 연구: 그룹·수준 안에서 사전 점수 짝 배정(`allocate`)",
+       "`PilotProtocol::allocate`, `ResearchProtocol::allocate`"
+      ],
+      [
+       "F-09",
+       "단계 전환",
+       "교사",
+       "허용 전이표에 따라 다음 단계로 이동. 일시 중단·재개·중단은 사유 필수(`pilot.transition`/`transition`)",
+       "`PilotService::transition`"
+      ],
+      [
+       "F-10",
+       "학생 연구 활동 화면",
+       "학생",
+       "`/research`에서 현재 단계 안내, 설문, 문제별 풀이 시작·일시 중단, 평가 완료 확인, 독립 검사 답안 작성",
+       "`ClassroomPages::learner`, `PilotPages::learner`, `ResearchPageHandler::learner`"
+      ],
+      [
+       "F-11",
+       "풀이 타이머·제출 연결",
+       "학생",
+       "풀이 시작 시 타이머 기록 후 `/problems/{id}`로 이동. 플랫폼 제출 시 `bindSubmission`이 활동·세션·경과 시간·문제 해시를 검사하고 연결 기록",
+       "`PilotService::timer`, `bindSubmission`"
+      ],
+      [
+       "F-12",
+       "연구 조건별 AI 피드백 정책",
+       "학생(간접)",
+       "집단·단계별 `level`/`common`/`off`. 수준별은 등록 시 보관한 수준 지침, 공통은 `common_instructions`. 활동별 요청 한도(0=무제한). 생성·전달 기록 저장",
+       "`PilotService::context`, `record`"
+      ],
+      [
+       "F-13",
+       "문제 추천 순서 제어",
+       "학생(간접)",
+       "practice 단계에서 personal(수준과 난이도 근접 순)·common(지정 순)·teacher(추천 없음)",
+       "`PilotService::recommendationIds`"
+      ],
+      [
+       "F-14",
+       "연구 중 별도 AI 차단",
+       "학생(간접)",
+       "독립 연구의 검사·연습·피드백·확인·일시중단 단계에서 다른 AI 작업 거부",
+       "`ResearchService::assertAiAccess`"
+      ],
+      [
+       "F-15",
+       "시작·종료 설문",
+       "학생",
+       "간편 수업은 baseline에서 시작 설문, completed에서 종료 설문. 해당 없음 선택, 자유 의견 2000자. 상세 연구는 posttest/completed에 만족도 설문",
+       "`PilotService::classroomSurvey`, `survey`"
+      ],
+      [
+       "F-16",
+       "교사 관찰 기록",
+       "교사",
+       "학생별 초기 수준 대비 수행·교사 도움·피드백 활용·운영 문제·메모 4000자. `request_id`로 중복 저장 방지",
+       "`PilotService::classroomObservation`"
+      ],
+      [
+       "F-17",
+       "최종 판정 수집",
+       "교사",
+       "연결 제출의 최신 판정을 `pilot.judged`로 기록(`pilot.collect`). 간편 수업 보고서는 조회 때마다 최신 판정을 다시 읽음",
+       "`PilotService::collect`, `reportRecords`"
+      ],
+      [
+       "F-18",
+       "보고서·첨부자료",
+       "교사",
+       "현장적용 결과 보고서, 전문가 자문 요청서, 설문지, 운영 조건·AI 지침, 문제 자료, 결과 상세표, 관찰·자유 의견 7개 문서. 모달 미리보기(`fragment=1`)와 별도 열기",
+       "`oj-integration-rebuild/oj-research/src/Domain/ClassroomDocuments.php`, `oj-integration-rebuild/oj-research/src/Presentation/ClassroomDocumentPages.php`"
+      ],
+      [
+       "F-19",
+       "보고서 내보내기",
+       "교사",
+       "문서별 HTML·Markdown·JSON, 전체 CSV(학생별 익명 행)·JSON(`pilot.export`). 독립 연구는 CSV·JSON(`export`)",
+       "`oj-integration-rebuild/oj-research/src/Presentation/PilotReportExporter.php`, `ResearchExportAction.php`"
+      ],
+      [
+       "F-20",
+       "공변량 보정 분석",
+       "교사",
+       "사후 성취를 사전 성취·초기 수준으로 보정한 A−B 차이, 95% 신뢰구간, 표준화 차이. 학생 단위 HC3 또는 학급 군집 CR1. 수준별 탐색 분석",
+       "`oj-integration-rebuild/oj-research/src/Domain/PilotAnalysis.php`, `PilotRegression.php`"
+      ],
+      [
+       "F-21",
+       "독립 채점 연구",
+       "교사·평가자·학생",
+       "차시별 학습 문제와 혼자 확인 문제, 사전·사후·지연 검사 지문, 두 평가자, 루브릭(이해20·설계20·구현40·설명20). 답안은 HMAC 가명 `blind_id`로 채점",
+       "`ResearchPageHandler::createIndependent`, `ratings`"
+      ],
+      [
+       "F-22",
+       "결측 사유 기록",
+       "교사",
+       "검사 종료 후 미응시 학생에게 결석·시스템 장애·미제출·참여 철회 사유 기록. 0점과 구분",
+       "`ResearchService::missing`"
+      ],
+      [
+       "F-23",
+       "참여 철회",
+       "교사",
+       "원배정은 유지, `consent=withdrawn`·`active_user_id=null`로 이후 수집·내보내기에서 제외",
+       "`ResearchService::withdraw`"
+      ],
+      [
+       "F-24",
+       "평가 보관·보관 해제",
+       "교사",
+       "옵션 메타 `oj_research_student_archive_{id}`에 보관 상태 저장. 학생 목록·직접 주소·검사·연결 OJ 제출물 접근 차단, 교사 기록 보존(`visibility.set`)",
+       "`oj-integration-rebuild/oj-research/src/Infrastructure/WordPressStudyArchiveStore.php`"
+      ],
+      [
+       "F-25",
+       "연구 설계 공유",
+       "교사",
+       "평가 공유 v2 제공자 `research`. 문제 묶음과 함께 내보내기, 가져오면 비공개 설계 글 생성 후 그룹 작업본 만들기(`assign_shared`)",
+       "`ResearchAssessmentShare`"
+      ],
+      [
+       "F-26",
+       "학습 작업공간 연결",
+       "교사·학생",
+       "수업 자료에서 `study:{id}`·`design:{id}` 참조로 연구를 연결. 학생은 본인 활성 연구만 `/research`로 열림",
+       "`ResearchAssessmentShare::workspace`"
+      ],
+      [
+       "F-27",
+       "공통 평가 참여 규칙",
+       "교사·학생",
+       "검사 단계 진입 시 참여 정책 고정(`freezePolicy`), 학생 시작 시 `prepare`→`begin`, 진행 중 `resume`, 교사 현황 `monitor`",
+       "`oj-integration-rebuild/oj-research/src/Application/Participation.php`"
+      ],
+      [
+       "F-28",
+       "문제 화면 연구 안내 구역",
+       "학생",
+       "OJ 문제 상세에 **현재 연구 활동** 구역(연구 제목·AI 조건·단계, 내 연구 활동 링크)",
+       "`oj-integration-rebuild/oj-research/src/Presentation/PilotProblemSection.php`"
+      ],
+      [
+       "F-29",
+       "계정 삭제 익명화",
+       "운영자",
+       "참여 행·기록 삭제, 평가자 슬롯을 음수로 치환, `erased_count` 증가. 진행 중 연구의 운영자·평가자는 삭제 차단",
+       "`oj-integration-rebuild/oj-research/src/Application/ResearchAccountErasureParticipant.php`"
+      ],
+      [
+       "F-30",
+       "기능 끄기 차단",
+       "운영자",
+       "draft·archived·cancelled 외 상태의 연구가 있으면 기능 끄기와 플러그인 비활성화 거부",
+       "`ResearchFeatureDisableGuard`, `Plugin::deactivate`"
+      ]
+     ],
+     "caption": "기능 전체 목록"
+    }
+   },
+   {
+    "h3": "기능 상태와 제한"
+   },
+   {
+    "table": {
+     "head": [
+      "항목",
+      "상태·제한",
+      "근거"
+     ],
+     "rows": [
+      [
+       "기능 플래그",
+       "`research` 기본 꺼짐. 꺼져 있으면 쓰기 작업은 \"수업 연구 기능이 꺼져 있습니다.\"로 거부, 학생 작업공간 조회는 빈 결과",
+       "`oj-integration-rebuild/oj-research/config/platform.php`"
+      ],
+      [
+       "조건 고정",
+       "draft 이후(초기 수준 저장 뒤) 연구 조건 변경 불가. 새 연구로 만들어야 함",
+       "`PilotService::save`"
+      ],
+      [
+       "동시 참여",
+       "한 학생은 한 번에 하나의 활성 연구만 (`ux_research_active_user` 유일 키)",
+       "`oj-integration-rebuild/oj-research/config/schema.php`"
+      ],
+      [
+       "피드백 한도",
+       "독립 연구는 차시당 서로 다른 제출 3건, 시범·간편은 `request_limit`(0~100, 0은 무제한)",
+       "`assertFeedbackQuota`, `quota`"
+      ],
+      [
+       "학생 수",
+       "간편·상세 2~500명, 독립 2~1000명",
+       "`enroll`"
+      ],
+      [
+       "간편 수업 배정",
+       "수동 배정 불가. 그룹 단위 배정은 그룹 2개 이상",
+       "`PilotProtocol::validate`"
+      ],
+      [
+       "보관 조건",
+       "간편 수업은 채점 대기·미조회 제출이 남으면 보관 불가",
+       "`PilotService::transition`"
+      ],
+      [
+       "참여 규칙 고정",
+       "독립 검사 단계는 통제 해제 기한을 먼저 저장하지 않으면 단계 전환 거부",
+       "`Participation::freeze`"
+      ],
+      [
+       "자동 수집 범위 밖",
+       "코드 diff, AI 실패율·지연은 수집하지 않음. 전달 기록은 읽음·이해를 뜻하지 않음",
+       "`oj-integration-rebuild/oj-research/README.md`"
+      ],
+      [
+       "회귀 목록 누락",
+       "`tests/Integration/archive-visibility.php`, `tests/Integration/participation.php`는 존재하지만 `tools/run-tests.php` 목록에 없어 패키징 게이트에서 실행되지 않는다(코드 확인 결과)",
+       "`oj-integration-rebuild/oj-research/tools/run-tests.php`"
+      ],
+      [
+       "권한 체계 차이",
+       "애드온 권한을 선언하지 않고 `oj_access_console`·그룹 관리 관계로 판정. D-012의 \"애드온 권한에서 준 권한만 유효\"와 다른 방식이며 연구 확장 슬롯 계약에 따른 것으로 추정",
+       "`oj-integration-rebuild/oj-research/src/Core/ResearchExtension.php`"
+      ],
+      [
+       "공통 성적표 후보",
+       "연구 설계 선택·연결은 제공하지만 참조 없는 `assessments/gradebook_candidates` 평가 점수 열 목록은 미제공한다. 독립 연구의 블라인드 수기 채점 기록을 플랫폼 확정 성적 열로 자동 취급하지 않는다.",
+       "`src/Core/ResearchExtension.php`, `src/Application/ResearchAssessmentShare.php`"
+      ]
+     ],
+     "caption": "상태와 제한"
+    }
+   }
+  ],
+  "data": [
+   {
+    "h3": "데이터베이스 테이블"
+   },
+   {
+    "p": "테이블은 플랫폼 `platform_db` 모듈의 스키마 레지스트리에 등록되며 접두어 없이 이름 그대로 생성된다(`config/schema.php`, `wave 9`, InnoDB, utf8mb4). 소유 모듈은 `research`이다."
+   },
+   {
+    "h4": "research_studies (schema_version 1)"
+   },
+   {
+    "table": {
+     "head": [
+      "열",
+      "타입",
+      "널",
+      "기본값",
+      "설명"
+     ],
+     "rows": [
+      [
+       "`id`",
+       "BIGINT UNSIGNED AUTO_INCREMENT",
+       "아니오",
+       "-",
+       "연구 번호(PK)"
+      ],
+      [
+       "`title`",
+       "VARCHAR(191)",
+       "아니오",
+       "-",
+       "연구·수업 이름"
+      ],
+      [
+       "`owner_id`",
+       "BIGINT UNSIGNED",
+       "아니오",
+       "-",
+       "만든 교사. 계정 삭제 시 0"
+      ],
+      [
+       "`status`",
+       "VARCHAR(30)",
+       "아니오",
+       "-",
+       "현재 단계(상태 전이 절 참고)"
+      ],
+      [
+       "`revision`",
+       "INT UNSIGNED",
+       "아니오",
+       "1",
+       "낙관적 잠금 번호. 갱신 때 `WHERE revision = 기대값`, 1 증가"
+      ],
+      [
+       "`data`",
+       "LONGTEXT",
+       "아니오",
+       "-",
+       "JSON. 프로토콜·차시·배정·고정 해시 등"
+      ],
+      [
+       "`created_at`",
+       "DATETIME",
+       "아니오",
+       "-",
+       "UTC"
+      ],
+      [
+       "`updated_at`",
+       "DATETIME",
+       "아니오",
+       "-",
+       "UTC"
+      ]
+     ],
+     "caption": "research_studies"
+    }
+   },
+   {
+    "p": "인덱스: PK(`id`), `ix_research_owner(owner_id, status)`."
+   },
+   {
+    "h4": "research_participants (schema_version 1)"
+   },
+   {
+    "table": {
+     "head": [
+      "열",
+      "타입",
+      "널",
+      "기본값",
+      "설명"
+     ],
+     "rows": [
+      [
+       "`id`",
+       "BIGINT UNSIGNED AUTO_INCREMENT",
+       "아니오",
+       "-",
+       "참여자 번호(PK)"
+      ],
+      [
+       "`study_id`",
+       "BIGINT UNSIGNED",
+       "아니오",
+       "-",
+       "연구 번호"
+      ],
+      [
+       "`user_id`",
+       "BIGINT UNSIGNED",
+       "아니오",
+       "-",
+       "원래 학생 계정"
+      ],
+      [
+       "`group_id`",
+       "BIGINT UNSIGNED",
+       "아니오",
+       "-",
+       "등록 시 소속 그룹"
+      ],
+      [
+       "`active_user_id`",
+       "BIGINT UNSIGNED",
+       "예",
+       "NULL",
+       "활성 참여 표시. 철회·보관·중단 시 NULL. 유일 키로 한 학생 한 활성 연구 보장"
+      ],
+      [
+       "`pseudonym`",
+       "VARCHAR(40)",
+       "아니오",
+       "-",
+       "`R-` + 16자리 16진수 가명"
+      ],
+      [
+       "`arm`",
+       "VARCHAR(10)",
+       "예",
+       "NULL",
+       "`A`/`B`. 배정 전 NULL"
+      ],
+      [
+       "`consent`",
+       "VARCHAR(20)",
+       "아니오",
+       "-",
+       "`granted` 또는 `withdrawn`"
+      ],
+      [
+       "`baseline`",
+       "LONGTEXT",
+       "아니오",
+       "-",
+       "JSON. 플랫폼 수준 스냅숏(level, analysis_status, skill_score, policy_version, proven_tier 등)"
+      ]
+     ],
+     "caption": "research_participants"
+    }
+   },
+   {
+    "p": "인덱스: PK, `ux_research_participant(study_id, user_id)` 유일, `ux_research_active_user(active_user_id)` 유일, `ux_research_pseudonym(study_id, pseudonym)` 유일."
+   },
+   {
+    "h4": "research_records (schema_version 2)"
+   },
+   {
+    "table": {
+     "head": [
+      "열",
+      "타입",
+      "널",
+      "기본값",
+      "설명"
+     ],
+     "rows": [
+      [
+       "`id`",
+       "BIGINT UNSIGNED AUTO_INCREMENT",
+       "아니오",
+       "-",
+       "기록 번호(PK)"
+      ],
+      [
+       "`study_id`",
+       "BIGINT UNSIGNED",
+       "아니오",
+       "-",
+       "연구 번호"
+      ],
+      [
+       "`participant_id`",
+       "BIGINT UNSIGNED",
+       "아니오",
+       "0",
+       "참여자 번호. 연구 단위 사건은 0"
+      ],
+      [
+       "`event_key`",
+       "CHAR(64)",
+       "아니오",
+       "-",
+       "논리 키의 SHA-256. 같은 키에 같은 내용이면 무시, 다른 내용이면 거부(멱등 기록)"
+      ],
+      [
+       "`kind`",
+       "VARCHAR(50)",
+       "아니오",
+       "-",
+       "사건 종류(아래 표)"
+      ],
+      [
+       "`data`",
+       "LONGTEXT",
+       "아니오",
+       "-",
+       "JSON 본문"
+      ],
+      [
+       "`created_at`",
+       "DATETIME",
+       "아니오",
+       "-",
+       "UTC"
+      ]
+     ],
+     "caption": "research_records"
+    }
+   },
+   {
+    "p": "인덱스: PK, `ux_research_event(study_id, event_key)` 유일, `ix_research_participant_kind(study_id, participant_id, kind)`, `ix_research_submission_binding(event_key, kind, study_id)`(1.5.1에서 추가. 제출물 열람 권한 검사용)."
+   },
+   {
+    "table": {
+     "head": [
+      "kind",
+      "논리 키 예",
+      "기록 시점"
+     ],
+     "rows": [
+      [
+       "`study.created` / `pilot.created`",
+       "`created`",
+       "연구 생성"
+      ],
+      [
+       "`pilot.settings`",
+       "`settings:{revision}`",
+       "draft에서 조건 저장"
+      ],
+      [
+       "`pilot.material`",
+       "`material:{revision}`",
+       "문제 자료 저장"
+      ],
+      [
+       "`allocation.completed`",
+       "`allocation`",
+       "집단 배정(시드·입력 해시·방법)"
+      ],
+      [
+       "`phase.changed`",
+       "`phase:{revision+1}`",
+       "모든 단계 전환(from, to, actor, reason)"
+      ],
+      [
+       "`assessment.started`",
+       "`assessment-start:{pid}:{phase}`",
+       "독립 검사 평가 시작(참여 규칙 사용 시)"
+      ],
+      [
+       "`answer.submitted`",
+       "`answer:{pid}:{assessment}`",
+       "독립 검사 최종 답안"
+      ],
+      [
+       "`answer.rated`",
+       "`rating:{blind_id}:{rater}`",
+       "평가자 점수"
+      ],
+      [
+       "`assessment.missing`",
+       "`missing:{pid}:{assessment}`",
+       "결측 사유"
+      ],
+      [
+       "`consent.withdrawn`",
+       "`withdrawal:{pid}`",
+       "참여 철회"
+      ],
+      [
+       "`feedback.generated` / `feedback.delivered`",
+       "`{event}:{token}:{submission}:{input_hash}`",
+       "AI 피드백 생성·전달"
+      ],
+      [
+       "`submission.observed`",
+       "`submission:{id}:{hash}`",
+       "독립 연구 feedback→check 전환 시 제출 수집"
+      ],
+      [
+       "`pilot.timer`",
+       "`timer:{random}`",
+       "풀이 시작·일시 중단"
+      ],
+      [
+       "`pilot.submission`",
+       "`binding:{submission}`",
+       "제출 연결"
+      ],
+      [
+       "`pilot.finished`",
+       "`finished:{pid}:{phase}`",
+       "학생 평가 완료 확인"
+      ],
+      [
+       "`pilot.survey` / `classroom.survey`",
+       "`survey:{pid}` / `classroom.survey:{stage}:{pid}`",
+       "설문 응답"
+      ],
+      [
+       "`classroom.observation`",
+       "`observation:{request_id}`",
+       "교사 관찰"
+      ],
+      [
+       "`pilot.judged`",
+       "`judged:[{revision}:]{submission}:{hash}`",
+       "최종 판정 수집"
+      ],
+      [
+       "`pilot.collected`",
+       "`refresh:{revision}`",
+       "교사가 판정 수집 실행"
+      ]
+     ],
+     "caption": "research_records의 사건 종류"
+    }
+   },
+   {
+    "p": "소유·정리 시점: 세 테이블은 플러그인 비활성화·삭제 후에도 남는다. 참여자 행과 그 기록은 계정 삭제 시 `ResearchAccountErasureParticipant::anonymize`가 지운다. 연구를 보관(`archived`)·중단(`cancelled`)하면 `active_user_id`만 비운다."
+   },
+   {
+    "h3": "옵션·설정"
+   },
+   {
+    "table": {
+     "head": [
+      "이름",
+      "타입",
+      "기본값",
+      "뜻"
+     ],
+     "rows": [
+      [
+       "`oj_research_student_archive_{study_id}`",
+       "wp_options 행, JSON, `autoload=no`",
+       "없음(= `{revision:0, archived:false}`)",
+       "학생 공개 보관 상태. `{revision, archived, actor, commandId, digest, changedAt}`. 조건부 UPDATE로 동시 변경 충돌을 막고 같은 `commandId` 재요청은 같은 결과 반환"
+      ],
+      [
+       "플랫폼 기능 `research`",
+       "기능 플래그",
+       "꺼짐",
+       "**운영 → 기능 관리 → 그룹 수업 연구**"
+      ]
+     ],
+     "caption": "옵션"
+    }
+   },
+   {
+    "p": "연구별 설정은 모두 `research_studies.data.protocol` JSON 안에 있다(다음 절)."
+   },
+   {
+    "h3": "메타·임시 데이터"
+   },
+   {
+    "ul": [
+     "커스텀 포스트 타입 `ojr_share_design`: `public=false`, `show_ui=false`, `capability_type=ojr_design`, `map_meta_cap=true`. 가져온 연구 설계를 `post_status=private`, `post_author=교사`, `post_content=base64(JSON)`으로 저장한다. WordPress 텍스트 필터가 코드 예시를 바꾸지 않도록 base64로 감싼다.",
+     "user meta, post meta, transient는 쓰지 않는다.",
+     "브라우저 저장: 독립 채점함은 평가자·연구·가명 답안·기준별 점수 초안을 탭의 임시 저장소에 보관한다(`assets/research.js`, 공식 저장과 별개).",
+     "파일 저장소는 쓰지 않는다. 내보내기는 응답 본문으로 바로 내려준다."
+    ]
+   },
+   {
+    "h3": "JSON 스키마"
+   },
+   {
+    "h4": "research_studies.data (간편 수업 예)"
+   },
+   {
+    "code": "{\n  \"participationPolicyVersion\": 1,          // 공통 참여 게이트웨이가 있을 때 생성된 연구만\n  \"protocol\": {\n    \"type\": \"classroom_pilot.v2\", \"workflow\": \"group_classroom.v1\",\n    \"title\": \"...\", \"groups\": [12, 13], \"raters\": [], \"materials\": {\"101\": {...}},\n    \"practice\": [101,102], \"pretest\": [], \"posttest\": [],\n    \"design\": \"adaptation|feedback|custom\", \"covariance\": \"auto|hc3|cluster\",\n    \"arms\": {\"A\": {\"name\":\"수준별 피드백\",\"ai\":\"level\",\"recommendation\":\"common\",\"weight\":1,\"minutes\":45,\"conditions\":\"...\"},\n             \"B\": {\"name\":\"비교 수업\",\"ai\":\"common|off\", ...}},\n    \"lessons_count\": 6, \"test_minutes\": 45, \"request_limit\": 3,\n    \"allocation\": \"stratified|random|class|manual\", \"level_timing\": \"baseline|current\",\n    \"scoring\": \"ac|pass_rate\", \"errors\": \"first|all\", \"pause_time\": \"exclude|include\",\n    \"survey_max\": 5, \"before_items\": [\"...\"], \"survey_items\": [\"...\"],\n    \"support\": {\"pretest\": {\"A\":\"off\",\"B\":\"off\"}, \"posttest\": {\"A\":\"off\",\"B\":\"off\"}},\n    \"common_instructions\": \"...\",\n    \"notes\": {\"question\":\"...\",\"environment\":\"...\", ... 13개 키},\n    \"setup\": {\"choices\": {...15개}, \"topics\": [\"io\",\"condition\",\"loop\"],\n              \"metrics\": [\"accuracy\",\"errors\",\"time\",\"satisfaction\"],\n              \"reference\":\"\", \"storage_detail\":\"\", \"start_date\":\"\", \"end_date\":\"\",\n              \"notes\": {...}, \"arm_conditions\": {\"A\":\"\",\"B\":\"\"}}\n  },\n  \"lesson\": 0, \"phase\": \"draft\", \"phase_started_at\": \"YYYY-mm-dd HH:ii:ss\",\n  \"routing\": {...} | null, \"guides\": {\"beginner\": {\"instructions\": \"...\"}, ...},\n  \"problem_hashes\": {\"101\": \"sha256...\"}, \"baseline_at\": \"...\", \"protocol_hash\": \"...\",\n  \"allocation\": {\"method\":\"stratified\",\"seed\":\"64hex\",\"input_hash\":\"...\",\"at\":\"...\"},\n  \"assignment_count\": 24, \"activity_started_at\": \"...\", \"resume_phase\": \"practice\",\n  \"erased_count\": 0, \"shared_design_id\": 0\n}"
+   },
+   {
+    "h4": "독립 채점 연구 protocol"
+   },
+   {
+    "code": "{\n  \"groups\": [..], \"raters\": [r1, r2],\n  \"lessons\": [{\"problems\": [101,102], \"check\": \"혼자 풀 확인 문제\"}],   // 1~40개, 차시당 문제 1~10\n  \"forms\": {\"pretest\": \"...\", \"posttest\": \"...\", \"delayed\": \"...\"},\n  \"instructions\": \"공통 AI 지침\", \"analysis_plan\": \"...\", \"consent_reference\": \"...\",\n  \"delay_days\": 14, \"rubric\": {\"understanding\":20,\"design\":20,\"implementation\":40,\"explanation\":20},\n  \"level_mode\": \"existing_fixed_baseline\", \"allocation\": \"within_group_level_pretest_pairs_v1\",\n  \"rating_rule\": \"mean_of_two_independent_raters\", \"primary_outcome\": \"unaided_posttest_total\",\n  \"feedback_limit\": 3\n}\n// data에 추가: blind_secret(64hex), practice_started_at, posttest_closed_at"
+   },
+   {
+    "h4": "주요 기록 본문"
+   },
+   {
+    "code": "pilot.submission: {submission_id, problem_id, activity:\"practice:2\", phase, lesson, session_id,\n                   started_at, elapsed_seconds, arm, revision}\npilot.judged:     위 + {result_code, pass_rate, submitted_at}   // result_code 4 = 정답\nclassroom.survey: {stage:\"before|after\", answers:[1..max | null(해당 없음)], comment, items_hash}\nclassroom.observation: {lesson, level_match:\"unobserved|matches|higher|lower\",\n   teacher_help:\"unobserved|none|some|much\", feedback_use:\"unobserved|understood|difficult|unused\",\n   issue:\"unobserved|none|ai_delay|ai_error|submission|other\", note}\nfeedback.generated: {context:{protocol_type, revision, lesson, activity, assigned_arm, policy,\n   problem_hash, protocol_hash, limit, token}, feedback:{submission_id, input_hash, content...}}\nanswer.submitted: {assessment, blind_id(24hex), code(<=100000B), explanation(<=16000B),\n   support:\"ai_disabled\", submitted_at}\nanswer.rated: {blind_id, assessment, rater_id, scores:{4개}, total}"
+   },
+   {
+    "h4": "AI 피드백 문맥(플랫폼에 전달)"
+   },
+   {
+    "p": "`PilotService::context`가 반환하는 배열은 플랫폼 피드백 생성기에 전달된다. 키: `protocol_type, study_id, participant_id, revision, lesson, activity, assigned_arm, policy(level_adaptive|common), baseline, instructions, routing, problem_hash, protocol_hash, limit, token`. 검수 완료 자료가 있으면 `learning_materials{explanation, reference_code, error_types, version}`을 덧붙인다. 기록에는 `baseline·instructions·routing·learning_materials`를 빼고 저장한다."
+   },
+   {
+    "h4": "내보내기 본문"
+   },
+   {
+    "code": "독립 연구 JSON: {schema:\"research_export.v1\", study_revision, generated_at, assignment_count,\n  withdrawn_count, erased_count, protocol(그룹·평가자·동의번호 제외), participants:[\n  {participant, group:\"G-1\", assigned_arm, baseline_status, baseline_level, baseline_skill_score,\n   baseline_policy_version, pretest_score, pretest_status, pretest_missing_reason, ...}],\n  events:[{participant, kind, at, data}], data_hash, missing_values}\n간편 수업 JSON(전체): {schema:\"group_classroom_report.v1\", revision, phase, rows, total, groups,\n  arms, survey, observations, comments, withdrawn, erased, protocol_hash, data_hash, assessment}\n문서별 JSON: {document, title, protocol_hash, data_hash, sections:[{title, paragraphs, tables}]}"
+   }
+  ],
+  "code": [
+   {
+    "h3": "파일 구조"
+   },
+   {
+    "code": "oj-integration-rebuild/oj-research/\n  oj-research.php              메인. 상수 OJ_RESEARCH_VERSION, 자동 로더, Plugin::boot()\n  plugin-package.php           패키지 메타(version, requires_platform ^2.18.4, addon api)\n  config/platform.php          기능·메뉴·라우트·액션·모듈·테이블 선언\n  config/schema.php            세 테이블 열·인덱스\n  assets/research.css          애드온 범위 CSS(--ojp-* 토큰만)\n  assets/research.js           모달·설계 자동 맞춤·비율 안내·채점함·저장 전 이동 확인\n  src/Module.php               플랫폼 모듈(스키마 등록)\n  src/Core/                    Autoloader, Plugin(훅·호환 검사), ResearchExtension(런타임 조립)\n  src/Contract/                ResearchRepository, ResearchLearningGateway, PilotResources,\n                               ResearchSubmissionIndex, StudyArchiveStore\n  src/Domain/                  ResearchProtocol, PilotProtocol, PilotDesign, ClassroomProtocol,\n                               ClassroomSettings, PilotReport, ClassroomReport, ClassroomDocuments,\n                               PilotAnalysis, PilotAnalysisReport, PilotRegression\n  src/Application/             ResearchService, PilotService, Participation,\n                               ResearchAssessmentShare, ResearchFeatureDisableGuard,\n                               ResearchAccountErasureParticipant\n  src/Infrastructure/          WordPressResearchRepository, WordPressStudyArchiveStore,\n                               PlatformLearningGateway\n  src/Presentation/            ResearchPageHandler, ResearchActionHandler, PilotPages, PilotActions,\n                               ClassroomPages, ClassroomDocumentPages, ClassroomSettingsFields,\n                               ClassroomInput, PilotConfigurationInput, PilotReportExporter,\n                               ResearchStudyActions, ResearchParticipantActions, ResearchExportAction,\n                               ResearchWorkbar, PilotProblemSection\n  tests/ Unit · Integration · E2E · Browser · Fixtures   (ZIP 제외)\n  tools/ run-tests.php · verify.ps1 · release-state.php · build-package.php (ZIP 제외)\n  docs/  검증 기록·미리보기 (ZIP 제외)"
+   },
+   {
+    "h3": "주요 클래스·함수"
+   },
+   {
+    "table": {
+     "head": [
+      "클래스/함수",
+      "파일",
+      "책임",
+      "주요 메서드"
+     ],
+     "rows": [
+      [
+       "`Plugin`",
+       "`oj-integration-rebuild/oj-research/src/Core/Plugin.php`",
+       "훅 등록, 버전 호환 검사, 활성화·비활성화, 관리자 알림, 플러그인 링크",
+       "`boot`, `compatible`, `register`, `activate`, `deactivate`"
+      ],
+      [
+       "`ResearchExtension`",
+       "`oj-integration-rebuild/oj-research/src/Core/ResearchExtension.php`",
+       "`ResearchExtensionV1` 구현. 호스트 서비스로 저장소·서비스·화면을 조립해 `ResearchRuntimeV1` 반환",
+       "`configuration`, `build`, `assets`"
+      ],
+      [
+       "`ResearchService`",
+       "`oj-integration-rebuild/oj-research/src/Application/ResearchService.php`",
+       "권한 판정, 독립 연구 전체 흐름, AI 피드백 정책(독립), 보관, 제출물 열람 판정",
+       "`listFor`, `create`, `enroll`, `allocate`, `transition`, `learner`, `submitAnswer`, `ratingTasks`, `rate`, `missing`, `withdraw`, `context`, `record`, `assertAiAccess`, `export`, `outcome`, `setArchived`, `studentMayViewSubmission`"
+      ],
+      [
+       "`PilotService`",
+       "`oj-integration-rebuild/oj-research/src/Application/PilotService.php`",
+       "시범·간편 연구 흐름, 타이머·제출 연결, AI 정책, 추천, 판정 수집, 설문·관찰",
+       "`save`, `material`, `enroll`, `allocate`, `transition`, `timer`, `bindSubmission`, `finish`, `survey`, `classroomSurvey`, `classroomObservation`, `context`, `record`, `recommendationIds`, `collect`, `reportRecords`"
+      ],
+      [
+       "`Participation`",
+       "`oj-integration-rebuild/oj-research/src/Application/Participation.php`",
+       "공통 평가 참여 게이트웨이 연결(정책 고정·시작·재개·모니터·요청 허용)",
+       "`authorize`, `freeze`, `prepare`, `bind`, `requireStarted`, `startIndependent`, `ui`"
+      ],
+      [
+       "`ResearchAssessmentShare`",
+       "`oj-integration-rebuild/oj-research/src/Application/ResearchAssessmentShare.php`",
+       "공유 형식 정규화, 내보내기·가져오기, 학습 작업공간 질의",
+       "`normalize`, `providers`, `export`, `import`, `workspace`, `design`, `list`"
+      ],
+      [
+       "`WordPressResearchRepository`",
+       "`oj-integration-rebuild/oj-research/src/Infrastructure/WordPressResearchRepository.php`",
+       "트랜잭션, 행 잠금, 낙관적 잠금, 멱등 기록, 건수 대조 읽기",
+       "`transaction`, `study`, `updateStudy`, `append`, `records`, `activeForUser`, `boundStudiesForSubmission`"
+      ],
+      [
+       "`PilotProtocol` / `ClassroomProtocol` / `ResearchProtocol`",
+       "`oj-integration-rebuild/oj-research/src/Domain/`",
+       "입력 검증·기본값·배정 알고리즘·단계 이름",
+       "`validate`, `allocate`, `next`, `phase`"
+      ],
+      [
+       "`ClassroomReport` / `PilotReport` / `PilotAnalysis`",
+       "`oj-integration-rebuild/oj-research/src/Domain/`",
+       "학생별 행·집계·설문 통계·회귀 분석, 보고서 절과 표 구성",
+       "`build`, `sections`, `stats`"
+      ],
+      [
+       "`ResearchPageHandler`",
+       "`oj-integration-rebuild/oj-research/src/Presentation/ResearchPageHandler.php`",
+       "모든 라우트의 진입. 경로별로 Pilot/Classroom/독립 화면 선택, 작업면 틀 감싸기",
+       "`handle`, `index`, `study`, `learner`, `ratings`"
+      ],
+      [
+       "`ResearchActionHandler`",
+       "`oj-integration-rebuild/oj-research/src/Presentation/ResearchActionHandler.php`",
+       "`oj_research_command` 단일 액션의 operation 분기, 오류를 409/503 HTML로",
+       "`handle`"
+      ]
+     ],
+     "caption": "주요 클래스"
+    }
+   },
+   {
+    "h3": "REST 엔드포인트"
+   },
+   {
+    "p": "해당 없음: 이 애드온은 `register_rest_route`를 쓰지 않는다. 화면은 서버 렌더링 HTML 라우트, 쓰기는 플랫폼 액션 라우터의 admin-post 액션으로 처리한다. 대신 HTML 라우트를 아래에 정리한다."
+   },
+   {
+    "table": {
+     "head": [
+      "메서드",
+      "경로",
+      "권한 검사",
+      "요청",
+      "응답",
+      "근거"
+     ],
+     "rows": [
+      [
+       "GET/HEAD",
+       "`/research`",
+       "로그인 + 기능 `research` + 학생 참여 판정",
+       "`notice=saved`",
+       "학생 연구 활동 HTML(플랫폼 공개 페이지)",
+       "`oj-integration-rebuild/oj-research/config/platform.php`"
+      ],
+      [
+       "GET/HEAD",
+       "`/oj-console/research`",
+       "`oj_access_console`",
+       "`legacy=1`, `compose=independent`, `shared_design={id}`",
+       "그룹별 목록 또는 독립 연구 목록·작성 화면",
+       "`ResearchPageHandler::handle`"
+      ],
+      [
+       "GET/HEAD",
+       "`/oj-console/research/new`",
+       "`oj_access_console` + 관리 그룹",
+       "`advanced=1`(상세 시범), `group_id`",
+       "수업·연구 조건 입력 화면",
+       "`PilotPages::edit`"
+      ],
+      [
+       "GET/HEAD",
+       "`/oj-console/research/{study_id}`",
+       "`oj_access_console` + 연구 관리 권한",
+       "`tab=overview|materials|students|settings`",
+       "수업 운영·자료·학생·조건 화면 또는 독립 연구 상세",
+       "`PilotPages::show`"
+      ],
+      [
+       "GET/HEAD",
+       "`/oj-console/research/{study_id}/report`",
+       "동일",
+       "`document=report|advisory|surveys|protocol|materials|results|observations`, `fragment=1`",
+       "문서 목록·문서 본문. `fragment=1`이면 모달용 HTML 조각만",
+       "`PilotPages::report`"
+      ],
+      [
+       "GET/HEAD",
+       "`/oj-console/research/rating`",
+       "`oj_access_console` + 평가자",
+       "-",
+       "가림 채점함",
+       "`ResearchPageHandler::ratings`"
+      ]
+     ],
+     "caption": "HTML 라우트(REST 대체)"
+    }
+   },
+   {
+    "h3": "AJAX·폼 액션"
+   },
+   {
+    "p": "모든 폼은 `POST {actionUrl}`로 보내며 `ActionSecurity::hiddenFields('oj_research_command')`가 넣는 nonce 필드와 `operation`, 필요 시 `study_id`·`revision`을 포함한다. `ActionAccessGuard::authenticatedActor('oj_research_command')`가 로그인과 nonce를 검사한다. 내보내기를 뺀 폼은 `data-ojp-native-form`으로 플랫폼의 중복 제출 방지·상태 표시를 쓴다. 성공 시 302 리디렉션, 업무 오류(DomainException)는 409 HTML, 그 밖의 오류는 오류 보고 후 503 HTML."
+   },
+   {
+    "table": {
+     "head": [
+      "operation",
+      "주요 필드",
+      "처리",
+      "성공 후 이동"
+     ],
+     "rows": [
+      [
+       "`pilot.classroom.save`",
+       "groups[], title, practice, pretest, posttest, lessons_count, request_limit, test_minutes, allocation, level_timing, design, survey_max, before_items, survey_items, arm_A_*, arm_B_*, support_*, common_instructions, note_*, guided_settings, setup_*",
+       "간편 수업 저장(신규는 study_id=0)",
+       "`/oj-console/research/{id}?notice=saved`"
+      ],
+      [
+       "`pilot.save`",
+       "위와 같은 상세 연구 필드(`PilotConfigurationInput`)",
+       "상세 시범 연구 저장",
+       "같음"
+      ],
+      [
+       "`pilot.material`",
+       "problem_id, topic, difficulty, answer, explanation, errors, source, version, reviewed",
+       "문제 자료 저장",
+       "`...&tab=materials`"
+      ],
+      [
+       "`pilot.enroll` / `enroll`",
+       "participants[], consent_confirmed",
+       "학생 등록·스냅숏 고정",
+       "연구 화면"
+      ],
+      [
+       "`pilot.allocate`",
+       "assign_{participant_id} = A|B (수동일 때)",
+       "상세 연구 배정",
+       "`...&tab=students`"
+      ],
+      [
+       "`pilot.transition` / `transition`",
+       "next_phase, reason",
+       "단계 전환",
+       "연구 화면"
+      ],
+      [
+       "`pilot.collect`",
+       "-",
+       "최종 판정 수집",
+       "연구 화면"
+      ],
+      [
+       "`pilot.classroom.observation`",
+       "participant_id, level_match, teacher_help, feedback_use, issue, note, request_id(32hex)",
+       "관찰 기록",
+       "연구 화면"
+      ],
+      [
+       "`pilot.timer`",
+       "problem_id, timer_action=start|pause",
+       "타이머",
+       "start면 `/problems/{id}`, pause면 `/research?notice=saved`"
+      ],
+      [
+       "`pilot.finish`",
+       "-",
+       "평가 완료 확인",
+       "`/research?notice=saved`"
+      ],
+      [
+       "`pilot.survey` / `pilot.classroom.survey`",
+       "answer_{i}, survey_stage, comment",
+       "설문 저장",
+       "`/research?notice=saved`"
+      ],
+      [
+       "`pilot.export`",
+       "format=csv|markdown|html|json, document",
+       "보고서 내려받기",
+       "파일 응답"
+      ],
+      [
+       "`create`",
+       "title, groups[], rater_1, rater_2, practice_problems, check_prompts, pretest, posttest, delayed, delay_days, instructions, analysis_plan, consent_reference",
+       "독립 연구 생성",
+       "연구 화면"
+      ],
+      [
+       "`allocate`",
+       "-",
+       "독립 연구 배정",
+       "연구 화면"
+      ],
+      [
+       "`answer`",
+       "code, explanation",
+       "독립 검사 답안",
+       "`/research?notice=saved`"
+      ],
+      [
+       "`rate`",
+       "blind_id, understanding, design, implementation, explanation",
+       "가림 채점",
+       "`/oj-console/research/rating?notice=saved`"
+      ],
+      [
+       "`missing`",
+       "participant_id, assessment, reason",
+       "결측 기록",
+       "연구 화면"
+      ],
+      [
+       "`withdraw`",
+       "participant_id, reason",
+       "철회",
+       "연구 화면"
+      ],
+      [
+       "`export`",
+       "format=csv|json",
+       "독립 연구 내려받기",
+       "파일 응답"
+      ],
+      [
+       "`visibility.set`",
+       "archived=0|1, archive_revision, command_id",
+       "보관·보관 해제",
+       "연구 화면"
+      ],
+      [
+       "`participation.start`",
+       "-",
+       "독립 검사 평가 시작",
+       "`/research`"
+      ],
+      [
+       "`assign_shared`",
+       "design_id, groups[], rater_1, rater_2, consent_reference",
+       "공유 설계로 작업본 생성",
+       "연구 화면"
+      ]
+     ],
+     "caption": "oj_research_command의 operation"
+    }
+   },
+   {
+    "note": "독립 연구 번호로 `pilot.*`이 아닌 운영 작업을 보내면 시범 연구인 경우 \"시범 연구 관리 화면의 작업을 사용해 주세요.\"로 거부한다(withdraw·answer·rate 예외)."
+   },
+   {
+    "h3": "훅·필터·플랫폼 계약"
+   },
+   {
+    "table": {
+     "head": [
+      "종류",
+      "이름",
+      "내용",
+      "근거"
+     ],
+     "rows": [
+      [
+       "action",
+       "`oj_platform_register_extensions`",
+       "`registerResearch(new ResearchExtension(...))`. API 버전 문자열이 상수와 다르면 등록하지 않음",
+       "`oj-integration-rebuild/oj-research/src/Core/Plugin.php`"
+      ],
+      [
+       "action",
+       "`init`",
+       "`ojr_share_design` 포스트 타입 등록",
+       "같음"
+      ],
+      [
+       "action",
+       "`admin_notices`",
+       "호환 플랫폼이 없을 때 오류 알림",
+       "같음"
+      ],
+      [
+       "filter",
+       "`plugin_action_links_{basename}`",
+       "**연구 관리** 링크(`/oj-console/research`)",
+       "같음"
+      ],
+      [
+       "hook",
+       "활성화·비활성화",
+       "호환 검사, 활성 연구 차단",
+       "같음"
+      ],
+      [
+       "filter",
+       "`oj_assessment_share_providers_v2`",
+       "`research` 제공자(can_import, export, import, from_workspace, to_workspace)",
+       "`oj-integration-rebuild/oj-research/src/Core/ResearchExtension.php`"
+      ],
+      [
+       "action(호출)",
+       "`oj_assessment_share_on_rollback`",
+       "가져오기 롤백 시 포스트 캐시 정리 콜백 등록",
+       "`ResearchAssessmentShare::import`"
+      ],
+      [
+       "has_action 검사",
+       "`oj_assessment_share_upload_button`",
+       "있을 때만 공유 버튼 표시",
+       "`ResearchPageHandler`"
+      ],
+      [
+       "런타임",
+       "`ResearchRuntimeV1`",
+       "Module, FeedbackResearchPolicy, ActorAiAccessPolicy, SubmissionResearchRecorder, RecommendationPolicy, FeatureDisableGuard, AccountErasureParticipant, ProblemDetailSectionProvider, routes, actions, PublicMenuEntry, workspace 질의",
+       "`ResearchExtension::build`"
+      ],
+      [
+       "참여 소스",
+       "`$host->registerParticipationSource`",
+       "`Participation::authorize`(scope `{source:oj-research, assignment:study:{id}, deployment:{phase}:{lesson}}`)",
+       "같음"
+      ],
+      [
+       "메뉴",
+       "`learning_support.research`",
+       "콘솔 **학습지원 → 수업 연구**(order 60, feature `research`, `oj_access_console`)",
+       "`oj-integration-rebuild/oj-research/config/platform.php`"
+      ],
+      [
+       "공개 메뉴",
+       "`PublicMenuEntry('research.index', '연구 활동', ...)`",
+       "학습 지원 영역의 학생 메뉴",
+       "`ResearchExtension::build`"
+      ],
+      [
+       "SubmissionArchiveVisibility",
+       "`studentMayViewSubmission`",
+       "연결된 OJ 제출물의 학생 열람을 보관·동의·그룹 상태로 재검사",
+       "`ResearchService`"
+      ]
+     ],
+     "caption": "플랫폼 계약"
+    }
+   },
+   {
+    "p": "`ResearchExtension::build()`는 `ResearchRuntimeV1`의 작업공간 콜백에 `ResearchAssessmentShare::workspace`를 전달한다. 별도의 `registerLearningWorkspace` 호출이 없다는 이유로 작업공간 미연결이라고 해석하면 안 된다. 현재 콜백은 유효한 actor·class_id와 권한을 검사하고 교사의 연구/비공개 설계를 `choices`, `study:<id>/design:<id>`를 `resolve`로 제공한다. 학생은 동의·활성 연구의 자기 문맥을 resolve하는 범위다. 빈 ref의 성적표 후보 조회와 공통 평가 `WorkflowSource` 명령 등록은 없으므로 피드백·특기사항·보고서의 공통 개별/일괄 승인 기능 전체가 연구 독립 채점에도 구현되었다고 보지 않는다. 참여 정책과 평가 파일 공유는 각각 연결된 계약대로 동작한다."
+   },
+   {
+    "h3": "권한 검사"
+   },
+   {
+    "table": {
+     "head": [
+      "권한·조건",
+      "허용 행동",
+      "검사 위치"
+     ],
+     "rows": [
+      [
+       "`oj_access_console`",
+       "콘솔 연구 라우트 진입",
+       "`config/platform.php` `route-access`"
+      ],
+      [
+       "`oj_access_console` + 연결 그룹 전부 `canManage` + 평가자 아님",
+       "연구 열람·모든 운영 쓰기·보고서",
+       "`ResearchService::assertManager`, `managed`, `locked`"
+      ],
+      [
+       "관리 그룹 목록(`managedBy`, 활성·미삭제)",
+       "새 연구의 대상 그룹 선택",
+       "`PilotService::save`"
+      ],
+      [
+       "평가자 지정 + `oj_access_console`",
+       "가림 채점",
+       "`ResearchService::rate`"
+      ],
+      [
+       "참여자 활성 + 동의 + 그룹 활성 구성원 + 보관 아님",
+       "학생 활동·설문·타이머·답안",
+       "`PilotService::learner`, `studentLocked`, `ResearchService::learner`"
+      ],
+      [
+       "`canShare`(+`oj_manage_groups` 또는 관리 그룹)",
+       "공유 설계 내보내기·가져오기",
+       "`ResearchAssessmentShare::check`"
+      ],
+      [
+       "기능 `research` 켜짐",
+       "모든 쓰기",
+       "`assertEnabled`, `enabled`"
+      ],
+      [
+       "revision 일치",
+       "동시 편집 충돌 방지(\"연구가 변경되었습니다. 화면을 새로고침해 주세요.\")",
+       "`locked`, `updateStudy`"
+      ]
+     ],
+     "caption": "권한 검사"
+    }
+   }
+  ],
+  "flows": [
+   {
+    "h3": "교사 흐름"
+   },
+   {
+    "h4": "간편 그룹 수업"
+   },
+   {
+    "ol": [
+     "**학습지원 → 수업 연구**(`/oj-console/research`)에서 왼쪽 **담당 그룹**을 고르고 **이 그룹에 수업 만들기** 또는 **수업 만들기**를 누른다(`/oj-console/research/new?group_id=`).",
+     "**수업과 참여 범위**에서 대상 그룹(복수 가능), 수업 이름, 수업 문제 번호(쉼표 구분), 수업 차시 수, 문제별 풀이 제한(분)을 입력한다.",
+     "**어떤 차이를 확인할까요?**에서 비교 설계를 고른다. 기본은 A 수준별 AI·B 공통 AI. AI 없는 수업 비교, 직접 설계를 선택할 수 있다.",
+     "**시작·종료 설문**은 기본 문항이 채워져 있다. 필요하면 수정한다. **세부 배정·AI·성취·분석 조건**을 펼쳐 배정 방식, 목표 인원 비율, AI 제출 한도, 수준 참조 시점, 별도 성취 과제(시작·마무리 과제 번호), 공통 AI 프롬프트를 정한다.",
+     "**수업 맥락·보고서 설명**에서 학년·경험·기기 등 드롭다운과 동의·보관 계획을 선택하고 **설정 저장 · 학생 확인**을 누른다(`pilot.classroom.save`).",
+     "**수업 운영** 탭의 **지금 할 일**에서 그룹별 학생 체크박스로 동의 확인 학생을 고르고, 동의 확인 체크 후 **시작 설문 열기**(`pilot.enroll`)를 누른다. 상태가 `baseline`이 되고 조건이 고정된다.",
+     "학생 응답 수(`시작 설문 n / N명 응답`)를 보고 **시작 과제 열기** 또는 **수업 시작**(`pilot.transition` next=pretest|practice)을 누른다. 수업 시작 때 A·B가 자동 배정된다.",
+     "차시마다 **다음 차시 시작**을 누른다. 마지막 차시 뒤에는 **마무리 과제 열기** 또는 **수업 마치고 종료 설문 열기**가 나온다.",
+     "수업 중 오른쪽 **교사 관찰 남기기 · 선택**에서 관찰을 기록하고, 필요하면 **일시 중단·수업 중단**(사유 필수)을 쓴다.",
+     "**보고서·첨부자료**(`/report`)에서 문서를 미리 보거나 별도로 열고, 형식별로 내려받는다.",
+     "종료 설문과 채점 확인 뒤 **수업 보관**(next=archived)을 누른다. 채점 대기 제출이 있으면 거부된다."
+    ]
+   },
+   {
+    "h4": "상세 시범 연구"
+   },
+   {
+    "ol": [
+     "목록의 **다른 연구 방식 → 평가·배정을 직접 설계**(`/new?advanced=1`)에서 연구 기본 정보, 대상 그룹, 문제와 수업 구성, 집단 배정과 AI, 사전·사후 평가 지원, 성취 분석과 측정 지표, 연구 환경·논문 작성 메모를 입력하고 **연구 조건 저장**.",
+     "**문제 자료** 탭에서 문제마다 정답 코드·해설·오류 유형·버전을 입력하고 **정답·해설 검수 완료**를 체크해 **문제 자료 저장**.",
+     "**학생·집단** 탭에서 학생을 골라 초기 수준을 저장(`pilot.enroll`). **사전 평가 시작** → **사전 평가 종료** → 배정 방식에 따라 **두 집단 배정 확정**(`pilot.allocate`).",
+     "**1차시 시작** → 각 차시 종료(`between_lessons`) → **다음 차시 시작** 반복 → **사후 평가 시작** → **사후 평가 종료**(completed).",
+     "**최종 판정 수집**(`pilot.collect`) 뒤 연구 보고서에서 분석 요약과 논문 문안·표를 내려받는다. 마지막에 보관."
+    ]
+   },
+   {
+    "h4": "독립 채점 연구"
+   },
+   {
+    "ol": [
+     "`/oj-console/research?legacy=1&compose=independent`에서 제목, 대상 그룹, 평가자 1·2 계정 번호, 차시별 학습 문제(한 줄 한 차시)와 같은 줄 수의 혼자 확인 문제, 사전·사후·지연 검사 문제, 지연 간격, 공통 AI 지침, 분석 계획, 동의 문서 관리 번호를 입력해 **연구 만들기**.",
+     "**연구 대상자와 초기 수준 저장**에서 학생 선택 → **초기 자료 고정**.",
+     "**다음 단계** 선택 상자로 사전검사 → 사전 채점 → (평가자 채점 완료 후) **실험·비교 조건 배정** → 첫 풀이 → 피드백 수정 → 혼자 확인 → 차시 사이 → … → 사후검사 → 지연검사 대기 → 지연검사 → 채점·자료 확인 → 자료 확정 → 보관.",
+     "검사 종료 후 미응시 학생은 **미응시 사유 기록**, 철회는 **연구자료 사용 철회**, 결과는 **가명 연구자료 내려받기**(CSV·JSON)."
+    ]
+   },
+   {
+    "p": "독립 채점 연구의 수기 루브릭·채점자 배정·블라인드 기록·분석/내보내기는 연구 고유 흐름이다. 통합 평가에서 외부 점수를 수기로 관리하는 것과 같은 저장 경로가 아니며, 연구 기록을 성적표 후보로 자동 추가하는 흐름은 이 버전에 없다. 평가 참여 규칙과 학생 보관 숨김은 연구 고유 흐름에도 별도로 적용한다."
+   },
+   {
+    "h3": "학생 흐름"
+   },
+   {
+    "ol": [
+     "로그인 후 메뉴 **연구 활동** 또는 `/research`를 연다. 활성 연구가 없으면 \"현재 배정된 연구 활동이 없습니다.\" 또는 \"선생님의 안내를 기다려 주세요\".",
+     "간편 수업 `baseline`: **수업 전에 알려 주세요** 설문에 1~5(뜻 표시)와 **해당 없음 / 판단 어려움**을 고르고 자유 의견(선택)을 적어 **설문 저장**. 응답은 한 번만 저장된다.",
+     "수업 중(`practice`): **이번 활동의 문제** 목록에서 **풀이 시작**(`pilot.timer` start) → OJ 문제 화면에서 풀이·제출. 이어서 할 때는 **이어서 풀기**, 쉬려면 **일시 중단**. 화면에는 \"이번 활동에서는 제출 후 AI 피드백을 받을 수 있습니다.\" 또는 \"이번 활동은 AI 도움 없이 진행합니다.\"가 표시된다.",
+     "시작·마무리 과제(`pretest`/`posttest`): 문제를 풀고 **과제를 모두 마쳤나요?**에서 **과제 완료 확인**(`pilot.finish`). 이후 재제출 불가, 미시도 문항은 0점.",
+     "`completed`: **이번 수업은 어땠나요?** 종료 설문 응답.",
+     "독립 검사: 참여 규칙이 있으면 **평가 시작**(`participation.start`) 후 **혼자 해결하기**에 코드와 풀이 설명을 써서 **최종 답안 제출**. 제출 후 수정 불가.",
+     "참여 철회는 화면 안내대로 담당 교사에게 요청한다(학생이 직접 철회하는 버튼은 없음)."
+    ]
+   },
+   {
+    "h3": "운영자 흐름"
+   },
+   {
+    "ol": [
+     "플랫폼 2.18.4 이상을 먼저 업데이트하고 ZIP을 업로드·활성화한다. 신규 사이트는 OJ 설치 화면의 **설치 재개**로 연구 테이블을 만든다.",
+     "**운영 → 기능 관리 → 그룹 수업 연구**를 켠다(그룹·AI 피드백 기능 필요).",
+     "**운영 → AI 작업 연결**에서 `submission_feedback` 작업을 대체 모델 없는 고정 연결로 설정한다(AI를 쓰는 연구만).",
+     "기능을 끄거나 비활성화하려면 모든 연구를 종료·보관한다. 남아 있으면 \"활성 수업 연구를 종료·보관한 뒤 연구 기능을 꺼 주세요.\"로 막힌다.",
+     "연구 운영자·평가자 계정을 삭제하려면 담당 연구를 먼저 종료·보관한다."
+    ]
+   },
+   {
+    "h3": "상태 전이"
+   },
+   {
+    "h4": "간편 그룹 수업"
+   },
+   {
+    "table": {
+     "head": [
+      "상태",
+      "뜻(화면 이름)",
+      "들어오는 조건",
+      "나가는 전이"
+     ],
+     "rows": [
+      [
+       "`draft`",
+       "설정 확인",
+       "수업 저장",
+       "→ `baseline`(학생 등록) / `cancelled`"
+      ],
+      [
+       "`baseline`",
+       "시작 설문",
+       "학생 등록·스냅숏 고정",
+       "→ `pretest`(시작 과제 있음) 또는 `practice`(자동 배정, lesson=1)"
+      ],
+      [
+       "`pretest`",
+       "시작 과제",
+       "시작 과제 열기",
+       "→ `practice`(자동 배정)"
+      ],
+      [
+       "`practice`",
+       "수업 중",
+       "수업 시작·다음 차시",
+       "→ `practice`(lesson+1) / `posttest` / `completed`, `paused`"
+      ],
+      [
+       "`posttest`",
+       "마무리 과제",
+       "마지막 차시 후",
+       "→ `completed`"
+      ],
+      [
+       "`completed`",
+       "종료 설문·결과",
+       "종료 설문 열기",
+       "→ `archived`"
+      ],
+      [
+       "`paused`",
+       "잠시 멈춤",
+       "활동 단계에서 사유와 함께",
+       "→ `resume_phase`(사유 필수)"
+      ],
+      [
+       "`cancelled`",
+       "중단한 수업",
+       "보관 전 아무 때나 사유와 함께",
+       "→ `archived`"
+      ],
+      [
+       "`archived`",
+       "보관한 수업",
+       "보관",
+       "없음(활성 참여 해제)"
+      ]
+     ],
+     "caption": "간편 수업 상태"
+    }
+   },
+   {
+    "code": "draft ─등록→ baseline ─┬→ pretest ─→ practice(1) ─→ practice(2..n) ─┬→ posttest ─→ completed ─→ archived\n                       └────────────→ practice(1)                    └──────────→ completed\npretest·practice·posttest ⇄ paused (사유)     어느 단계든(보관 전) → cancelled → archived"
+   },
+   {
+    "h4": "상세 시범 연구"
+   },
+   {
+    "code": "draft → baseline → pretest → allocation_ready → allocated → practice ⇄ between_lessons\n      → posttest → completed → archived      (활동 단계 ⇄ paused, cancelled → archived)"
+   },
+   {
+    "p": "`allocation_ready`→`allocated`는 전이 작업이 아니라 **두 집단 배정 확정**(`allocate`)이 수행한다. 활동 단계(`pretest`, `practice`, `posttest`)를 떠날 때 실행 중인 타이머를 모두 일시 중단 기록한다."
+   },
+   {
+    "h4": "독립 채점 연구"
+   },
+   {
+    "code": "draft → baseline → pretest → allocation_ready ─(배정)→ allocated → practice → feedback → check\n      → between_lessons ─┬→ practice (다음 차시)\n                         └→ posttest → waiting_delay ─(delay_days 경과)→ delayed → completed → locked → archived\ndraft·locked·archived·cancelled 제외 모든 단계 → paused (사유) → resume_phase\nlocked·archived 제외 → cancelled (사유) → archived"
+   },
+   {
+    "p": "`check` 진입 시 해당 차시 제출을 `submission.observed`로 수집하고, `locked` 진입은 모든 참여자의 사전·사후·지연 검사가 채점(두 평가자) 또는 결측 기록이어야 한다. 단계 이름은 `ResearchProtocol::PHASES`(예: `feedback` 피드백 수정, `waiting_delay` 지연검사 대기, `locked` 자료 확정)."
+   },
+   {
+    "h4": "보관(학생 공개) 상태"
+   },
+   {
+    "table": {
+     "head": [
+      "상태",
+      "뜻",
+      "들어오는 조건",
+      "나가는 전이"
+     ],
+     "rows": [
+      [
+       "공개(`archived:false`)",
+       "학생 공개가 단계·동의·그룹 권한을 따름",
+       "기본",
+       "**평가 보관** → 보관됨"
+      ],
+      [
+       "보관됨(`archived:true`)",
+       "학생 목록·직접 주소·검사·피드백·연결 제출물 접근 차단",
+       "`visibility.set archived=1`",
+       "**보관 해제** → 공개(현재 동의·그룹 재확인)"
+      ]
+     ],
+     "caption": "학생 공개 보관(연구 단계와 별개)"
+    }
+   }
+  ],
+  "ui": [
+   {
+    "h3": "화면 목록"
+   },
+   {
+    "table": {
+     "head": [
+      "화면",
+      "사용자",
+      "D-015 틀(T1~T9,S1~S3)",
+      "경로/진입점",
+      "근거"
+     ],
+     "rows": [
+      [
+       "그룹별 수업 목록",
+       "교사",
+       "T1 목록",
+       "`/oj-console/research`",
+       "`ClassroomPages::index`"
+      ],
+      [
+       "수업 만들기·연구 조건",
+       "교사",
+       "T9 설정(전체 입력 폼)",
+       "`/oj-console/research/new`, `?tab=settings`",
+       "`ClassroomPages::edit`, `PilotPages::edit`"
+      ],
+      [
+       "수업 운영",
+       "교사",
+       "T6 실시간 진행",
+       "`/oj-console/research/{id}`",
+       "`ClassroomPages::show`"
+      ],
+      [
+       "문제 자료",
+       "교사",
+       "T8 편집기",
+       "`?tab=materials`",
+       "`PilotPages::materials`"
+      ],
+      [
+       "학생·집단",
+       "교사",
+       "T4 제출 현황·평가",
+       "`?tab=students`",
+       "`PilotPages::students`"
+      ],
+      [
+       "보고서·첨부자료 목록과 문서",
+       "교사",
+       "T5 보고서",
+       "`/oj-console/research/{id}/report`",
+       "`ClassroomDocumentPages::library`, `document`"
+      ],
+      [
+       "상세 시범 연구 보고서",
+       "교사",
+       "T5 보고서",
+       "`/report`(간편 아님)",
+       "`PilotPages::report`"
+      ],
+      [
+       "독립 연구 목록·만들기",
+       "교사",
+       "T1 / T9",
+       "`?legacy=1`, `&compose=independent`",
+       "`ResearchPageHandler::index`, `createIndependent`"
+      ],
+      [
+       "독립 연구 운영",
+       "교사",
+       "T2 항목 작업대",
+       "`/oj-console/research/{id}`(독립)",
+       "`ResearchPageHandler::study`"
+      ],
+      [
+       "가림 채점함",
+       "평가자",
+       "T4 평가",
+       "`/oj-console/research/rating`",
+       "`ResearchPageHandler::ratings`"
+      ],
+      [
+       "공유 연구 설계",
+       "교사",
+       "T1 + T3 성격(그룹 체크 후 작업본)",
+       "목록 하단 `#ojr-shared-designs`",
+       "`ResearchPageHandler::sharedDesigns`"
+      ],
+      [
+       "오늘의 연구 활동",
+       "학생",
+       "S1 내 활동 + S2 응시·작성",
+       "`/research`",
+       "`ClassroomPages::learner`"
+      ],
+      [
+       "문제 화면 연구 구역",
+       "학생",
+       "S3 둘러보기·보기",
+       "`/problems/{id}` 안",
+       "`PilotProblemSection`"
+      ],
+      [
+       "오류 화면",
+       "모두",
+       "-",
+       "모든 경로(403)",
+       "`ResearchPageHandler::handle`"
+      ]
+     ],
+     "caption": "화면 목록"
+    }
+   },
+   {
+    "h3": "화면별 구조"
+   },
+   {
+    "p": "모든 화면은 `<section class=\"ojp-workspace ojp-research-workspace ojp-workspace--{family}\" data-design-system=\"clean-workspace-v2\">`로 감싼다. family는 list·form·classroom·document·review·student. 상단은 `ResearchWorkbar`(← 복귀, 제목, 상태 줄, 도구)이며 연구 상세에서는 탭 내비(**수업 운영 / 문제 자료 / 학생·집단 / 연구 조건 / 보고서·첨부자료**)가 붙는다."
+   },
+   {
+    "h4": "그룹별 수업 목록"
+   },
+   {
+    "code": "┌ 수업 연구 ───────────────────────────── [공유 연구 설계] [수업 만들기] ┐\n│ 그룹별 수업                                                          │\n├──────────────┬───────────────────────────────────────────────────────┤\n│ 담당 그룹     │ 2학년 3반 · 학생 28명          [이 그룹에 수업 만들기]   │\n│ ▸ 2학년 3반   │ 수업 | 진행 단계 | 진행 차시 | 대상 범위                  │\n│   2학년 4반   │ 반복문 피드백 수업 | 수업 중 | 2/6 | 2개 그룹             │\n│              │                                                       │\n│ 다른 연구 방식 │                                                       │\n│ 평가·배정 직접 설계 · 독립 채점 연구                                    │\n└──────────────┴───────────────────────────────────────────────────────┘"
+   },
+   {
+    "ul": [
+     "빈 상태: 관리 그룹 없음 → \"먼저 그룹을 만들어 주세요\" + **그룹 관리**. 그룹에 수업 없음 → \"아직 연결한 수업이 없습니다.\"",
+     "좁은 화면(컨테이너 650px 이하): 그룹 목록이 표 위로 쌓인다(`.ojr-classroom-index` 1열)."
+    ]
+   },
+   {
+    "h4": "수업 만들기·연구 조건"
+   },
+   {
+    "code": "┌ ← 수업과 비교 조건 설정                                         ┐\n│ 수업과 참여 범위: [대상 그룹 ☐☐] [수업 이름] [문제 번호] [차시 수] [풀이 제한] │\n│ 어떤 차이를 확인할까요? (●수준별 맞춤 ○AI 없는 수업 비교 ○직접 설계)      │\n│   A · 실험집단: 기존 학생 수준에 맞는 AI 피드백                          │\n│   B · 비교 수업: 공통 AI 피드백                                          │\n│ 시작·종료 설문: [시작 설문 · 한 줄에 한 문항] [종료 설문] [응답 척도]       │\n│ ▸ 세부 배정·AI·성취·분석 조건 (details)                                 │\n│ 수업 맥락·보고서 설명: 학년▾ 경험▾ 언어▾ 기기▾ 기간▾ ... ☐주제 ☐지표       │\n│ ▸ 자료 보관 계획 선택 · 용어 안내                                         │\n├──────────────────────────────────────────────────────────────┤\n│                                      [취소] [설정 저장 · 학생 확인] │\n└──────────────────────────────────────────────────────────────┘"
+   },
+   {
+    "ul": [
+     "JS: 설계 선택 시 집단 AI·문제 순서·평가 지원을 자동으로 맞추고 `data-oj-research-design-status`에 안내. JavaScript가 꺼져 있으면 `<noscript>` 안내 후 직접 맞춰 저장.",
+     "가중치 입력 시 `data-oj-research-ratio`에 \"목표 인원 비율 A:B = …\" 표시.",
+     "저장 전 페이지 이탈 시 `beforeunload` 확인. 숫자 입력은 최대 10rem 폭.",
+     "draft가 아니면 \"연구 조건이 고정되었습니다\" 카드와 읽기 전용 요약."
+    ]
+   },
+   {
+    "h4": "수업 운영"
+   },
+   {
+    "code": "┌ ← 반복문 피드백 수업   수업 중 · 2차시 · 대상 2개 그룹   [평가 보관]   ┐\n│ 수업 운영 | 문제 자료 | 학생·집단 | 연구 조건 | 보고서·첨부자료          │\n├─────────────────────────────────────────┬────────────────────┤\n│ 지금 할 일                               │ 수업 자료와 대상     │\n│ 수업 중                                  │ · 문제 자료 준비      │\n│ 현재 활동을 마치면 다음 단계로 진행하세요.   │ · 학생별 참여·배정 확인│\n│                       [다음 차시 시작]    │ · 보고서·첨부자료     │\n│ 그룹별 진행  참여 24명 · 2/6차시            │ ▸ 교사 관찰 남기기    │\n│ 그룹|참여|시작/종료 설문|학습 단위|제출/대기|집단│ 운영 관리            │\n│ 지금까지 모인 결과                          │ ▸ 일시 중단·수업 중단  │\n│ 시스템 작동 / 학생 경험 / 학습 수행          │                    │\n└─────────────────────────────────────────┴────────────────────┘"
+   },
+   {
+    "ul": [
+     "오른쪽 열은 360px. 컨테이너 1100px 이하에서 아래로 내려간다(`.ojr-classroom-operation` 1열, 위쪽 경계선).",
+     "draft: **지금 할 일**이 그룹별 학생 체크박스와 **시작 설문 열기** 폼. `paused`: **재개 사유** + **수업 재개**.",
+     "공통 참여 규칙 사용 연구: 화면 끝에 `data-ojp-participation-settings`, 검사 단계에서는 `data-ojp-participation-monitor` 구역을 플랫폼 스크립트가 채운다."
+    ]
+   },
+   {
+    "h4": "문제 자료"
+   },
+   {
+    "code": "┌ 문제 자료 ─┬─────────────────────────────────────────────┐\n│ ▸ 101 반복 │ 정답 코드·해설·오류 유형을 검수한 자료만 AI에 연결됩니다. │\n│   102 조건 │ 주제 [ ] 난이도·판단 근거 [ ] 정답 코드 [textarea]       │\n│   201 평가 │ 해설 [ ] 오류 유형 [ ] 출처 [ ] 자료 버전 [ ]            │\n│           │ ☐ 정답·해설 검수 완료               [문제 자료 저장]    │\n└───────────┴─────────────────────────────────────────────┘"
+   },
+   {
+    "ul": [
+     "draft가 아니면 편집 불가 안내. 왼쪽 200px 목록은 650px 이하에서 위로 쌓인다."
+    ]
+   },
+   {
+    "h4": "학생·집단"
+   },
+   {
+    "code": "참여 학생과 초기 수준 저장 (draft)    ☐ 학생 … ☐ 동의 확인   [초기 수준 저장]\n두 집단 배정 (allocation_ready)       학생 | 초기 수준 | 사전 | 배정 A/B▾   [두 집단 배정 확정]\n명단 표: 학생 | 연구 번호 | 그룹 | 집단 | 초기 수준 | 동의 | 진행\n▸ 참여 철회 기록 (details: 학생▾ 사유 [기록])"
+   },
+   {
+    "h4": "보고서·첨부자료"
+   },
+   {
+    "code": "┌ ← 보고서·첨부자료 (수업 관리로 돌아가기)                          ┐\n├ 문서 종류 ─┬────────────────────────────────────────────────┤\n│ 본문       │ 현장적용 결과 보고서                [미리보기][별도 열기↗]│\n│ 자문       │ 전문가 자문 요청서                  [미리보기][별도 열기↗]│\n│ 첨부자료    │ 시작·종료 설문지 / 수업 운영 조건·AI 지침 / 문제 자료 ...   │\n│ 분석 데이터 │ 분석 데이터 내려받기: [학생별 데이터 CSV] [전체 근거 JSON]  │\n└───────────┴────────────────────────────────────────────────┘\n<dialog id=\"oj-research-document-preview\"> 제목 · 닫기 · 본문(fragment) </dialog>"
+   },
+   {
+    "ul": [
+     "문서 화면: 목차(`.ojr-document-contents`) + 본문(`.ojp-research-paper`, 최대 72rem) + 형식별 내려받기(**인쇄용 HTML · PDF 저장**, **문안·표 Markdown**, JSON).",
+     "미리보기 모달은 `fragment=1` 요청으로 관리 권한을 다시 검사한 HTML 조각을 불러온다. JS가 없으면 **별도 열기**와 `<details>`가 그대로 동작한다.",
+     "인쇄: 탭 내비·도구·복귀 버튼 숨김(`@media print`)."
+    ]
+   },
+   {
+    "h4": "가림 채점함"
+   },
+   {
+    "code": "┌ 독립 채점함 · 학생·조건 정보 비공개 ───────────── [답안 목록 접기] ┐\n├ 배정 답안 ┬───────────────────────────────┬──────────────────┤\n│ ▸ 답안 3fa…│ 공통 과제 / 제출 코드(pre) / 학생 설명  │ 문제 이해 0~20 [ ] │\n│   답안 7c2…│                               │ 해결 절차 0~20 [ ] │\n│           │                               │ 코드 구현 0~40 [ ] │\n│           │                               │ 수정 및 설명 0~20[ ]│\n│           │                               │ 저장 전 · …  [독립 점수 저장]│\n└───────────┴───────────────────────────────┴──────────────────┘"
+   },
+   {
+    "ul": [
+     "최대 30건 표시. 빈 상태: \"채점할 답안이 없습니다\". 미저장 입력이 있는 채로 다른 답안을 열면 이동 확인. 1100px 이하에서 루브릭이 근거 아래로, 650px 이하에서 목록이 12rem 높이로 위에 놓인다."
+    ]
+   },
+   {
+    "h4": "오늘의 연구 활동(학생)"
+   },
+   {
+    "code": "┌ 오늘의 연구 활동 · 반복문 피드백 수업 · 수업 중 · 2차시           ┐\n│ 참여·자료 수집 동의 확인됨 · 참여 철회를 원하면 담당 교사에게 알려 주세요.│\n│ 이번 활동의 문제                                                 │\n│ 문제 101 반복문 기초   풀이 중 · 남은 시간 표시    [이어서 풀기][일시 중단]│\n│ 문제 102 …                                          [풀이 시작]   │\n│ 이번 활동에서는 제출 후 AI 피드백을 받을 수 있습니다.                  │\n└──────────────────────────────────────────────────────────────┘"
+   },
+   {
+    "ul": [
+     "설문 상태: 문항마다 선택 상자(1 · 전혀 그렇지 않다 … 5 · 매우 그렇다, 해당 없음 / 판단 어려움), 자유 의견, **설문 저장**. 저장 후 \"설문 응답을 저장했어요\".",
+     "권한 없음·보관: 오류 화면(\"연구 활동을 열 수 없습니다.\" + 사유)."
+    ]
+   },
+   {
+    "h3": "공통 컴포넌트와 상태"
+   },
+   {
+    "table": {
+     "head": [
+      "구성 요소",
+      "클래스·토큰",
+      "쓰임"
+     ],
+     "rows": [
+      [
+       "작업줄",
+       "`.ojp-workspace__header.ojr-workbar`, `[data-ojp-return]` 복귀 버튼(`.ojr-back`)",
+       "모든 화면 상단. 복귀는 플랫폼 공통 반환 경로(콘솔 화살표 중복 방지)"
+      ],
+      [
+       "탭",
+       "`.ojp-tabs.ojr-context-navigation`, `aria-current=page`",
+       "연구 상세 5탭"
+      ],
+      [
+       "세로 목록",
+       "`.ojp-navigation-list`, `.ojp-navigation-item`",
+       "그룹·문제 자료·문서·공유 설계 선택"
+      ],
+      [
+       "표",
+       "`.ojp-table-wrap` + `.ojp-table`, 빈 행 \"표시할 자료가 없습니다.\"",
+       "목록·명단·결과"
+      ],
+      [
+       "버튼",
+       "`.ojp-button`, `--primary`, `--plain`, `.ojp-action-link`",
+       "주 행동 1개만 primary"
+      ],
+      [
+       "입력",
+       "`.ojr-field`, `.ojp-input`, `.ojp-select`, `.ojp-textarea`, `.ojp-field-help`",
+       "폼"
+      ],
+      [
+       "보조 대화상자",
+       "`details[data-oj-research-modal]`, `dialog.ojp-dialog.ojp-research-modal`",
+       "관찰·철회·결측·중단·문서 미리보기. Escape로 닫고 시작 버튼으로 초점 복귀"
+      ],
+      [
+       "상태 문구",
+       "`[data-ojp-form-status][role=status][aria-live=polite]`, `<span role=status>저장했습니다.</span>`",
+       "저장 중·완료"
+      ],
+      [
+       "빈 상태",
+       "`.ojp-empty-state`",
+       "목록 없음·권한 없음"
+      ],
+      [
+       "토큰",
+       "`--ojp-space-*`, `--ojp-color-line`, `--ojp-color-muted`, `--ojp-color-primary`, `--ojp-color-accent-bg`, `--ojp-workspace-gap`, `--ojp-control-height-large`, `--ojp-font-mono`",
+       "`assets/research.css`에 hex 색 없음"
+      ]
+     ],
+     "caption": "공통 컴포넌트"
+    }
+   },
+   {
+    "p": "상태별 표시: 로딩은 서버 렌더링이라 별도 로딩 상태가 없고 폼 제출 중 플랫폼 상태 문구가 \"저장 중\"을 표시한다. 오류는 409/503 HTML 본문과 **연구 목록으로**·**내 활동으로** 링크. 권한 없음은 403과 \"현재 계정의 참여·관리 권한과 연구 상태를 확인하세요.\""
+   },
+   {
+    "h3": "넓은 화면·휴대폰"
+   },
+   {
+    "table": {
+     "head": [
+      "폭(컨테이너 쿼리)",
+      "배치"
+     ],
+     "rows": [
+      [
+       "1100px 초과",
+       "운영: 본문 + 360px 도구 열. 채점: 200px 목록 + 근거 + 360px 루브릭. 독립 답안: 코드 1.2fr + 설명 1fr"
+      ],
+      [
+       "1100px 이하",
+       "도구 열·루브릭·답안 설명이 본문 아래로(위쪽 경계선)"
+      ],
+      [
+       "650px 이하(390px 휴대폰 포함)",
+       "그룹 목록·문서 목록·문서 본문·문제 자료·공유 설계가 1열. 비교 설명 2열→1열, 결과 요약 dt/dd 1열, 채점 답안 목록 최대 12rem"
+      ]
+     ],
+     "caption": "중단점(`@container`)"
+    }
+   },
+   {
+    "p": "390px 기준: 작업줄 제목 아래 상태 줄, 탭은 플랫폼 탭 스크롤, 표는 `.ojp-table-wrap`(일부 `tabindex=0 role=region`) 안에서 가로 스크롤한다. 선택 항목 라벨은 최소 높이 `--ojp-control-height-large`로 터치 대상을 확보한다."
+   },
+   {
+    "h3": "다크 모드"
+   },
+   {
+    "p": "애드온 CSS는 색을 직접 지정하지 않고 플랫폼 토큰만 쓴다(`research.css` hex 0개, `prefers-color-scheme` 분기 없음). 따라서 다크 모드 대비는 플랫폼 테마 토큰이 책임진다. 예외는 내보낸 HTML 보고서로, `PilotReportExporter::html`이 인쇄용 고정 색(`#172b38` 글자, `#bbc8cc` 표 선)을 쓰는 독립 문서라 다크 모드를 적용하지 않는다."
+   }
+  ],
+  "ux": [
+   {
+    "h3": "UX 원칙"
+   },
+   {
+    "ul": [
+     "점진적 공개(AGENT.md 6-1): 첫 화면은 **지금 할 일**과 주 행동 1개. 세부 배정·AI 조건, 관찰, 중단, 철회, 결측, 내보내기는 `<details>`·모달로 연다.",
+     "자동 스크롤 없음: 저장 후 같은 화면으로 리디렉션하고 `?notice=saved` 상태 문구만 표시한다.",
+     "화면 이동은 단계를 바꾸지 않는다: 탭 이동은 조회만, 단계 전환은 명시 버튼과 POST로만.",
+     "해석 범위를 문구로 고정: 전달 기록≠읽음, 설문 자기평가≠성취 점수, 수행 기술통계≠인과 효과를 화면과 보고서에 반복 표시.",
+     "개인정보 최소화: 학생 실명은 운영 교사 화면에서만, 보고서·내보내기는 가명·익명 그룹 코드(`C-` + 12자리).",
+     "JavaScript 없이도 동작: 모든 보조 대화상자는 `<details>` 기본, 문서는 별도 화면으로 연다."
+    ]
+   },
+   {
+    "h3": "표준 용어 적용"
+   },
+   {
+    "table": {
+     "head": [
+      "표준 용어",
+      "이 제품에서 쓰는 곳",
+      "현재 코드 문구(다르면)"
+     ],
+     "rows": [
+      [
+       "그룹",
+       "대상 그룹, 그룹별 수업, 그룹 단위 배정",
+       "\"그룹(학급) 단위 배정\"(상세), \"학급 보정 CR1\"(통계 용어로 유지)"
+      ],
+      [
+       "배포",
+       "연구에서는 쓰지 않음. 학생 등록·배정이 대신함",
+       "\"시작 설문 열기\", \"초기 자료 고정\", \"배정\"(연구 집단 배정은 D-015 배포와 의미가 다름)"
+      ],
+      [
+       "보고서",
+       "보고서·첨부자료, 현장적용 결과 보고서",
+       "\"연구 보고서\"(상세)"
+      ],
+      [
+       "결과 공개",
+       "해당 없음: 연구 결과는 학생에게 공개하지 않음",
+       "-"
+      ],
+      [
+       "제출 현황",
+       "수업 운영의 그룹별 진행(제출/채점 대기)",
+       "\"그룹별 진행\", \"수집 현황\""
+      ],
+      [
+       "평가",
+       "가림 채점함의 루브릭 채점",
+       "\"독립 채점\", \"채점함\""
+      ],
+      [
+       "작업본 / 배포본",
+       "공유 설계로 만드는 그룹 작업본",
+       "\"그룹 연구 작업본 만들기\""
+      ],
+      [
+       "새로고침",
+       "오류 문구",
+       "\"화면을 새로고침해 주세요.\""
+      ],
+      [
+       "설정 구획",
+       "연구 조건 탭",
+       "\"연구 조건\" 탭(설정 구획 이름과 다름)"
+      ],
+      [
+       "애드온 권한",
+       "해당 없음: 애드온 권한 미선언",
+       "`oj_access_console`·그룹 관리로 판정"
+      ],
+      [
+       "할 일·제출함·결과",
+       "학생 화면은 단일 활동 화면",
+       "\"오늘의 연구 활동\"(탭 3개 미적용)"
+      ]
+     ],
+     "caption": "표준 용어 적용"
+    }
+   },
+   {
+    "h3": "화면 문구"
+   },
+   {
+    "table": {
+     "head": [
+      "위치",
+      "종류",
+      "실제 문자열"
+     ],
+     "rows": [
+      [
+       "목록 작업줄",
+       "버튼",
+       "수업 만들기 / 공유 연구 설계 / 평가 업로드 / 평가 다운로드"
+      ],
+      [
+       "목록",
+       "버튼",
+       "이 그룹에 수업 만들기"
+      ],
+      [
+       "수업 만들기",
+       "제목",
+       "수업과 비교 조건 설정 / 수업과 참여 범위 / 어떤 차이를 확인할까요? / 시작·종료 설문 / 수업 맥락·보고서 설명"
+      ],
+      [
+       "수업 만들기",
+       "주 버튼",
+       "설정 저장 · 학생 확인"
+      ],
+      [
+       "수업 만들기",
+       "안내",
+       "기본 배정은 기존 수준별 층화 배정입니다. 수업 시작을 누르면 두 집단을 자동 구성합니다."
+      ],
+      [
+       "수업 만들기",
+       "안내",
+       "한도는 피드백을 생성한 서로 다른 제출 수입니다. 활성 수준별 지침과 AI 연결은 등록 시 고정됩니다."
+      ],
+      [
+       "수업 운영",
+       "주 버튼(단계별)",
+       "시작 설문 열기 / 시작 과제 열기 / 수업 시작 / 다음 차시 시작 / 마무리 과제 열기 / 종료 설문 열기 / 수업 마치고 종료 설문 열기 / 수업 재개 / 수업 보관"
+      ],
+      [
+       "수업 운영",
+       "보조",
+       "교사 관찰 남기기 · 선택 / 관찰 저장 / 일시 중단·수업 중단 / 상태 변경"
+      ],
+      [
+       "수업 운영",
+       "안내",
+       "보관하면 학생 설문 입력이 닫히고 결과가 고정됩니다. 대기 중인 채점은 완료 후 보관하세요."
+      ],
+      [
+       "결과 요약",
+       "안내",
+       "전달 기록은 실제 읽기·이해를 뜻하지 않습니다. / 학생×차시×문제 기준. 인과적 학습 효과로 단정하지 않습니다."
+      ],
+      [
+       "상세 연구",
+       "버튼",
+       "연구 조건 저장 / 문제 자료 저장 / 두 집단 배정 확정 / 1차시 시작 / 사전 평가 시작 / 사후 평가 종료 / 최종 판정 수집"
+      ],
+      [
+       "보고서",
+       "내려받기",
+       "인쇄용 HTML · PDF 저장 / 문안·표 Markdown / 학생별 데이터 CSV / 전체 근거 JSON / 분석용 데이터 CSV / 분석 근거 JSON"
+      ],
+      [
+       "보관",
+       "버튼·상태",
+       "평가 보관 / 보관 해제 / 보관됨 · 학생에게 평가·답안·결과를 숨겼습니다."
+      ],
+      [
+       "학생",
+       "버튼",
+       "풀이 시작 / 이어서 풀기 / 일시 중단 / 과제 완료 확인 / 설문 저장 / 평가 시작 / 최종 답안 제출"
+      ],
+      [
+       "학생",
+       "안내",
+       "참여·자료 수집 동의 확인됨 · 참여 철회를 원하면 담당 교사에게 알려 주세요."
+      ],
+      [
+       "학생 설문",
+       "안내",
+       "정답은 없습니다. 지금 자신의 생각을 기준으로 응답하세요. … 해당 없음을 선택하세요."
+      ],
+      [
+       "채점함",
+       "버튼·안내",
+       "독립 점수 저장 / 답안 목록 접기 / 독립 점수 저장 후 다시 수정할 수 없습니다."
+      ]
+     ],
+     "caption": "화면 문구"
+    }
+   },
+   {
+    "h3": "오류·빈 상태 문구"
+   },
+   {
+    "table": {
+     "head": [
+      "상황",
+      "문구",
+      "근거"
+     ],
+     "rows": [
+      [
+       "기능 꺼짐",
+       "수업 연구 기능이 꺼져 있습니다.",
+       "`ResearchService::assertEnabled`"
+      ],
+      [
+       "권한 없음",
+       "연구 운영 권한이 없습니다. / 연구에 연결된 그룹 관리 권한이 필요합니다.",
+       "`assertManager`"
+      ],
+      [
+       "동시 수정",
+       "연구가 변경되었습니다. 화면을 새로고침해 주세요.",
+       "`locked`, 저장소"
+      ],
+      [
+       "조건 고정",
+       "초기 수준 저장 이후에는 연구 조건을 고정합니다. 새 연구로 조건을 변경해 주세요.",
+       "`PilotService::save`"
+      ],
+      [
+       "AI 연결",
+       "연구용 AI는 대체 모델이 없는 연결을 선택해 주세요.",
+       "`PilotService::enroll`"
+      ],
+      [
+       "중복 참여",
+       "다른 활성 연구에 참여 중인 학생이 있습니다.",
+       "`PilotService::enroll`"
+      ],
+      [
+       "보관 거부",
+       "채점 대기 또는 조회되지 않은 제출이 있습니다. 판정을 확인한 뒤 보관해 주세요.",
+       "`PilotService::transition`"
+      ],
+      [
+       "학생 제출",
+       "내 연구 활동에서 이 문제의 풀이 시작을 눌러 주세요. / 이 문제의 풀이 제한 시간이 지났습니다. / 연구 시작 후 문제 내용이 변경되었습니다.",
+       "`bindSubmission`"
+      ],
+      [
+       "AI 한도",
+       "이 활동의 AI 요청 한도에 도달했습니다.",
+       "`PilotService::quota`"
+      ],
+      [
+       "AI 차단",
+       "현재 수업 조건에서는 AI 피드백을 사용할 수 없습니다.",
+       "`PilotService::context`"
+      ],
+      [
+       "보관 연구",
+       "보관한 연구에는 학생 피드백을 전달하지 않습니다.",
+       "`record`"
+      ],
+      [
+       "참여 규칙",
+       "검사 참여 규칙의 통제 해제 기한을 먼저 저장하세요. 연구 단계와 답안 시간은 바꾸지 않습니다.",
+       "`Participation::freeze`"
+      ],
+      [
+       "작업 실패(409)",
+       "연구 작업을 완료하지 못했습니다. + 사유",
+       "`ResearchActionHandler`"
+      ],
+      [
+       "저장 실패(503)",
+       "연구 작업을 저장하지 못했습니다. 연결 상태를 확인한 뒤 다시 시도해 주세요.",
+       "같음"
+      ],
+      [
+       "빈 상태",
+       "현재 배정된 연구 활동이 없습니다. / 아직 연결한 수업이 없습니다. / 채점할 답안이 없습니다 / 표시할 자료가 없습니다.",
+       "Presentation 각 화면"
+      ]
+     ],
+     "caption": "오류·빈 상태"
+    }
+   }
+  ],
+  "lifecycle": [
+   {
+    "h3": "설치"
+   },
+   {
+    "ol": [
+     "WordPress에서 ZIP 업로드·활성화. `register_activation_hook`가 `compatible()`을 검사해 플랫폼 2.18.4~3.0 미만, Addon API 1.16~2.0 미만, `AddonExtensionRegistrationGatewayV1` 인터페이스가 없으면 `wp_die`(\"OJ Research에는 공통 애드온 API 1.16.0 이상(2.0 미만)을 제공하는 OJ Platform 2.18.4 이상(3.0 미만)이 필요합니다. …\").",
+     "플랫폼이 `oj_platform_register_extensions`에서 연구 확장을 받으면 `config/platform.php`의 `additive-install-modules: [research]`, `migration-extra-tables`, `platform-tables`(wave 9)를 읽어 세 테이블을 만든다. 신규 사이트는 OJ 설치 화면의 **설치 재개**를 실행한다.",
+     "기본 옵션은 없다. 기능 `research`는 기본 꺼짐이며 운영자가 켠다.",
+     "플랫폼 등록 항목: 콘솔 메뉴 `learning_support.research`, 라우트 6개, 액션 `oj_research_command`, 공개 메뉴 **연구 활동**, 문제 상세 구역 `research`."
+    ]
+   },
+   {
+    "h3": "서버 준비·설치 스크립트"
+   },
+   {
+    "p": "해당 없음: 이 제품은 전용 서버 설치 스크립트나 서버 프로그램이 없습니다. OJ Platform이 동작하는 서버(`_release-kit/guides/_server.md` A. 공통 필수 단계)에 WordPress 관리자 화면에서 ZIP을 업로드해 설치합니다."
+   },
+   {
+    "h3": "업그레이드·마이그레이션"
+   },
+   {
+    "table": {
+     "head": [
+      "버전",
+      "변경",
+      "데이터 영향"
+     ],
+     "rows": [
+      [
+       "1.5.1",
+       "보관·보관 해제를 옵션 메타로 분리, 연결 제출물 접근 재검사. `research_records` schema 2: `ix_research_submission_binding` 인덱스 추가",
+       "원문·점수 불변. 대량 기록은 백업 후 유지보수 시간에 적용하고 MySQL/MariaDB EXPLAIN·부하 확인"
+      ],
+      [
+       "1.5.0",
+       "공통 참여 SDK 연결(`participationPolicyVersion: 1`)",
+       "새로 만든 연구만 표시. 기존 배포 자동 전환 없음"
+      ],
+      [
+       "1.4.2",
+       "작업줄 복귀를 공통 반환 경로로",
+       "없음"
+      ],
+      [
+       "1.4.1",
+       "숫자 입력 폭 정리",
+       "없음"
+      ],
+      [
+       "1.4.0",
+       "Clean Workspace v2 마크업·CSS 재구성",
+       "없음"
+      ]
+     ],
+     "caption": "업그레이드 기록(`CHANGELOG.md`)"
+    }
+   },
+   {
+    "p": "버전 옵션은 따로 두지 않고 플랫폼 스키마 레지스트리의 테이블별 `schema_version`으로 관리한다. 기존 상세·독립 연구는 간편 수업으로 자동 변환하지 않고, 기존 저장 설문은 새 기본 문항으로 바꾸지 않는다."
+   },
+   {
+    "h3": "비활성화"
+   },
+   {
+    "p": "`deactivate`: 설치 상태 확인 함수(`information_schema`에서 `research_studies` 존재)를 먼저 호출해 첫 설치가 끝나지 않았으면 그대로 비활성화를 허용한다. 설치된 경우 `ResearchFeatureDisableGuard::blockers()`가 draft·archived·cancelled 외 연구를 찾으면 `wp_die`로 막는다. 크론이나 예약 작업은 등록하지 않으므로 해제할 것이 없다. 테이블·설정·배정·보고서 데이터는 지우지 않는다."
+   },
+   {
+    "h3": "삭제"
+   },
+   {
+    "p": "`uninstall.php`가 없다. 플러그인 파일을 삭제해도 세 테이블, `oj_research_student_archive_*` 옵션, `ojr_share_design` 글이 남는다. 재설치·재활성화하면 같은 자료에 다시 연결한다. 활성 연구가 남은 상태로 파일이 사라지면 플랫폼이 해당 학생의 연구 제출·AI·추천을 차단해 기록 누락을 막는다(설치 안내서). 연구 자료가 있는 계정 삭제는 플러그인을 활성화한 상태에서 처리해야 익명화 참여자가 동작한다."
+   },
+   {
+    "note": "설치 안내서(`_release-kit/guides/oj-research.md`)의 \"연구용 테이블 3개만 추가\", \"삭제해도 연구 테이블은 남음\"은 코드와 일치한다."
+   }
+  ],
+  "testing": [
+   {
+    "h3": "자동 테스트"
+   },
+   {
+    "p": "실행: 플러그인 루트에서 `D:\\php\\php.exe oj-integration-rebuild/oj-research/tools/run-tests.php`. 모든 PHP 파일의 BOM·UTF-8·문법(`php -l`)을 검사한 뒤 아래 스크립트를 차례로 실행한다. 합성 자료만 쓰며 운영 데이터가 없다."
+   },
+   {
+    "table": {
+     "head": [
+      "파일",
+      "다루는 범위"
+     ],
+     "rows": [
+      [
+       "`tests/Unit/research.php`",
+       "독립 연구 프로토콜 검증·배정·단계 전환·채점·결측·내보내기"
+      ],
+      [
+       "`tests/Unit/research-pilot.php`",
+       "시범 프로토콜 검증, 설계 점검, 배정 방식, 타이머·제출 연결"
+      ],
+      [
+       "`tests/Unit/research-analysis.php`",
+       "공변량 보정 회귀, HC3·CR1, 수준별 탐색(픽스처 `research-analysis.json`)"
+      ],
+      [
+       "`tests/Unit/classroom-survey.php`",
+       "설문 척도 라벨·문항 목적"
+      ],
+      [
+       "`tests/Unit/release-state.php`",
+       "릴리스 버전·커밋·태그 검증 함수"
+      ],
+      [
+       "`tests/Integration/assessment-share.php`",
+       "공유 내보내기·가져오기, 다른 교사 설계 차단"
+      ],
+      [
+       "`tests/Integration/research-feedback.php`, `classroom-feedback.php`",
+       "AI 피드백 문맥·지침 선택·한도·기록"
+      ],
+      [
+       "`tests/Integration/dependency.php` (인자: API 1.1.0~2.0.0, 플랫폼 2.16.3/2.17.0/3.0.0/missing)",
+       "호환 범위 밖 등록 거부"
+      ],
+      [
+       "`tests/Integration/lifecycle.php` (기본·`platform-first`)",
+       "로드 순서, 활성화·비활성화 차단"
+      ],
+      [
+       "`tests/E2E/research-ui.php`, `research-actions.php`, `research-pilot-ui.php`",
+       "실제 PHP 화면 렌더링과 액션(인증 실패, 보호된 CSV)"
+      ],
+      [
+       "`tests/E2E/classroom.php`, `classroom-documents.php`, `classroom-settings.php`, `clean-workspace.php`",
+       "간편 수업 화면·문서·설정·복귀 계약"
+      ],
+      [
+       "`tests/Browser/clean-workspace.cjs`",
+       "브라우저 화면 확인(실행 목록 밖, 수동 실행)"
+      ],
+      [
+       "`tests/Integration/archive-visibility.php`, `participation.php`",
+       "보관 숨김·공통 참여. **run-tests 목록에 없음**(수동 실행 필요)"
+      ]
+     ],
+     "caption": "자동 테스트"
+    }
+   },
+   {
+    "h3": "수동 검증 절차"
+   },
+   {
+    "ol": [
+     "기능 끄기 상태에서 `/oj-console/research` 쓰기 작업이 \"수업 연구 기능이 꺼져 있습니다.\"로 막히는지 확인한다.",
+     "합성 그룹 2개·학생 4명으로 간편 수업을 만들고 저장 → 보관 계획 미정 상태로 **시작 설문 열기** 시 선택 요구 문구가 나오는지 확인한다.",
+     "계획을 정하고 등록 → 학생 계정으로 `/research` 시작 설문 응답(해당 없음 포함) → 교사 **수업 시작** 후 A·B 배정이 두 집단 모두에 생기는지 확인한다.",
+     "학생이 **풀이 시작** → 제출 → A(수준별)·B(공통 또는 AI 없음)에서 AI 피드백 허용·차단이 조건대로인지, 한도 초과 시 문구가 나오는지 확인한다.",
+     "차시 진행 → 종료 설문 → 보고서 7개 문서 미리보기(모달)·별도 열기·각 형식 내려받기를 확인한다. 자유 의견 개인정보 경고 문구 확인.",
+     "채점 대기 제출이 있는 상태에서 **수업 보관**이 거부되는지, 판정 완료 후 보관되는지 확인한다.",
+     "**평가 보관** 후 학생 `/research`와 연결 제출물 직접 주소가 차단되고, **보관 해제** 후 복원되는지 확인한다.",
+     "1366px·390px 폭, 라이트·다크에서 목록·운영·문서·채점함 배치(1100/650px 중단점)와 키보드로 모달 열기·Escape 닫기·초점 복귀를 확인한다.",
+     "JavaScript를 끄고 `<details>` 보조 작업과 별도 문서 열기가 동작하는지 확인한다."
+    ]
+   },
+   {
+    "h3": "릴리스 검사"
+   },
+   {
+    "ul": [
+     "`_release-kit\\release.cmd package -Plugin oj-research`: `plugins.json`의 generic 빌더. 사전 스크립트 `tools/verify.ps1`이 `run-tests.php`와 `node --check assets/research.js`를 실행하고, `include`(메인, plugin-package, README, CHANGELOG, src, config, assets)만 담고 `tests/ tools/ docs/ _notes/`는 금지한다.",
+     "`_release-kit\\release.cmd check`: 헤더 `Version`과 `plugin-package.php` version 일치(1.5.1), UTF-8 BOM 없음, 체크섬, 출력 위치, 애드온 UI 규칙 검사(`docs/preview/*` 제외).",
+     "정식 버전 태그 규칙은 `tools/release-state.php`의 `oj-research-v{버전}` (직접 빌더용. 현재 패키징은 릴리스 킷 사용)."
+    ]
+   }
+  ],
+  "evidence": [
+   {
+    "h3": "근거 파일 목록"
+   },
+   {
+    "table": {
+     "head": [
+      "경로",
+      "내용"
+     ],
+     "rows": [
+      [
+       "oj-integration-rebuild/oj-research/oj-research.php",
+       "메인 파일 헤더·상수"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/plugin-package.php",
+       "패키지 메타"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/README.md",
+       "제품 설명·해석 범위"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/CHANGELOG.md",
+       "버전 기록"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/config/platform.php",
+       "기능·메뉴·라우트·액션 선언"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/config/schema.php",
+       "테이블 정의"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/assets/research.css",
+       "화면 CSS·중단점"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/assets/research.js",
+       "모달·자동 설정·채점함 스크립트"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/src/Core/Plugin.php",
+       "훅·호환·활성화"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/src/Core/ResearchExtension.php",
+       "런타임 조립"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/src/Application/ResearchService.php",
+       "권한·독립 연구·AI 정책"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/src/Application/PilotService.php",
+       "시범·간편 흐름"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/src/Application/Participation.php",
+       "공통 참여 연결"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/src/Application/ResearchAssessmentShare.php",
+       "공유·작업공간"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/src/Application/ResearchAccountErasureParticipant.php",
+       "계정 삭제 익명화"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/src/Application/ResearchFeatureDisableGuard.php",
+       "기능 끄기 차단"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/src/Domain/ResearchProtocol.php",
+       "독립 연구 규칙"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/src/Domain/PilotProtocol.php",
+       "시범 연구 규칙"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/src/Domain/ClassroomProtocol.php",
+       "간편 수업 단계·설문"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/src/Domain/ClassroomSettings.php",
+       "선택형 수업 맥락"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/src/Domain/PilotDesign.php",
+       "비교 설계 점검"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/src/Domain/ClassroomReport.php",
+       "간편 수업 보고서"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/src/Domain/ClassroomDocuments.php",
+       "문서 7종"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/src/Domain/PilotAnalysis.php",
+       "공변량 보정 분석"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/src/Domain/PilotRegression.php",
+       "회귀·표준오차"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/src/Infrastructure/WordPressResearchRepository.php",
+       "저장소"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/src/Infrastructure/WordPressStudyArchiveStore.php",
+       "보관 옵션"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/src/Presentation/ResearchPageHandler.php",
+       "라우트·독립 화면"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/src/Presentation/ResearchActionHandler.php",
+       "액션 분기"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/src/Presentation/PilotActions.php",
+       "pilot.* 액션"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/src/Presentation/PilotPages.php",
+       "상세 연구 화면"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/src/Presentation/ClassroomPages.php",
+       "간편 수업 화면"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/src/Presentation/ClassroomDocumentPages.php",
+       "문서 화면"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/src/Presentation/PilotReportExporter.php",
+       "내보내기"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/src/Presentation/ResearchWorkbar.php",
+       "작업줄·보관 버튼"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/tools/run-tests.php",
+       "자동 테스트 목록"
+      ],
+      [
+       "oj-integration-rebuild/oj-research/tools/verify.ps1",
+       "패키징 사전 검사"
+      ],
+      [
+       "_release-kit/guides/oj-research.md",
+       "설치 안내서"
+      ],
+      [
+       "_release-kit/plugins.json",
+       "빌더·플랫폼 요구"
+      ],
+      [
+       "docs/plugin-lifecycle/04-ui-design/oj-research.md",
+       "UI 설계 문서(1.3.4 기준)"
+      ],
+      [
+       "docs/plugin-lifecycle/00-current-state/oj-research.md",
+       "현재 상태 문서"
+      ]
+     ],
+     "caption": "근거 파일"
+    }
+   }
+  ]
+ }
+}

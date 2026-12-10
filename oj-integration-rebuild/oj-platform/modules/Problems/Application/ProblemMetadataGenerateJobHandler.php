@@ -82,7 +82,8 @@ final class ProblemMetadataGenerateJobHandler implements JobHandler
             $response = $this->support->execute(
                 $context['assignment'],
                 ProblemAiInputFactory::METADATA_CONTRACT_VERSION,
-                $providerInput
+                $providerInput,
+                $item->claim()->createdByUserId()
             );
             try {
                 $draftPayload = $this->outputs->metadata($response->output());

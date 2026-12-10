@@ -48,6 +48,7 @@ final class Activities_Controller {
             ),
         ));
 
+        register_rest_route('focus-tracker/v1', '/activities/(?P<id>\d+)/archive', ['methods'=>WP_REST_Server::CREATABLE, 'callback'=>[__CLASS__,'archive'], 'permission_callback'=>[__CLASS__,'authorize_delete']]);
         register_rest_route('focus-tracker/v1', '/activities/(?P<id>\d+)/receipts', [
             'methods'=>WP_REST_Server::READABLE, 'callback'=>[__CLASS__, 'receipts'], 'permission_callback'=>[__CLASS__, 'can_view'],
         ]);
@@ -55,6 +56,13 @@ final class Activities_Controller {
             array('methods' => WP_REST_Server::EDITABLE, 'callback' => array(__CLASS__, 'update'), 'permission_callback' => array(__CLASS__, 'can_manage')),
             array('methods' => WP_REST_Server::DELETABLE, 'callback' => array(__CLASS__, 'delete'), 'permission_callback' => array(__CLASS__, 'authorize_delete')),
         ));
+    }
+
+    public static function archive(WP_REST_Request $request): WP_REST_Response|WP_Error {
+        if (true !== ($allowed=self::authorize_delete($request))) return $allowed;
+        try { return rest_ensure_response(\FocusTracker\Database\Assessment_Archive::change(get_current_user_id(),(int)$request->get_param('id'),self::json_body($request))); }
+        catch (\DomainException $error) { return new WP_Error('focus_tracker_archive_denied',$error->getMessage(),['status'=>$error->getCode()?:403]); }
+        catch (\Throwable) { return new WP_Error('focus_tracker_archive_unavailable','보관 상태를 저장하지 못했습니다. 선택 내용은 유지되므로 다시 시도하세요.',['status'=>503]); }
     }
 
     public static function can_view(): bool|WP_Error {
@@ -149,8 +157,9 @@ final class Activities_Controller {
             $visible[] = $activity;
         }
         try { $members = Observation_Receipts::members($visible, $rosters); } catch (\Throwable $error) { $members = []; }
+        $archives=\FocusTracker\Database\Assessment_Archive::states(array_column($visible,'id'));
         foreach ($visible as $activity) {
-            $item = self::present($activity);
+            $item = self::present($activity,$archives[$activity['id']]);
             $item['participantCount'] = isset($members[$activity['id']]) ? count($members[$activity['id']]) : null;
             $item['contextLabel'] = $contexts[$activity['context_type'] . ':' . $activity['context_id']] ?? $activity['context_id'];
             $presented[] = $item;
@@ -456,13 +465,16 @@ final class Activities_Controller {
     }
 
     /** @return array<string, mixed> */
-    private static function present(?array $activity): array {
+    private static function present(?array $activity,?array $archive=null): array {
         if (null === $activity) {
             return array();
         }
 
+        $archive=$archive??\FocusTracker\Database\Assessment_Archive::state((int)$activity['id']);
         return array(
             'id' => $activity['id'],
+            'archived' => $archive['archived'],
+            'archiveRevision' => $archive['revision'],
             'name' => $activity['name'],
             'contextType' => $activity['context_type'],
             'contextId' => $activity['context_id'],

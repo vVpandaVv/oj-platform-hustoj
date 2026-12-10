@@ -36,6 +36,13 @@ final class ResearchActionHandler implements ActionHandler
         try {
             $actor = $this->guard->authenticatedActor('oj_research_command', $request)->userId();
             $operation = $request->bodyString('operation');
+            if($operation==='visibility.set'){
+                $flag=$request->bodyString('archived');
+                if(!in_array($flag,['0','1'],true))throw new DomainException('연구 보관 여부를 확인하세요.',400);
+                $id=$request->bodyInt('study_id');
+                $this->research->setArchived($actor,$id,$request->bodyInt('archive_revision'),$flag==='1',$request->bodyString('command_id'));
+                return HttpResponse::redirect('/oj-console/research/'.$id.'?notice=saved');
+            }
             if($operation==='participation.start'){
                 $participation=\CodingPanda\OjResearch\Application\Participation::current();
                 if(!$participation)throw new DomainException('평가 참여 연결을 확인하세요.',503);

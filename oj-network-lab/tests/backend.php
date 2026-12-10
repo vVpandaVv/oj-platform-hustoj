@@ -4,7 +4,7 @@ $root = dirname(__DIR__); $platform = dirname($root) . '/oj-integration-rebuild/
 require_once $platform . '/src/Kernel/Autoloader.php';
 \CodingPanda\OjPlatform\Kernel\Autoloader::register($platform);
 require_once $root . '/src/Core/Autoloader.php'; \OjNetworkLab\Core\Autoloader::register();
-define('OJ_NETWORK_LAB_VERSION', '2.2.0-rc.1'); define('OJ_NETWORK_LAB_FILE', $root . '/oj-network-lab.php'); define('ARRAY_A', 'ARRAY_A');
+define('OJ_NETWORK_LAB_VERSION', '2.2.0-rc.2'); define('OJ_NETWORK_LAB_FILE', $root . '/oj-network-lab.php'); define('ARRAY_A', 'ARRAY_A');
 use CodingPanda\OjPlatform\AddonApi\V1 as Api;
 use OjNetworkLab\Core\Plugin;
 use OjNetworkLab\Addon\RestController;
@@ -16,7 +16,8 @@ function is_user_logged_in(): bool { return $GLOBALS['actor'] > 0; }
 function get_current_user_id(): int { return $GLOBALS['actor']; }
 function current_user_can(string $cap): bool { return $GLOBALS['allowed'] && $cap === Api\AddonCapabilityKeyV1::wordpress('oj_network_lab_learn') || ($GLOBALS['siteAdmin'] ?? false) && $cap === 'manage' . '_options'; }
 function wp_verify_nonce(string $nonce, string $action): bool { return $nonce === 'test-nonce'; }
-function get_option(string $name, mixed $fallback = null): mixed { return $name === 'oj_network_lab_schema' ? '2' : $fallback; }
+function get_option(string $name, mixed $fallback = null): mixed { return $name === 'oj_network_lab_schema' ? ($GLOBALS['schemaOption'] ?? '2') : $fallback; }
+function get_user_by(string $field, string $value): object|false { return $field === 'email' && $value === 'erase@example.test' ? (object) ['ID' => 31] : false; }
 function do_action(string $name, mixed ...$args): void {}
 function rest_ensure_response(mixed $data): object { return new class($data) { public array $headers = []; public function __construct(public mixed $data) {} public function header(string $k, string $v): void { $this->headers[$k] = $v; } }; }
 class WP_Error { public function __construct(public string $code, public string $message, public array $data = []) {} }
@@ -187,4 +188,14 @@ Plugin::recordSiteChanges(['retention_days' => 0, 'delete_on_uninstall' => false
 check(count($schools->siteChanges) === 1 && $schools->siteChanges[0]['key'] === 'retention_days' && $schools->siteChanges[0]['after'] === 30 && $schools->siteChanges[0]['actor'] === 7, 'changed site policy is recorded once, unchanged values are not');
 check(\OjNetworkLab\Support\Settings::policy() === ['retention_days' => 0, 'delete_on_uninstall' => false], 'site policy snapshot reads the stored options');
 Plugin::$runtime = $previousRuntime;
+// Regression: the installer records schema '2'; privacy erase and site health must use the same value.
+$eraseRow = ['user_id' => 31, 'client_id' => '31313131-3131-4131-8131-313131313131', 'title' => 'erase', 'project_json' => '{}', 'project_hash' => str_repeat('0', 64), 'revision' => 1, 'updated_at' => '2026-12-07 00:00:00'];
+$GLOBALS['wpdb']->insert($GLOBALS['wpdb']->prefix . 'oj_network_lab_projects', $eraseRow, []);
+check(\OjNetworkLab\Storage\Installer::ready() && \OjNetworkLab\Support\Settings::health()['status'] === 'good', 'site health accepts the schema value the installer records');
+$erased = \OjNetworkLab\Support\Privacy::erase('erase@example.test');
+check($erased['items_removed'] === true && $store->list(31) === [], 'privacy eraser deletes server projects and reports the removal');
+check(\OjNetworkLab\Support\Privacy::erase('erase@example.test')['items_removed'] === false && \OjNetworkLab\Support\Privacy::erase('nobody@example.test')['items_removed'] === false, 'privacy eraser reports nothing removed when no rows exist');
+$GLOBALS['wpdb']->insert($GLOBALS['wpdb']->prefix . 'oj_network_lab_projects', $eraseRow, []); $GLOBALS['schemaOption'] = '';
+check(\OjNetworkLab\Support\Settings::health()['status'] === 'critical' && \OjNetworkLab\Support\Privacy::deleteUser(31) === 0 && count($store->list(31)) === 1, 'uninstalled storage is reported and left untouched');
+unset($GLOBALS['schemaOption']); check(\OjNetworkLab\Support\Privacy::deleteUser(31) === 1 && $store->list(31) === [], 'account deletion hook removes the user projects');
 echo $checks . " backend and platform contract checks passed.\n";

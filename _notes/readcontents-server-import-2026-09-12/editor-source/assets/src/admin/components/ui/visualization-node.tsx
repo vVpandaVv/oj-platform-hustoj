@@ -807,7 +807,7 @@ function VisualizationTypePicker({
           </p>
           <div className="mb-3 h-[210px] overflow-hidden rounded-xl border bg-white">
             {previewDocument ? (
-              <VisualizationRenderer document={previewDocument} readOnly />
+              <VisualizationRenderer document={previewDocument} readOnly showViewportControls={false} />
             ) : null}
           </div>
           <ul className="mb-4 grid gap-2 p-0 text-xs text-slate-700">
@@ -2220,6 +2220,9 @@ export function VisualizationElement(
         contentEditable={false}
         data-visualization-result-block
         onDoubleClickCapture={(event) => {
+          if (event.target instanceof Element && event.target.closest('[data-visualization-zoom-controls]')) {
+            return;
+          }
           if (readOnly || typePickerOpen) return;
 
           event.preventDefault();

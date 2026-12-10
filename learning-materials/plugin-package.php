@@ -2,7 +2,7 @@
 return array(
     'id' => 'learning-materials',
     'name' => 'Learning Materials',
-    'version' => '1.4.0',
+    'version' => '1.4.2',
     'main_file' => 'learning-materials.php',
     'requires' => array(
         'oj-platform:^2.18.0',

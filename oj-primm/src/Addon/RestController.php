@@ -36,6 +36,7 @@ final class RestController
             ['/teacher/activities/(?P<id>\d+)/edit', 'POST', 'editActivity', 'teacher'],
             ['/teacher/activities/(?P<id>\d+)/publish', 'POST', 'publishActivity', 'teacher'],
             ['/teacher/activities/(?P<id>\d+)/withdraw', 'POST', 'withdrawActivity', 'teacher'],
+            ['/teacher/activities/(?P<id>\d+)/restore', 'POST', 'restoreActivity', 'teacher'],
             ['/teacher/activities/(?P<id>\d+)/clone', 'POST', 'cloneActivity', 'teacher'],
             ['/teacher/activities/(?P<id>\d+)/validate', 'POST', 'validateActivity', 'teacher'],
             ['/teacher/activities/(?P<id>\d+)/regenerate', 'POST', 'regenerateActivity', 'teacher'],
@@ -130,6 +131,7 @@ final class RestController
     public static function editActivity(WP_REST_Request $request): mixed { return self::call(fn () => Plugin::management()->edit((int) $request->get_param('id'),self::input($request))); }
     public static function publishActivity(WP_REST_Request $request): mixed { return self::call(fn () => Plugin::management()->publish((int) $request->get_param('id'),self::input($request))); }
     public static function withdrawActivity(WP_REST_Request $request): mixed { return self::call(fn () => Plugin::management()->withdraw((int) $request->get_param('id'),self::input($request))); }
+    public static function restoreActivity(WP_REST_Request $request): mixed { return self::call(fn () => Plugin::management()->restore((int) $request->get_param('id'),self::input($request))); }
     public static function cloneActivity(WP_REST_Request $request): mixed { return self::call(fn () => Plugin::management()->cloneActivity((int) $request->get_param('id'),self::input($request))); }
     public static function validateActivity(WP_REST_Request $request): mixed { return self::call(fn () => Plugin::generation()->validateActivity((int) $request->get_param('id'),self::input($request))); }
     public static function regenerateActivity(WP_REST_Request $request): mixed { return self::call(fn () => Plugin::generation()->regenerate((int) $request->get_param('id'),self::input($request))); }

@@ -183,8 +183,8 @@ check(Report::save($id, 1, $target, $write)->data['status'] === 409 && Report::r
     && str_contains(Report::download($id, 1, $target)['content'], $fields['observation']), 'stale writer rejected and exact saved text survives reopen and export');
 check(Report::read($id, 1, $second)['revision'] === 0 && Report::read($id, 7, $target)->data['status'] === 404
     && Report::save($id + 1, 1, $target, $write)->data['status'] === 404, 'other target, author, assessment are isolated');
-$student = Store::session($id, 2);
-check($student['grade']['total'] === 8 && !str_contains(serialize([$student, Store::studentListing(2), Grading::scores($id, 1, true)]), $fields['observation']),
+$student = studentRequest('session', $id, 2);
+check($student['grade']['total'] === 8 && !str_contains(serialize([$student, studentRequest('studentListing', 2), Grading::scores($id, 1, true)]), $fields['observation']),
     'student and scores export never include private report; prior published grade preserved');
 Roster::$classes['group:g2'] = [3, 5, 6];
 check(array_column(Rest::assessmentSubmissions(new WP_REST_Request(['id'=>$id],[],[]))['students'],'student')===[6]

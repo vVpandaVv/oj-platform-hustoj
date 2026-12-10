@@ -65,6 +65,15 @@ $check(!$db->queries, 'Missing pin must not probe tables');
 $pin = Binding::pinForReview($db, $install, $wpdb->prefix);
 $check(!defined('OJ_AI_DASHBOARD_BACKUP_PIN'), 'Pin review must not grant approval');
 $denied($preview, 'Generating a candidate must not approve it');
+$approval = ['binding'=>$pin,'installation'=>$install,'sitePrefix'=>$wpdb->prefix,'actor'=>42,'approvedAt'=>'2026-12-07T00:00:00Z'];
+$check(Binding::assertBound($db,$install,$wpdb->prefix,false,$approval)===$pin,'Explicit platform approval works without a wp-config pin');
+$check(Binding::assertBound($db,$install,$wpdb->prefix,true,$approval)===$pin,'Platform approval is rechecked inside restore apply');
+foreach (['installation'=>str_repeat('b',32),'sitePrefix'=>'foreign_','actor'=>0,'approvedAt'=>'yesterday','binding'=>'v1:'.str_repeat('c',64)] as $key=>$value) {
+    $denied(static fn()=>Binding::assertBound($db,$install,$wpdb->prefix,false,array_replace($approval,[$key=>$value])), 'Invalid/copied platform approval: '.$key);
+}
+$db->seed = [[str_repeat('B',26)]];
+$denied(static fn()=>Binding::assertBound($db,$install,$wpdb->prefix,true,$approval),'Copied AI tables cannot reuse a UI approval');
+$db->seed = [[str_repeat('A',26)]];
 define('OJ_AI_DASHBOARD_BACKUP_PIN', $pin);
 $db->queries = [];
 $check($preview() === $pin && $apply() === $pin, 'Return the approved identity for the archive and restore plan');

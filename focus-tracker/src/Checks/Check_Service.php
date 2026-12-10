@@ -153,6 +153,7 @@ final class Check_Service {
                 Check_Repository::finish(false);
                 return new WP_Error('focus_tracker_check_not_found', '문항을 찾을 수 없습니다.', array('status' => 404));
             }
+            if (\FocusTracker\Database\Assessment_Archive::check_hidden($row)) { Check_Repository::finish(false); return new WP_Error('focus_tracker_check_not_found','현재 확인 문항을 열 수 없습니다.',['status'=>404]); }
             // A committed response may retry after the scheduled period ended.
             // It remains the original result; it never produces a new grade.
             if ($row['status'] !== 'pending' && $row['response_uid'] === $uid) { return self::commit(self::response_message($row['status'])); }
@@ -219,7 +220,9 @@ final class Check_Service {
             if (! self::read_ok()) { return false; }
             $now = Clock::now_ms();
             $activities = array();
+            $hidden=\FocusTracker\Database\Assessment_Archive::hidden_checks($rows);
             foreach ($rows as $row) {
+                if ($hidden[$row['id']]) continue;
                 $ids = json_decode((string) ($row['activity_ids_json'] ?? ''), true);
                 if (! is_array($ids)) { return false; }
                 $windows = array();
@@ -320,12 +323,12 @@ final class Check_Service {
     private static function inactive(int $user_id, int $problem_id, array $gate): array|WP_Error {
         $existing = Check_Repository::pending_snapshot($user_id);
         if (! self::read_ok()) { return self::store_failed(); }
-        if ($existing === null) { return self::inactive_result($gate); }
+        if ($existing === null || \FocusTracker\Database\Assessment_Archive::check_hidden($existing)) { return self::inactive_result($gate); }
         if (null === Check_Repository::begin_for_user($user_id)) { return self::store_failed(); }
         try {
             $row = Check_Repository::pending_snapshot($user_id);
             if (! self::read_ok()) { return self::rollback(); }
-            if ($row !== null && $row['problem_id'] === $problem_id) {
+            if ($row !== null && $row['problem_id'] === $problem_id && !\FocusTracker\Database\Assessment_Archive::check_hidden($row)) {
                 $own_gate = self::gate_for_row($user_id, $row);
                 if (! self::same_window($row, $own_gate) && ! Check_Repository::respond($row['id'], $user_id, self::retirement_status($row, Clock::now_ms()), null, null, Clock::now_ms())) { return self::rollback(); }
             }

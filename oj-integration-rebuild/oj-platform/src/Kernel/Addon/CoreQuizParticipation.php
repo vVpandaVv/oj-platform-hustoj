@@ -40,7 +40,7 @@ final class CoreQuizParticipation implements QuizParticipationLifecycle
         $prior=$old===null?[]:json_decode($old['state_json'],true,32,JSON_THROW_ON_ERROR);
         if(isset($prior['_nativeModes'])){$nav['_nativeModes']=$prior['_nativeModes'];}
         $data=['expires_epoch'=>time()+900,'state_json'=>json_encode($nav,JSON_THROW_ON_ERROR)];
-        if($old===null){if($this->db->insert('assessment_participation_quiz_access_grants',['scope_key'=>$key,'actor_id'=>$actor]+$data)!==1){throw new DomainException('퀴즈 시작 안내를 준비하지 못했습니다.',503);}}
+        if($old===null){try{$this->db->insert('assessment_participation_quiz_access_grants',['scope_key'=>$key,'actor_id'=>$actor]+$data);}catch(\Throwable $e){throw new DomainException('퀴즈 시작 안내를 준비하지 못했습니다.',503,$e);}}
         else{$this->db->update('assessment_participation_quiz_access_grants',$data,['scope_key'=>$key,'actor_id'=>$actor]);}
     }
     private function mode(QuizAttempt $attempt):string

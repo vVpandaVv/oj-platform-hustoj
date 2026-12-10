@@ -45,7 +45,7 @@ final class FeedbackValidationService
         if(!$this->store->reserve($record)) {return;}
         $started=microtime(true);
         try {
-            $response=$this->ai->execute($routing,new AiTaskRequest(self::TASK_TYPE,FeedbackInputFactory::CONTRACT_VERSION,$input));
+            $response=$this->ai->execute($routing,new AiTaskRequest(self::TASK_TYPE,FeedbackInputFactory::CONTRACT_VERSION,$input,[],$actor));
             $record['model']=['provider'=>$response->providerKey(),'model'=>$response->modelKey(),'profile'=>$response->profileKey(),'fingerprint'=>$response->profileFingerprint()];
             $raw=$response->output();
             if(strlen(json_encode($raw,JSON_THROW_ON_ERROR))>64000) {throw new DomainException('검증 응답 크기 한도 초과');}

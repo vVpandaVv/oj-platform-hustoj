@@ -19,7 +19,7 @@ final class Console_Game_Report_Page_Handler implements AddonPageHandlerV1 {
         <section class="edu-game-report ojp-workspace ojp-workspace--list" data-ojp-density="compact" data-game-report data-config="<?php echo esc_attr(wp_json_encode($config)); ?>">
             <?php echo Page_Response::header(__('학습 활동','edu-games'),__('게임 기록','edu-games'),__('담당 학급·그룹 학생의 게임 참여와 점수를 봅니다. 기간은 UTC 날짜로 고르고, 최근 활동은 사이트 시간대로 표시합니다.','edu-games'),$refresh); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?>
             <div class="ojp-workspace__toolbar eg-report-filters" role="search" aria-label="게임 기록 범위">
-                <div class="ojp-field eg-report-field">
+                <div class="ojp-field eg-report-field eg-report-context-field">
                     <label for="eg-report-context">학급·그룹</label>
                     <div class="eg-report-context">
                         <select class="ojp-select" id="eg-report-context" data-field="context"></select>

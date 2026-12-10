@@ -8,7 +8,9 @@ final class Typing_Rhythm_Renderer {
         wp_enqueue_style('edu-games-code-typing');
         wp_enqueue_style('edu-games-rhythm-text',plugins_url('assets/typing/rhythm-text.css',EDU_GAMES_FILE),['edu-games-code-typing'],(string)filemtime(EDU_GAMES_PATH.'assets/typing/rhythm-text.css'));
         wp_enqueue_script('edu-games-rhythm-text',plugins_url('assets/typing/rhythm-text.js',EDU_GAMES_FILE),[],(string)filemtime(EDU_GAMES_PATH.'assets/typing/rhythm-text.js'),true);
-        wp_enqueue_script('edu-games-rhythm-game',plugins_url('assets/typing/rhythm.js',EDU_GAMES_FILE),['oj-platform-ui','edu-games-shell','edu-games-rhythm-text'],(string)filemtime(EDU_GAMES_PATH.'assets/typing/rhythm.js'),true);
+        wp_enqueue_style('edu-games-rhythm-focus',plugins_url('assets/typing/rhythm-focus.css',EDU_GAMES_FILE),['edu-games-rhythm-text'],(string)filemtime(EDU_GAMES_PATH.'assets/typing/rhythm-focus.css'));
+        wp_enqueue_script('edu-games-rhythm-focus',plugins_url('assets/typing/rhythm-focus.js',EDU_GAMES_FILE),[],(string)filemtime(EDU_GAMES_PATH.'assets/typing/rhythm-focus.js'),true);
+        wp_enqueue_script('edu-games-rhythm-game',plugins_url('assets/typing/rhythm.js',EDU_GAMES_FILE),['oj-platform-ui','edu-games-shell','edu-games-rhythm-text','edu-games-rhythm-focus'],(string)filemtime(EDU_GAMES_PATH.'assets/typing/rhythm.js'),true);
         return self::render();
     }
     public static function render(array $attributes=[],bool $block=false): string {

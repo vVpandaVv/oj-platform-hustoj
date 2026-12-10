@@ -61,6 +61,7 @@ final class Focus_Test_Wpdb {
         $this->pdo = new PDO('sqlite:' . $file, null, null, array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
         $this->pdo->exec('PRAGMA busy_timeout = 5000');
         $this->pdo->sqliteCreateFunction('IF', static fn ($condition, $yes, $no) => $condition ? $yes : $no, 3);
+        $this->pdo->sqliteCreateFunction('CONCAT', static fn (...$parts) => implode('', $parts));
     }
 
     public function get_charset_collate(): string { return ''; }

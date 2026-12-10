@@ -17,7 +17,8 @@ final class SqlParticipationRepository implements ParticipationRepository
     public function savePolicy(string $key,int $expected,array $state):array
     {
         $where=['record_key'=>self::policyKey($key,false)];$data=['scope_key'=>$key,'source_id'=>$state['scope']['source'],'pinned'=>0,'revision'=>$state['revision'],'state_json'=>self::json($state)];
-        try{$changed=$expected===0?$this->db->insert('assessment_participation_policies',$where+$data):$this->db->update('assessment_participation_policies',$data,$where+['revision'=>$expected]);}
+        // insert() returns the auto-increment id (0 for this keyed table) and throws on failure, so a returned insert counts as one row.
+        try{if($expected===0){$this->db->insert('assessment_participation_policies',$where+$data);$changed=1;}else{$changed=$this->db->update('assessment_participation_policies',$data,$where+['revision'=>$expected]);}}
         catch(\Throwable $e){throw new DomainException('참여 규칙 저장에 실패했거나 다른 교사가 먼저 저장했습니다.',409,$e);}
         if($changed!==1){throw new DomainException('참여 규칙 판이 변경되었습니다.',409);}return $state;
     }
@@ -88,7 +89,8 @@ final class SqlParticipationRepository implements ParticipationRepository
     public function saveHandoff(string $token,array $value):void
     {
         $data=['participation_id'=>$value['participationId'],'expires_epoch'=>$value['expiresAt'],'revision'=>$value['revision'],'state_json'=>self::json($value)];
-        $changed=$value['revision']===0?$this->db->insert('assessment_participation_handoffs',['token_hash'=>$token]+$data):$this->db->update('assessment_participation_handoffs',$data,['token_hash'=>$token,'revision'=>$value['revision']-1]);if($changed!==1){throw new DomainException('자료 열기 연결이 이미 사용되었습니다.',409);}
+        if($value['revision']===0){try{$this->db->insert('assessment_participation_handoffs',['token_hash'=>$token]+$data);}catch(\Throwable $e){throw new DomainException('자료 열기 연결이 이미 사용되었습니다.',409,$e);}return;}
+        $changed=$this->db->update('assessment_participation_handoffs',$data,['token_hash'=>$token,'revision'=>$value['revision']-1]);if($changed!==1){throw new DomainException('자료 열기 연결이 이미 사용되었습니다.',409);}
     }
     public function audit(array $event):void
     {

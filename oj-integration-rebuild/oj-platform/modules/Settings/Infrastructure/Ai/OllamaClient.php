@@ -105,8 +105,8 @@ final class OllamaClient implements StructuredAiProviderClient, \CodingPanda\OjP
         $body = [
             'model' => $profile->model(),
             // Ollama takes images as plain base64 strings on the message.
-            'messages' => array_map(static fn (array $message): array => isset($message['images'])
-                ? ['images' => array_column($message['images'], 'data')] + $message : $message, $messages),
+            'messages' => array_merge(...array_map(fn (array $message): array =>
+                \CodingPanda\OjPlatform\Shared\Ai\AiImagePayload::ollamaMessages($message, $this->http->usesManager($profile)), $messages)),
             'stream' => $stream,
             'think' => false,
             'format' => $schema ?? 'json',

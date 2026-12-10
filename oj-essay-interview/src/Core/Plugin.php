@@ -110,10 +110,10 @@ final class Plugin
         if ($networkWide) {
             wp_die('논술 문답 평가는 사용할 사이트에서 개별 활성화해 주세요.');
         }
-        if (!defined('OJ_PLATFORM_VERSION') || version_compare(OJ_PLATFORM_VERSION, '2.18.0', '<')
+        if (!defined('OJ_PLATFORM_VERSION') || version_compare(OJ_PLATFORM_VERSION, '2.18.4', '<')
             || version_compare(OJ_PLATFORM_VERSION, '3.0.0', '>=')
             || !defined('OJ_PLATFORM_ADDON_API_VERSION') || version_compare(OJ_PLATFORM_ADDON_API_VERSION, '1.17.0', '<')) {
-            wp_die('OJ Platform 2.18.0 이상 3.0 미만과 Addon API 1.17 이상을 먼저 활성화해 주세요.');
+            wp_die('OJ Platform 2.18.4 이상 3.0 미만과 Addon API 1.17 이상을 먼저 활성화해 주세요.');
         }
         $result = Store::install();
         if (is_wp_error($result)) {
@@ -132,7 +132,7 @@ final class Plugin
                 $addon->registerLearningWorkspace('논술 문답 평가', [\OJ\EssayInterview\LearningWorkspace::class, 'query']);
             }
             $addon->manifest('oj_essay_interview', OJ_ESSAY_INTERVIEW_VERSION, OJ_ESSAY_INTERVIEW_FILE,
-                '>=2.18.0 <3.0.0', '^1.17', '논술 문답 평가', 'oj-essay-interview/addon-api-v1');
+                '>=2.18.4 <3.0.0', '^1.17', '논술 문답 평가', 'oj-essay-interview/addon-api-v1');
             $addon->capability(new AddonCapabilityDefinitionV1(self::TEACH, '논술 평가 출제·감독', 'educator'));
             $addon->capability(new AddonCapabilityDefinitionV1(self::LEARN, '논술 평가 응시', 'learner'));
             $addon->aiTask(InterviewAI::task());

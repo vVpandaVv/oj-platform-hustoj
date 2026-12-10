@@ -36,7 +36,7 @@ return [
         ],
     ],
     [
-        'name' => 'research_records', 'owner_module' => 'research', 'schema_version' => '1',
+        'name' => 'research_records', 'owner_module' => 'research', 'schema_version' => '2',
         'columns' => [$id,
             ['name' => 'study_id', 'type' => 'BIGINT UNSIGNED'],
             ['name' => 'participant_id', 'type' => 'BIGINT UNSIGNED', 'default' => 0],
@@ -48,6 +48,7 @@ return [
         'indexes' => [$primary,
             ['name' => 'ux_research_event', 'columns' => ['study_id', 'event_key'], 'unique' => true],
             ['name' => 'ix_research_participant_kind', 'columns' => ['study_id', 'participant_id', 'kind']],
+            ['name' => 'ix_research_submission_binding', 'columns' => ['event_key', 'kind', 'study_id']],
         ],
     ],
 ];

@@ -8,11 +8,12 @@ use OJ\EssayInterview\{Store, Rest, InterviewAI};
 
 $topicProviderInputs = [];
 $topicScoredCriteria = [];
+$rejectReading = false;
 $topicQuestions = ['이 상황에서 무엇을 먼저 살펴보면 좋을까요?', '그렇게 판단한 까닭은 무엇인가요?',
     '다른 선택과 어떤 점이 다르다고 생각하나요?', '선택을 바꾸면 어떤 점이 달라질까요?',
     '판단할 때 중요하게 본 부분은 무엇인가요?', '그 생각을 새 상황에 적용하면 어떨까요?',
     '서로 다르게 설명한 부분을 어떻게 연결할 수 있나요?', '그 생각을 확인할 방법을 하나 말해 줄 수 있나요?'];
-InterviewAI::$asker = static function(string $mode, array $input) use (&$topicProviderInputs, &$questionNumber, &$topicScoredCriteria, $topicQuestions): array {
+InterviewAI::$asker = static function(string $mode, array $input) use (&$topicProviderInputs, &$questionNumber, &$topicScoredCriteria, &$rejectReading, $topicQuestions): array {
     $topicProviderInputs[] = ['mode' => $mode, 'input' => $input];
     if ($mode === 'socratic_question') {
         $question = $topicQuestions[$questionNumber++ % count($topicQuestions)];
@@ -20,11 +21,12 @@ InterviewAI::$asker = static function(string $mode, array $input) use (&$topicPr
     }
     if ($mode === 'socratic_question_review') { return ['safe' => true, 'grounded' => true, 'neutral' => true]; }
     if (in_array($mode, ['socratic_observe', 'socratic_verify'], true)) {
+        if ($rejectReading) { throw new \OJ\EssayInterview\InterviewFailure('grade.evidence'); }
         $answers = array_values(array_filter($input['transcript'], static fn(array $message): bool => $message['role'] === 'student'));
         $firstAnswer = $answers[0]; $items = [];
         foreach ($input['criteria'] as $index => $criterion) {
             $scored = isset($topicScoredCriteria[$index + 1]);
-            $quotes = $scored ? [['answer' => $firstAnswer['answer'], 'quote' => $firstAnswer['text']]] : [];
+            $quotes = $scored ? [['answer' => $firstAnswer['answer'], 'segment' => $firstAnswer['segments'][0]['segment']]] : [];
             $items[] = ['criterion' => $index + 1, 'state' => $scored ? 'scored' : 'unobserved',
                 'score' => $scored ? 0 : null, 'origin' => $scored ? 'student' : 'absent', 'settled' => $scored,
                 'evidence' => $quotes, 'boundaryEvidence' => $quotes,
@@ -103,6 +105,20 @@ $observedClock = json_decode(Store::row($id, 6)['ledger'], true)['pacing'];
 check(abs($observedClock['lastServerNow'] - time()) <= 2 && $actual['startsAt'] === $clock['startsAt']
     && $actual['deadlineAt'] === $clock['deadlineAt'], 'Client-supplied clock poison is ignored by the actual REST adapter');
 
+$paused = pacedAssignment(); startSocratic($paused); elapsedPacedFixture($paused, 20);
+$rejectReading = true; $failed = unansweredTopicAdvance($paused, '실패 후 재입력 없이 보존하는 답');
+$rejectReading = false;
+check(is_wp_error($failed) && Store::row($paused, 6)['status'] === 'pending', 'Failure after receipt keeps the saved answer pending');
+elapsedPacedFixture($paused, 750);
+$retry = Store::advance($paused, 6, 0, null, 1); $retried = Store::row($paused, 6);
+$retryLedger = json_decode($retried['ledger'], true); $entries = json_decode($retried['transcript'], true);
+$studentSeconds = strtotime($entries[1]['at']) - strtotime($entries[0]['at']);
+check($retry['status'] === 'active' && $retry['turn'] === 2 && $studentSeconds >= 20 && count($entries) === 3
+    && $retry['currentPacing']['criterionIndex'] === 1 && $retryLedger['pacing']['spentSeconds']['c1'] === $studentSeconds
+    && $retryLedger['questions'][2]['waitSeconds'] === strtotime($entries[2]['at']) - strtotime($entries[1]['at'])
+    && $retryLedger['questions'][2]['waitSeconds'] >= 750 && $retryLedger['pacing']['accountedAnswers'] === 1,
+    'Same-turn retry records over twelve minutes of server waiting separately, retains one answer and charges only its response time');
+
 $boundary = pacedAssignment(); startSocratic($boundary); elapsedPacedFixture($boundary, 722);
 $answer = "확인할 근거가 더 필요합니다.\n학생 원문 그대로";
 $continued = unansweredTopicAdvance($boundary, $answer); $raw = Store::row($boundary, 6);
@@ -147,6 +163,7 @@ check(!is_wp_error($done) && $done['status'] === 'graded' && $done['closedReason
 $hardMessages = json_decode($hardAfter['transcript'], true); $hardLedger = json_decode($hardAfter['ledger'], true);
 check(end($hardMessages)['text'] === $lastAnswer && $hardAfter['turn'] === $hardBefore['turn']
     && $hardAfter['last_question_at'] === $hardBefore['last_question_at']
+    && $hardLedger['pacing']['spentSeconds']['c1'] === strtotime($hardAfter['deadline_at'] . ' UTC') - strtotime($hardMessages[0]['at'])
     && $hardLedger['criteria']['c1']['score'] === null && $hardAfter['published_grade'] === null,
     'Grace reply is persisted once without an extra question or changed issue time; base projection never changes actual evidence/publication');
 

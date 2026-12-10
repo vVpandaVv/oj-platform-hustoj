@@ -82,10 +82,10 @@ final class ClassProblemAssessment
         return $local->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
     }
 
-    private function problemWindows(int $id, int $actor, string $start, string $end, ?array $links = null): array
+    private function problemWindows(int $id, int $actor, string $start, string $end, ?array $links = null, bool $history = false): array
     {
         $class = $this->classes->findManaged($id, $actor);
-        if ($class->isDeleted()) { throw new DomainException('보관한 수업입니다.'); }
+        if ($class->isDeleted() && !$history) { throw new DomainException('보관한 수업입니다.'); }
         $start = $this->utc($start);
         $end = $this->utc($end);
         if ($start !== null && $end !== null && $start > $end) { throw new DomainException('인정 기간을 확인하세요.'); }
@@ -108,7 +108,7 @@ final class ClassProblemAssessment
     {
         $class = $this->classes->findManaged($id,$actor);
         $links = $this->classes->classProblems($id);
-        $windows = $this->problemWindows($id,$actor,'','',$links);
+        $windows = $this->problemWindows($id,$actor,'','',$links, history: true);
         $local = $this->clock->now()->getTimezone();
         foreach ($windows as &$window) {
             foreach ($window as &$value) {
@@ -250,7 +250,7 @@ final class ClassProblemAssessment
         $state = $this->state($id);
         if (!$receipts) {
             $state += $this->editorInventory($actor,$id);
-            $state['available'] = array_keys($this->problemWindows($id, $actor, $state['start'] ?? '', $state['end'] ?? ''));
+            $state['available'] = array_keys($this->problemWindows($id, $actor, $state['start'] ?? '', $state['end'] ?? '', history: true));
         }
         $state['rows'] = [];
         $state['historyPage'] = max(0,min(1000000,$historyPage));
@@ -289,7 +289,7 @@ final class ClassProblemAssessment
             // D-017: one deployment row per assigned version (판) of this class assessment.
             $state['deployments'][$version] = ['start'=>(string) ($frozen['start'] ?? ''),'end'=>(string) ($frozen['end'] ?? ''),
                 'students'=>count($rows),'legacy'=>false];
-            if (!$receipts) { $frozen['available'] = array_keys($this->problemWindows($id,$actor,$frozen['start'],$frozen['end'])); }
+            if (!$receipts) { $frozen['available'] = array_keys($this->problemWindows($id,$actor,$frozen['start'],$frozen['end'], history: true)); }
             $state['rows'] += $this->gradeRows($id,$version,$frozen,$rows,$receipts);
         }
         ksort($state['rows'], SORT_NUMERIC);
@@ -302,7 +302,7 @@ final class ClassProblemAssessment
     public function reportStudentWork(int $actor, int $id, array $students, callable $source, array $snapshots): array
     {
         $class = $this->classes->findManaged($id, $actor);
-        if ($class->isDeleted() || !$this->classes->canManage($actor, $class)) { throw new DomainException('학생 작성 내용을 볼 권한이 없습니다.'); }
+        if (!$this->classes->canManage($actor, $class)) { throw new DomainException('학생 작성 내용을 볼 권한이 없습니다.'); }
         if (!$students || count($students) > 100 || count($students) !== count(array_unique($students))
             || array_filter($students, static fn($student): bool => !is_int($student) || $student < 1)) {
             throw new DomainException('출력할 학생을 확인하세요.');
@@ -778,6 +778,9 @@ final class ClassProblemAssessment
     /** Reads recorded rubric snapshots. The group gradebook verifies group membership. */
     public function groupRows(array $query, ?int &$consumed = null): array
     {
+        if (($query['teacher'] ?? false) === true && ($query['view'] ?? null) === 'gradebook_candidates') {
+            return $this->groupCandidates($query, $consumed);
+        }
         $actor = (int) $query['actor_id'];
         $teacher = $query['teacher'];
         $groups = array_values(array_filter($query['group_ids'], static fn($id): bool => is_int($id) && $id > 0));
@@ -828,6 +831,34 @@ final class ClassProblemAssessment
                 'assessment_version'=>(string)$chosen['version'],'submission_version'=>hash('sha256',self::json($evidence)),
                 'source_hash'=>hash('sha256',self::json([$chosen,$feedback,$note])),'occurred_at'=>$at,
                 'approved_feedback'=>$feedback,'approved_note'=>$note];
+        }
+        return $rows;
+    }
+
+    /** Actual deployed class evaluations, independent of confirmed learner marks. */
+    private function groupCandidates(array $query, ?int &$consumed): array
+    {
+        $actor = (int) ($query['actor_id'] ?? 0);
+        $groups = array_values(array_unique(array_filter($query['group_ids'] ?? [], static fn($id): bool => is_int($id) && $id > 0)));
+        $consumed = 0;
+        if ($actor < 1 || !$groups) { return []; }
+        $slots = implode(',', array_fill(0, count($groups), '%d'));
+        $records = $this->db->rows('SELECT c.id, c.assessment_config, l.group_id FROM classes c'
+            .' INNER JOIN class_group_links l ON l.class_id = c.id'
+            .' WHERE c.deleted_at IS NULL AND c.enabled = 1 AND l.group_id IN ('.$slots.')'
+            .' AND (EXISTS (SELECT 1 FROM class_assessment_results r WHERE r.class_id = c.id)'
+            .' OR EXISTS (SELECT 1 FROM class_assessment_history h WHERE h.class_id = c.id AND h.event = %s'
+            .' AND JSON_EXTRACT(h.payload, \'$.active\') = 1))'
+            .' ORDER BY c.id, l.group_id LIMIT %d OFFSET %d',
+            [...$groups, 'version', max(1, min(100, (int) ($query['limit'] ?? 100))), max(0, (int) ($query['offset'] ?? 0))]);
+        $consumed = count($records);
+        $rows = [];
+        foreach ($records as $record) {
+            $class = $this->repository->find((int) $record['id']);
+            if (!$class || !$this->classes->canManage($actor, $class)) { continue; }
+            $rows[] = ['ref'=>'class-assessment:'.$class->id(), 'group_id'=>(int) $record['group_id'],
+                'title'=>$class->name().' 문제 풀이 평가', 'kind'=>'수업 문제 풀이',
+                'url'=>'/oj-console/classes/'.$class->id().'/progress', 'gradebook_default'=>true];
         }
         return $rows;
     }
