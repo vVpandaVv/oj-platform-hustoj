@@ -302,8 +302,8 @@
     "private-development-or-operational-record": 328,
     "private-notes": 388
   },
-  "fileCount": 10950,
-  "totalBytes": 607009011,
+  "fileCount": 10952,
+  "totalBytes": 607041467,
   "manifestSelfExcludedFromFileHashes": true,
   "reviewRequired": "Allowlist and path checks are not a secrets, privacy or license certification; review the manifest and selected files before publication.",
   "files": [
@@ -333,8 +333,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "size": 18213,
-      "sha256": "6f6ba70de72dcd46fd68a3b4a47a1af8c5799c27a862822807ad0c94664fb899",
+      "size": 18854,
+      "sha256": "848a2832f8c86348ed4efdb683046feda70ba3fba871564670282622c6a0b7ca",
       "origin": "working-tree"
     },
     {
@@ -345,8 +345,8 @@
     },
     {
       "path": "README.md",
-      "size": 3018,
-      "sha256": "bdba970e1ae867e2a2a667426a84f8e76729922d1c9edcdb2a5bda58910a3faa",
+      "size": 3210,
+      "sha256": "2af56485c9733d1bbb686f933b2f325946f0204fc345b0c496ffbc2fa5b8ebc6",
       "origin": "working-tree"
     },
     {
@@ -5470,7 +5470,7 @@
     {
       "path": "docs/dev-specs/index.html",
       "size": 15829,
-      "sha256": "f0efa5e825b1203e1f1462154d2bf963e96271e54ff22328690da0de140cf7b1",
+      "sha256": "b34d359de01c9937072c33593ab2af76f1f068dec3bb8938f0bf1883cba86efe",
       "origin": "working-tree"
     },
     {
@@ -5637,20 +5637,20 @@
     },
     {
       "path": "docs/dev-specs/oj-platform/oj-platform-dev-spec.docx",
-      "size": 227602,
-      "sha256": "cd9b937af3b478b2a6e46c82582128b330916955b834ca878c7a888124b743e2",
+      "size": 229062,
+      "sha256": "52891574532c9c0f45194756909f487a4104d19a016db992e041bbc6b45bdddf",
       "origin": "working-tree"
     },
     {
       "path": "docs/dev-specs/oj-platform/oj-platform-dev-spec.html",
-      "size": 616502,
-      "sha256": "119042f652a2f87941dc5b3043bc12ee41b36a3a5fe0ba38cc6504c10ea31c6f",
+      "size": 620133,
+      "sha256": "8f54cf5e5971c6d48378b71c1b1bb47f1818bdc179c40e7710e898186b00086c",
       "origin": "working-tree"
     },
     {
       "path": "docs/dev-specs/oj-platform/spec.json",
-      "size": 701247,
-      "sha256": "829ecadbe55cb5109d1b718eafadde9f1c7c24e4a87bc1b85a4d400470d847a2",
+      "size": 704885,
+      "sha256": "9cde93f58413f7ef64110ed27d99b1179ac61ac2675d3d6b1629e0caff91a6f8",
       "origin": "working-tree"
     },
     {
@@ -35025,8 +35025,8 @@
     },
     {
       "path": "oj-integration-rebuild/oj-platform/modules/AdminConsole/Presentation/Console/SystemStatusPageHandler.php",
-      "size": 5688,
-      "sha256": "422c98ae6099f21ac14b5eadf721b2d636157526ae8c90d57213adbc1ceeee3e",
+      "size": 5878,
+      "sha256": "1880b974dd11f05860566ae6b49eb2e26767a48b8a9fd2be7bfb4abaf4ced6f5",
       "origin": "working-tree"
     },
     {
@@ -43533,8 +43533,8 @@
     },
     {
       "path": "oj-integration-rebuild/oj-platform/resources/ui/css/oj-ui-system.css",
-      "size": 176229,
-      "sha256": "880c969d38f4145a5f11dab04709ec4936dcdb7820ce9674bdc8ee0d38ec1681",
+      "size": 178867,
+      "sha256": "4cdc7f8e67d618fd3ef34b10206cfa11cd7e02d0f65f4702da9e55f906940b26",
       "origin": "working-tree"
     },
     {
@@ -43545,8 +43545,8 @@
     },
     {
       "path": "oj-integration-rebuild/oj-platform/resources/ui/css/oj-workspace-views.css",
-      "size": 77889,
-      "sha256": "a59f15112f15e8884db218c461e826d2f58421ffc1e5f6d3d2ac10f01661f8d1",
+      "size": 80527,
+      "sha256": "e029af054d8fea023016312a431ea3d91131447343cf52350065fe2982c1e88f",
       "origin": "working-tree"
     },
     {
@@ -47240,6 +47240,12 @@
       "origin": "working-tree"
     },
     {
+      "path": "oj-integration-rebuild/oj-platform/tests/Browser/system-status.cjs",
+      "size": 11427,
+      "sha256": "203f47f11b8810c8bafac98fc522e7892186314d99918236349cae5cd8b4afee",
+      "origin": "working-tree"
+    },
+    {
       "path": "oj-integration-rebuild/oj-platform/tests/Browser/workbench-proof/README.md",
       "size": 2855,
       "sha256": "03548a2501f784d4207d72c78a51efabe4908ed7563a6917127aba3ff6a7d410",
@@ -47831,6 +47837,12 @@
       "path": "oj-integration-rebuild/oj-platform/tests/Support/render-quiz-editor.php",
       "size": 4332,
       "sha256": "185e0ca2cc3182a9ea951406fc5092a38c1398960ae382374d8ef74f7e01fc77",
+      "origin": "working-tree"
+    },
+    {
+      "path": "oj-integration-rebuild/oj-platform/tests/Support/render-system-status.php",
+      "size": 5418,
+      "sha256": "afe595b925a6b393f764b58005ddb0d1137ae3d548c0cc8649d775b40e7c0317",
       "origin": "working-tree"
     },
     {
@@ -48435,8 +48447,8 @@
     },
     {
       "path": "oj-integration-rebuild/oj-platform/tests/Unit/operations.php",
-      "size": 49694,
-      "sha256": "bab86b90b9c145b47d29c2065201781828c5b304aeb1bc26d9f5fcf480f25622",
+      "size": 50277,
+      "sha256": "946243935c9472f4973c8884509e838196240e20cee65c12549753b6fa1ff879",
       "origin": "working-tree"
     },
     {
@@ -66154,5 +66166,16 @@
     "sourceValidation": "All product sources validated against their original workspace and current plugin versions.",
     "publishedIndex": "docs/dev-specs/index.html",
     "regeneratedProduct": "teaching-tools"
+  },
+  "developmentWork": {
+    "status": "unreleased",
+    "branch": "codex/system-status-20261211",
+    "releaseBaselineCommit": "36f7d3c0592912ff89ff06b24962fff621cca451",
+    "summary": "System status rows, responsive diagnostics and synchronized specification",
+    "validation": {
+      "phpAssertions": 106,
+      "browserStates": 24,
+      "releasePolicyWarnings": 0
+    }
   }
 }

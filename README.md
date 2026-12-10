@@ -1,5 +1,8 @@
 # OJ Platform · HUSTOJ
 
+이 브랜치는 시스템 상태 화면의 후속 작업을 보관합니다. 설치용 배포본은 [main](https://github.com/vVpandaVv/oj-platform-hustoj/tree/main)에서 확인합니다.
+
+
 WordPress 기반 프로그래밍 수업 플랫폼입니다.
 
 ## 폴더

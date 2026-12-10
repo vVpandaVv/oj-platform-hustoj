@@ -1036,6 +1036,13 @@ $statusResponse = $statusHandler->handle(
 );
 operationsSame(200, $statusResponse->status(), '상태 수집 실패가 페이지 전체를 중단하면 안 됩니다.');
 operationsAssert(
+    str_contains($statusResponse->body(), 'class="ojp-system-status"')
+        && str_contains($statusResponse->body(), 'class="ojp-system-status__row"')
+        && ! str_contains($statusResponse->body(), 'class="ojp-status-grid"')
+        && ! str_contains($statusResponse->body(), 'class="ojp-status-card"'),
+    '시스템 상태만 전용 행 목록으로 출력하고 공통 지표 카드 격자를 쓰지 않아야 합니다.'
+);
+operationsAssert(
     str_contains($statusResponse->body(), '상태 정보를 안전하게 수집하지 못했습니다.')
         && ! str_contains($statusResponse->body(), '마지막 오류 표시 지우기'),
     '읽을 수 없는 마지막 오류는 안전한 상태 카드로 표시하고 지우기 버튼을 생략해야 합니다.'
@@ -1194,7 +1201,8 @@ operationsAssert(
 );
 operationsAssert(
     str_contains($lastFatalResponse->body(), '직접 원인을 확정할 수 없습니다.')
-        && str_contains($lastFatalResponse->body(), '<details open>'),
+        && str_contains($lastFatalResponse->body(), '<details class="ojp-system-status__details" open>')
+        && str_contains($lastFatalResponse->body(), 'class="ojp-system-status__diagnostics"'),
     '알 수 없는 원인은 단정하지 않고 마지막 오류의 기술 정보는 바로 펼쳐야 합니다.'
 );
 

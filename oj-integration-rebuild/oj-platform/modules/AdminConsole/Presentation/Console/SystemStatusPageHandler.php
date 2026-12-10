@@ -46,19 +46,22 @@ final class SystemStatusPageHandler implements RouteHandler
                     $detailRows .= '<div><dt>' . $this->escape($label)
                         . '</dt><dd>' . $this->escape($value) . '</dd></div>';
                 }
-                $details = '<details' . ($item->key() === 'last_fatal' ? ' open' : '') . '><summary>기술 정보</summary><dl class="ojp-description-grid">'
+                $details = '<details class="ojp-system-status__details"'
+                    . ($item->key() === 'last_fatal' ? ' open' : '')
+                    . '><summary>기술 정보</summary><dl class="ojp-system-status__diagnostics">'
                     . $detailRows . '</dl></details>';
             }
-            $rows .= '<article class="ojp-status-card"><div><span class="ojp-badge ojp-badge--'
+            $rows .= '<article class="ojp-system-status__row"><div class="ojp-system-status__identity"><span class="ojp-badge ojp-badge--'
                 . $this->escape($item->tone()) . '">' . $this->toneLabel($item->tone())
-                . '</span><h2>' . $this->escape($item->label()) . '</h2></div><p>'
+                . '</span><h2>' . $this->escape($item->label())
+                . '</h2></div><div class="ojp-system-status__description"><p>'
                 . $this->escape($item->summary()) . '</p><p><strong>다음 조치:</strong> '
-                . $this->escape($item->nextAction()) . '</p>' . $details . '</article>';
+                . $this->escape($item->nextAction()) . '</p></div>' . $details . '</article>';
         }
         $clear = $this->clearAction($hasFatal, $technical);
         $content = '<header class="ojp-page-header"><div><p class="ojp-eyebrow">운영</p>'
-            . '<h1>시스템 상태</h1><p>등록된 Provider가 안전한 요약과 필요한 다음 조치를 제공합니다.</p>'
-            . '</div>' . $clear . '</header><div class="ojp-status-grid">'
+            . '<h1>시스템 상태</h1><p>연결·작업·실행 환경의 상태와 필요한 조치를 확인합니다.</p>'
+            . '</div>' . $clear . '</header><div class="ojp-system-status">'
             . $rows . '</div>';
 
         return $this->pages->respond(

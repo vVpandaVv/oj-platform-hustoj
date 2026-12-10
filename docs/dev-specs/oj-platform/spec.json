@@ -6,7 +6,7 @@
   "source": "oj-integration-rebuild/oj-platform",
   "mainFile": "oj-platform.php",
   "summary": "HUSTOJ 채점 DB를 채점 엔진으로 쓰면서 문제·제출·수업·그룹·대회·퀴즈·AI 학습 지원·커뮤니티를 한 계정·권한·학교 범위로 묶고, 교육용 애드온 17종이 붙는 Addon API V1(1.17.0)을 제공하는 WordPress 코어 플러그인.",
-  "updated": "2026-12-10",
+  "updated": "2026-12-11",
   "chapters": {
     "concept": [
       {
@@ -15698,6 +15698,20 @@
         ]
       },
       {
+        "h4": "시스템 상태: 전용 행 목록 (2026-12-11)"
+      },
+      {
+        "p": "`/oj-console/system-status`만 `ojp-system-status` 전용 목록으로 출력한다. 행 왼쪽에는 상태 배지·항목 이름, 가운데에는 현재 상태·다음 조치, 오른쪽에는 기술 정보 펼침을 둔다. 짧은 숫자 지표용 `ojp-status-grid`·`ojp-status-card`는 이 화면에서 사용하지 않으며 그 공통 규칙이나 다른 화면의 배치를 변경하지 않는다. 넓은 화면에서는 제목 180px·본문 가변 폭·펼침 100px로 배치하고, 본문 컨테이너가 720px 이하이면 제목·상태 설명을 순서대로 쌓는다."
+      },
+      {
+        "ul": [
+          "기술 정보는 JavaScript 없이 동작하는 native details/summary로 연다. 오른쪽 펼침 조작부의 공간을 예약하여 항목 이름·본문과 겹치지 않으며, Enter·Space로 조작해도 포커스는 summary에 남는다.",
+          "펼친 진단 내용은 해당 행 아래 전체 폭을 사용한다. 각 항목은 이름 156px·값 가변 폭의 한 행이며, 좁은 화면에서는 이름 다음 줄에 값을 둔다. 긴 프로필 키·작업 ID·파일 경로는 안전하게 줄바꿈한다. 다른 상태 행의 높이는 늘어나지 않는다.",
+          "상태 조회·기술 정보(`oj_manage_system`) 권한과 HTML 이스케이프, 기존 마지막 오류의 기본 펼침·표시 지우기 액션·낙관적 판 검사는 그대로다. DB·API·상태 수집·캐시·운영 설치는 변경하지 않는다. 마지막 오류가 없거나 권한이 없으면 기존처럼 진단 정보와 지우기 버튼이 출력되지 않는다.",
+          "전용 배치 규칙은 `resources/ui/css/oj-workspace-views.css`에서 관리하고 공식 CSS 생성기로 `oj-ui-system.css`에 합친다. 색상·포커스·경계선은 기존 공통 테마 토큰을 사용한다."
+        ]
+      },
+      {
         "h4": "목록 화면 T1 (수업 목록 예)"
       },
       {
@@ -17301,6 +17315,8 @@
     ],
     "testing": [
       { "h3": "자동 테스트" },
+      { "h4": "시스템 상태 전용 행 목록 검증 (2026-12-11)" },
+      { "p": "tests/Unit/operations.php는 행 목록 출력과 기존 기술 정보 권한·이스케이프·오류 수집 실패·마지막 오류 표시 지우기 경계를 함께 검사한다. tests/Support/render-system-status.php는 실제 SystemStatusPageHandler·ConsoleShell·공통 CSS/JS를 격리된 정상/경고·마지막 오류·제한된 열람 권한·빈 수집 결과와 연결한다. tests/Browser/system-status.cjs는 1440·1024·1008·768·390·320px 및 라이트·다크에서 행 순서·본문 폭·가로 넘침, Enter/Space 펼침·포커스, 진단 영역의 전체 행 폭, 다른 행 높이 불변을 확인한다. 공통 대시보드의 모든 표시 요소 위치·크기·주요 스타일을 변경 전 HEAD CSS와 비교하여 시스템 상태 밖의 배치가 달라지지 않는지도 확인한다. 실제 운영 데이터나 AI 서버를 호출하지 않으며 최종 실행 결과·캡처·한계는 _notes/verification/system-status-20261211/에 남긴다." },
       { "h4": "2.23.0 자동 업무 등록 검증" },
       { "p": "tests/Unit/ai-manager-signing.php는 실제 Ed25519 v2 서명·정확한 task/category/contract/catalog/body 바인딩·목록 등록 제어 요청·반복 등록 방지·연결 진단과 생성 구분·일반 제공자 보존·오류 분류·기존 키/가명/명시적 차단을 검증한다. tests/Unit/ai-manager-task-inventory.php는 실제 AI 애드온 정의를 읽어 전체 목록과 세부 동작·자동 분류를 대조하고 비활성화/복구·미확인 확장 업무를 확인한다. Browser/ai-manager-settings.cjs는 실제 PHP 렌더 결과를 1440/390px에서 조작해 자동 목록·연결 토글·드롭다운 제거·초점·가로 넘침과 비밀값 미노출을 확인한다. Manager의 실제 PHP→Python 상호운용·등록·정책 회귀는 별도 보고서에 기록하고 Mac 추론 성능이나 운영 설치 완료로 간주하지 않는다." },
       { "h4": "쿠키 없는 챗봇 작업의 계정·평가 정책 회귀" },
@@ -17492,6 +17508,8 @@
     ],
     "evidence": [
       { "h3": "근거 파일 목록" },
+      { "h4": "시스템 상태 전용 행 목록 근거" },
+      { "ul": ["oj-integration-rebuild/oj-platform/modules/AdminConsole/Presentation/Console/SystemStatusPageHandler.php", "oj-integration-rebuild/oj-platform/resources/ui/css/oj-workspace-views.css", "oj-integration-rebuild/oj-platform/tools/build-workspace-css.php", "oj-integration-rebuild/oj-platform/tests/Unit/operations.php", "oj-integration-rebuild/oj-platform/tests/Support/render-system-status.php", "oj-integration-rebuild/oj-platform/tests/Browser/system-status.cjs", "_notes/verification/system-status-20261211/results.json"] },
       { "h4": "웹진 WordPress DB 업로드 브리지 2 근거" },
       { "ul": ["oj-integration-rebuild/oj-platform/oj-platform.php: 코어 2.22.1·Addon API 1.17.0·OJ_PLATFORM_WEBZINE_UPLOAD_BRIDGE=2", "oj-integration-rebuild/oj-platform/src/Kernel/Addon/WebzineHost.php: runtime 6개 callback·storage 없는 등록·공유 잠금·원문 digest와 영수증·구형 SQLite 호환 경로", "oj-integration-rebuild/oj-platform/src/Kernel/Addon/WordPressWebzineAdapter.php: source 검증·WordPress 훅/cron/CLI·현재 세션·RSS 전송 경계", "oj-integration-rebuild/oj-platform/tests/Architecture/webzine-wordpress-boundary.php: 확장 없는 PHP에서도 통과한 68개 경계 검사", "oj-integration-rebuild/oj-platform/tests/Architecture/kernel-boundaries.php: 기존 구조 검사에서 웹진 경계를 함께 실행", "docs/dev-specs/oj-science-webzine/spec.json: 웹진 소유 WordPress DB·기존 파일 가져오기·설치 요구 사항"] },
       { "h4": "AI Manager 클라이언트 통합 근거" },

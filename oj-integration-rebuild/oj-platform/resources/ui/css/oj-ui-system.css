@@ -736,6 +736,33 @@ html[data-ojp-sidebar=collapsed] .ojp-console-sidebar__head { margin-inline:4px;
 .ojp-app :is(.ojp-role-cards,.ojp-task-cards,.ojp-status-grid,.ojp-metric-grid) { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:16px; }
 .ojp-app :is(.ojp-role-card,.ojp-task-card,.ojp-status-card,.ojp-check-card) { display:grid; align-content:start; gap:12px; min-width:0; padding:20px; border:1px solid var(--ojp-color-line); border-radius:12px; background:var(--ojp-color-surface); }
 .ojp-app :is(.ojp-role-card__meta,.ojp-task-card__foot,.ojp-task-card__result) { color:var(--ojp-color-muted); font-size:.875rem; }
+/* System status keeps prose and diagnostics out of compact metric-card grids. */
+.ojp-app .ojp-system-status { min-width:0; border-top:1px solid var(--ojp-color-line); }
+.ojp-app .ojp-system-status__row { position:relative; display:grid; grid-template-columns:180px minmax(0,1fr) 100px; column-gap:24px; align-items:start; min-width:0; padding:20px 16px; border-bottom:1px solid var(--ojp-color-line); }
+.ojp-app .ojp-system-status__identity { display:grid; justify-items:start; gap:8px; min-width:0; }
+.ojp-app .ojp-system-status__identity h2 { margin:0; font-size:1rem; line-height:1.5; overflow-wrap:anywhere; }
+.ojp-app .ojp-system-status__description { display:grid; gap:6px; min-width:0; font-size:.875rem; line-height:1.5; overflow-wrap:anywhere; }
+.ojp-app .ojp-system-status__description p { margin:0; }
+.ojp-app .ojp-system-status__description p+p { color:var(--ojp-color-muted); }
+.ojp-app .ojp-system-status__description strong { font-weight:500; }
+.ojp-app .ojp-system-status__details { grid-column:1/-1; min-width:0; }
+.ojp-app .ojp-system-status__details>summary { position:absolute; inset-block-start:16px; inset-inline-end:16px; display:list-item; width:max-content; max-width:100px; min-height:32px; padding:6px 8px; border-radius:4px; color:var(--ojp-color-link); font-size:.875rem; line-height:20px; cursor:pointer; }
+.ojp-app .ojp-system-status__details>summary:hover { background:var(--ojp-color-fill); }
+.ojp-app .ojp-system-status__details>summary:focus-visible { outline:2px solid var(--ojp-color-focus); outline-offset:2px; }
+.ojp-app .ojp-system-status__diagnostics { display:grid; gap:12px; min-width:0; margin:16px 0 0; padding:16px 0 0; border-top:1px solid var(--ojp-color-line); font-size:.875rem; line-height:1.5; }
+.ojp-app .ojp-system-status__diagnostics>div { display:grid; grid-template-columns:156px minmax(0,1fr); gap:8px 24px; min-width:0; }
+.ojp-app .ojp-system-status__diagnostics dt { color:var(--ojp-color-muted); }
+.ojp-app .ojp-system-status__diagnostics dd { min-width:0; margin:0; overflow-wrap:anywhere; }
+@container ojp-main (max-width:720px) {
+  .ojp-app .ojp-system-status__row { grid-template-columns:minmax(0,1fr); padding:16px 12px; }
+  .ojp-app .ojp-system-status__identity { padding-inline-end:108px; }
+  .ojp-app .ojp-system-status__description { margin-top:12px; }
+  .ojp-app .ojp-system-status__details>summary { inset-block-start:12px; inset-inline-end:12px; }
+  .ojp-app .ojp-system-status__diagnostics>div { grid-template-columns:minmax(0,1fr); gap:4px; }
+}
+@media (pointer:coarse) {
+  .ojp-app .ojp-system-status__details>summary { min-height:44px; padding-block:12px; }
+}
 .ojp-app :is(.ojp-role-group,.ojp-user-permission-group,.ojp-migrate-person) { padding:20px 0; border-bottom:1px solid var(--ojp-color-line); }
 .ojp-app .ojp-role-group__name { font-weight:600; }
 .ojp-app :is(.ojp-role-group.is-off .ojp-role-group__name,.ojp-role-group.is-off .ojp-check-grid,.ojp-table tr.is-off,.ojp-user-permission-group.is-off) { color:var(--ojp-color-muted); opacity:.65; }

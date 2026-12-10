@@ -35,7 +35,7 @@ pre code{background:none;padding:0;overflow-wrap:normal}
 <body><div class="layout"><nav class="toc" aria-label="목차"><a class="back" href="../index.html">← 전체 목록</a>
 <div><strong>OJ Platform</strong></div><ol><li><a href="#c1">컨셉: 목적·사용자·범위</a><ol><li><a href="#s1-1">목적</a></li><li><a href="#s1-2">사용자와 역할</a></li><li><a href="#s1-3">범위(포함·제외)</a></li><li><a href="#s1-4">의존성과 요구 사항</a></li></ol></li><li><a href="#c2">기능 목록</a><ol><li><a href="#s2-1">기능 목록</a></li><li><a href="#s2-2">기능 상태와 제한</a></li></ol></li><li><a href="#c3">데이터 구조</a><ol><li><a href="#s3-1">데이터베이스 테이블</a></li><li><a href="#s3-2">옵션·설정</a></li><li><a href="#s3-3">메타·임시 데이터</a></li><li><a href="#s3-4">JSON 스키마</a></li></ol></li><li><a href="#c4">코드 구조·엔드포인트·권한</a><ol><li><a href="#s4-1">파일 구조</a></li><li><a href="#s4-2">주요 클래스·함수</a></li><li><a href="#s4-3">REST 엔드포인트</a></li><li><a href="#s4-4">AJAX·폼 액션</a></li><li><a href="#s4-5">훅·필터·플랫폼 계약</a></li><li><a href="#s4-6">권한 검사</a></li></ol></li><li><a href="#c5">주요 흐름과 상태 전이</a><ol><li><a href="#s5-1">교사 흐름</a></li><li><a href="#s5-2">학생 흐름</a></li><li><a href="#s5-3">운영자 흐름</a></li><li><a href="#s5-4">상태 전이</a></li></ol></li><li><a href="#c6">UI 디자인 시안</a><ol><li><a href="#s6-1">화면 목록</a></li><li><a href="#s6-2">화면별 구조</a></li><li><a href="#s6-3">공통 컴포넌트와 상태</a></li><li><a href="#s6-4">넓은 화면·휴대폰</a></li><li><a href="#s6-5">다크 모드</a></li></ol></li><li><a href="#c7">UX 원칙과 문구</a><ol><li><a href="#s7-1">UX 원칙</a></li><li><a href="#s7-2">표준 용어 적용</a></li><li><a href="#s7-3">화면 문구</a></li><li><a href="#s7-4">오류·빈 상태 문구</a></li></ol></li><li><a href="#c8">설치·업그레이드·삭제</a><ol><li><a href="#s8-1">설치</a></li><li><a href="#s8-2">서버 준비·설치 스크립트</a></li><li><a href="#s8-3">업그레이드·마이그레이션</a></li><li><a href="#s8-4">비활성화</a></li><li><a href="#s8-5">삭제</a></li></ol></li><li><a href="#c9">테스트와 검증</a><ol><li><a href="#s9-1">자동 테스트</a></li><li><a href="#s9-2">수동 검증 절차</a></li><li><a href="#s9-3">릴리스 검사</a></li></ol></li><li><a href="#c10">근거 파일</a><ol><li><a href="#s10-1">근거 파일 목록</a></li></ol></li><li><a href="#c11">부록: 공통 용어</a></li></ol>
 <p><a href="oj-platform-dev-spec.docx">Word 문서(docx) 받기</a></p></nav>
-<main><h1>OJ Platform 개발 문서</h1><p class="summary">HUSTOJ 채점 DB를 채점 엔진으로 쓰면서 문제·제출·수업·그룹·대회·퀴즈·AI 학습 지원·커뮤니티를 한 계정·권한·학교 범위로 묶고, 교육용 애드온 17종이 붙는 Addon API V1(1.17.0)을 제공하는 WordPress 코어 플러그인.</p><table class='meta'><tr><td>제품 ID</td><td><code>oj-platform</code></td></tr><tr><td>작성 기준 버전</td><td>2.23.0</td></tr><tr><td>구분</td><td>코어</td></tr><tr><td>소스 위치</td><td><code>oj-integration-rebuild/oj-platform</code></td></tr><tr><td>메인 파일</td><td><code>oj-platform.php</code></td></tr><tr><td>작성 기준일</td><td>2026-12-10</td></tr></table>
+<main><h1>OJ Platform 개발 문서</h1><p class="summary">HUSTOJ 채점 DB를 채점 엔진으로 쓰면서 문제·제출·수업·그룹·대회·퀴즈·AI 학습 지원·커뮤니티를 한 계정·권한·학교 범위로 묶고, 교육용 애드온 17종이 붙는 Addon API V1(1.17.0)을 제공하는 WordPress 코어 플러그인.</p><table class='meta'><tr><td>제품 ID</td><td><code>oj-platform</code></td></tr><tr><td>작성 기준 버전</td><td>2.23.0</td></tr><tr><td>구분</td><td>코어</td></tr><tr><td>소스 위치</td><td><code>oj-integration-rebuild/oj-platform</code></td></tr><tr><td>메인 파일</td><td><code>oj-platform.php</code></td></tr><tr><td>작성 기준일</td><td>2026-12-11</td></tr></table>
 <h2 id="c1">1. 컨셉: 목적·사용자·범위</h2><h3 id="s1-1">1.1 목적</h3>
 <p>OJ Platform은 학교 프로그래밍 수업을 위한 WordPress 코어 플러그인이다. 기존 HUSTOJ 채점 서버(채점 DB <code>jol</code>)를 그대로 채점 엔진으로 쓰면서, 문제·제출·수업·그룹·대회·퀴즈·AI 학습 지원·커뮤니티를 하나의 계정·권한·학습 맥락으로 묶는다. 또 교육용 애드온 17종(교육 게임, 코드 실습실, ML 실습 등)이 붙는 공통 기반(Addon API V1, 현재 1.17.0)을 제공한다.</p>
 <p>해결하는 문제는 다음과 같다.</p>
@@ -572,7 +572,10 @@ unavailable: 행동 없음, 경고 &#x27;조회 불가 … 미제출이나 0점�
 | 최근 작업 · 현재 조회 권한이 있는 작업 최대 8건입니다.                       |
 | 담당 바로가기                                                                |</code></pre>
 <ul><li>빈 상태: &quot;현재 표시할 항목이 없습니다.&quot;</li><li>실패한 백그라운드 작업은 <code>실패·확인 필요</code> 배지와 &quot;상세 진단은 시스템 상태에서 확인합니다.&quot;</li></ul>
-<h4>6.2.3 목록 화면 T1 (수업 목록 예)</h4>
+<h4>6.2.3 시스템 상태: 전용 행 목록 (2026-12-11)</h4>
+<p><code>/oj-console/system-status</code>만 <code>ojp-system-status</code> 전용 목록으로 출력한다. 행 왼쪽에는 상태 배지·항목 이름, 가운데에는 현재 상태·다음 조치, 오른쪽에는 기술 정보 펼침을 둔다. 짧은 숫자 지표용 <code>ojp-status-grid</code>·<code>ojp-status-card</code>는 이 화면에서 사용하지 않으며 그 공통 규칙이나 다른 화면의 배치를 변경하지 않는다. 넓은 화면에서는 제목 180px·본문 가변 폭·펼침 100px로 배치하고, 본문 컨테이너가 720px 이하이면 제목·상태 설명을 순서대로 쌓는다.</p>
+<ul><li>기술 정보는 JavaScript 없이 동작하는 native details/summary로 연다. 오른쪽 펼침 조작부의 공간을 예약하여 항목 이름·본문과 겹치지 않으며, Enter·Space로 조작해도 포커스는 summary에 남는다.</li><li>펼친 진단 내용은 해당 행 아래 전체 폭을 사용한다. 각 항목은 이름 156px·값 가변 폭의 한 행이며, 좁은 화면에서는 이름 다음 줄에 값을 둔다. 긴 프로필 키·작업 ID·파일 경로는 안전하게 줄바꿈한다. 다른 상태 행의 높이는 늘어나지 않는다.</li><li>상태 조회·기술 정보(<code>oj_manage_system</code>) 권한과 HTML 이스케이프, 기존 마지막 오류의 기본 펼침·표시 지우기 액션·낙관적 판 검사는 그대로다. DB·API·상태 수집·캐시·운영 설치는 변경하지 않는다. 마지막 오류가 없거나 권한이 없으면 기존처럼 진단 정보와 지우기 버튼이 출력되지 않는다.</li><li>전용 배치 규칙은 <code>resources/ui/css/oj-workspace-views.css</code>에서 관리하고 공식 CSS 생성기로 <code>oj-ui-system.css</code>에 합친다. 색상·포커스·경계선은 기존 공통 테마 토큰을 사용한다.</li></ul>
+<h4>6.2.4 목록 화면 T1 (수업 목록 예)</h4>
 <pre><code>| 수업 관리                                                    [수업 추가]    |
 | [ 진행 중 | 보관됨 ]                                                        |
 | [검색어______________] (학교 ▾) [검색]                                      |
@@ -582,13 +585,13 @@ unavailable: 행동 없음, 경고 &#x27;조회 불가 … 미제출이나 0점�
 | +-------+------------------+--------+-------+------+------+------------+   |
 | 쪽 넘김                                                                     |</code></pre>
 <ul><li>빈 상태: &quot;표시할 수업이 없습니다.&quot;</li><li>권한 없음: &quot;수업을 관리할 수 없습니다.&quot;</li><li>보관됨 구획 행에는 <code>복원</code>이 보입니다.</li></ul>
-<h4>6.2.4 수업 상세와 항목 탭</h4>
+<h4>6.2.5 수업 상세와 항목 탭</h4>
 <pre><code>| ← 수업 목록                                                                 |
 | 2-3 파이썬 기초                                   [수업 링크 복사] [설정]    |
 | [ 수업 문제 | 참여자 | 제출 현황 | 학습 현황 | 수업 설정 ]  &lt;- ojp-tabs      |
 | 문제 구성 표: 순서 | 번호 | 제목 | 공개 | 정답 / 전체                        |</code></pre>
 <p>항목 안 화면은 로컬 내비 대신 항목 탭 한 줄(<code>data-ojp-item-nav</code>)만 둡니다(addon-ui-kit §3.3). 돌아가기는 <code>ojp-back-link</code> 하나(&quot;← 수업 목록&quot;)입니다.</p>
-<h4>6.2.5 평가 작업대 T2 (평가 기준·배포)</h4>
+<h4>6.2.6 평가 작업대 T2 (평가 기준·배포)</h4>
 <pre><code>| ← 수업 목록                                                                 |
 | 2-3 파이썬 기초                                              [↔ 넓게 보기]   |
 | [ 평가 기준·배포 ● | 제출 현황 | 평가 | 보고서 ]   &lt;- ojp-assessment-steps    |
@@ -606,7 +609,7 @@ unavailable: 행동 없음, 경고 &#x27;조회 불가 … 미제출이나 0점�
 |   [작업본 저장] [■ 현재 수업에 배포]                                        |
 | ▸ 배포 및 점수 정정 이력                                                    |</code></pre>
 <ul><li>단계 줄(<code>nav.ojp-assessment-steps[data-ojp-teacher-phases=v1]</code>)의 현재 칸은 <code>aria-current=&quot;step&quot;</code>. 플랫폼 수업은 4칸(D-017), 애드온 평가형은 7단계(평가 기준 → 활동 설계 → 검토 → 배포 → 제출 현황 → 평가 → 보고서), 퀴즈는 <code>개요 → 활동 설계 → 제출 현황 → 보고서</code>.</li><li><code>넓게 보기</code> 단추(<code>data-ojp-assessment-width</code>, <code>aria-pressed</code>)는 <code>.ojp-console-layout</code> 안에서 공통 폭 레이아웃을 전환한다. 선택은 계정의 서버 설정이 아니라 현재 브라우저의 localStorage에 사이트 경로·작업대 키별로 저장한다 (<code>ojp.assessment-width.v1:&lt;site&gt;:&lt;작업대 키&gt;</code>). 뒤로 가기 복귀와 같은 브라우저의 저장소 변경도 반영하며 기본 폭으로 되돌릴 수 있다.</li><li>빈 상태: &quot;아직 배포한 평가가 없습니다. 아래에서 평가 기준과 문제를 정한 뒤 현재 수업에 배포하세요.&quot; 스크립트 없음: &quot;평가 편집에는 자바스크립트가 필요합니다.&quot;</li></ul>
-<h4>6.2.6 제출 현황·평가 T4</h4>
+<h4>6.2.7 제출 현황·평가 T4</h4>
 <pre><code>| [ 평가 기준·배포 | 제출 현황 | 평가 ● | 보고서 ]                               |
 | 배포본 (전체 배포본 ▾) 학생 이름 [____] 상태 (전체 ▾) [새로고침]             |
 | 학생 제출 평가  2-3 파이썬 · 전체 31명 · 제출 20명                           |
@@ -620,7 +623,7 @@ unavailable: 행동 없음, 경고 &#x27;조회 불가 … 미제출이나 0점�
 | +--------------------------+  | [초안 저장 후 다음 학생] [저장한 채점 확정] | |
 |                               +-------------------------------------------+ |</code></pre>
 <ul><li>왼쪽 학생 목록(<code>ojp-class-assessment__list</code>)은 체크 상자(<code>data-report-pick</code>)와 배지(<code>ojp-badge--success|warning|info</code>), 오른쪽 패널(<code>ojp-class-assessment__panel</code>).</li><li>일괄 막대(<code>ojp-bulk-approve</code>, <code>role=toolbar</code>, <code>일괄 처리</code>)는 체크한 학생, 없으면 화면의 전체 학생을 처리합니다. 건너뛴 학생은 <code>data-skip-*</code> 사유로 알려 줍니다.</li><li>빈 상태: &quot;선택한 배포 판에 배정된 학생이 없습니다.&quot;, &quot;조건에 맞는 학생이 없습니다.&quot;</li></ul>
-<h4>6.2.7 보고서 T5와 결과 공개 시트 T3</h4>
+<h4>6.2.8 보고서 T5와 결과 공개 시트 T3</h4>
 <pre><code>| [ 평가 기준·배포 | 제출 현황 | 평가 | 보고서 ● ]                                |
 | 보고서  2-3 파이썬 · 31명 · 공개 12        [■ 결과 일괄 공개] [새로고침]       |
 | 상태 (전체 | 미공개 | 공개 | 공개 후 수정)                                     |
@@ -638,7 +641,7 @@ unavailable: 행동 없음, 경고 &#x27;조회 불가 … 미제출이나 0점�
                                          | [취소]                 [■ 결과 공개]   | ojp-side-sheet__foot
                                          +--------------------------------------+</code></pre>
 <ul><li>시트는 <code>&lt;dialog class=&quot;ojp-side-sheet&quot;&gt;</code>(오른쪽 고정, 폭 <code>min(720px,100%)</code>, 높이 <code>100dvh</code>, 그림자 <code>--ojp-shadow-3</code>, 배경막 <code>--ojp-color-scrim</code>). 머리·발은 <code>position:sticky</code>로 스크롤해도 남습니다.</li><li>닫기: <code>data-ojp-dialog-close</code> 버튼, Esc(네이티브 dialog), 배경막 클릭(<code>oj-ui.js</code>가 시트 바깥 좌표 클릭을 감지해 <code>close()</code>). 포커스는 dialog가 연 버튼으로 돌려줍니다.</li><li>D-015 T3 표준 순서는 <code>그룹 체크 → 기간 → 확인 → 배포</code>입니다. 플랫폼 수업 평가는 배포 대상이 그 수업 하나라 배포는 화면 안 버튼, 시트는 결과 공개 확인에 씁니다. 애드온 평가형은 같은 시트 부품으로 배포합니다.</li></ul>
-<h4>6.2.8 그룹 성적표</h4>
+<h4>6.2.9 그룹 성적표</h4>
 <pre><code>| ← 그룹 목록                                                                 |
 | 2-3반 그룹 성적표                         [성적표 구성] [성적표 내려받기 (Excel용 CSV)] |
 | [ 구성원 | 제출 현황 | 순위 | 그룹 성적표 ● | 그룹 설정 ]                     |
@@ -649,7 +652,7 @@ unavailable: 행동 없음, 경고 &#x27;조회 불가 … 미제출이나 0점�
 | +--------+-----------+-----------+-----------+                              |
 | [이전 학생] [다음 학생]   ▸ 평가 상세 · Excel 미리보기                       |</code></pre>
 <ul><li>조회 실패 시 위쪽 <code>ojp-notice--warning</code>: &quot;조회 불가: … 미제출이나 0점으로 집계하지 않았습니다.&quot;</li><li>빈 상태: &quot;이 그룹에서 확인할 평가 활동이 없습니다.&quot;, &quot;현재 표시할 활성 학생이 없습니다.&quot;</li><li>학생 기록이 없는 평가도 그룹에 배포된 후보이면 구성 목록과 빈 열로 선택할 수 있다. 일반 문제은행·그룹 없는 공개 퀴즈나 평가로 배포하지 않은 자유 자료를 전체 후보로 섞지 않는다.</li><li>현재 평가를 모두 제외한 상태에도 <code>성적표 구성</code>을 유지하고 <code>전체 자동 표시</code>로 복귀할 수 있다. 제외는 이 그룹 표·상세·CSV의 표시 설정이며 원본 평가·배포·답안·점수·승인·공개 설정을 삭제하지 않는다.</li></ul>
-<h4>6.2.9 문제 편집 T8</h4>
+<h4>6.2.10 문제 편집 T8</h4>
 <pre><code>| ← 문제 목록                                               문제 편집 |
 | [고정 저장 도구: 문제 번호 1000]                    [취소] [■ 저장] |
 | 작성 구역(180px)        | 편집 카드(남은 너비)                     |
@@ -661,7 +664,7 @@ unavailable: 행동 없음, 경고 &#x27;조회 불가 … 미제출이나 0점�
 |                        | AI 초안 작업 등록(해당 기능 사용 시)    |
 | 휴대폰: 작성 구역은 본문 위 가로 줄, 저장 도구는 상단 고정        |</code></pre>
 <ul><li>바로가기(<code>data-ojp-authoring-nav</code>)는 문제 편집 폼 안의 네 구역에 연결되며 스크롤 시 현재 구역 하나에만 <code>aria-current=&quot;location&quot;</code>을 준다. 문서 전체뿐 아니라 실제 스크롤 가능한 조상 영역을 기준으로 계산한다. 저장 도구 높이를 반영하고 마지막 구역·주소 해시·크기 변경·뒤로 가기 복귀도 갱신한다.</li><li>넓은 화면은 왼쪽 180px·본문 1열, 구역 사이 32px·카드 안 24px 간격이다. 1023px 이하에서 바로가기를 본문 위로 옮긴다. 휴대폰은 카드 안 20px/16px와 최소 44px 조작 높이로 저장·취소 및 AI 도구가 붙거나 본문을 가리지 않도록 구성한다. 저장 안내가 비어 있으면 별도 빈 행을 차지하지 않는다.</li></ul>
-<h4>6.2.10 퀴즈 편집 T8</h4>
+<h4>6.2.11 퀴즈 편집 T8</h4>
 <pre><code>| ← 퀴즈 목록                                                                 |
 | 1단원 확인 퀴즈              현재 게시 v2      [초안 저장] [■ 새 버전 게시]  |
 | [ 개요 | 활동 설계 ● | 제출 현황 | 보고서 ]                                  |
@@ -671,14 +674,14 @@ unavailable: 행동 없음, 경고 &#x27;조회 불가 … 미제출이나 0점�
 |             선택지 ... [선택지 추가]   정답 해설                             |
 | 문항 은행 항목 (문항을 선택하세요 ▾) [가져오기]   [은행에 저장]               |
 | 기존 응시 재적용: ( ) 진행 중  ( ) 완료 결과 재채점                         |</code></pre>
-<h4>6.2.11 제출 관리</h4>
+<h4>6.2.12 제출 관리</h4>
 <pre><code>| 제출 관리                                                                   |
 | 채점 결과를 조회하고 선택한 제출을 일괄 처리합니다.                          |
 | 문제 번호 [__] 사용자 [__] (모든 결과 ▾) (모든 언어 ▾) [조회]                 |
 | [선택 재채점] [선택 무효 처리] [선택 복원]   사유 [__________]                |
 | ☐ | 제출 번호 | 문제 | 사용자 | 결과[배지] | 언어 | 시간 | 메모리 | 제출 시각  |
 | [이전] [다음]                                                               |</code></pre>
-<h4>6.2.12 역할과 권한·역할 편집</h4>
+<h4>6.2.13 역할과 권한·역할 편집</h4>
 <pre><code>| 역할과 권한                                                     [■ 새 역할] |
 | [ 운영 역할 5 | 기본 업무 역할 17 | 추천 견본 4 ]                           |
 | +-----------------------+ +-----------------------+                         |
@@ -696,7 +699,7 @@ unavailable: 행동 없음, 경고 &#x27;조회 불가 … 미제출이나 0점�
 | 애드온:  AI 활동지 (없음|참여|운영 (학교)|관리 (운영 포함, 사이트 전체))      |
 | 이 역할을 가진 사람: 1명 · 김OO (OO고)                                      |
 | [역할 지우기]                                                               |</code></pre>
-<h4>6.2.13 학교 상세</h4>
+<h4>6.2.14 학교 상세</h4>
 <pre><code>| ‹ 학교                                                                      |
 | 한빛중학교                     운영 중                           [■ 저장]   |
 | 학교 정보: 학교 이름 [______]  상태 (운영 중 | 닫힘)                          |
@@ -705,7 +708,7 @@ unavailable: 행동 없음, 경고 &#x27;조회 불가 … 미제출이나 0점�
 |   교사로 배정할 때       [x] 역할도 함께 부여 (교사)    [배정]               |
 | 표: ☐ | 아이디 | 이름 | 역할 | 상태      [고른 사람 빼기]                   |
 | 빈 상태: 아직 배정된 사람이 없습니다.  [견본으로 역할 만들기]                |</code></pre>
-<h4>6.2.14 설정 화면 T9 (운영 › 사이트)</h4>
+<h4>6.2.15 설정 화면 T9 (운영 › 사이트)</h4>
 <pre><code>| 사이트                                                                      |
 | [ 기본 정보 | 홈 화면 | 학생 메뉴 ]                                         |
 | (학교 기본값 띠: 학교 기본값을 쓰는 설정에만)                                |
@@ -715,7 +718,7 @@ unavailable: 행동 없음, 경고 &#x27;조회 불가 … 미제출이나 0점�
 |              기본 화면 모드 (라이트 | 다크 | 기기 설정에 맞춤)               |
 |              [테마 미리보기 되돌리기]                                       |
 | ──────────────────────────────────────────── 아래 고정 [■ 사이트 설정 저장] |</code></pre>
-<h4>6.2.15 내 학습 S1</h4>
+<h4>6.2.16 내 학습 S1</h4>
 <pre><code>| 내 정보                                                                     |
 | 내 학습                                                                     |
 | 풀이 기록을 바탕으로 현재 학습 흐름과 다음 문제를 확인합니다.                |
@@ -731,13 +734,13 @@ unavailable: 행동 없음, 경고 &#x27;조회 불가 … 미제출이나 0점�
 | 이어서 풀기 / 복습할 문제 / 추천 문제 [다른 추천 보기]  | 학습 수준 · 학습 분포 |
 | 최근 제출 (8건)                                                             |</code></pre>
 <ul><li>내 평가 활동 화면은 카드 위에 칩 줄 <code>[할 일 3] [제출함 1] [결과 2] [전체 6]</code>(<code>ojp-task-filter</code>, <code>aria-pressed</code>)이 붙고, 스크립트가 없으면 칩을 숨긴 채 모든 카드를 보여 줍니다.</li><li>빈 상태: &quot;미리보기에 남은 제출 활동이 없습니다.&quot;, 구분 빈 상태 &quot;이 구분에 해당하는 활동이 없습니다.&quot;</li><li>채점 DB 미설정: &quot;채점 DB가 아직 설정되지 않아 풀이 기록과 추천 문제를 표시할 수 없습니다.&quot;</li></ul>
-<h4>6.2.16 퀴즈 응시 S2</h4>
+<h4>6.2.17 퀴즈 응시 S2</h4>
 <pre><code>| ← 퀴즈 상세    1단원 확인 퀴즈    응시 중 · 게시 버전 v2     [나중에 계속]   |
 | 답안을 확인한 뒤 한 번만 최종 제출합니다.                                    |
 | 1. 질문 ...  ( ) 보기1 ( ) 보기2                                            |
 | 2. 질문 ...  [단답 ______]                                                  |
 |                                                         [■ 최종 제출]       |</code></pre>
-<h4>6.2.17 문제 보기·제출 상세</h4>
+<h4>6.2.18 문제 보기·제출 상세</h4>
 <pre><code>| 문제 1001 · A+B                         [내 문제집에 추가]                   |
 | 문제 정보: 시간 1초 · 메모리 128MB · 정답률 · 제출 현황 · 순위 · 통계         |
 | 문제 설명 / 입력 / 출력 / 예시 / 힌트 / 제출 코드 규칙                        |
@@ -745,7 +748,7 @@ unavailable: 행동 없음, 경고 &#x27;조회 불가 … 미제출이나 0점�
 
 | 제출 #5521   [채점 중]  -&gt; [맞았습니다] (ojp-verdict--ac)                    |
 | 문제 · 사용자 · 언어 · 시간 · 메모리 · 제출 시각                              |</code></pre>
-<h4>6.2.18 AI 연결 프로필 T9 (운영 › AI)</h4>
+<h4>6.2.19 AI 연결 프로필 T9 (운영 › AI)</h4>
 <pre><code>| AI 연결 프로필: 기존 프로필 목록·편집·복제                      |
 | 프로필 입력 카드(전체 본문 폭)                               |
 | 프로필 키 [________]    표시 이름 [________________]         |
@@ -757,7 +760,7 @@ unavailable: 행동 없음, 경고 &#x27;조회 불가 … 미제출이나 0점�
 | Provider 입력 예시(입력 카드 아래)                          |
 | 설정 예시                  | HTTP 요청 예시                 |</code></pre>
 <p>프로필 폼과 Provider 입력 예시는 <code>ojp-form-stack</code>으로 위아래에 놓고, 입력 카드 내부와 예시 코드 두 칸만 <code>ojp-form-grid</code>를 사용한다. 예시 영역이 옆 열을 대부분 차지해 실제 입력이 좁아지는 구조를 사용하지 않는다. Provider 변경에 맞는 예시를 표시하며 후보 연결 검사와 실제 저장을 구분한다. 비밀값은 저장된 원문을 화면에 돌려주지 않으며 기존 프로필에서 비워 두면 기존 값을 유지한다. 복제 시에는 사용하지 않는 새 키와 이름으로 검사·저장한다.</p>
-<h4>6.2.19 학생 메뉴의 권한 일치</h4>
+<h4>6.2.20 학생 메뉴의 권한 일치</h4>
 <p>수업 묶음의 논술 문답 평가처럼 등록 cap이 필요한 learner 애드온 메뉴는 사용자 정의 학생 역할이라도 해당 참여 cap을 실제로 보유하면 표시 범위를 통과한다. 기존 메뉴 숨김·분류·순서·모바일 배치를 유지하며, 같은 데이터로 만든 넓은 화면 메뉴와 모바일 더보기에 동일한 조건을 적용한다. 일반/native 학생 메뉴의 역할 범위를 모두 넓히는 변경은 아니다.</p>
 <h3 id="s6-3">6.3 공통 컴포넌트와 상태</h3>
 <div class="tw"><table><thead><tr><th>부품</th><th>클래스·마크업</th><th>쓰는 곳</th><th>상태·규칙</th><th>근거</th></tr></thead><tbody><tr><td>작업 막대(항목)</td><td><code>header.ojp-page-header.ojp-workbar[data-ojp-workbar]</code> + <code>a.ojp-workbar-back[data-ojp-return]</code>(←) + <code>h1</code> + <code>ojp-heading-actions</code>(상태 배지·행동)</td><td>항목 화면, 애드온 작업대</td><td><code>WorkbenchBar::item()</code>이 그림. 돌아가기 링크가 없으면 <code>콘솔 대시보드</code>로 가는 ← 를 자동 추가</td><td>oj-integration-rebuild/oj-platform/src/Ui/View/WorkbenchBar.php</td></tr><tr><td>돌아가기 링크</td><td><code>a.ojp-back-link</code> &quot;← 목록 이름&quot;</td><td>평가 단계 화면</td><td>경로 표시·자체 버튼 대신 하나만. 안전한 사이트 내부 경로만 허용</td><td>oj-integration-rebuild/oj-platform/src/Ui/View/AssessmentShell.php</td></tr><tr><td>단계 줄(7단계 줄)</td><td><code>nav.ojp-assessment-steps[data-ojp-teacher-phases=v1]</code>, 현재 <code>aria-current=step</code></td><td>수업·퀴즈 평가, 애드온 평가형</td><td>권한·조건이 되는 단계만 링크. 터치 기기 44px</td><td>oj-integration-rebuild/oj-platform/src/Ui/View/AssessmentPhases.php</td></tr><tr><td>배포 시트</td><td><code>dialog.ojp-side-sheet</code> &gt; <code>__head</code>/<code>__body</code>/<code>__foot</code></td><td>결과 공개, 애드온 배포</td><td>Esc·배경막·닫기로 닫힘, 포커스 복귀</td><td>oj-integration-rebuild/oj-platform/resources/ui/css/oj-ui-system.css</td></tr><tr><td>로컬 내비</td><td><code>ojp-local-workbench</code> &gt; <code>ojp-local-nav-bar</code> &gt; <code>nav.ojp-local-nav</code></td><td>콘솔 목록 화면</td><td>머리말 바로 아래 한 곳. 구획 1개면 생략</td><td>oj-integration-rebuild/oj-platform/src/Ui/View/PageHeaderSlots.php</td></tr><tr><td>항목 탭</td><td><code>nav.ojp-tabs[data-ojp-item-nav]</code></td><td>수업·그룹·대회 상세</td><td>로컬 내비를 대신함</td><td>oj-integration-rebuild/oj-platform/docs/addon-ui-kit.md</td></tr><tr><td>할 일 카드</td><td><code>ul.ojp-task-cards</code> &gt; <code>li.ojp-task-card[data-ojp-task-state=todo|submitted|result]</code></td><td>내 학습, 내 평가 활동</td><td>배지 → 제목 → 그룹·마감 → 주 행동 1개</td><td>oj-integration-rebuild/oj-platform/modules/Groups/Presentation/WorkspaceAssessmentView.php</td></tr><tr><td>활동 구분 칩</td><td><code>div.ojp-task-filter[data-ojp-task-filters]</code> &gt; <code>button.ojp-task-filter__chip[aria-pressed]</code></td><td>내 평가 활동</td><td>스크립트가 켜질 때만 보임</td><td>oj-integration-rebuild/oj-platform/resources/ui/js/oj-ui.js</td></tr><tr><td>일괄 처리 막대</td><td><code>div.ojp-bulk-approve[role=toolbar]</code> + <code>data-bulk-count</code></td><td>평가·보고서</td><td>&quot;선택 0명 / 전체 n명&quot;</td><td>oj-integration-rebuild/oj-platform/modules/Classes/Presentation/ClassAssessmentView.php</td></tr><tr><td>버튼</td><td><code>ojp-button</code> + <code>--primary</code>(한 화면에 하나)·<code>--tinted</code>·<code>--plain</code>·<code>--danger</code>, <code>--small</code>·<code>--large</code></td><td>전부</td><td>비활성은 <code>disabled</code> 또는 <code>aria-disabled=true</code></td><td>oj-integration-rebuild/oj-platform/docs/addon-ui-kit.md</td></tr><tr><td>배지</td><td><code>ojp-badge--success|warning|danger|info</code>, 채점 결과는 <code>ojp-verdict--ac|wa|pe|tle|mle|ole|re|ce|pending|manual</code></td><td>상태 표시</td><td>색 하나로 뭉치지 않음</td><td>oj-integration-rebuild/oj-platform/modules/JudgeDb/Contract/JudgeResult.php</td></tr><tr><td>알림</td><td><code>ojp-notice ojp-notice--info|success|warning|danger</code>(계속 남는 상태), 토스트 <code>OJP.toast()</code>(2.4초)</td><td>저장 결과, 경고</td><td>되돌릴 필요 없는 결과는 토스트</td><td>oj-integration-rebuild/oj-platform/docs/addon-ui-kit.md</td></tr><tr><td>확인</td><td><code>OJP.confirm()</code> 또는 폼 버튼 <code>data-ojp-confirm=&quot;질문&quot;</code></td><td>삭제·보관</td><td><code>window.confirm</code> 대신 시트</td><td>oj-integration-rebuild/oj-platform/docs/addon-ui-kit.md</td></tr><tr><td>빈 상태</td><td><code>ojp-empty-state</code> (한 문장 + 한 가지 행동)</td><td>목록·표</td><td></td><td>oj-integration-rebuild/oj-platform/docs/addon-ui-kit.md</td></tr><tr><td>표</td><td><code>div.ojp-table-wrap &gt; table.ojp-table</code></td><td>목록</td><td>가로 스크롤은 감싼 상자 안에서만</td><td>oj-integration-rebuild/oj-platform/docs/addon-ui-kit.md</td></tr><tr><td>고정 저장 막대</td><td><code>div.ojp-editor-sticky-bar</code> + <code>[data-ojp-form-status]</code>(&quot;저장할 변경 사항이 없습니다.&quot;)</td><td>수업 자료 구성 등 편집기</td><td>변경 감지(<code>data-ojp-native-form</code>, <code>oj-form-guard.js</code>)</td><td>oj-integration-rebuild/oj-platform/resources/ui/js/oj-form-guard.js</td></tr><tr><td>학교 기본값 띠</td><td><code>div.ojp-fork-banner(--own)[role=status]</code> + <code>__actions</code></td><td>학교 기본값을 쓰는 설정</td><td>머리말 바로 아래 한 줄</td><td>oj-integration-rebuild/oj-platform/modules/Auth/Presentation/SchoolDefaultBanner.php</td></tr><tr><td>넓게 보기</td><td><code>button.ojp-assessment-width[data-ojp-assessment-width][aria-pressed]</code></td><td>평가 작업대</td><td>브라우저·사이트·작업대별 기억</td><td>oj-integration-rebuild/oj-platform/src/Ui/View/AssessmentShell.php</td></tr></tbody></table></div>
@@ -889,13 +892,15 @@ curl -sI http://&lt;도메인&gt;/                                     # 200, HT
 <ul><li><code>uninstall.php</code>와 <code>register_uninstall_hook</code>가 없다. WordPress에서 플러그인을 삭제해도 플랫폼 테이블 78개, <code>oj_platform_*</code> 옵션, CPT 글, 사용자 메타, 채점 DB 데이터는 <strong>모두 남는다</strong>.</li><li>시스템 설정에는 삭제 승인 발급(<code>issue_uninstall_approval</code>) 절차와 <code>uninstallApprovalHash</code>·백업/복구 증빙 필드가 있다(<code>SystemSettings</code>). 운영자가 백업·복구 증빙을 갖춘 뒤 삭제를 승인하는 기록으로, 자동 데이터 삭제는 하지 않는다.</li><li>데이터 정리가 필요하면 운영 › 데이터 백업·복구에서 백업한 뒤 DB에서 직접 정리한다(안내서 서버 준비 20단계 백업).</li><li>애드온 삭제는 플랫폼이 처리한다: <code>deleted_plugin</code> 훅에서 그 애드온 권한을 모든 역할·사용자에게서 회수하고 <code>change_log</code>에 남긴다. 다시 설치하면 권한 없는 상태에서 시작한다.</li><li>계정 삭제(개별 사용자)는 <code>user_account_erasure</code> 단계형 작업으로 플랫폼 테이블·채점 DB 비공개 실행 등 참여자(<code>*AccountErasureParticipant</code>)마다 정리·익명화한다.</li></ul>
 <h4>8.5.1 2.18.7 긴급 릴리스 기준</h4>
 <p>이 문서의 2.18.7은 clean 2.18.6을 기반으로 격리한 긴급 설치 ZIP의 계정 사유 진단과 공통 실시간 명령만 추가한 기준이다. 통합 작업 트리에서 개발 중인 백업 권한/범위 정책은 이 릴리스에 포함하지 않는다. 실제 권한·프로필 상태를 자동 변경하는 마이그레이션도 없다. 일반 코어와 Judge0 코어 중 현재 사용하는 하나만 업데이트한다. 사유별 학생 계정 안내는 논술 평가 2.16.7과 함께 확인한다.</p><h2 id="c9">9. 테스트와 검증</h2><h3 id="s9-1">9.1 자동 테스트</h3>
-<h4>9.1.1 2.23.0 자동 업무 등록 검증</h4>
+<h4>9.1.1 시스템 상태 전용 행 목록 검증 (2026-12-11)</h4>
+<p>tests/Unit/operations.php는 행 목록 출력과 기존 기술 정보 권한·이스케이프·오류 수집 실패·마지막 오류 표시 지우기 경계를 함께 검사한다. tests/Support/render-system-status.php는 실제 SystemStatusPageHandler·ConsoleShell·공통 CSS/JS를 격리된 정상/경고·마지막 오류·제한된 열람 권한·빈 수집 결과와 연결한다. tests/Browser/system-status.cjs는 1440·1024·1008·768·390·320px 및 라이트·다크에서 행 순서·본문 폭·가로 넘침, Enter/Space 펼침·포커스, 진단 영역의 전체 행 폭, 다른 행 높이 불변을 확인한다. 공통 대시보드의 모든 표시 요소 위치·크기·주요 스타일을 변경 전 HEAD CSS와 비교하여 시스템 상태 밖의 배치가 달라지지 않는지도 확인한다. 실제 운영 데이터나 AI 서버를 호출하지 않으며 최종 실행 결과·캡처·한계는 _notes/verification/system-status-20261211/에 남긴다.</p>
+<h4>9.1.2 2.23.0 자동 업무 등록 검증</h4>
 <p>tests/Unit/ai-manager-signing.php는 실제 Ed25519 v2 서명·정확한 task/category/contract/catalog/body 바인딩·목록 등록 제어 요청·반복 등록 방지·연결 진단과 생성 구분·일반 제공자 보존·오류 분류·기존 키/가명/명시적 차단을 검증한다. tests/Unit/ai-manager-task-inventory.php는 실제 AI 애드온 정의를 읽어 전체 목록과 세부 동작·자동 분류를 대조하고 비활성화/복구·미확인 확장 업무를 확인한다. Browser/ai-manager-settings.cjs는 실제 PHP 렌더 결과를 1440/390px에서 조작해 자동 목록·연결 토글·드롭다운 제거·초점·가로 넘침과 비밀값 미노출을 확인한다. Manager의 실제 PHP→Python 상호운용·등록·정책 회귀는 별도 보고서에 기록하고 Mac 추론 성능이나 운영 설치 완료로 간주하지 않는다.</p>
-<h4>9.1.2 쿠키 없는 챗봇 작업의 계정·평가 정책 회귀</h4>
+<h4>9.1.3 쿠키 없는 챗봇 작업의 계정·평가 정책 회귀</h4>
 <p>tests/Unit/assessment-participation-ai-actors.php는 실제 CurrentAccountService·AssessmentParticipationSources·ParticipationService·공통 AI router와 학습 챗봇을 연결한다. 로그인 상태에서 질문 등록 후 현재 사용자를 비워 큐 작업을 실행해 답변 완료를 확인하며 서버 로그인 세션을 만들지 않는다. 과거 브라우저 전용 guard의 동일 오류 문구도 재현한다. 일반 화면·다른 사용자·평가 AI 금지·필수 native AI의 현재 작업/모드와 원 권한·권한 철회·모든 비활성 계정 상태·삭제 사용자·누락/교차 프로필·잘못된 사용자 ID를 검사한다. 새 검사는 composer 자동 회귀 목록에 등록한다. 실제 모델·운영 계정은 사용하지 않는다. AI 작업 입장 시 계정 원장을 조회하며 스트림 조각마다 새 계정 조회를 추가하지 않는다.</p>
-<h4>9.1.3 2026-12-10 웹진 WordPress DB 브리지 2 검사</h4>
+<h4>9.1.4 2026-12-10 웹진 WordPress DB 브리지 2 검사</h4>
 <p>tests/Architecture/webzine-wordpress-boundary.php를 PHP -n으로 실행해 확장을 로드하지 않고 68개 검사를 통과했다. 등록 순서·비활성·CLI/cron·세션/학교·RSS TLS/크기·기존 비공개 경로를 유지하면서 storage 없는 runtime의 DB/잠금 위임·원문 digest·작업 envelope 거부·영수증 시작/완료·파일 미생성·6개 callback 누락 거부·고정 module 검사를 추가했다. mysqli 확장을 활성화한 tests/Architecture/kernel-boundaries.php는 PHP 타입 1,837개, 레거시 namespace 0개, 조립 경계 위반 0개, 활성화 DDL 0개와 웹진 68개 검사를 통과했다. 이는 코어 연결 경계 검증이며 실제 WordPress DB CRUD·기존 SQLite 자료 가져오기 검증은 웹진 개발 문서에 따로 기록한다. 운영 사이트·원격 AI를 검증한 것으로 보지 않는다.</p>
-<h4>9.1.4 2026-12-10 서명·진단·이미지 전달 검사</h4>
+<h4>9.1.5 2026-12-10 서명·진단·이미지 전달 검사</h4>
 <p>tests/Unit/ai-manager-signing.php는 실제 sodium 서명·정확한 본문 해시·현재 서버 요청자·새 nonce·정책/이미지/출력 계약의 안전 오류·요청 scope 복구·키/가명 유지·역할 상한 2048 및 모델/실행기 유효 상한 400 토큰·부적합 문맥·역할만 협상하는 응답 거부·실제 생성 뒤 설정 변경·후보 저장 전 설정 변경·기존 파일 가져오기를 합성 전송기로 검사한다. tests/Unit/ai-manager-actors.php는 실제 현재 계정 해석기로 가입 철회·정지·비활성/삭제 수업·운영자/교사 구분·요청자 없는 CLI 거부·64개 범위 상한을 검사한다. tests/Unit/ai-image-payload.php는 실제 공통 DTO와 OpenAI/Ollama/Gemini 클라이언트에서 21개 바이트·해시·연결 순서·중복 ID·외부 API 호환 검사를 수행한다. tests/Fixtures/ai-manager-wire.php는 실제 PHP 클라이언트가 만든 서명·schema·복수 이미지 및 선택 모델 진단 HTTP 요청을 독립 Python 검증기로 검사하기 위한 CLI 전용 합성 fixture다. tests/Browser/ai-manager-settings.cjs는 실제 설정 renderer와 공통 CSS로 만든 합성 화면을 1440/390px에서 입력·메뉴·키보드·가로 넘침 검사한다.</p>
 <div class="note">Windows 격리 검사와 실제 Mac·Metal·운영 TLS·실제 모델의 이미지 판독 품질은 구분한다. 웹진 관련 기존 실패 4개는 WordPressWebzineAdapter 분리와 13개 업무의 실명 검증으로 수정한다. 새 tests/Architecture/webzine-wordpress-boundary.php는 등록 순서·비활성·cron/CLI 보호·세션/학교·RSS TLS/크기·비공개 경로를 38개 항목으로 검사하며 기존 kernel-boundaries.php에서 실행한다. allowlist 완화나 검사 생략은 없다. 전체 최종 결과는 작업 검증 기록에 남긴다.</div>
 <p>테스트는 PHPUnit 없이 스크립트 파일마다 실행하는 자체 방식이다. <code>tools/run-tests.php</code>가 <code>composer.json</code>의 scripts 묶음을 읽어 같은 PHP 실행 파일·확장 설정으로 하위 프로세스를 실행한다. <code>--release</code>면 필요한 확장이 빠졌을 때 실패한다.</p>
@@ -903,23 +908,23 @@ curl -sI http://&lt;도메인&gt;/                                     # 200, HT
 D:\php\php.exe tools/run-tests.php --release  # 릴리스 빌더가 쓰는 엄격 모드
 D:\php\php.exe tests/Unit/d014-custom-roles.php  # 단일 파일</code></pre>
 <div class="tw"><table><caption><code>tests/</code> 304개 파일(2026-12-07 코드 재고; 아래 개수는 실행 성공 건수가 아님)</caption><thead><tr><th>묶음(composer script)</th><th>파일 수</th><th>다루는 범위</th></tr></thead><tbody><tr><td><code>check:architecture</code></td><td>7</td><td>트리 구조, 커널 경계, 모듈 Contract 경계, 경로 이름 리터럴 금지, UI 시스템, 공통 편집기, 배포 패키징</td></tr><tr><td><code>test:unit</code></td><td>약 120</td><td>부팅·설치·권한·계정·약관·보호자 동의·로그인 보안·학교/역할(D-013/D-014)·변경 기록·공유 자료·작업 큐·문제·퀴즈·제출·채점 실행·수업·그룹·대회·AI·학습 챗봇·커뮤니티·운영·참여 정책</td></tr><tr><td><code>test:contract</code></td><td>19</td><td>Addon API V1 공개 계약, 기여 조립, 로컬 내비 검증, 학교·편집기·학습 확인·순서 배열·빈칸 완성·제출 초안 런타임, 연구 확장 등록, 정책 행렬</td></tr><tr><td><code>test:integration</code></td><td>10</td><td>참여 정책 native·부모 자료, 퀴즈 참여, 수업 작업 공간, 공개 수업 활동, 부팅, 평가 가져오기 복구, 설치 완료, 이전 런타임, 요구사항</td></tr><tr><td><code>test:e2e</code></td><td>7</td><td>문제·제출·순서 배열·학습 공간·학습 지원·커뮤니티·운영 화면 렌더링(PHP로 HTML 검사)</td></tr><tr><td><code>test:assessment</code></td><td>14</td><td>공통 평가 흐름·원장·AI 동의·문제 수 제한·원본 스냅숏·그룹 성적표·수업 평가·평가 공유·보고서</td></tr><tr><td><code>test:acceptance</code></td><td>묶음</td><td>릴리스 인수 묶음(위 일부 + architecture + contract + integration + e2e)</td></tr><tr><td><code>test:fast</code></td><td>묶음</td><td>architecture + contract + unit + integration + e2e + assessment</td></tr><tr><td>Browser(<code>tests/Browser</code>)</td><td>CJS 33개 / 전체 54파일</td><td>브라우저 검사 스크립트 33개와 증빙 그림·보조 파일. 로컬 서버·Playwright 환경 필요. 전체 54파일을 실행 검사 수로 세지 않는다.</td></tr><tr><td>Visual(<code>tests/Visual</code>)</td><td>27</td><td>화면 렌더 스냅숏</td></tr></tbody></table></div>
-<h4>9.1.5 사용자 정의 학생 역할 메뉴 회귀</h4>
+<h4>9.1.6 사용자 정의 학생 역할 메뉴 회귀</h4>
 <p>검증 기준: 고정 학생 역할 이름이 없는 계정에 등록된 특정 애드온 참여 cap만 부여했을 때 그 메뉴와 목적지가 일치하는지 확인한다. 해당 cap이 없거나 다른 애드온 cap만 가진 경우, 운영자가 숨긴 메뉴, native learner 메뉴, system_admin/콘솔 범위는 원래 조건을 유지해야 한다. 넓은 화면과 모바일에서 같은 메뉴 구성을 사용하며 직접 URL의 원래 권한도 확인한다. 실제 실행 성공 범위는 최종 검증 후 별도 기록한다.</p>
 <p>2.18.6의 실제 단위 회귀는 일반·Judge0 양쪽 <code>tests/Unit/activity-menu-groups.php</code>에서 메뉴 이전 29개·분류 56개 확인을 통과했다. 관련 <code>public-menu-settings-migration.php</code>, <code>addon-permission-levels.php</code>, <code>contribution-composition.php</code>도 양쪽에서 실행했다. 이는 해당 메뉴 권한/구성 회귀의 검증이며 전체 코어·실제 WordPress 운영 계정 또는 서버 설치를 다시 인수한 것으로 보지 않는다.</p>
-<h4>9.1.6 2.19.0 · 공통 평가 작업 공간 루브릭 등급 펼침</h4>
+<h4>9.1.7 2.19.0 · 공통 평가 작업 공간 루브릭 등급 펼침</h4>
 <p>공통 평가 작업 공간(<code>resources/features/assessment-workflow/workspace.js</code>·<code>workspace.css</code>)의 루브릭 채점에서 수행 등급을 드롭다운으로만 고르고 판단 기준이 보이지 않던 것을, 등급마다 &quot;점수 · 등급 이름&quot;과 판단 기준 문장을 펼친 선택 목록(<code>role=radiogroup</code>, 화살표 키 이동, 고른 등급 재선택 시 미채점)으로 바꿨다. 엔진 고정 점수 항목은 잠금을 유지하고, 저장 중 잠금·초안 저장·확정 명령과 <code>level</code> 값 계약은 그대로다. <code>tests/Browser/assessment-workflow.cjs</code>(edu-games의 Playwright 사용)가 45개 확인으로 통과했고 1440px·390px 화면을 확인했다. 이 변경은 아직 코어 버전에 포함·패키징되지 않았다. 이 작업 트리의 코어에는 다른 작업의 미커밋 변경이 함께 있어 버전 올림·태그·패키징은 코어 릴리스 절차에서 따로 진행한다. Judge0 코어의 같은 파일은 바꾸지 않았다.</p>
-<h4>9.1.7 2.19.0 · 범위 자료 백업 연결과 AI 백업 콘솔 승인</h4>
+<h4>9.1.8 2.19.0 · 범위 자료 백업 연결과 AI 백업 콘솔 승인</h4>
 <p>운영 2.18.7에서 AI 활동지 개별 백업은 <code>wp-config.php</code>의 <code>OJ_AI_DASHBOARD_BACKUP_PIN</code>을 요구했고, 기존 개별 백업(<code>PluginDataArchive</code>)은 8 MiB·2만 행·12만 셀 한도 때문에 읽기자료·코드랩에서 &quot;데이터가 개별 복구의 메모리 한도를 넘습니다&quot;로 중단됐다. 다음 코어 릴리스에는 다음을 포함한다. (1) <code>AiDashboardBackupBinding::assertBound</code>는 PIN이 정의된 경우에만 PIN을 쓰고, 없으면 사이트 운영자가 <code>/oj-console/settings/migration</code>의 <strong>AI 대시보드 백업 소유권</strong>에서 승인해 설정 <code>backup_ownership</code>에 기록한 값을 사용한다(동작 <code>oj_plugin_backup_approve_ownership</code>). (2) 디스크에 JSONL로 나누어 기록하고 암호화 <code>.ojbackup</code>을 1 MiB 단위로 전송하는 범위 자료 백업(<code>/oj-console/backups</code>, <code>WordPressScopedBackups</code>, <code>ScopedBackupArchive</code>, 동작 <code>oj_scoped_backup_download</code>)을 기존 백업·복구 화면과 한도 초과 오류에서 안내한다. 이 파일은 보관용이며 자동 복구하지 않는다. 이번 점검에서 고친 결함: <code>ScopedBackupPage::handle</code>의 인자 순서가 <code>RouteHandler</code> 계약과 달라 코어 조립 자체가 치명 오류로 멈췄다(14개 검사 실패의 원인). <code>ScopedBackupRoots</code>가 <code>content_shares.owner</code>(<code>platform</code> 또는 <code>addon:&lt;namespace&gt;</code>)를 그대로 애드온 ID로 사용해 학교 범위 백업이 &quot;고정 학교 공유 자료 종류를 확인하세요&quot;로 중단됐으므로, <code>platform</code>의 <code>quiz_bank_question</code>·<code>problem_book</code>은 코어 공유 표(<code>quiz_question_bank</code>·<code>problem_book_categories</code>)로, <code>addon:&lt;namespace&gt;</code>는 애드온 네임스페이스 원장(<code>oj_platform_addon_namespace_ledger</code>)과 등록 백업 목록으로 애드온 ID를 찾아 넣고, 알 수 없는 소유자는 제외한다. 새 경로·동작·메뉴·설정에 맞춰 동결 수량(경로 187, 동작 173, 메뉴 74, 설정 계약 35, 콘솔 경로 124)과 설치 후 Hook 목록을 갱신했다. 검증: <code>tests/Integration/scoped-backup-service.php</code>(695개), <code>tests/Unit/scoped-*.php</code> 6종, <code>tests/Integration/ai-dashboard-backup-binding.php</code>, 구조·UI·Registry·기반 단위 검사와 <code>tools/run-tests.php --release</code> 전체. 실제 서버의 큰 읽기자료·코드랩 다운로드와 AI 승인 화면은 운영 환경에서 확인이 필요하다.</p>
-<h4>9.1.8 2.19.1 · AI 백업 승인 저장 오류, 자료 백업 암호화 선택, 백업 화면 배치</h4>
+<h4>9.1.9 2.19.1 · AI 백업 승인 저장 오류, 자료 백업 암호화 선택, 백업 화면 배치</h4>
 <p>운영에서 <strong>확인한 설치 원장 승인</strong>을 누르면 항상 &quot;백업·복구 실패: DB 제약 조건, 테이블 상태 또는 파일 형식을 확인하세요&quot;가 표시됐다. 원인은 <code>config/settings.php</code>의 <code>backup_ownership</code>이 <code>sensitive: true</code>여서 <code>SettingsService::save</code>가 비밀값 참조가 아닌 승인 배열을 <code>RuntimeException</code>으로 거부했고(읽기도 <code>SecretReference</code>로 감싸 승인 배열을 돌려주지 못함), 이 예외가 <code>DomainException</code>이 아니어서 일반 오류 문구로 바뀐 것이다. 승인값은 공개 설치 지문이므로 일반 설정으로 바꾸고 <code>tests/Unit/backup-ownership-setting.php</code>로 실제 <code>SettingsService</code> 왕복·이전 판 거부를 검사한다. <code>ScopedBackupArchive::create(..., bool $encrypted)</code>에 일반 ZIP 형식(<code>oj.scoped-backup-plain/1</code>: <code>format.json</code>, <code>manifest.json</code>(문맥·설명·파일별 바이트·SHA-256), 논리 경로 그대로의 <code>data/*.jsonl</code>·첨부파일, <code>README.txt</code>)을 추가하고, 원본은 해시 후 ZIP 종료 시 다시 크기·위치를 확인한다. <code>ScopedBackups::download</code>·<code>ScopedBackupAction</code>(<code>encryption</code>=<code>encrypted</code>|<code>plain</code>)·<code>ScopedBackupPage</code>(파일 형식 선택)를 연결했으며 파일 이름은 <code>-plain.zip</code>, 감사 로그에 <code>encrypted</code>를 남긴다. 가져오기(다른 서버 복원)는 구현하지 않았다. 백업 두 화면은 <code>.ojp-backup-page</code>(최대 880px, 폼 항목 기본 너비 유지)와 <code>ojp-inline-actions</code>·<code>ojp-check</code>·<code>ojp-choice</code>를 사용해 버튼·체크 항목이 데스크톱에서 가로로 늘어나지 않게 했다(<code>resources/ui/css/oj-workspace-views.css</code> → <code>tools/build-workspace-css.php</code>로 <code>oj-ui-system.css</code> 재생성). 범위 백업 단위·통합 검사와 AI 백업 승인 검사가 <code>composer.json</code> 릴리스 목록에 빠져 있어 2.19.0의 전체 검사에 포함되지 않았던 점도 바로잡았다. 검증: <code>tests/Unit/backup-ownership-setting.php</code>(6), <code>tests/Unit/scoped-backup-archive.php</code>(134, 일반 ZIP 왕복 포함), <code>tests/Integration/scoped-backup-service.php</code>(700, 실제 서비스 일반 ZIP 포함), <code>tools/run-tests.php --release</code>. 실제 서버의 승인·대용량 다운로드와 화면은 운영 환경에서 확인이 필요하다.</p>
-<h4>9.1.9 2.20.0 · 자료 백업 파일로 같은 사이트 복구</h4>
+<h4>9.1.10 2.20.0 · 자료 백업 파일로 같은 사이트 복구</h4>
 <p>운영에서 &quot;읽기자료나 코드랩은 복구할 수 없는가&quot;라는 문의가 있었다. 기존 개별 복구(<code>PluginDataArchive</code>)는 8 MiB·2만 행 한도로 큰 애드온 자료를 다루지 못했고 2.19.x의 자료 백업은 내려받기 전용이었다. 2.20.0은 사이트 운영자(<code>BackupScopePolicy::authorize(actor,&#x27;global&#x27;)</code> 통과자)가 같은 설치에서 만든 암호화 <code>.ojbackup</code>으로 애드온 자료를 되돌리는 <strong>백업 파일로 복구</strong>를 <code>/oj-console/backups</code> 아래에 추가한다. 새 처리 <code>oj_scoped_backup_restore</code>(admin_post, <code>step</code>=upload·preview·apply·discard)를 등록해 처리 수가 174개가 되었다.</p>
 <ul><li>업로드: <code>resources/features/scoped-backup/restore-upload.js</code>가 <code>restoreChunkBytes()</code>(min(upload_max_filesize, post_max_size−64 KiB, 8 MiB), 최소 256 KiB) 크기로 파일을 나누어 보낸다. 서버(<code>WordPressScopedBackups::receiveRestoreUpload</code>)는 비공개 작업 폴더의 <code>restore-&lt;32hex&gt;.part</code>에 순서(offset)를 확인해 이어 붙이고, 완료 시 <code>.ojbackup</code>으로 바꾸고 SHA-256을 <code>.json</code> 메타(업로더 ID·크기)에 기록한다. 다른 계정·순서 어긋남은 거부하며, 남은 파일은 24시간 뒤 정리한다. JavaScript가 없으면 파일 전체를 한 번에 올린다. 최대 2 GiB.</li><li>열기: <code>ScopedBackupArchive::open</code>에 설치 ID·사이트 접두어·blog ID가 현재와 같은지 확인하는 검사를 넘긴다. 암호화 형식만 열리므로 일반 ZIP·다른 설치·변조 파일은 쓰기 전에 거부된다.</li><li>복원 엔진 <code>ScopedBackupRestorer</code>: 메타데이터의 <code>part</code>가 <code>&lt;애드온 ID&gt;:</code>로 시작하고 애드온이 <code>oj-platform</code>·<code>oj-ai-dashboard</code>가 아닌 표만 다룬다. 핵심 표·AI 표·Judge 원문은 사유와 함께 <code>skipped</code>로 보고한다. 현재 표가 없거나, 백업 열이 현재 열에 없거나, InnoDB가 아니거나, 기본 키가 없으면 그 표를 건너뛴다. JSONL을 200행씩 읽어 기본 키로 현재 행을 찾고, 없으면 INSERT, 있으면 바뀐 열만 UPDATE한 뒤 다시 읽어 값을 대조한다.</li><li>비밀값 보존: <code>ScopedAddonBackupCatalog::columnPolicy</code>/<code>tableScope</code>로 백업 때와 같은 규칙을 공유한다. 치환 대상 열(token·lease·reservation·join_code 등)은 기존 행에서 쓰지 않고, 현재 행을 같은 <code>sanitizeRow</code>로 정리한 값이 백업과 같으면(구조 자료 비밀값 제거·진행 상태 중단 표시 차이) 현재 값을 유지한다. 백업 이후 생긴 행은 지우지 않는다.</li><li>미리보기·적용: 미리보기는 같은 쓰기를 한 트랜잭션에서 실행한 뒤 항상 롤백한다(<code>ScopedRestoreStore::transaction(..., commit:false)</code>). 행별 동작·바뀐 열·바뀌기 전 값 지문으로 만든 digest와 업로드 SHA-256·업로더·만료(30분)를 HMAC(<code>wp_salt(&#x27;auth&#x27;)</code>에서 HKDF로 파생)으로 묶은 토큰을 준다. 적용은 다시 계산한 digest가 토큰과 다르면 커밋 전에 예외로 전체 롤백한다. 커밋 후 <code>wp_cache_flush()</code>를 호출하고 업로드 파일을 지우며 감사 로그 <code>scoped_backup_restore</code>를 남긴다.</li><li>쓰기 저장소 <code>ScopedRestoreMysqlStore</code>는 <code>INSERT INTO</code>/<code>UPDATE</code>만, 트랜잭션 안에서만 실행한다. 표·열 이름은 <code>ScopedBackupDatabase::identifier</code>로 검증한다.</li></ul>
 <p>검증: 새 <code>tests/Integration/scoped-backup-restore.php</code>(43개 확인, 릴리스 검사 목록에 추가)가 실제 서비스·카탈로그·암호화 엔진과 SQLite 쓰기 어댑터로 사이트 전체 백업 → 실시간 자료 변경(책 제목 수정, 면접 세션 삭제, 임대 토큰 교체, 핵심 학급 비밀번호 변경, 새 행 추가) → 3조각 업로드 → 미리보기(DB 지문 불변, 다시 만듦 1·되돌림 1, 핵심·Judge 표 제외 표시) → 위조·만료 토큰과 미리보기 후 변경 시 적용 거부(변경 없음) → 적용(제목 복원, 세션 재생성·임대값 비움, 기존 임대값 유지, 핵심 행·새 행 보존, 캐시 비움, 업로드·작업 폴더 정리) → 같은 백업 재복구 시 변경 0 → 변조 파일 거부 → 학교 관리자 거부를 확인한다. 기존 <code>scoped-backup-service.php</code> 700개, <code>scoped-backup-archive.php</code> 134개, 등록 행렬(Action 174)·foundation·설치 완료 훅 검사도 통과한다.</p>
-<h4>9.1.10 2.20.1 · 논술 문답 재응시·첫 참여 규칙 저장 오류</h4>
+<h4>9.1.11 2.20.1 · 논술 문답 재응시·첫 참여 규칙 저장 오류</h4>
 <p>운영에서 논술 문답의 <strong>재응시 허용</strong>을 누르면 &quot;참여 규칙 판이 변경되었습니다.&quot;가 표시되고 재응시가 열리지 않았다. 재응시는 새 개별 배포를 만들고 <code>ParticipationService::freezePolicy</code>로 응시 설정을 고정한다. 평가에 저장된 공통 응시 설정이 없으면 기본 설정을 처음 저장(<code>savePolicy</code>, 기대 판 0 → INSERT)한다. <code>SqlParticipationRepository::savePolicy</code>는 INSERT 결과가 1인지 확인했지만 운영 어댑터 <code>WordPressApplicationDatabase::insert</code>는 행 수가 아니라 <code>insert_id</code>를 돌려준다. 정책 표는 자동 증가 키가 없어 항상 0이 되어 판 충돌로 판정됐다. 같은 비교가 교사의 첫 공통 응시 설정 저장, 자료 열기 연결 첫 저장(<code>saveHandoff</code>), 원본 평가 참여 배포 첫 고정(<code>NativeParticipationRepository::saveDeployment</code>), 원본 응시 연결(<code>bindRun</code>, 자동 증가 표라 첫 행 외 실패), 퀴즈 시작 안내 저장(<code>CoreQuizParticipation</code>)에도 있었다.</p>
 <ul><li>INSERT 성공은 예외 없이 반환된 것으로 판단한다(어댑터는 실패 시 예외를 던진다). 실패는 기존 409/503 안내 문구의 <code>DomainException</code>으로 바꾼다. UPDATE 경로의 판 비교(영향 행 수 1)는 그대로 유지한다.</li><li>회귀 방지: 테스트 고정물 <code>tests/Fixtures/ParticipationSqlDatabase::insert</code>가 운영 어댑터와 같이 자동 증가 표는 마지막 ID, 그 밖의 표는 0을 돌려주도록 바꿨다. 이전 코드로 되돌리면 <code>quiz-participation-native</code>·<code>assessment-participation-native</code>·<code>assessment-participation</code>이 운영과 같은 &quot;참여 규칙 판이 변경되었습니다.&quot; 등으로 실패함을 확인했다.</li><li>DB 스키마·REST·권한·Addon API 1.17.0은 바뀌지 않는다. Judge0 코어(<code>oj-platform-judge0</code>)에 같은 코드가 있으며 별도 버전으로 반영해야 한다.</li></ul>
-<h4>9.1.11 2.21.0 · 콘솔 공통 데스크톱 배치</h4>
+<h4>9.1.12 2.21.0 · 콘솔 공통 데스크톱 배치</h4>
 <p><code>tests/Support/render-console-layout.php</code>가 기존 단위 회귀(로그인 보안, AI 연결·사용량, 사용자 정의 역할, 사용자 이름, 애드온 권한 단계, 계정 관리 경계, 수업 관리, 역할 이전, 사용자 권한, 동의 문서, AI 피드백 기록, 대회·그룹 수명주기, 수업 초대)의 실제 화면 HTML과 백업 화면 3종을 운영 콘솔 셸로 감싸고, <code>tests/Browser/console-layout.cjs</code>가 운영 CSS·JS로 1440·1024·390px에서 열어 검사한다. 기준: 가로 넘침 1px 이하, 1440px에서 가장 넓은 한 줄 입력 560px 이하·버튼 480px 이하, 페이지 오류 없음. 각 화면의 1440px 다크 모드 캡처도 남긴다.</p>
 <pre><code>PLAYWRIGHT_PATH=&lt;playwright 설치 경로&gt; node tests/Browser/console-layout.cjs &lt;출력 폴더&gt;
 # OJ_LAYOUT_SOURCES=login-security,backup-pages 로 일부만, OJ_LAYOUT_OBSERVE=1 로 측정만</code></pre>
@@ -931,9 +936,11 @@ D:\php\php.exe tests/Unit/d014-custom-roles.php  # 단일 파일</code></pre>
 <h4>9.3.1 계정 사유·실시간 명령 로컬 검증(2.18.7)</h4>
 <p>양 코어의 실제 논술 등록/manifest/cap registry, WordPress CurrentAccountService·프로필 저장소, PermissionService, AssessmentWorkflowSources와 native WorkflowSource::studentContexts·공개 저장소를 연결한 tests/Integration/essay-publication-account.php가 각각 34개 확인을 통과했다. 정상 subscriber와 명시적 LEARN 사용자 정의 역할은 허용하고, 비밀번호 변경 요구·계정 상태·프로필 없음·actor 불일치·미부여 cap·기능/카탈로그·보관 대상을 구분해 차단한다. tests/Unit/account-management-boundaries.php의 실제 상세 렌더와 읽기 전용 플래그 확인을 포함한 권한 경계 각 430개 확인도 통과했다. SQLite/WordPress 함수 fixture이며 운영 학생의 플래그 값을 확인한 것으로 보지 않는다.</p>
 <p>공통 허브 전체 27개, 코드아레나 서버 65개, 교실도구 서버 16개 회귀가 통과했다. 새 실제 세 모듈의 6개 등록 순서, HTTP 인증/WebSocket 입장과 외부 WordPress callback fixture, 다른 모듈 인증·상태·사용자 포트 보존, nginx 경로·사이트 충돌 시 활성 파일 불변을 확인했다. Bash fixture는 OS/root 검사와 특권 경로·소유권 명령만 격리된 사본으로 대체해 실제 인자/WP/manifest/래퍼 검사와 stdin·--update·공백 경로·symlink 거부·capture 회귀를 확인했다. 운영 nginx·systemd·패키지 관리자나 서비스 설치는 실행하지 않았다. 로그는 _notes/verification/realtime-backup-20261207/realtime/에 있다.</p><h2 id="c10">10. 근거 파일</h2><h3 id="s10-1">10.1 근거 파일 목록</h3>
-<h4>10.1.1 웹진 WordPress DB 업로드 브리지 2 근거</h4>
+<h4>10.1.1 시스템 상태 전용 행 목록 근거</h4>
+<ul><li>oj-integration-rebuild/oj-platform/modules/AdminConsole/Presentation/Console/SystemStatusPageHandler.php</li><li>oj-integration-rebuild/oj-platform/resources/ui/css/oj-workspace-views.css</li><li>oj-integration-rebuild/oj-platform/tools/build-workspace-css.php</li><li>oj-integration-rebuild/oj-platform/tests/Unit/operations.php</li><li>oj-integration-rebuild/oj-platform/tests/Support/render-system-status.php</li><li>oj-integration-rebuild/oj-platform/tests/Browser/system-status.cjs</li><li>_notes/verification/system-status-20261211/results.json</li></ul>
+<h4>10.1.2 웹진 WordPress DB 업로드 브리지 2 근거</h4>
 <ul><li>oj-integration-rebuild/oj-platform/oj-platform.php: 코어 2.22.1·Addon API 1.17.0·OJ_PLATFORM_WEBZINE_UPLOAD_BRIDGE=2</li><li>oj-integration-rebuild/oj-platform/src/Kernel/Addon/WebzineHost.php: runtime 6개 callback·storage 없는 등록·공유 잠금·원문 digest와 영수증·구형 SQLite 호환 경로</li><li>oj-integration-rebuild/oj-platform/src/Kernel/Addon/WordPressWebzineAdapter.php: source 검증·WordPress 훅/cron/CLI·현재 세션·RSS 전송 경계</li><li>oj-integration-rebuild/oj-platform/tests/Architecture/webzine-wordpress-boundary.php: 확장 없는 PHP에서도 통과한 68개 경계 검사</li><li>oj-integration-rebuild/oj-platform/tests/Architecture/kernel-boundaries.php: 기존 구조 검사에서 웹진 경계를 함께 실행</li><li>docs/dev-specs/oj-science-webzine/spec.json: 웹진 소유 WordPress DB·기존 파일 가져오기·설치 요구 사항</li></ul>
-<h4>10.1.2 AI Manager 클라이언트 통합 근거</h4>
+<h4>10.1.3 AI Manager 클라이언트 통합 근거</h4>
 <ul><li>oj-integration-rebuild/oj-platform/modules/Settings/Application/AiManagerTaskCatalog.php</li><li>oj-integration-rebuild/oj-platform/tests/Unit/ai-manager-task-inventory.php</li><li>oj-integration-rebuild/oj-platform/modules/Settings/Contract/AiManagerCatalogReceiptStore.php</li><li>oj-integration-rebuild/oj-platform/modules/Settings/Infrastructure/WordPress/WordPressAiManagerCatalogReceiptStore.php</li></ul>
 <ul><li>oj-integration-rebuild/oj-platform/src/Kernel/Addon/AssessmentParticipationSources.php</li><li>oj-integration-rebuild/oj-platform/src/Kernel/Composition/AssessmentParticipationComposition.php</li><li>oj-integration-rebuild/oj-platform/modules/AssessmentParticipation/Application/ParticipationService.php</li><li>oj-integration-rebuild/oj-platform/tests/Unit/assessment-participation-ai-actors.php</li></ul>
 <ul><li>oj-integration-rebuild/oj-platform/modules/Settings/Application/AiManagerSettingsService.php</li><li>oj-integration-rebuild/oj-platform/modules/Settings/Application/AiManagerSigner.php</li><li>oj-integration-rebuild/oj-platform/modules/Settings/Application/AiManagerDiagnostics.php</li><li>oj-integration-rebuild/oj-platform/src/Kernel/Integration/Operations/AiManagerActorResolver.php</li><li>oj-integration-rebuild/oj-platform/src/Shared/Ai/AiImagePayload.php</li><li>oj-integration-rebuild/oj-platform/tests/Unit/ai-manager-signing.php</li><li>oj-integration-rebuild/oj-platform/tests/Unit/ai-manager-actors.php</li><li>oj-integration-rebuild/oj-platform/tests/Unit/ai-image-payload.php</li><li>oj-integration-rebuild/oj-platform/tests/Fixtures/ai-manager-wire.php</li><li>oj-integration-rebuild/oj-platform/tests/Browser/ai-manager-settings.cjs</li></ul>

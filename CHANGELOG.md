@@ -2,6 +2,14 @@
 
 GitHub에 공개한 배포 기준으로 최신 기록부터 정리합니다. 날짜·시각은 GitHub 공개 시점의 한국 시간입니다. [배포 ZIP과 체크섬](_releases/README.md)
 
+## 2026-12-11 · 개발 작업 · 시스템 상태 화면
+
+- 시스템 상태를 상태·설명·조치·기술 정보의 행 목록으로 정리하고, 작은 화면과 키보드 펼침 동작을 적용했습니다.
+- 관련 CSS·회귀 검사와 플랫폼 개발 명세·HTML·Word를 함께 보관했습니다.
+- PHP 106개 assertion과 브라우저의 권한·테마·화면 크기 24개 상태, 키보드 동작 및 다른 대시보드 배치 검사를 통과했습니다.
+
+[검증된 설치 배포본](https://github.com/vVpandaVv/oj-platform-hustoj/tree/main) · [개발 명세](docs/dev-specs/oj-platform/oj-platform-dev-spec.html)
+
 ## 2026-12-11 · 플랫폼 2.23.0과 애드온·개발 문서 갱신
 
 | 구성 요소 | 이전 공개 버전 → 새 버전 | 주요 변경 사항 |
